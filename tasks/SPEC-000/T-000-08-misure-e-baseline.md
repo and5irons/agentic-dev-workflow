@@ -23,6 +23,7 @@ Raccogliere dati confrontabili su durata, token e primo giro di revisione.
 - [ ] Il formato distingue durata attiva, attese e tempo totale. I token mancanti hanno un valore esplicito distinto da zero e gli overhead sono attribuiti o dichiarati separati.
 - [ ] Il report rende calcolabile la quota di approvazioni al primo giro e separa correzioni, crash e referti incompleti.
 - [ ] Il piano di baseline fissa gli stessi criteri e descrive cambi di modello, ambiente e cache quando incidono sulla comparabilità.
+- [ ] Rilavorazioni e tentativi ripetuti sono collegabili al task e al giro che li ha causati. La retrospettiva può citare la misura senza copiarla.
 
 ## Note
 RF-8. Registrare tempi e token dove il client li rende disponibili, senza stimare valori mancanti.

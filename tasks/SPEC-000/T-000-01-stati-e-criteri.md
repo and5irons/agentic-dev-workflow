@@ -22,6 +22,8 @@ Rendere leggibili e verificabili gli stati di sviluppo e revisione nei metadati 
 - `tests/test.sh`
 
 ## Criteri di accettazione
+
+- [ ] `available` termina con codice 0 quando la lettura riesce, anche con una lista vuota o con l'ultimo task bloccato da dipendenze.
 - [ ] I task validi usano in-review e changes-requested e list mostra consegna, approvazione e contatore quando presenti.
 - [ ] check respinge combinazioni incoerenti di stato, owner e consegna, oltre ai criteri duplicati nei task agentici nuovi.
 - [ ] I task delle installazioni esistenti restano leggibili. La suite del flusso classico passa.

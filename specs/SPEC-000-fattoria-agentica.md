@@ -51,6 +51,12 @@ amends:
   incluse le attese, token disponibili per ruolo e risultato del primo giro. I token
   indisponibili sono segnati come tali. Il report include una baseline con un unico
   agente, stessi criteri e condizioni comparabili, e dichiara le differenze misurabili.
+- **RF-9 · Retrospettiva riutilizzabile.** Errori significativi, verifiche mancanti,
+  rilavorazioni e pratiche riuscite si registrano quando emergono. A fine pilota e
+  per ogni evolutiva si riesaminano le osservazioni rilevanti e si concordano azioni
+  verificabili. Ogni azione ha un referente o un task e una prova per chiuderla.
+  La spec successiva richiama le lezioni pertinenti nei criteri, nelle decisioni
+  o nel piano di test.
 
 ## 2. Struttura
 
@@ -133,6 +139,20 @@ consegna, prova indipendente e integrazione si applica manualmente usando Git e
 i file del task fino all'attivazione dei relativi comandi. Il test finale ripete
 il flusso con i comandi implementati e la cronologia dei referti in Git.
 
+### Retrospettive
+
+L'indice e le schede vivono in [docs/retrospettive/](../docs/retrospettive/). Ogni scheda
+collega l'osservazione a task, commit o prova riproducibile, descrive l'impatto e
+separa i fatti dalle ipotesi sulla causa. Tempo, token e tentativi aggiuntivi si
+riportano quando misurabili, con riferimento alle metriche del pilota. Un valore
+indisponibile resta tale. I successi ripetibili indicano anche quando vale la pena
+riutilizzarli.
+
+Lo specialista rilegge l'indice prima di scrivere un'evolutiva. L'orchestratore
+mantiene le azioni aperte collegate alla coda e, a fine ciclo, verifica che ogni
+azione abbia una prova o un follow-up esplicito. Un problema ricorrente aggiorna
+la voce esistente se richiede lo stesso intervento.
+
 ## 3. Impatto sul codice
 
 I percorsi sono relativi alla cartella autonoma.
@@ -144,6 +164,7 @@ I percorsi sono relativi alla cartella autonoma.
 | `scaffold/common/AGENTIC.md`, `scaffold/common/AGENTS.md`, `docs/decisioni.md` | Brief, ruoli e ripresa senza cronologia |
 | `scaffold/common/tools/task-herdr.sh` | Adattatore Herdr con avvio separato per task o revisione |
 | `tests/`, `dist/SKILL.single.md` | Casi di regressione, pilota riproducibile e pacchetto aggiornato |
+| `docs/retrospettive/` | Evidenze, azioni, esiti e lezioni da riusare nelle evolutive |
 
 I task che toccano gli stessi file del motore sono ordinati tramite dipendenze.
 Il caso di regressione prioritario è un merge con una revisione valida per un vecchio SHA.
@@ -170,6 +191,7 @@ interruzione dopo la pubblicazione, e ripresa del task in un secondo clone.
 | T-000-07 | Avvio diretto e adattatore Herdr | 06 |
 | T-000-08 | Metriche per task e baseline | 04 |
 | T-000-09 | Autocollaudo con sostituzione del client | 05, 07, 08 |
+| T-000-10 | Retrospettiva del pilota e azioni di miglioramento | 09 |
 
 ## 6. Criteri di accettazione del pilota
 
@@ -187,6 +209,9 @@ interruzione dopo la pubblicazione, e ripresa del task in un secondo clone.
 5. Si registrano durata, token quando disponibili, esito al primo giro, attese e
    costo del coordinamento. Si documenta la baseline a singolo agente. Due task
    bastano per convalidare il passaggio di consegne e produrre misure iniziali.
+6. La retrospettiva collega almeno un'osservazione a una prova o a un commit e
+   traduce una lezione in un test, una modifica di processo o un task di follow-up.
+   Da un clone fresco un altro client risale dall'indice alla lezione e alla sua azione.
 
 ## 7. Decisioni da confermare al freeze
 

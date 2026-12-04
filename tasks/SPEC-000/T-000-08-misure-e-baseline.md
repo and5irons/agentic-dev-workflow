@@ -24,6 +24,7 @@ Raccogliere dati confrontabili su durata, token e primo giro di revisione.
 - [ ] Il report rende calcolabile la quota di approvazioni al primo giro e separa correzioni, crash e referti incompleti.
 - [ ] Il piano di baseline fissa gli stessi criteri e descrive cambi di modello, ambiente e cache quando incidono sulla comparabilità.
 - [ ] Rilavorazioni e tentativi ripetuti sono collegabili al task e al giro che li ha causati. La retrospettiva può citare la misura senza copiarla.
+- [ ] Il report distingue token, durata delle build e costo CI se disponibile. Conta le esecuzioni ampie, le riesecuzioni e le prove riusate.
 
 ## Note
 RF-8. Registrare tempi e token dove il client li rende disponibili, senza stimare valori mancanti.

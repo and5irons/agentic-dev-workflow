@@ -57,6 +57,12 @@ amends:
   verificabili. Ogni azione ha un referente o un task e una prova per chiuderla.
   La spec successiva richiama le lezioni pertinenti nei criteri, nelle decisioni
   o nel piano di test.
+- **RF-10 · Verifiche proporzionate.** Ogni task ha prove mirate ai propri criteri.
+  Build Gradle complete, suite ampie e altre verifiche costose possono essere
+  criteri di un unico task di verifica, dipendente dai task del blocco. Lo
+  specialista assegna i controlli al livello adatto prima del freeze. L'orchestratore
+  esegue o accoda in CI le verifiche di blocco e registra il risultato. Una verifica
+  obbligatoria fallita o mancante blocca la promozione del blocco verso `main`.
 
 ## 2. Struttura
 
@@ -84,8 +90,9 @@ La sospensione e il cambio di owner conservano il contatore dei giri e lo storic
 ma richiedono una consegna e una revisione nuove. Una correzione o un rerun non
 possono riazzerare il budget del task. L'integrazione registra il codice e `done`
 con un unico aggiornamento della ref di integrazione. Se cambia la base applicativa,
-le verifiche di integrazione si rieseguono sulla combinazione effettiva. Se il ramo
-del task va corretto o ribasato e cambia SHA, serve un nuovo referto.
+si rieseguono sulla combinazione effettiva le prove mirate interessate. I controlli
+ampi pianificati per il blocco si eseguono sul codice integrato. Se il ramo del
+task va corretto o ribasato e cambia SHA, serve un nuovo referto.
 
 ### Referto e permessi
 
@@ -126,6 +133,28 @@ fuori di quello consegnato agli agenti.
   leggendo il brief, anche da un IDE o app che abbia accesso ai file. Nessuna
   transizione consulta Herdr per decidere lo stato del task.
 
+### Verifiche per task e per blocco
+
+| Livello | Responsabilità | Quando si esegue |
+|---|---|---|
+| Task | Lo specialista indica i criteri e le prove mirate. Il worker le esegue e il revisore riesegue quelle pertinenti sullo SHA consegnato. | Alla consegna e in revisione. Esempi: test del comportamento modificato, analisi del modulo o verifica del diff per documentazione. |
+| Blocco | Lo specialista definisce il perimetro e i comandi ampi. L'orchestratore li accoda una volta come task dedicato con dipendenze esplicite e registra esito e artefatti. | Quando i task del blocco sono integrati. Esempi: build Gradle completa, suite multi-modulo o assemblaggio release. |
+
+Lo specialista anticipa una compilazione o verifica più ampia quando il rischio
+del singolo task lo richiede, per esempio per modifiche alla configurazione Gradle,
+alle dipendenze condivise o alla generazione del codice. Ogni criterio obbligatorio
+ha un responsabile e una prova nel livello assegnato prima del freeze. Un task può
+essere `done` dopo le prove mirate previste. Il blocco è pronto per il merge umano
+verso `main` quando anche i task di verifica obbligatori sono passati.
+
+Il risultato del blocco registra SHA eseguito, profilo, ambiente e impronta degli
+input della build. L'orchestratore riusa una prova riuscita e pertinente se quegli
+input sono rimasti identici, anche dopo un commit di soli metadati. Se gli input
+cambiano o la corrispondenza è incerta, si rieseguono i controlli interessati.
+L'approvazione del revisore resta valida soltanto sullo SHA che ha revisionato.
+Una verifica di blocco fallita apre un rilievo con l'evidenza e resta bloccante
+fino alla correzione e all'esecuzione richiesta.
+
 ### Bootstrap del pilota
 
 Questa bozza è preparata nel repo `claudeskill` come richiesto. Il codice resta
@@ -165,6 +194,7 @@ I percorsi sono relativi alla cartella autonoma.
 | `scaffold/common/tools/task-herdr.sh` | Adattatore Herdr con avvio separato per task o revisione |
 | `tests/`, `dist/SKILL.single.md` | Casi di regressione, pilota riproducibile e pacchetto aggiornato |
 | `docs/retrospettive/` | Evidenze, azioni, esiti e lezioni da riusare nelle evolutive |
+| `docs/verifiche-di-blocco.md` | Ripartizione dei controlli, prerequisiti per riusare una prova ed esiti |
 
 I task che toccano gli stessi file del motore sono ordinati tramite dipendenze.
 Il caso di regressione prioritario è un merge con una revisione valida per un vecchio SHA.
@@ -190,8 +220,9 @@ interruzione dopo la pubblicazione, e ripresa del task in un secondo clone.
 | T-000-06 | Brief e contesto persistente dei ruoli | 04 |
 | T-000-07 | Avvio diretto e adattatore Herdr | 06 |
 | T-000-08 | Metriche per task e baseline | 04 |
-| T-000-09 | Autocollaudo con sostituzione del client | 05, 07, 08 |
+| T-000-09 | Autocollaudo con sostituzione del client | 08, 11 |
 | T-000-10 | Retrospettiva del pilota e azioni di miglioramento | 09 |
+| T-000-11 | Verifiche di blocco e riuso delle evidenze | 05, 07 |
 
 ## 6. Criteri di accettazione del pilota
 
@@ -212,6 +243,11 @@ interruzione dopo la pubblicazione, e ripresa del task in un secondo clone.
 6. La retrospettiva collega almeno un'osservazione a una prova o a un commit e
    traduce una lezione in un test, una modifica di processo o un task di follow-up.
    Da un clone fresco un altro client risale dall'indice alla lezione e alla sua azione.
+7. I due task di sviluppo superano le proprie prove mirate. Un task di verifica
+   dipendente da entrambi esegue una sola build ampia sul blocco integrato.
+   Il report registra quante build ampie sono state eseguite, la durata e
+   l'eventuale costo CI. Una prova fallita o superata dagli input blocca il
+   gate di rilascio fino alla verifica sul blocco corretto.
 
 ## 7. Decisioni da confermare al freeze
 

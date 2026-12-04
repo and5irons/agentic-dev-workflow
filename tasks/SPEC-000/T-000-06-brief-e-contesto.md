@@ -26,6 +26,7 @@ Rendere ripetibile il riavvio di tutti e quattro i ruoli leggendo soltanto il re
 - [ ] Lo specialista riparte da spec e decisioni versionate. L’orchestratore ricostruisce coda e revisioni dai comandi e dai file del repo.
 - [ ] Nel brief di un'evolutiva lo specialista consulta l'indice delle retrospettive e richiama le lezioni pertinenti nei criteri, nel piano di test o nel registro delle decisioni.
 - [ ] I brief worker e reviewer indicano task, criterio, checkout e SHA richiesti. Il profilo reviewer prescrive prove autonome e sessione nuova.
+- [ ] Il brief specifica quali verifiche il task deve eseguire e quali sono assegnate al task di verifica del blocco, con il relativo ID.
 - [ ] Due client diversi ricevono gli stessi materiali minimi senza bisogno di esportare la cronologia.
 
 ## Note

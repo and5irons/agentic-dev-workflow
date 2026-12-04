@@ -17,13 +17,15 @@ Costruire e verificare il flusso sul proprio repo, poi eseguire il pilota con du
 
 ## File toccati
 - `tests/pilot.sh`
+- `docs/pilota-mac-dell.md`
 - `docs/pilota-esiti.md`
 - `dist/SKILL.single.md`
 
 ## Criteri di accettazione
-- [ ] Codex e Claude Code lavorano su due task indipendenti. Uno riceve un rilievo e un altro client lo riprende dalla cronologia Git, con un nuovo SHA e un nuovo revisore.
-- [ ] Si verifica un avvio senza Herdr, un passaggio fra cloni e la modalità locale senza push. Una fixture separata prova il limite di worker e il blocco del terzo giro automatico.
-- [ ] Un clone fresco ricostruisce stati, checklist, commit e referti. Il report include misure e baseline, e la distribuzione è rigenerata.
+- [ ] Sul Mac un task passa in sequenza da sviluppo a consegna, revisione e integrazione. La vista Herdr mostra il ruolo attivo. Un avvio da shell verifica lo stesso flusso senza Herdr.
+- [ ] Su Mac e Dell, Codex e Claude Code lavorano da cloni distinti su due task indipendenti. Dopo un rilievo, l'altro clone riprende il task da Git e consegna un nuovo SHA per una nuova revisione.
+- [ ] Un clone fresco da GitHub installa la skill e ne verifica la distribuzione. Gli esiti delle due prove si ricostruiscono da Git e includono misure e baseline.
+- [ ] Una fixture separata verifica worktree locali senza push, il limite dei worker e il blocco del terzo giro automatico.
 - [ ] Due task completano le prove mirate. Un task di verifica dipendente esegue una build ampia sul blocco integrato e il report ne registra l'esito e il numero di esecuzioni.
 
 ## Note

@@ -46,7 +46,10 @@ amends:
 - **RF-7 · Client intercambiabili.** Herdr è un adattatore facoltativo per aprire,
   osservare e chiudere sessioni. Lo stesso brief, checkout e passaggio di consegne
   devono funzionare da terminale, IDE o app con accesso al checkout. Lo stato del
-  task è quello registrato da Git sul ramo di integrazione.
+  task è quello registrato da Git sul ramo di integrazione. Client e modello
+  possono essere scelti separatamente per specialista, orchestratore, worker e
+  revisore. Se il modello è omesso si usa il default del client. Un modello
+  esplicito non disponibile richiede una scelta esplicita prima di avviare il ruolo.
 - **RF-8 · Pilota misurabile.** Per task si registrano durata effettiva, tempo trascorso
   incluse le attese, token disponibili per ruolo e risultato del primo giro. I token
   indisponibili sono segnati come tali. Il report include una baseline con un unico
@@ -168,6 +171,18 @@ consegna, prova indipendente e integrazione si applica manualmente usando Git e
 i file del task fino all'attivazione dei relativi comandi. Il test finale ripete
 il flusso con i comandi implementati e la cronologia dei referti in Git.
 
+Il pacchetto della skill si verifica partendo da un clone fresco di GitHub.
+La cartella contiene `SKILL.md`, installer, scaffold e distribuzione in file singolo.
+Una prova installa il flusso in un repository di test e verifica che le istruzioni
+e le risorse siano disponibili senza riferimenti a checkout locali preesistenti.
+
+Il pilota si svolge in due fasi, descritte nel [piano Mac–Dell](../docs/pilota-mac-dell.md).
+Sul **Mac** si esegue un ciclo intero per volta, con un solo worker attivo e una nuova
+sessione quando subentra il revisore. Si tiene visibile la coda e il pannello Herdr.
+Sul **Mac e Dell** si usano cloni e identità operative distinti, un remoto Git
+comune e fino a due worker su task indipendenti. Il passaggio di uno stesso task
+tra macchine avviene dopo il salvataggio, con un solo writer attivo.
+
 ### Retrospettive
 
 L'indice e le schede vivono in [docs/retrospettive/](../docs/retrospettive/). Ogni scheda
@@ -226,17 +241,21 @@ interruzione dopo la pubblicazione, e ripresa del task in un secondo clone.
 
 ## 6. Criteri di accettazione del pilota
 
-1. Una spec piccola, congelata da una persona, guida due task indipendenti. I worker
-   Codex e Claude Code aprono due worktree con conteggio attivo pari a due. Una
-   fixture separata verifica il rifiuto del terzo claim con cap a due.
-2. Uno dei due task riceve un rilievo verificabile. Il worker corrente salva e sospende.
-   Un altro client riparte usando solo ID, commit e file del repo, corregge e consegna
-   uno SHA diverso. Un revisore nuovo riesegue le prove e approva il nuovo SHA.
+1. **Sul Mac**, una spec piccola congelata da una persona guida un task completo.
+   Lo specialista prepara il brief, il worker consegna e una sessione nuova lo
+   revisiona. Con cap a uno, sviluppo, consegna, revisione e integrazione si
+   susseguono. Il pannello Herdr mostra il ruolo attivo e la coda riflette i passaggi.
+2. **Su Mac e Dell**, i due operatori usano cloni dello stesso remoto. Due task
+   indipendenti possono proseguire in parallelo con Codex e Claude Code. Uno
+   riceve un rilievo, viene salvato e sospeso. L'altro clone lo riprende da Git
+   con un client o modello diverso, senza importare chat. Il nuovo commit
+   riceve un referto nuovo e il risultato diventa visibile in entrambe le code.
 3. I test dimostrano che referti incompleti, SHA superati, un terzo giro automatico
    e permessi insufficienti bloccano le azioni previste. La chiusura del task può
    essere ricostruita da un clone fresco.
-4. Il flusso include almeno un'esecuzione senza Herdr, un passaggio tra due cloni
-   con remoto condiviso e una verifica del modo locale con worktree senza push.
+4. Un clone fresco da GitHub installa la skill in un repo di prova e usa i file
+   del pacchetto. Il collaudo include un avvio senza Herdr, una verifica locale
+   con worktree senza push e il rifiuto di un terzo claim con cap a due.
 5. Si registrano durata, token quando disponibili, esito al primo giro, attese e
    costo del coordinamento. Si documenta la baseline a singolo agente. Due task
    bastano per convalidare il passaggio di consegne e produrre misure iniziali.

@@ -25,6 +25,7 @@ Raccogliere dati confrontabili su durata, token e primo giro di revisione.
 - [ ] Il piano di baseline fissa gli stessi criteri e descrive cambi di modello, ambiente e cache quando incidono sulla comparabilità.
 - [ ] Rilavorazioni e tentativi ripetuti sono collegabili al task e al giro che li ha causati. La retrospettiva può citare la misura senza copiarla.
 - [ ] Il report distingue token, durata delle build e costo CI se disponibile. Conta le esecuzioni ampie, le riesecuzioni e le prove riusate.
+- [ ] Le misure sono attribuite alla fase Mac o Mac–Dell e riportano client e modello effettivi per ruolo, quando disponibili.
 
 ## Note
 RF-8. Registrare tempi e token dove il client li rende disponibili, senza stimare valori mancanti.

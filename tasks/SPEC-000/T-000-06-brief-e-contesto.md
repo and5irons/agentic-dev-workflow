@@ -28,6 +28,7 @@ Rendere ripetibile il riavvio di tutti e quattro i ruoli leggendo soltanto il re
 - [ ] I brief worker e reviewer indicano task, criterio, checkout e SHA richiesti. Il profilo reviewer prescrive prove autonome e sessione nuova.
 - [ ] Il brief specifica quali verifiche il task deve eseguire e quali sono assegnate al task di verifica del blocco, con il relativo ID.
 - [ ] Due client diversi ricevono gli stessi materiali minimi senza bisogno di esportare la cronologia.
+- [ ] Ogni ruolo può usare un client e un modello propri. Il brief indica il modello richiesto quando impostato, e il report registra quello effettivo quando il client lo comunica.
 
 ## Note
 RF-1, RF-4, RF-7. L’eventuale nome del profilo indica una responsabilità, senza diventare una fonte di autorità.

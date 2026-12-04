@@ -1,0 +1,33 @@
+---
+id: T-000-06
+spec: SPEC-000
+title: Brief e contesto persistente dei ruoli
+status: todo
+owner:
+claimed_at:
+branch:
+depends_on: T-000-04
+created_at: 2026-12-04
+---
+
+# T-000-06 — Brief e contesto persistente dei ruoli
+
+## Obiettivo
+Rendere ripetibile il riavvio di tutti e quattro i ruoli leggendo soltanto il repository.
+
+## File toccati
+- `SKILL.md`
+- `scaffold/common/AGENTIC.md`
+- `scaffold/common/AGENTS.md`
+- `docs/decisioni.md`
+- `agents/reviewer.md`
+
+## Criteri di accettazione
+- [ ] Lo specialista riparte da spec e decisioni versionate. L’orchestratore ricostruisce coda e revisioni dai comandi e dai file del repo.
+- [ ] I brief worker e reviewer indicano task, criterio, checkout e SHA richiesti. Il profilo reviewer prescrive prove autonome e sessione nuova.
+- [ ] Due client diversi ricevono gli stessi materiali minimi senza bisogno di esportare la cronologia.
+
+## Note
+RF-1, RF-4, RF-7. L’eventuale nome del profilo indica una responsabilità, senza diventare una fonte di autorità.
+
+## Log

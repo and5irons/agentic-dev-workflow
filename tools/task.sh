@@ -158,14 +158,44 @@ cmd_new_task() {
   ok "Creato $f"
 }
 
+# Corsie (SPEC-002): target di una spec. Vuoto = corrente (spec scritte prima delle corsie).
+valid_target() { case "$1" in ""|corrente|futura) return 0 ;; esac; printf '%s' "$1" | grep -Eq '^v?[0-9][0-9A-Za-z._-]*$'; }
+is_lane_target() { [ -n "$1" ] && [ "$1" != corrente ]; }
+spec_target() { local t; t="$(fm_get "$1" target)"; echo "${t:-corrente}"; }
+
 _freeze_apply() {
-  local sf; sf="$(spec_file "$ID")" || return 1
+  local sf tg; sf="$(spec_file "$ID")" || return 1
   [ "$(fm_get "$sf" status)" = "draft" ] || { echo "✗ $ID non è in draft (stato: $(fm_get "$sf" status))" >&2; return 1; }
   [ -n "$(find "$TASKS_DIR/$ID" -name 'T-*.md' 2>/dev/null)" ] || { echo "✗ $ID non ha task: scomponila prima di congelarla" >&2; return 1; }
+  tg="${FREEZE_TARGET:-$(fm_get "$sf" target)}"
+  valid_target "$tg" || { echo "✗ target '$tg' sconosciuto: corrente, futura o un nome di versione (es. 2.0)" >&2; return 1; }
+  [ -z "$FREEZE_TARGET" ] || fm_set "$sf" target "$FREEZE_TARGET"
+  # Il target si decide al freeze: una spec non corrente ha un ramo di integrazione proprio.
+  if is_lane_target "$tg"; then fm_set "$sf" lane_branch "lane/$(basename "$sf" .md)"; fi
   fm_set "$sf" status frozen; fm_set "$sf" frozen_at "$(now)"
   echo "$sf"
 }
-cmd_freeze() { ID="${1:-}"; [ -n "$ID" ] || die "Uso: task.sh freeze SPEC-NNN"; require_base; transact "spec($ID): freeze" _freeze_apply; ok "$ID congelata: i task sono prenotabili."; }
+cmd_freeze() {
+  ID="${1:-}"; FREEZE_TARGET=""
+  [ -n "$ID" ] || die "Uso: task.sh freeze SPEC-NNN [--target corrente|futura|<versione>]"
+  case "${2:-}" in --target) FREEZE_TARGET="${3:-}"; [ -n "$FREEZE_TARGET" ] || die "Indica il target dopo --target." ;; "") ;; *) die "Uso: task.sh freeze SPEC-NNN [--target …]" ;; esac
+  valid_target "$FREEZE_TARGET" || die "target '$FREEZE_TARGET' sconosciuto: corrente, futura o un nome di versione (es. 2.0)"
+  require_base; transact "spec($ID): freeze" _freeze_apply
+  local sf lb; sf="$(spec_file "$ID")"; lb="$(fm_get "$sf" lane_branch)"
+  if [ -n "$lb" ]; then
+    # Il ramo di corsia parte da develop (che ora contiene il freeze); se c'è già, si riusa.
+    if [ "$PUSH" = 1 ]; then
+      if git ls-remote --exit-code --heads "$REMOTE" "$lb" >/dev/null 2>&1; then info "Il ramo di corsia $lb esiste già su $REMOTE: lo riuso."
+      else git push -q "$REMOTE" "HEAD:refs/heads/$lb" || die "$ID è congelata ma il ramo $lb non è stato pubblicato. Riprova: git push $REMOTE HEAD:refs/heads/$lb"
+      fi
+    else
+      git rev-parse -q --verify "refs/heads/$lb" >/dev/null || git branch "$lb" HEAD
+    fi
+    ok "$ID congelata per la corsia $(spec_target "$sf"): il codice dei suoi task andrà in $lb, non in $BASE_BRANCH."
+  else
+    ok "$ID congelata: i task sono prenotabili."
+  fi
+}
 
 _claim_apply() {
   local tf sf st owner dep; tf="$(task_file "$ID")" || return 1; sf="$(spec_file "$(fm_get "$tf" spec)")" || return 1
@@ -356,6 +386,10 @@ cmd_check() {
     case "$(basename "$f")" in "$id"-*|"$id".md) ;; *) e "$f: id '$id' non coerente col nome file";; esac
     in_list "$st" "$SPEC_STATUSES" || e "$f: stato spec non valido '$st'"
     [ "$st" = draft ] || [ -n "$(fm_get "$f" frozen_at)" ] || e "$f: manca frozen_at"
+    local tg lb; tg="$(fm_get "$f" target)"; lb="$(fm_get "$f" lane_branch)"
+    valid_target "$tg" || e "$f: target sconosciuto '$tg' (corrente, futura o un nome di versione)"
+    if [ "$st" != draft ] && is_lane_target "$tg" && [ -z "$lb" ]; then e "$f: target '$tg' senza lane_branch"; fi
+    case "$lb" in ""|lane/*) ;; *) e "$f: lane_branch '$lb' deve iniziare con lane/";; esac
   done
   for f in $(all_tasks); do
     local id st sp; id="$(fm_get "$f" id)"; st="$(fm_get "$f" status)"; sp="$(fm_get "$f" spec)"
@@ -365,6 +399,17 @@ cmd_check() {
     local spf; spf="$(find "$SPECS_DIR" -maxdepth 1 -name "$sp-*.md" | head -1)"
     [ -n "$spf" ] || { e "$f: spec '$sp' inesistente"; continue; }
     [ "$st" = todo ] || [ "$(fm_get "$spf" status)" != draft ] || e "$id è '$st' ma $sp è ancora draft"
+    # Corsie: un task dipende solo dalla corrente o dalla propria corsia, mai da un'altra corsia.
+    local dep df dsp dspf
+    for dep in $(fm_get "$f" depends_on | tr ',' ' '); do
+      df="$(find "$TASKS_DIR" -mindepth 2 -maxdepth 2 -name "$dep-*.md" 2>/dev/null | head -1)"; [ -n "$df" ] || continue
+      dsp="$(fm_get "$df" spec)"; [ "$dsp" = "$sp" ] && continue
+      dspf="$(find "$SPECS_DIR" -maxdepth 1 -name "$dsp-*.md" | head -1)"; [ -n "$dspf" ] || continue
+      if is_lane_target "$(fm_get "$dspf" target)"; then
+        if is_lane_target "$(fm_get "$spf" target)"; then e "$id dipende da $dep, che è in un'altra corsia ($dsp)"
+        else e "$id è nella corrente ma dipende da $dep, della corsia $(fm_get "$dspf" target) ($dsp)"; fi
+      fi
+    done
     check_review_metadata "$f" "$id" "$st"
     if [ "$AGENTIC" = 1 ]; then check_criteria_ids "$f" "$id" || err=1; fi
   done
@@ -912,7 +957,8 @@ Uso: tools/task.sh <comando>
 
   new-spec "Titolo"                     crea specs/SPEC-NNN-*.md (draft)
   new-task SPEC-NNN "Titolo" [--depends T-..,T-..]
-  freeze SPEC-NNN                       congela la spec (commit su $BASE_BRANCH; push se PUSH=1)
+  freeze SPEC-NNN [--target T]          congela la spec (commit su $BASE_BRANCH; push se PUSH=1);
+                                        target futura o una versione: crea il ramo di corsia lane/SPEC-NNN-…
   available                             task prenotabili adesso
   claim T-NNN-NN [--no-branch]          prenota (commit = lock; push e ramo ${BRANCH_PREFIX}… se PUSH/BRANCHES=1)
   finish [T-NNN-NN] [--force]           CHIUDI TUTTO: commit+push, merge su $BASE_BRANCH, push, task done

@@ -2,12 +2,12 @@
 id: T-003-04
 spec: SPEC-003
 title: Squadra per tecnologia da confermare e who-can
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/claude@mac
+claimed_at: 2026-12-06T08:33Z
+branch: task/T-003-04-squadra-per-tecnologia
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-003-01
@@ -39,3 +39,4 @@ La squadra di agenti viene scelta per la tecnologia del progetto in impostazione
 RF-4. Il profilo mobile-dev parte da quello scritto in claudeskill/agents.
 
 ## Log
+- 2026-12-06T08:33Z — andrea/claude@mac — claim (era todo)

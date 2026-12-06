@@ -516,7 +516,7 @@ END {
     nf = split(T[k, 14], fk, ",")
     for (j = k + 1; j <= nt; j++) {
       if (T[j, 5] != "in-progress" && T[j, 5] != "in-review" && T[j, 5] != "changes-requested") continue
-      common = ""; nfj = split(T[j, 14], fj, ","); delete inj
+      common = ""; nfj = split(T[j, 14], fj, ","); split("", inj)
       for (i = 1; i <= nfj; i++) if (fj[i] != "") inj[fj[i]] = 1
       for (i = 1; i <= nf; i++) if (fk[i] in inj && fk[i] != "path/del/file") common = common (common == "" ? "" : ", ") fk[i]
       if (common != "") attn("stessi_file", T[k, 2], T[k, 3], sprintf("stessi file di %s: %s", T[j, 2], common))

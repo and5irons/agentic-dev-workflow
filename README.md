@@ -20,7 +20,7 @@ Installa e avvia nel mio progetto il flusso Agentic Dev Workflow (spec → freez
 ```
 
 Repository: [github.com/and5irons/agentic-dev-workflow](https://github.com/and5irons/agentic-dev-workflow) (pubblico).
-Servono `git` e `bash` (anche la 3.2 di macOS; su Windows Git Bash). `python3` serve solo per alcuni strumenti facoltativi, `gh` o `glab` e Herdr sono facoltativi.
+Servono `git` 2.23 o successivo (per `git switch`) e `bash`, anche la 3.2 di macOS; su Windows Git Bash. `python3` serve solo per alcuni strumenti facoltativi, `gh` o `glab` e Herdr sono facoltativi.
 
 ## Attivazione nel progetto
 

@@ -2,12 +2,13 @@
 id: T-000-07
 spec: SPEC-000
 title: Avvio diretto e adattatore Herdr
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/codex@mac
+claimed_at: 2026-12-06T23:59Z
+branch: task/T-000-07-herdr-e-avvio-diretto
 depends_on: T-000-06
 created_at: 2026-12-04
+approved_commit: 
 ---
 
 # T-000-07 — Avvio diretto e adattatore Herdr
@@ -30,3 +31,4 @@ Avviare sessioni nuove con e senza Herdr usando lo stesso brief e checkout.
 RF-7. La prova reale del launcher richiede Herdr e credenziali del client scelto nell’ambiente del pilota.
 
 ## Log
+- 2026-12-06T23:59Z — andrea/codex@mac — claim (era todo)

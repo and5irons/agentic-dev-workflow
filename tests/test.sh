@@ -590,7 +590,7 @@ bash "$HERE/install.sh" --agentic --ci none "$PX" >/dev/null
 cd "$PX"; export TASKFLOW_ME=alice/claude@mac
 mkdir -p tools/probes.local
 printf '#!/usr/bin/env bash\n[ "${PF_FAKE:-}" = ok ] && { echo "ok: emulatore finto"; exit 0; }\necho "manca: nessun AVD finto — avdmanager create avd -n test"; exit 1\n' > tools/probes.local/android-emulator.sh
-printf '# confermato: alice 2026-12-06\nmembro\truolo\tprofilo\tclient\tmodello\teffort\tskill\tcapacità\nbob@mac\tsviluppatore\t-\tclaude\tsonnet\tmedium\t-\tjdk17, android-sdk, android-emulator\ncarla@pc\trevisore\t-\tcodex\tdefault\thigh\t-\tandroid-emulator\ndario@pc\tsviluppatore\t-\tclaude\tsonnet\tmedium\t-\tnode\n' > team.tsv
+printf '# confermato: alice 2026-12-06\nmembro\tpersona@macchina\truolo\tprofilo\tclient\tmodello\teffort\tskill\tcapacità\tlivelli\nbob@mac\tbob@mac\tsviluppatore\t-\tclaude\tsonnet\tmedium\t-\tjdk17, android-sdk, android-emulator\tbase, forte\ncarla@pc\tcarla@pc\trevisore\t-\tcodex\tdefault\thigh\t-\tandroid-emulator\tforte\ndario@pc\tdario@pc\tsviluppatore\t-\tclaude\tsonnet\tmedium\t-\tnode\tbase\n' > team.tsv
 g "$PX" add -A; g "$PX" commit -qm setup; g "$PX" push -q -u origin develop
 bash tools/task.sh new-spec "App" >/dev/null
 bash tools/task.sh new-task SPEC-000 "Test strumentali" >/dev/null
@@ -628,7 +628,7 @@ git clone -q "$QR" "$QX" 2>/dev/null
 g "$QX" config user.name alice; g "$QX" config user.email alice@x.it
 t "install agentico con la squadra kmp" bash "$HERE/install.sh" --agentic --team kmp --ci none "$QX"
 cd "$QX"; export TASKFLOW_ME=alice/claude@mac
-t "team.tsv ha ruolo, profilo, client, modello, effort, skill e capacità" bash -c "grep -q \"\$(printf 'membro\truolo\tprofilo\tclient\tmodello\teffort\tskill\tcapacità')\" team.tsv"
+t "team.tsv ha ruolo, profilo, client, modello, effort, skill e capacità" bash -c "grep -q \"\$(printf 'ruolo\tprofilo\tclient\tmodello\teffort\tskill\tcapacità')\" team.tsv"
 t "team.tsv è scritto da confermare" grep -qx '# confermato:' team.tsv
 t "lo stack kmp include mobile-dev per Claude Code e Codex" bash -c "test -f .claude/agents/mobile-dev.md && test -f .codex/agents/mobile-dev.toml && grep -q 'mobile-dev' team.tsv"
 t "mobile-dev: Koin, design system atomico con preview, showcase, Kover" bash -c "for k in Koin Preview showcase Kover atoms molecules; do grep -qi \"\$k\" .claude/agents/mobile-dev.md || exit 1; done"
@@ -652,11 +652,31 @@ sed -i.bak 's/^# confermato:$/# confermato: alice 2026-12-06/' team.tsv && rm -f
 t "confermata la squadra, check passa" bash tools/task.sh check
 g "$QX" commit -qam "squadra confermata"; g "$QX" push -q
 t "confermata la squadra, la modalità agentica assegna" bash tools/task.sh claim T-000-02
+t "team.tsv ha persona@macchina e livelli" bash -c "head -12 team.tsv | grep -q \"\$(printf 'membro\tpersona@macchina\truolo')\" && grep -q \"\$(printf 'capacità\tlivelli')\" team.tsv"
 cp team.tsv team.ok
-printf 'tester\ttester\t-\tclaude\tsonnet\tlow\t-\tgit, kubectl\n' >> team.tsv
+awk -F'\t' -v OFS='\t' '$1 == "revisore" { $10 = "base" } { print }' team.ok > team.tsv
+t "analisi e revisione non vanno a un membro solo base" bash -c "bash tools/task.sh check 2>&1 | grep -q 'revisore è revisore ma solo base'"
+awk -F'\t' -v OFS='\t' '$1 == "specialista" { $10 = "base" } { print }' team.ok > team.tsv
+nt "check rifiuta uno specialista solo base" bash tools/task.sh check
+awk -F'\t' -v OFS='\t' '$1 == "sviluppatore" { $10 = "medio" } { print }' team.ok > team.tsv
+t "check rifiuta un livello sconosciuto" bash -c "bash tools/task.sh check 2>&1 | grep -q \"sviluppatore ha un livello sconosciuto 'medio'\""
+awk -F'\t' -v OFS='\t' '$1 == "sviluppatore" { $10 = "" } { print }' team.ok > team.tsv
+t "check rifiuta un membro senza livelli" bash -c "bash tools/task.sh check 2>&1 | grep -q 'sviluppatore non dichiara i livelli'"
+awk -F'\t' -v OFS='\t' '$1 == "sviluppatore" { $2 = "senza chiocciola" } { print }' team.ok > team.tsv
+t "check rifiuta persona@macchina non valido" bash -c "bash tools/task.sh check 2>&1 | grep -q \"sviluppatore ha persona@macchina non valido 'senza chiocciola'\""
+{ cat team.ok; printf 'junior\talice@mac\tworker\t-\tclaude\thaiku\tlow\t-\tgit, jdk17, android-emulator\tbase\n'; } > team.tsv
+t "who-can esclude i membri solo base da un task forte" bash -c "bash tools/task.sh check >/dev/null && ! bash tools/task.sh who-can T-000-01 | grep -q '^  junior '"
+awk '/^level:/ { print "level: base"; next } { print }' "$QT1" > "$QT1.new" && mv "$QT1.new" "$QT1"
+t "who-can include i membri base per un task base" bash -c "bash tools/task.sh who-can T-000-01 | grep -q '^  junior .*alice@mac' && bash tools/task.sh who-can T-000-01 | grep -q '^  sviluppatore '"
+git checkout -q -- "$QT1"
+awk -F'\t' -v OFS='\t' '$1 == "sviluppatore" || $1 == "junior" { $2 = "alice@mac" } $1 == "revisore" { $2 = "bob@pc" } { print }' team.tsv > team.new && mv team.new team.tsv
+t "who-can --mine limita alla squadra della persona corrente" bash -c "o=\"\$(bash tools/task.sh who-can T-000-02 --mine)\"; printf '%s\n' \"\$o\" | grep -q '^  sviluppatore ' && ! printf '%s\n' \"\$o\" | grep -q '^  revisore \|^  specialista '"
+t "who-can --mine di un'altra persona" bash -c "TASKFLOW_ME=bob/codex@pc bash tools/task.sh who-can T-000-02 --mine | grep -q '^  revisore ' && ! TASKFLOW_ME=bob/codex@pc bash tools/task.sh who-can T-000-02 --mine | grep -q '^  sviluppatore '"
+nt "who-can con un'opzione sconosciuta" bash tools/task.sh who-can T-000-02 --tutti
+printf 'tester\ttu@mac\ttester\t-\tclaude\tsonnet\tlow\t-\tgit, kubectl\tbase\n' >> team.tsv
 t "check rifiuta una capacità dichiarata senza sonda" bash -c "bash tools/task.sh check 2>&1 | grep -q \"tester dichiara una capacità sconosciuta 'kubectl'\""
 cp team.ok team.tsv; printf 'rotto\tsolo due campi\n' >> team.tsv
-t "check rifiuta una riga con i campi sbagliati" bash -c "bash tools/task.sh check 2>&1 | grep -q 'campi invece di 8'"
+t "check rifiuta una riga con i campi sbagliati" bash -c "bash tools/task.sh check 2>&1 | grep -q 'campi invece di 10'"
 cp team.ok team.tsv; sed -i.bak 's/\teffort//' team.tsv && rm -f team.tsv.bak
 t "check rifiuta un'intestazione senza una colonna" bash -c "bash tools/task.sh check 2>&1 | grep -q 'manca la colonna effort'"
 cp team.ok team.tsv; awk '{ printf "%s\r\n", $0 }' team.ok > team.tsv

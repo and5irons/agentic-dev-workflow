@@ -261,18 +261,20 @@ cmd_release() {
 }
 
 cmd_list() {
-  local filter="${1:-}" f st delivered approval round
-  printf '%-10s %-8s %s\n' SPEC STATO TITOLO
-  for f in $(all_specs); do printf '%-10s %-8s %s\n' "$(fm_get "$f" id)" "$(fm_get "$f" status)" "$(fm_get "$f" title)"; done
+  local filter="${1:-}" f st delivered approval round sp lane
+  printf '%-10s %-8s %-10s %s\n' SPEC STATO CORSIA TITOLO
+  for f in $(all_specs); do printf '%-10s %-8s %-10s %s\n' "$(fm_get "$f" id)" "$(fm_get "$f" status)" "$(spec_target "$f")" "$(fm_get "$f" title)"; done
   echo
-  printf '%-10s %-12s %-18s %s\n' TASK STATO OWNER TITOLO
+  printf '%-10s %-12s %-18s %-10s %s\n' TASK STATO OWNER CORSIA TITOLO
   for f in $(all_tasks); do
     st="$(fm_get "$f" status)"
     [ -z "$filter" ] || [ "$filter" = "$st" ] || continue
     delivered="$(fm_get "$f" delivered_commit)"
     approval="$(fm_get "$f" approved_commit)"
     round="$(fm_get "$f" review_round)"
-    printf '%-10s %-12s %-18s %s' "$(fm_get "$f" id)" "$st" "$(fm_get "$f" owner)" "$(fm_get "$f" title)"
+    sp="$(find "$SPECS_DIR" -maxdepth 1 -name "$(fm_get "$f" spec)-*.md" 2>/dev/null | head -1)"
+    if [ -n "$sp" ]; then lane="$(spec_target "$sp")"; else lane="?"; fi
+    printf '%-10s %-12s %-18s %-10s %s' "$(fm_get "$f" id)" "$st" "$(fm_get "$f" owner)" "$lane" "$(fm_get "$f" title)"
     if [ -n "$delivered" ]; then printf ' [consegna=%s]' "$delivered"; fi
     if [ -n "$approval" ]; then printf ' [approvazione=%s]' "$approval"; fi
     if [ -n "$round" ]; then printf ' [giro=%s]' "$round"; fi
@@ -280,20 +282,30 @@ cmd_list() {
   done
 }
 cmd_available() {
-  local f st spec spec_path dep dep_path ready
+  # Di default solo la corsia corrente (RF-4 di SPEC-002): le evolutive per versioni future non intralciano la coda.
+  local f st spec spec_path dep dep_path ready lane want=corrente
+  case "${1:-}" in
+    "") ;; --all) want="" ;;
+    --lane) want="${2:-}"; [ -n "$want" ] || die "Uso: task.sh available [--lane corrente|futura|<versione> | --all]" ;;
+    *) die "Uso: task.sh available [--lane corrente|futura|<versione> | --all]" ;;
+  esac
   for f in $(all_tasks); do
     st="$(fm_get "$f" status)"
     in_list "$st" "todo suspended" || continue
     spec="$(fm_get "$f" spec)"
     spec_path="$(spec_file "$spec")" || return 1
     [ "$(fm_get "$spec_path" status)" = frozen ] || continue
+    lane="$(spec_target "$spec_path")"
+    [ -z "$want" ] || [ "$lane" = "$want" ] || continue
     ready=1
     for dep in $(fm_get "$f" depends_on | tr ',' ' '); do
       dep_path="$(task_file "$dep")" || return 1
       if [ "$(fm_get "$dep_path" status)" != done ]; then ready=0; fi
     done
     [ "$ready" = 1 ] || continue
-    printf '%-10s %-10s %s\n' "$(fm_get "$f" id)" "$st" "$(fm_get "$f" title)"
+    printf '%-10s %-10s %s' "$(fm_get "$f" id)" "$st" "$(fm_get "$f" title)"
+    if [ "$lane" != corrente ]; then printf '  [corsia: %s]' "$lane"; fi
+    printf '\n'
   done
 }
 cmd_mine() { local f; for f in $(all_tasks); do owner_is_me "$(fm_get "$f" owner)" && [ "$(fm_get "$f" status)" = in-progress ] && echo "$(fm_get "$f" id)  $(fm_get "$f" title)  [$(fm_get "$f" branch)]"; done; return 0; }
@@ -959,7 +971,7 @@ Uso: tools/task.sh <comando>
   new-task SPEC-NNN "Titolo" [--depends T-..,T-..]
   freeze SPEC-NNN [--target T]          congela la spec (commit su $BASE_BRANCH; push se PUSH=1);
                                         target futura o una versione: crea il ramo di corsia lane/SPEC-NNN-…
-  available                             task prenotabili adesso
+  available [--lane L | --all]          task prenotabili adesso (di default solo la corsia corrente)
   claim T-NNN-NN [--no-branch]          prenota (commit = lock; push e ramo ${BRANCH_PREFIX}… se PUSH/BRANCHES=1)
   finish [T-NNN-NN] [--force]           CHIUDI TUTTO: commit+push, merge su $BASE_BRANCH, push, task done
   finish [T-NNN-NN] -- file…            (BRANCHES=0) committa solo quei file + spunte del task, task done
@@ -990,7 +1002,7 @@ if [ "$AGENTIC" = 1 ] && { [ "$PUSH" != 1 ] || [ "$BRANCHES" != 1 ]; }; then
 fi
 case "$cmd" in
   new-spec) cmd_new_spec "$@";; new-task) cmd_new_task "$@";; freeze) cmd_freeze "$@";;
-  claim) cmd_claim "$@";; finish) cmd_finish "$@";; pause) cmd_pause "$@";; release) cmd_release "$@";; list) cmd_list "$@";; available) cmd_available;;
+  claim) cmd_claim "$@";; finish) cmd_finish "$@";; pause) cmd_pause "$@";; release) cmd_release "$@";; list) cmd_list "$@";; available) cmd_available "$@";;
   worktree) cmd_worktree "$@";; submit) cmd_submit "$@";; review) cmd_review "$@";;
   board) cmd_board "$@";; adopt) cmd_adopt "$@";; mine) cmd_mine;; check) cmd_check "$@";; install-hooks) cmd_install_hooks;; *) usage;;
 esac

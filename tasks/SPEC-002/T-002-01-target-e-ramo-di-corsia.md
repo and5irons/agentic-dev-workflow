@@ -2,12 +2,13 @@
 id: T-002-01
 spec: SPEC-002
 title: Campo target, ramo di corsia al freeze, validazioni
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/claude@mac
+claimed_at: 2026-12-06T02:45Z
+branch: task/T-002-01-target-e-ramo-di-corsia
 depends_on: 
 created_at: 2026-12-06
+approved_commit: 
 ---
 
 # T-002-01 — Campo target, ramo di corsia al freeze, validazioni
@@ -32,3 +33,4 @@ Le spec hanno `target`; il freeze di una spec non corrente crea `lane/SPEC-NNN-s
 RF-1, RF-3, RF-7.
 
 ## Log
+- 2026-12-06T02:45Z — andrea/claude@mac — claim (era todo)

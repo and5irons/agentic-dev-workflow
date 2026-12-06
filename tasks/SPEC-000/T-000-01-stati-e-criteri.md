@@ -8,7 +8,7 @@ claimed_at: 2026-12-06T01:01Z
 branch: task/T-000-01-stati-e-criteri
 depends_on:
 created_at: 2026-12-04
-approved_commit: 
+approved_commit: 644187c5448bd2eaa93f6e638c6cae7637abe0cb
 ---
 
 # T-000-01 — Stati di revisione e criteri con ID
@@ -34,3 +34,4 @@ RF-1, RF-4. Definire la compatibilità dei campi prima di aggiungere i comandi c
 
 ## Log
 - 2026-12-06T01:01Z — andrea/codex@mac — claim (era todo)
+- 2026-12-06T01:09Z — andrea/claude@mac — review approve 644187c5448bd2eaa93f6e638c6cae7637abe0cb — AC-1..AC-4 verificati sullo SHA in worktree separata: bash tests/test.sh 125 ok 0 falliti (Linux, bash 5); diff solo sui 4 file toccati. Non verificato: macOS bash 3.2 e awk BSD (il repo non ha CI). Rilievi non bloccanti: tools/task.sh del repo non aggiornato; mine ignora in-review/changes-requested; i task di SPEC-000 non hanno ancora ID AC-N (servono a T-000-04).

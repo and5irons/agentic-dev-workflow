@@ -356,6 +356,157 @@ cmd_check() {
   [ $err = 0 ] && ok "Controlli superati." || exit 1
 }
 
+# ---------- board: la postazione, in sola lettura ----------
+# Legge spec e task dalla ref remota del ramo di integrazione (non dal checkout, che può essere
+# indietro o su un altro ramo). Senza rete usa l'ultima ref nota e lo dichiara.
+BOARD_SCHEMA=1
+_BOARD_FM_AWK='
+{ sub(/\r$/, "") }
+/^---[[:space:]]*$/ { n++; next }
+n == 1 { i = index($0, ":"); if (i) { k = substr($0, 1, i - 1); v = substr($0, i + 1)
+         sub(/^[ \t]+/, "", v); sub(/[ \t]+$/, "", v); gsub(/\t/, " ", v); if (!(k in f)) f[k] = v }; next }
+n >= 2 && /^##[[:space:]]/ { infiles = ($0 ~ /^##[[:space:]]+File toccati/); next }
+n >= 2 && infiles && /^- `/ { s = $0; sub(/^- `/, "", s); sub(/`.*$/, "", s); files = files (files == "" ? "" : ",") s }
+END { printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s", kind, f["id"], f["spec"], f["title"], f["status"],
+      f["owner"], f["branch"], f["claimed_at"], f["depends_on"], f["delivered_commit"], f["approved_commit"],
+      f["review_round"], f["target"], files }'
+
+# Una riga per spec (S) e per task (T); i task hanno in coda sha, ora e pubblicazione del ramo.
+_board_rows() {
+  local ref="$1" path row br head pub
+  git ls-tree -r --name-only "$ref" -- "$SPECS_DIR" "$TASKS_DIR" 2>/dev/null | while IFS= read -r path; do
+    case "$path" in
+      "$SPECS_DIR"/SPEC-*.md) git show "$ref:$path" | awk -v kind=S "$_BOARD_FM_AWK"; printf '\t\t\t\n' ;;
+      "$TASKS_DIR"/SPEC-*/T-*.md)
+        row="$(git show "$ref:$path" | awk -v kind=T "$_BOARD_FM_AWK")"
+        br="$(printf '%s' "$row" | cut -f7)"; head=""; pub=""
+        if [ -n "$br" ]; then
+          if git rev-parse -q --verify "refs/remotes/$REMOTE/$br" >/dev/null; then
+            head="$(git log -1 --format='%H%x09%cI' "refs/remotes/$REMOTE/$br")"; pub=1
+          elif git rev-parse -q --verify "refs/heads/$br" >/dev/null; then
+            head="$(git log -1 --format='%H%x09%cI' "refs/heads/$br")"; pub=0
+          fi
+        fi
+        [ -n "$head" ] || head="$(printf '\t')"
+        printf '%s\t%s\t%s\n' "$row" "$head" "$pub" ;;
+    esac
+  done
+}
+
+_BOARD_OUT_AWK='
+BEGIN { FS = "\t" }
+function esc(s) { gsub(/\\/, "\\\\", s); gsub(/"/, "\\\"", s); return "\"" s "\"" }
+function list(csv,   a, n, i, o) { o = ""; n = split(csv, a, /[ ,]+/)
+  for (i = 1; i <= n; i++) if (a[i] != "") o = o (o == "" ? "" : ",") esc(a[i]); return "[" o "]" }
+$1 == "S" { ns++; S_id[ns] = $2; S_title[ns] = $4; S_st[ns] = $5; S_tg[ns] = ($13 == "" ? "corrente" : $13)
+            spec_st[$2] = $5; spec_tg[$2] = S_tg[ns]; next }
+$1 == "T" { nt++; for (i = 2; i <= 17; i++) T[nt, i] = $i; task_st[$2] = $5; next }
+END {
+  split("lavorabili in_corso in_revisione da_correggere bloccati fatti altro", SEC, " ")
+  active = 0; for (k = 1; k <= nt; k++) if (T[k, 5] == "in-progress") active++
+  full = (agentic == 1 && active >= maxw)
+  for (k = 1; k <= nt; k++) {
+    st = T[k, 5]; sp = T[k, 3]; why = ""
+    if (st == "done") sec = "fatti"
+    else if (st == "in-progress") sec = "in_corso"
+    else if (st == "in-review") sec = "in_revisione"
+    else if (st == "changes-requested") sec = "da_correggere"
+    else if (st == "todo" || st == "suspended") {
+      if (spec_st[sp] != "frozen") why = sp
+      n = split(T[k, 9], d, /[ ,]+/)
+      for (i = 1; i <= n; i++) if (d[i] != "" && task_st[d[i]] != "done") why = why (why == "" ? "" : ",") d[i]
+      if (why == "" && full) why = "slot"
+      sec = (why == "" ? "lavorabili" : "bloccati")
+    } else sec = "altro"
+    T_sec[k] = sec; T_why[k] = why; ids[sec] = ids[sec] (ids[sec] == "" ? "" : ",") T[k, 2]
+    tot[sp]++; if (st == "done") fatti[sp]++
+  }
+  if (mode == "text") {
+    printf "Postazione — %s (%s)%s\n", ref, kind, (offline == "true" ? ", OFFLINE: ultima ref nota" : "")
+    printf "Aggiornato: %s\n", (fetched == "" ? "mai" : fetched)
+    if (agentic == 1) printf "Worker attivi: %d su %d%s\n", active, maxw, (full ? " (nessuno slot libero)" : "")
+    for (i = 1; i <= ns; i++) if (S_st[i] == "draft") printf "  decisione: congelare %s — %s\n", S_id[i], S_title[i]
+    for (i = 1; i <= ns; i++) if (S_st[i] == "ready") printf "  decisione: promuovere %s — %s\n", S_id[i], S_title[i]
+    for (k = 1; k <= nt; k++) if (T[k, 5] == "changes-requested" && T[k, 12] + 0 >= budget) printf "  decisione: escalation %s — %d giri respinti\n", T[k, 2], T[k, 12]
+    if (ahead > 0) printf "  decisione: merge su main — %d commit in attesa\n", ahead
+    for (s = 1; s <= 7; s++) {
+      name = SEC[s]; if (ids[name] == "" && name == "altro") continue
+      printf "\n%s\n", name
+      for (k = 1; k <= nt; k++) if (T_sec[k] == name) {
+        printf "  %-10s %-18s %s", T[k, 2], T[k, 6], T[k, 4]
+        if (T_why[k] != "") printf "  (aspetta %s)", T_why[k]
+        printf "\n"
+      }
+    }
+    exit
+  }
+  printf "{\"schema\":%d,\"source\":{\"ref\":%s,\"kind\":%s,\"commit\":%s,\"commit_time\":%s},", schema, esc(ref), esc(kind), esc(commit), esc(ctime)
+  printf "\"fetched_at\":%s,\"offline\":%s,", (fetched == "" ? "null" : esc(fetched)), offline
+  printf "\"workers\":{\"agentic\":%s,\"active\":%d,\"max\":%d,\"full\":%s},", (agentic == 1 ? "true" : "false"), active, maxw, (full ? "true" : "false")
+  # corsie: una per target (SPEC-002); senza target tutte nella corrente
+  printf "\"lanes\":["; nl = 0
+  for (i = 1; i <= ns; i++) if (!(S_tg[i] in seen_lane)) { seen_lane[S_tg[i]] = 1; lanes[++nl] = S_tg[i] }
+  if (nl == 0) lanes[++nl] = "corrente"
+  for (l = 1; l <= nl; l++) { o = ""; for (i = 1; i <= ns; i++) if (S_tg[i] == lanes[l]) o = o (o == "" ? "" : ",") S_id[i]
+    printf "%s{\"name\":%s,\"specs\":%s}", (l > 1 ? "," : ""), esc(lanes[l]), list(o) }
+  printf "],\"specs\":["
+  for (i = 1; i <= ns; i++) printf "%s{\"id\":%s,\"title\":%s,\"status\":%s,\"lane\":%s,\"tasks_total\":%d,\"tasks_done\":%d}",
+    (i > 1 ? "," : ""), esc(S_id[i]), esc(S_title[i]), esc(S_st[i]), esc(S_tg[i]), tot[S_id[i]], fatti[S_id[i]]
+  printf "],\"tasks\":["
+  for (k = 1; k <= nt; k++) {
+    printf "%s{\"id\":%s,\"spec\":%s,\"title\":%s,\"status\":%s,\"section\":%s,\"lane\":%s,\"owner\":%s,\"branch\":%s,\"claimed_at\":%s,",
+      (k > 1 ? "," : ""), esc(T[k, 2]), esc(T[k, 3]), esc(T[k, 4]), esc(T[k, 5]), esc(T_sec[k]),
+      esc(spec_tg[T[k, 3]] == "" ? "corrente" : spec_tg[T[k, 3]]), esc(T[k, 6]), esc(T[k, 7]), esc(T[k, 8])
+    printf "\"depends_on\":%s,\"blocked_by\":%s,\"delivered_commit\":%s,\"approved_commit\":%s,\"review_round\":%s,\"files\":%s,",
+      list(T[k, 9]), list(T_why[k]), esc(T[k, 10]), esc(T[k, 11]), esc(T[k, 12]), list(T[k, 14])
+    if (T[k, 15] == "") printf "\"branch_head\":null}"
+    else printf "\"branch_head\":{\"sha\":%s,\"time\":%s,\"published\":%s}}", esc(T[k, 15]), esc(T[k, 16]), (T[k, 17] == "1" ? "true" : "false")
+  }
+  printf "],\"sections\":{"
+  for (s = 1; s <= 7; s++) printf "%s%s:%s", (s > 1 ? "," : ""), esc(SEC[s]), list(ids[SEC[s]])
+  printf "},\"decisions\":["; c = 0
+  for (i = 1; i <= ns; i++) if (S_st[i] == "draft") printf "%s{\"kind\":\"freeze\",\"spec\":%s,\"title\":%s}", (c++ ? "," : ""), esc(S_id[i]), esc(S_title[i])
+  for (i = 1; i <= ns; i++) if (S_st[i] == "ready") printf "%s{\"kind\":\"promote\",\"spec\":%s,\"title\":%s}", (c++ ? "," : ""), esc(S_id[i]), esc(S_title[i])
+  for (k = 1; k <= nt; k++) if (T[k, 5] == "changes-requested" && T[k, 12] + 0 >= budget)
+    printf "%s{\"kind\":\"escalation\",\"task\":%s,\"title\":%s,\"review_round\":%d}", (c++ ? "," : ""), esc(T[k, 2]), esc(T[k, 4]), T[k, 12]
+  if (ahead > 0) printf "%s{\"kind\":\"merge_main\",\"commits\":%d}", (c++ ? "," : ""), ahead
+  printf "]}\n"
+}'
+
+cmd_board() {
+  local mode=text offline=false fetched="" ref kind stamp
+  case "${1:-}" in --json) mode=json ;; "") ;; *) die "Uso: task.sh board [--json]" ;; esac
+  stamp="$(cd "$(git rev-parse --git-common-dir)" && pwd)/taskflow-board-fetch"
+  if [ "$PUSH" = 1 ]; then
+    if git fetch -q --prune "$REMOTE" "+refs/heads/$BASE_BRANCH:refs/remotes/$REMOTE/$BASE_BRANCH" \
+         "+refs/heads/${BRANCH_PREFIX}*:refs/remotes/$REMOTE/${BRANCH_PREFIX}*" \
+         "+refs/heads/main*:refs/remotes/$REMOTE/main*" 2>/dev/null; then
+      fetched="$(now)"; printf '%s\n' "$fetched" > "$stamp" 2>/dev/null || true
+    else
+      offline=true; fetched="$(cat "$stamp" 2>/dev/null || true)"
+    fi
+  fi
+  if [ "$PUSH" = 1 ] && git rev-parse -q --verify "refs/remotes/$REMOTE/$BASE_BRANCH" >/dev/null; then
+    ref="$REMOTE/$BASE_BRANCH"; kind=remote
+  else
+    ref="$BASE_BRANCH"; kind=local
+  fi
+  git rev-parse -q --verify "$ref^{commit}" >/dev/null || die "Ramo $ref inesistente: niente da mostrare."
+  # La configurazione che conta è quella pubblicata sul ramo di integrazione, non quella locale.
+  local cfg agentic maxw main ahead=0
+  cfg="$(git show "$ref:.taskflow" 2>/dev/null || true)"
+  agentic="$(printf '%s\n' "$cfg" | awk -F= '/^AGENTIC=/{v=$2} END{print v+0}')"
+  maxw="$(printf '%s\n' "$cfg" | awk -F= '/^MAX_WORKERS=/{v=$2} END{print (v=="" ? 2 : v+0)}')"
+  if [ "$kind" = remote ]; then main="refs/remotes/$REMOTE/main"; else main="refs/heads/main"; fi
+  if [ "$BASE_BRANCH" != main ] && git rev-parse -q --verify "$main" >/dev/null; then
+    ahead="$(git rev-list --count "$main..$ref" 2>/dev/null || echo 0)"
+  fi
+  _board_rows "$ref" | awk -v mode="$mode" -v schema="$BOARD_SCHEMA" -v ref="$ref" -v kind="$kind" \
+    -v commit="$(git rev-parse "$ref")" -v ctime="$(git log -1 --format=%cI "$ref")" \
+    -v fetched="$fetched" -v offline="$offline" -v agentic="$agentic" -v maxw="$maxw" \
+    -v ahead="$ahead" -v budget=2 "$_BOARD_OUT_AWK"
+}
+
 cmd_install_hooks() { git config core.hooksPath tools/hooks; chmod +x tools/hooks/* tools/task.sh 2>/dev/null || true; ok "Hook attivi (core.hooksPath=tools/hooks)."; }
 
 # Id del task dal ramo corrente (task/T-001-03-slug) oppure dal primo argomento.
@@ -599,6 +750,7 @@ Uso: tools/task.sh <comando>
   release T-NNN-NN --done               (basso livello) chiude il task (dopo il merge su $BASE_BRANCH)
   release T-NNN-NN --suspend "motivo"   libera il task, il ramo resta per chi riprende
   list [stato]  |  mine                 panoramica / i miei task
+  board [--json]                        postazione: stato letto dal remoto (sola lettura)
   check [--staged | --against <ref>]    validazioni (hook e CI)
   install-hooks                         attiva il pre-commit del repo
 
@@ -621,5 +773,5 @@ case "$cmd" in
   new-spec) cmd_new_spec "$@";; new-task) cmd_new_task "$@";; freeze) cmd_freeze "$@";;
   claim) cmd_claim "$@";; finish) cmd_finish "$@";; pause) cmd_pause "$@";; release) cmd_release "$@";; list) cmd_list "$@";; available) cmd_available;;
   worktree) cmd_worktree "$@";; submit) cmd_submit "$@";; review) cmd_review "$@";;
-  mine) cmd_mine;; check) cmd_check "$@";; install-hooks) cmd_install_hooks;; *) usage;;
+  board) cmd_board "$@";; mine) cmd_mine;; check) cmd_check "$@";; install-hooks) cmd_install_hooks;; *) usage;;
 esac

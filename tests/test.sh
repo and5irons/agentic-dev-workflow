@@ -453,6 +453,13 @@ t "freeze registra target e lane_branch" bash -c "grep -q '^target: futura$' spe
 t "il ramo di corsia è pubblicato e parte da develop" test "$(git ls-remote "$CR" refs/heads/lane/SPEC-001-futura | cut -f1)" = "$(git rev-parse HEAD)"
 t "freeze con un nome di versione" bash -c "bash tools/task.sh freeze SPEC-002 --target 2.0 >/dev/null && grep -q '^lane_branch: lane/SPEC-002-versione$' specs/SPEC-002-versione.md && git ls-remote --exit-code '$CR' refs/heads/lane/SPEC-002-versione >/dev/null"
 t "check accetta le corsie appena congelate" bash tools/task.sh check
+t "available di default mostra solo la corsia corrente" bash -c "q=\"\$(bash tools/task.sh available)\" && printf '%s\n' \"\$q\" | grep -q '^T-000-01 ' && ! printf '%s\n' \"\$q\" | grep -q 'T-001-01\|T-002-01'"
+t "available --lane futura mostra la spec futura congelata" bash -c "q=\"\$(bash tools/task.sh available --lane futura)\" && test \"\$(printf '%s\n' \"\$q\" | wc -l | tr -d ' ')\" = 1 && printf '%s\n' \"\$q\" | grep -q '^T-001-01 .*\[corsia: futura\]'"
+t "available --lane con un nome di versione" bash -c "bash tools/task.sh available --lane 2.0 | grep -q '^T-002-01 '"
+t "available --all mostra tutte le corsie" bash -c "test \"\$(bash tools/task.sh available --all | grep -c '^T-00[012]-01 ')\" = 3"
+nt "available --lane senza nome" bash tools/task.sh available --lane
+nt "available con un'opzione sconosciuta" bash tools/task.sh available --boh
+t "list mostra la colonna corsia per spec e task" bash -c "l=\"\$(bash tools/task.sh list)\" && printf '%s\n' \"\$l\" | grep -Eq '^SPEC +STATO +CORSIA ' && printf '%s\n' \"\$l\" | grep -Eq '^SPEC-001 +frozen +futura ' && printf '%s\n' \"\$l\" | grep -Eq '^SPEC-000 +frozen +corrente ' && printf '%s\n' \"\$l\" | grep -Eq '^T-002-01 +todo +2\.0 ' && printf '%s\n' \"\$l\" | grep -Eq '^TASK +STATO +OWNER +CORSIA '"
 sed -i.bak 's/^target: corrente$/target: boh!/' specs/SPEC-003-*.md && rm -f specs/*.bak
 t "check rifiuta un target sconosciuto" bash -c "bash tools/task.sh check 2>&1 | grep -q \"target sconosciuto 'boh!'\""
 nt "check fallisce con un target sconosciuto" bash tools/task.sh check

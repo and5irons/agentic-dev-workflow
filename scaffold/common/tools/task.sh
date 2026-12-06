@@ -850,12 +850,85 @@ published_commit() {
     git ls-remote --heads "$REMOTE" "refs/heads/$1" | awk 'NR==1 {print $1}'
   fi
 }
+# ---------- preflight (SPEC-003 RF-3): l'ambiente offre ciò che il task richiede? ----------
+# Esegue le sonde di requires: con tools/probes/run.sh. PF_OK e PF_MISSING raccolgono l'esito.
+_preflight_run() {
+  local tf="$1" runner="tools/probes/run.sh" reqs cap out rc
+  PF_OK=""; PF_MISSING=""
+  reqs="$(fm_get "$tf" requires | tr ',' ' ')"
+  set -f
+  # shellcheck disable=SC2086
+  set -- $reqs
+  set +f
+  if [ "$#" = 0 ]; then echo "  ok     nessun requires: bastano git e shell"; return 0; fi
+  [ -f "$runner" ] || die "Manca $runner: aggiorna gli strumenti con install.sh --update."
+  for cap in "$@"; do
+    rc=0; out="$(bash "$runner" "$cap" 2>/dev/null)" || rc=$?
+    if [ "$rc" = 0 ]; then PF_OK="$PF_OK $cap"; printf '  ok     %-18s %s\n' "$cap" "${out#ok: }"
+    else PF_MISSING="$PF_MISSING $cap"; printf '  manca  %-18s %s\n' "$cap" "${out#manca: }"; fi
+  done
+  PF_OK="${PF_OK# }"; PF_MISSING="${PF_MISSING# }"
+  [ -z "$PF_MISSING" ]
+}
+# Membri di team.tsv che dichiarano le capacità mancanti: colonne "membro" e "capacità" (lette dall'intestazione).
+_preflight_who() {
+  local cap who
+  [ -f team.tsv ] || { echo "  Nessun team.tsv: nessun membro dichiara capacità."; return 0; }
+  for cap in $PF_MISSING; do
+    who="$(awk -F'\t' -v cap="$cap" '
+      /^#/ || /^[[:space:]]*$/ { next }
+      !h { for (i = 1; i <= NF; i++) { c = tolower($i); if (c == "membro") m = i; if (c == "capacità" || c == "capacita") k = i }; h = 1; next }
+      m && k { n = split($k, a, /[ ,]+/); for (i = 1; i <= n; i++) if (a[i] == cap) { o = o (o == "" ? "" : ", ") $m; break } }
+      END { print o }' team.tsv)"
+    if [ -n "$who" ]; then echo "  $cap: $who"; else echo "  $cap: nessun membro di team.tsv la dichiara"; fi
+  done
+}
+_preflight_log_apply() { local tf; tf="$(task_file "$ID")" || return 1; log_line "$tf" "$PF_LOG"; echo "$tf"; }
+# Registra l'esito nel log del task (con chi e dove: me() è persona/agente@macchina).
+_preflight_record() { ID="$1"; PF_LOG="$2"; transact "task($1): $3" _preflight_log_apply; }
+
+cmd_preflight() {
+  local id="${1:-}" tf
+  [ -n "$id" ] || die "Uso: task.sh preflight T-NNN-NN"
+  lock; require_base; require_clean; sync_base
+  tf="$(task_file "$id")"
+  echo "Preflight $id su $(me):"
+  if _preflight_run "$tf"; then
+    _preflight_record "$id" "preflight ok${PF_OK:+: $PF_OK}" "preflight ok"
+    ok "Ambiente pronto per $id."
+  else
+    _preflight_record "$id" "preflight ko: manca $PF_MISSING" "preflight ko"
+    echo "Chi dichiara le capacità mancanti:"; _preflight_who
+    die "Ambiente incompleto per $id: manca $PF_MISSING."
+  fi
+}
+
 cmd_worktree() {
   require_agentic
-  local id="${1:-}" path="${2:-}" tf br published=""
-  [ -n "$id" ] && [ -n "$path" ] || die "Uso: task.sh worktree T-NNN-NN <percorso>"
+  local id="${1:-}" path="${2:-}" tf br published="" skip=""
+  [ -n "$id" ] && [ -n "$path" ] || die "Uso: task.sh worktree T-NNN-NN <percorso> [--skip-preflight \"motivo\"]"
+  case "${3:-}" in
+    "") ;;
+    --skip-preflight) skip="${4:-}"; [ -n "$(printf '%s' "$skip" | tr -d '[:space:]')" ] || die "--skip-preflight richiede il motivo, che va nel log del task." ;;
+    *) die "Uso: task.sh worktree T-NNN-NN <percorso> [--skip-preflight \"motivo\"]" ;;
+  esac
   lock; require_base; require_clean; sync_base
-  tf="$(task_file "$id")"; _assert_mine "$tf" "$id"; br="$(fm_get "$tf" branch)"
+  tf="$(task_file "$id")"; _assert_mine "$tf" "$id"
+  # Prima di aprire il checkout: l'ambiente deve offrire ciò che il task richiede.
+  if [ -n "$skip" ]; then
+    _preflight_record "$id" "preflight saltato: $skip" "preflight saltato"
+    info "Preflight saltato per $id: $skip"
+  else
+    echo "Preflight $id su $(me):"
+    if _preflight_run "$tf"; then
+      _preflight_record "$id" "preflight ok${PF_OK:+: $PF_OK}" "preflight ok"
+    else
+      _preflight_record "$id" "preflight ko: manca $PF_MISSING" "preflight ko"
+      echo "Chi dichiara le capacità mancanti:"; _preflight_who
+      die "Checkout non aperto: manca $PF_MISSING. Procurati le capacità, passa il task (pause) o usa --skip-preflight \"motivo\"."
+    fi
+  fi
+  br="$(fm_get "$tf" branch)"
   if [ "$PUSH" = 1 ]; then
     published="$(published_commit "$br")" || die "Non riesco a leggere il ramo remoto $br."
   fi
@@ -1070,7 +1143,9 @@ Uso: tools/task.sh <comando>
   install-hooks                         attiva il pre-commit del repo
 
 Modalità agentica (AGENTIC=1):
-  worktree T-NNN-NN <percorso>          apre il task prenotato in un checkout separato
+  worktree T-NNN-NN <percorso>          apre il task prenotato in un checkout separato (prima esegue il preflight;
+                                        --skip-preflight "motivo" lo salta e registra il motivo)
+  preflight T-NNN-NN                    verifica che l'ambiente offra le capacità di requires: (esito nel log)
   submit [T-NNN-NN]                     consegna il commit dalla worktree (push se PUSH=1)
   review T-NNN-NN <SHA> approve|changes "verifiche o rilievi"   registra il verdetto dal ramo base
   pause T-NNN-NN "motivo"               dal ramo base, dopo submit
@@ -1090,6 +1165,6 @@ fi
 case "$cmd" in
   new-spec) cmd_new_spec "$@";; new-task) cmd_new_task "$@";; freeze) cmd_freeze "$@";;
   claim) cmd_claim "$@";; finish) cmd_finish "$@";; pause) cmd_pause "$@";; release) cmd_release "$@";; list) cmd_list "$@";; available) cmd_available "$@";;
-  worktree) cmd_worktree "$@";; submit) cmd_submit "$@";; review) cmd_review "$@";;
+  worktree) cmd_worktree "$@";; preflight) cmd_preflight "$@";; submit) cmd_submit "$@";; review) cmd_review "$@";;
   board) cmd_board "$@";; adopt) cmd_adopt "$@";; mine) cmd_mine;; check) cmd_check "$@";; install-hooks) cmd_install_hooks;; *) usage;;
 esac

@@ -2,12 +2,13 @@
 id: T-007-01
 spec: SPEC-007
 title: README fedele allo stato, immagine e accesso alla postazione
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/claude@mac
+claimed_at: 2026-12-06T08:14Z
+branch: task/T-007-01-readme-fedele-allo-stato-immagine-e-acce
 depends_on: 
 created_at: 2026-12-06T08:09Z
+approved_commit: 
 ---
 
 # T-007-01 — README fedele allo stato, immagine e accesso alla postazione
@@ -30,3 +31,4 @@ Il README descrive solo ciò che esiste in develop, mostra la postazione e spieg
 RF-1, RF-2, RF-3.
 
 ## Log
+- 2026-12-06T08:14Z — andrea/claude@mac — claim (era todo)

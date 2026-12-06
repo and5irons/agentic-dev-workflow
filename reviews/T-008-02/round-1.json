@@ -1,0 +1,19 @@
+{
+  "task": "T-008-02",
+  "round": 1,
+  "sha": "90e7b207221adc116a8e2c613dc7d030861792ad",
+  "reviewer": "andrea/revisore@cloud",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "git diff --stat origin/develop...90e7b20: solo docs/release/v0.2.0.md (+67). Novità = esattamente i task integrati in git log v0.1.0..origin/develop (T-000-04, T-003-04, T-006-01, T-006-02, T-000-12; T-008-01 è il README): tutte figuravano 'in arrivo' in v0.1.0.md, nessuna voce di v0.1.0 ripresentata come nuova, nessuna novità omessa (git diff --stat v0.1.0 origin/develop su scaffold, install.sh, tools). Voce per voce coerente con README di develop righe 51-56 (referto, esiti, rifiuti, reviews/T-…/round-N.json, budget di due, authorize-review per un giro, pause/claim non azzerano, review <SHA> solo prima di deliver) e 76-78 (--team, colonne team.tsv, # confermato:, check, mobile-dev, who-can --mine, level, In arrivo T-006-03/04/05, T-003-05/06, T-000-06/07). In arrivo davvero assenti: T-000-05..11, T-002-02/04/05, T-003-05/06, T-006-03/04/05, T-001-05 tutti status todo; nessun lane-sync/promote in task.sh. Aggiornamento con --update e --update --team presente (RF-2)."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "In develop: task.sh review --report (cmd_review r.1291), esiti passato/fallito/non verificabile e verdetto coerente (r.1219-1226), reviews/$ID/round-$round.json (r.1264), budget 2 e authorized_review_round azzerato dopo il giro (r.269-273, 1273), authorize-review (r.1303-1334), escalation nella postazione (r.775), who-can T-… [--mine] (r.1015-1018), preflight 'Chi dichiara le capacità mancanti' (r.1048), check su team.tsv confermato/colonne/sonde/persona@macchina/livelli/forte (r.573-596), level base|forte con default forte in check, list colonna LIVELLO e board --json level (r.385-395, 536-537, 807). install.sh: --team kmp|godot|web|generic (r.44), install_team anche in --update (r.123-130) con mobile-dev in .claude/agents e .codex/agents; --update sostituisce task.sh, task-herdr.sh, board-view.py, pre-commit, tools/probes/, WORKFLOW.md, AGENTIC.md (r.76-87) ed esce prima dei template (spec/task/template, .taskflow, probes.local restano). review-report.schema.json copiato 'always' nella radice del progetto (r.77), quindi anche da --update. Prova: progetto installato con v0.1.0 + install.sh --update --team kmp di develop -> review-report.schema.json, team.tsv kmp, .claude/agents/mobile-dev.md, .codex/agents/mobile-dev.toml presenti, tasks/_TEMPLATE.md senza level, check rosso per team.tsv non confermato. Preset team.tsv con colonne membro, persona@macchina, ruolo, profilo, client, modello, effort, skill, capacità, livelli; template dei task con level: forte."
+    }
+  ],
+  "verdict": "approve"
+}

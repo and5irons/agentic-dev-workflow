@@ -303,6 +303,68 @@ expect_check_error "check richiede ID nei nuovi task agentici" "T-000-02: criter
 sed -i.bak '/^criteria_format:/d' "$V_DEP"; rm -f "$V_DEP.bak"
 t "check continua a leggere task storici senza ID" bash tools/task.sh check
 
+echo "Postazione: board dallo stato remoto"
+BR="$T/board.git"; BX="$T/board-x"; BY="$T/board-y"
+git init -q --bare "$BR"; git -C "$BR" symbolic-ref HEAD refs/heads/develop
+git clone -q "$BR" "$BX" 2>/dev/null
+g "$BX" config user.name xenia; g "$BX" config user.email x@x.it
+g "$BX" switch -q -c develop; echo "# board" > "$BX/README.md"; g "$BX" add -A; g "$BX" commit -qm init; g "$BX" push -q -u origin develop 2>/dev/null
+bash "$HERE/install.sh" --ci none "$BX" >/dev/null; g "$BX" add -A; g "$BX" commit -qm taskflow; g "$BX" push -q
+cd "$BX"
+bash tools/task.sh new-spec "Board" >/dev/null
+bash tools/task.sh new-task SPEC-000 "Primo" >/dev/null
+bash tools/task.sh new-task SPEC-000 "Dipende dal primo" --depends T-000-01 >/dev/null
+bash tools/task.sh new-task SPEC-000 "Libero" >/dev/null
+g "$BX" add specs tasks; g "$BX" commit -qm spec; g "$BX" push -q
+bash tools/task.sh freeze SPEC-000 >/dev/null
+bash tools/task.sh new-spec "Ancora in bozza" >/dev/null; g "$BX" add specs tasks; g "$BX" commit -qm bozza; g "$BX" push -q
+git clone -q "$BR" "$BY"; g "$BY" config user.name yuri; g "$BY" config user.email y@x.it
+bash tools/task.sh claim T-000-01 --no-branch >/dev/null
+cd "$BY"
+cat > "$T/bj.sh" <<'BJ'
+bash tools/task.sh board --json > "$BJ_OUT" && python3 -c "import json; d=json.load(open('$BJ_OUT')); $1"
+BJ
+export BJ_OUT="$T/board.json"
+if command -v python3 >/dev/null; then
+  t "board --json è JSON valido con schema e sorgente remota" bash "$T/bj.sh" "assert d['schema']==1 and d['source']['kind']=='remote' and d['offline'] is False and d['fetched_at']"
+  t "il clone indietro vede la prenotazione del remoto" bash "$T/bj.sh" "t={x['id']:x for x in d['tasks']}; assert t['T-000-01']['section']=='in_corso' and t['T-000-01']['owner'].split('@')[0]=='xenia'"
+  t "il checkout locale è ancora indietro" bash -c "bash tools/task.sh list | grep -q 'T-000-01 *todo'"
+  t "lavorabili e bloccati per dipendenza" bash "$T/bj.sh" "s=d['sections']; t={x['id']:x for x in d['tasks']}; assert s['lavorabili']==['T-000-03'] and 'T-000-02' in s['bloccati'] and t['T-000-02']['blocked_by']==['T-000-01']"
+  t "spec in bozza tra le decisioni" bash "$T/bj.sh" "assert [x['spec'] for x in d['decisions']]==['SPEC-001']"
+  t "corsia corrente e conteggi per spec" bash "$T/bj.sh" "assert d['lanes'][0]['name']=='corrente' and d['specs'][0]['tasks_total']==3"
+  cd "$BX"; printf 'AGENTIC=1\nMAX_WORKERS=1\n' >> .taskflow; g "$BX" commit -qam "cap a uno" --no-verify; g "$BX" push -q
+  cd "$BY"
+  t "slot pieni: niente lavorabili, il motivo è lo slot" bash "$T/bj.sh" "w=d['workers']; t={x['id']:x for x in d['tasks']}; assert w['full'] and w['active']==1 and w['max']==1 and d['sections']['lavorabili']==[] and t['T-000-03']['blocked_by']==['slot']"
+  cd "$BX"; sed -i.bak '/^AGENTIC=1$/d;/^MAX_WORKERS=1$/d' .taskflow && rm -f .taskflow.bak; g "$BX" commit -qam "cap tolto" --no-verify; g "$BX" push -q
+  cd "$BY"
+  t "senza modalità agentica lo slot non blocca" bash "$T/bj.sh" "assert d['sections']['lavorabili']==['T-000-03'] and d['workers']['agentic'] is False"
+  cd "$BX"; f="$(ls tasks/SPEC-000/T-000-02-*.md)"
+  sed -i.bak -e 's/^status: todo/status: changes-requested/' -e 's/^owner:.*/owner: zeno/' -e 's/^claimed_at:.*/claimed_at: 2026-12-06T00:00Z/' \
+    -e 's#^branch:.*#branch: task/T-000-02-dipende-dal-primo#' "$f" && rm -f "$f.bak"
+  sed -i.bak -e "s/^delivered_commit:.*/delivered_commit: $(printf '%040d' 7)/" -e 's/^review_round:.*/review_round: 2/' "$f" && rm -f "$f.bak"
+  g "$BX" commit -qam "due giri respinti" --no-verify; g "$BX" push -q
+  g "$BX" push -q origin "$(git rev-parse HEAD~3):refs/heads/main"
+  cd "$BY"
+  t "escalation dopo due giri respinti tra le decisioni" bash "$T/bj.sh" "k=[x for x in d['decisions'] if x['kind']=='escalation']; assert k and k[0]['task']=='T-000-02' and k[0]['review_round']==2"
+  t "merge su main in attesa tra le decisioni" bash "$T/bj.sh" "k=[x for x in d['decisions'] if x['kind']=='merge_main']; assert k and k[0]['commits']==3"
+  cd "$BX"; g "$BX" push -q origin "HEAD:refs/heads/task/T-000-01-primo"
+  cd "$BY"
+  t "ramo pubblicato sul remoto" bash "$T/bj.sh" "assert {x['id']:x for x in d['tasks']}['T-000-01']['branch_head']['published'] is True"
+  g "$BX" push -q origin --delete task/T-000-01-primo
+  t "ramo cancellato sul remoto non risulta più pubblicato" bash "$T/bj.sh" "h={x['id']:x for x in d['tasks']}['T-000-01']['branch_head']; assert h is None or h['published'] is False"
+  g "$BY" remote set-url origin "$T/non-esiste.git"
+  t "senza rete: ultima ref nota e offline" bash "$T/bj.sh" "assert d['offline'] is True and d['fetched_at'] and {x['id']:x for x in d['tasks']}['T-000-01']['section']=='in_corso'"
+  g "$BY" remote set-url origin "$BR"
+  cd "$BX"; sed -i.bak 's/^status: todo/status: parcheggiato/' tasks/SPEC-000/T-000-03-*.md && rm -f tasks/SPEC-000/*.bak
+  g "$BX" commit -qam "stato non previsto" --no-verify; g "$BX" push -q
+  cd "$BY"
+  t "stato sconosciuto finisce in altro senza errori" bash "$T/bj.sh" "assert d['sections']['altro']==['T-000-03']"
+  t "titolo con virgolette resta JSON valido" bash -c "cd '$BX' && sed -i.bak 's/^title: Libero/title: Libero \"subito\" \\\\\\\\ ok/' tasks/SPEC-000/T-000-03-*.md && rm -f tasks/SPEC-000/*.bak && git commit -qam virgolette --no-verify && git push -q && cd '$BY' && bash tools/task.sh board --json | python3 -c 'import json,sys; json.load(sys.stdin)'"
+else
+  echo "  (python3 assente: verifica del JSON saltata)"
+fi
+t "board testuale" bash -c "bash tools/task.sh board | grep -q '^in_corso'"
+nt "board con argomento sconosciuto" bash tools/task.sh board --boh
 echo "Identità persona/agente@macchina e commit di metadati senza CI"
 IR="$T/ident.git"; IX="$T/ident-x"
 git init -q --bare "$IR"; git -C "$IR" symbolic-ref HEAD refs/heads/develop
@@ -312,7 +374,7 @@ g "$IX" switch -q -c develop; echo "# id" > "$IX/README.md"; g "$IX" add -A; g "
 bash "$HERE/install.sh" --ci github "$IX" >/dev/null; g "$IX" add -A; g "$IX" commit -qm taskflow; g "$IX" push -q
 cd "$IX"
 bash tools/task.sh new-spec "Identità" >/dev/null
-for n in 1 2 3 4 5 6 7; do bash tools/task.sh new-task SPEC-000 "Task $n" >/dev/null; done
+for n in 1 2 3 4 5 6 7 8 9; do bash tools/task.sh new-task SPEC-000 "Task $n" >/dev/null; done
 g "$IX" add specs tasks; g "$IX" commit -qm spec; g "$IX" push -q
 bash tools/task.sh freeze SPEC-000 >/dev/null
 own() { awk '/^---/{n++} n==1 && /^owner:/{sub(/^owner:[ ]*/,""); print; exit}' tasks/SPEC-000/T-000-0$1-*.md; }
@@ -349,6 +411,12 @@ g "$IX" config user.name "bea@example.invalid"
 nt "un'altra persona non gestisce l'owner storico con @" env -u TASKFLOW_ME TASKFLOW_MACHINE=mac bash tools/task.sh release T-000-07 --suspend "no"
 g "$IX" config user.name "ada@example.invalid"
 t "la stessa persona gestisce l'owner storico con @" env -u TASKFLOW_ME TASKFLOW_MACHINE=mac bash tools/task.sh release T-000-07 --suspend "ripreso"
+g "$IX" config user.name ada
+TASKFLOW_ME=ada/codex@mac bash tools/task.sh claim T-000-08 --no-branch >/dev/null
+nt "un owner nel formato nuovo non vale come nome storico" env -u TASKFLOW_ME TASKFLOW_MACHINE=dell bash tools/task.sh release T-000-08 --suspend "no"
+g "$IX" config user.name "ada@example.invalid"
+env -u TASKFLOW_ME TASKFLOW_MACHINE=dell bash tools/task.sh claim T-000-09 --no-branch >/dev/null
+t "nome con @: identità completa, senza macchina aggiunta" test "$(own 9)" = "ada@example.invalid"
 g "$IX" config user.name ada
 
 echo

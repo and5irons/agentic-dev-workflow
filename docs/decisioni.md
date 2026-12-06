@@ -2,6 +2,12 @@
 
 Registro delle decisioni tecniche e di processo, la più recente in alto. Ogni voce: data, decisione, motivo, riferimenti.
 
+## 2026-12-06 — Identità con @ o / (escalation di T-001-06 al terzo giro)
+
+- **Decisione di Andrea (opzione A):** un `git user.name` che contiene `@` o `/` vale come identità completa: `me()` lo usa così com'è, senza aggiungere agente e macchina. Il riconoscimento degli owner nel formato vecchio vale solo per i nomi semplici.
+- **Limite noto, accettato:** chi imposta come `user.name` esattamente l'identità di un altro (es. `ada/codex@mac`) viene trattato come quella persona. Non è un buco nuovo: lo stesso vale per `TASKFLOW_ME`, che è un'etichetta del flusso e non un permesso; i permessi sono quelli del remoto Git (AGENTIC.md).
+- **Alternativa scartata per ora:** marcare nel file del task il formato dell'owner (richiede di cambiare il template del task, fuori da T-001-06). → verdetto 43efadf, rilievo di Codex del 06/12 02:09
+
 ## 2026-12-06 — Postazione, identità, CI, motore unico, corsie
 
 - **Primo progetto della postazione: questo repository.** La fattoria va finita comunque; usarla su sé stessa è il collaudo più onesto. → SPEC-001

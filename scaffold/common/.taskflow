@@ -2,9 +2,17 @@
 BASE_BRANCH=develop
 REMOTE=origin
 BRANCH_PREFIX=task/
-# Modalità locale — più agenti nella stessa cartella: PUSH=0 (lock = commit locale, niente push automatici)
-# e BRANCHES=0 (niente rami task, si lavora tutti su BASE_BRANCH). Default: 1 e 1.
+# PUSH=0 mantiene i commit locali. In modalità locale classica usa anche BRANCHES=0.
 PUSH=1
 BRANCHES=1
-# Modalità agentica: worktree separate, consegna e revisione del commit prima del merge.
+# Modalità agentica: BRANCHES=1, worktree separate e revisione prima del merge.
 AGENTIC=0
+# Massimo di worker attivi in modalità agentica (da 1 a 3).
+MAX_WORKERS=2
+# Commit di soli metadati (claim, freeze, review, sospensioni) con [skip ci] quando vengono pushati da soli. 0 per disattivare.
+SKIP_CI_META=1
+# Postazione (task.sh board): soglie di attenzione in ore.
+# Prenotazione senza commit sul ramo, ramo prenotato mai pubblicato, ramo fermo.
+ATTN_CLAIM_HOURS=4
+ATTN_PUBLISH_HOURS=8
+ATTN_IDLE_HOURS=24

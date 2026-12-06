@@ -312,7 +312,7 @@ g "$IX" switch -q -c develop; echo "# id" > "$IX/README.md"; g "$IX" add -A; g "
 bash "$HERE/install.sh" --ci github "$IX" >/dev/null; g "$IX" add -A; g "$IX" commit -qm taskflow; g "$IX" push -q
 cd "$IX"
 bash tools/task.sh new-spec "Identità" >/dev/null
-for n in 1 2 3 4 5 6; do bash tools/task.sh new-task SPEC-000 "Task $n" >/dev/null; done
+for n in 1 2 3 4 5 6 7; do bash tools/task.sh new-task SPEC-000 "Task $n" >/dev/null; done
 g "$IX" add specs tasks; g "$IX" commit -qm spec; g "$IX" push -q
 bash tools/task.sh freeze SPEC-000 >/dev/null
 own() { awk '/^---/{n++} n==1 && /^owner:/{sub(/^owner:[ ]*/,""); print; exit}' tasks/SPEC-000/T-000-0$1-*.md; }
@@ -342,6 +342,14 @@ t "SKIP_CI_META=0 disattiva [skip ci]" bash -c "git log -1 --format=%s | grep -q
 g "$IX" checkout -q -- .taskflow
 t "CI GitHub lanciabile a mano" grep -q "workflow_dispatch" .github/workflows/taskflow.yml
 t "check accetta gli owner nuovi" bash tools/task.sh check
+TASKFLOW_ME=ada@example.invalid bash tools/task.sh claim T-000-07 --no-branch >/dev/null
+g "$IX" config user.name "ada@example.invalid"
+t "owner storico con @ (git user.name) riconosciuto da mine" bash -c "env -u TASKFLOW_ME TASKFLOW_MACHINE=mac bash tools/task.sh mine | grep -q T-000-07"
+g "$IX" config user.name "bea@example.invalid"
+nt "un'altra persona non gestisce l'owner storico con @" env -u TASKFLOW_ME TASKFLOW_MACHINE=mac bash tools/task.sh release T-000-07 --suspend "no"
+g "$IX" config user.name "ada@example.invalid"
+t "la stessa persona gestisce l'owner storico con @" env -u TASKFLOW_ME TASKFLOW_MACHINE=mac bash tools/task.sh release T-000-07 --suspend "ripreso"
+g "$IX" config user.name ada
 
 echo
 echo "Risultato: $PASS ok, $FAILN falliti"; [ "$FAILN" = 0 ]

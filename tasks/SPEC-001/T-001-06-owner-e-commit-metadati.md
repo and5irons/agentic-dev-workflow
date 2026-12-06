@@ -2,7 +2,7 @@
 id: T-001-06
 spec: SPEC-001
 title: Owner persona/agente@macchina e commit di metadati senza CI
-status: in-progress
+status: done
 owner: andrea/claude@mac
 claimed_at: 2026-12-06T01:24Z
 branch: task/T-001-06-owner-e-commit-metadati
@@ -40,3 +40,4 @@ RF-8. Decisione del 06/12, vedi docs/decisioni.md.
 - 2026-12-06T02:00Z — andrea/codex@mac — review changes 1c213ec105060e0c5ec5b37876dfc63ad1969fa2 — macOS Bash 3.2.57: bash tests/test.sh e /bin/bash tests/test.sh entrambi 144/144 con identità della suite isolate. Con il vecchio script ho creato i task di ada@example.invalid e ada/team: a parità di git user.name, mine/worktree/finish verificati da due macchine; persona con nome diverso respinta. Diff senza tasks/ e dist/, script root/scaffold identici. Rilievi: tools/task.sh:45-50 applica il recupero legacy anche a un owner appena creato nel formato moderno. Con owner ada/codex@mac, git user.name=ada/codex@mac e TASKFLOW_MACHINE=dell, mine e worktree accettano il task malgrado me() sia ada/codex@mac@dell. Inoltre il merge di prova della consegna sulla base be2518bd riproduce un conflitto in tests/test.sh:306 (blocco board di T-001-01 contro blocco identità); lo SHA attuale non è integrabile dal finish. FORCE fuori perimetro come indicato.
 - 2026-12-06T02:09Z — andrea/codex@mac — review changes 58e629bfadd78583f64b9ee0052b81fe9a8f3aae — macOS Bash 3.2.57: bash tests/test.sh e /bin/bash tests/test.sh entrambi 163/163 con identità della suite isolate. In due cloni su remoto bare, git user.name=ada@example.invalid e ada/team vengono salvati per intero sui nuovi claim e riconoscono i task storici creati con il vecchio script. Rilievo ancora riproducibile: dopo un claim moderno di ada/codex@mac, nel secondo clone con TASKFLOW_MACHINE=dell e git user.name=ada/codex@mac (TASKFLOW_ME assente), mine mostra il task e worktree lo apre. tools/task.sh:38-50 restituisce il nome completo e lo accetta tramite uguaglianza esatta prima del controllo legacy. Il test tests/test.sh:414-416 prova il nome ada, senza riprodurre la collisione. Merge di prova pulito su 95f08c4: la consegna ha incorporato 021233c e rispetto alla punta mancano solo due commit di metadati. Diff di consegna e risultato del merge limitati ai sei File toccati, senza tasks/, dist/ o README.md; script root/scaffold identici.
 - 2026-12-06T02:12Z — andrea — review approve 58e629bfadd78583f64b9ee0052b81fe9a8f3aae — Decisione umana al terzo giro: un git user.name con @ o / vale come identità completa; TASKFLOW_ME e user.name sono etichette, non permessi (AGENTIC.md). Rilievo di Codex accettato come limite noto.
+- 2026-12-06T02:12Z — andrea/claude@mac — done

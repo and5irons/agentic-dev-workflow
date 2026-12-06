@@ -1,3 +1,4 @@
+# I commit di soli metadati hanno [skip ci]: la pipeline resta lanciabile a mano da CI/CD › Pipelines › Run pipeline.
 taskflow:
   image:
     name: alpine/git

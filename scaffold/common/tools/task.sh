@@ -9,7 +9,7 @@
 # Modalità locale (.taskflow: PUSH=0 BRANCHES=0) — più agenti/persone nella STESSA cartella:
 # il lock è un commit locale su BASE_BRANCH, serializzato da un mutex (.git/taskflow.lock);
 # niente pull/push automatici (si pusha quando si vuole), niente rami task.
-# TASKFLOW_ME=<nome> distingue gli owner quando condividono la stessa identità git.
+# Owner nel formato persona/agente@macchina: vedi me() e TASKFLOW_ME/PERSON/AGENT/MACHINE.
 set -euo pipefail
 
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || { echo "✗ Non sei in un repository git" >&2; exit 1; }
@@ -26,7 +26,32 @@ die()  { echo "✗ $*" >&2; exit 1; }
 info() { echo "→ $*"; }
 ok()   { echo "✓ $*"; }
 now()  { date -u +%Y-%m-%dT%H:%MZ; }
-me()   { [ -n "${TASKFLOW_ME:-}" ] && { echo "$TASKFLOW_ME"; return; }; local n; n="$(git config user.name || true)"; [ -n "$n" ] || n="$(git config user.email || true)"; [ -n "$n" ] || die "Configura git user.name"; echo "$n"; }
+# Identità: persona/agente@macchina (es. andrea/claude@mac; andrea@dell per il lavoro a mano).
+# TASKFLOW_ME la impone per intero; altrimenti TASKFLOW_PERSON (default git user.name),
+# TASKFLOW_AGENT (default vuoto) e TASKFLOW_MACHINE (default hostname breve).
+me_person() {
+  if [ -n "${TASKFLOW_ME:-}" ]; then printf '%s\n' "${TASKFLOW_ME%%[/@]*}"; return; fi
+  if [ -n "${TASKFLOW_PERSON:-}" ]; then printf '%s\n' "$TASKFLOW_PERSON"; return; fi
+  local n; n="$(git config user.name || true)"; [ -n "$n" ] || n="$(git config user.email || true)"
+  [ -n "$n" ] || die "Configura git user.name (o TASKFLOW_PERSON)"; printf '%s\n' "$n"
+}
+me() {
+  if [ -n "${TASKFLOW_ME:-}" ]; then printf '%s\n' "$TASKFLOW_ME"; return; fi
+  local p a m; p="$(me_person)"; a="${TASKFLOW_AGENT:-}"
+  # Una persona che contiene già @ o / (es. una mail come git user.name) è un'identità completa.
+  case "$p" in */*|*@*) printf '%s\n' "$p"; return ;; esac
+  m="${TASKFLOW_MACHINE-}"; [ -n "${TASKFLOW_MACHINE+x}" ] || m="$(hostname -s 2>/dev/null || hostname 2>/dev/null || true)"
+  m="$(printf '%s' "$m" | LC_ALL=C tr '[:upper:]' '[:lower:]' | LC_ALL=C sed 's/[^a-z0-9._-]/-/g')"
+  printf '%s%s%s\n' "$p" "${a:+/$a}" "${m:+@$m}"
+}
+# Un task è mio se l'owner coincide con me(), o con il solo nome semplice (formato vecchio).
+owner_is_me() {
+  local o="$1"; [ -n "$o" ] || return 1
+  [ "$o" = "$(me)" ] && return 0
+  # Formato vecchio: l'owner era il solo nome (senza @ né /, che me() già restituisce per intero).
+  case "$o" in */*|*@*) return 1 ;; esac
+  [ "$o" = "$(me_person)" ]
+}
 slug() { echo "$1" | LC_ALL=C tr '[:upper:]' '[:lower:]' | LC_ALL=C sed 's/[^a-z0-9]/-/g; s/--*/-/g; s/^-//; s/-$//' | cut -c1-40; }
 esc() { printf '%s' "$1" | sed 's/[\/&|]/\\&/g'; }
 in_list() { local x="$1"; shift; for i in $*; do [ "$i" = "$x" ] && return 0; done; return 1; }
@@ -92,7 +117,12 @@ transact() {
     files="$($apply)" || exit 1
     # shellcheck disable=SC2086
     git add -- $files
-    git commit -q -m "$msg" -- $files
+    # Commit di soli metadati pushato da solo: la CI non riparte. Mai se il push porta anche altri commit.
+    if [ "${SKIP_CI_META:-1}" = 1 ] && [ "$(git rev-list --count "$REMOTE/$BASE_BRANCH..HEAD" 2>/dev/null || echo 1)" = 0 ]; then
+      git commit -q -m "$msg [skip ci]" -- $files
+    else
+      git commit -q -m "$msg" -- $files
+    fi
     if git push -q "$REMOTE" "HEAD:$BASE_BRANCH" 2>/dev/null; then return 0; fi
     info "Push rifiutato (qualcuno ha pushato prima di te): riallineo e ricontrollo… ($try/3)"
     git reset -q --keep HEAD~1
@@ -173,7 +203,7 @@ cmd_claim() {
 _release_apply() {
   local tf owner sf all; tf="$(task_file "$ID")" || return 1; owner="$(fm_get "$tf" owner)"
   [ "$(fm_get "$tf" status)" = "in-progress" ] || { echo "✗ $ID non è in-progress" >&2; return 1; }
-  [ "$owner" = "$(me)" ] || [ "$FORCE" = 1 ] || { echo "✗ $ID è di $owner. Usa --force solo se concordato." >&2; return 1; }
+  owner_is_me "$owner" || [ "$FORCE" = 1 ] || { echo "✗ $ID è di $owner. Usa --force solo se concordato." >&2; return 1; }
   if [ "$MODE" = done ]; then
     fm_set "$tf" status done; log_line "$tf" "done"
   else
@@ -235,7 +265,7 @@ cmd_available() {
     printf '%-10s %-10s %s\n' "$(fm_get "$f" id)" "$st" "$(fm_get "$f" title)"
   done
 }
-cmd_mine() { local f m; m="$(me)"; for f in $(all_tasks); do [ "$(fm_get "$f" owner)" = "$m" ] && [ "$(fm_get "$f" status)" = in-progress ] && echo "$(fm_get "$f" id)  $(fm_get "$f" title)  [$(fm_get "$f" branch)]"; done; return 0; }
+cmd_mine() { local f; for f in $(all_tasks); do owner_is_me "$(fm_get "$f" owner)" && [ "$(fm_get "$f" status)" = in-progress ] && echo "$(fm_get "$f" id)  $(fm_get "$f" title)  [$(fm_get "$f" branch)]"; done; return 0; }
 
 # Corpo della spec senza la riga 'status:' e 'frozen_at:' (che possono cambiare dopo il freeze)
 spec_frozen_part() { awk '/^---[[:space:]]*$/{n++} n==1 && (/^status:/ || /^frozen_at:/) {next} {sub(/\r$/,""); print}'; }
@@ -527,7 +557,7 @@ _assert_mine() {
   fi
   st="$(fm_get "$tmp" status)"; owner="$(fm_get "$tmp" owner)"; rm -f "$tmp"
   [ "$st" = in-progress ] || die "$id non è in-progress (stato: $st): niente da chiudere o sospendere."
-  [ "$owner" = "$(me)" ] || [ "${FORCE:-0}" = 1 ] || die "$id è di $owner, non tuo. Usa --force solo se concordato."
+  owner_is_me "$owner" || [ "${FORCE:-0}" = 1 ] || die "$id è di $owner, non tuo. Usa --force solo se concordato."
 }
 # Committa tutto il lavoro in corso sul ramo task e lo pusha.
 _save_branch() {
@@ -761,7 +791,7 @@ Modalità agentica (AGENTIC=1):
   pause T-NNN-NN "motivo"               dal ramo base, dopo submit
   finish T-NNN-NN                       dal ramo base, integra il commit approvato
 
-Modalità (.taskflow): PUSH=$PUSH BRANCHES=$BRANCHES AGENTIC=$AGENTIC   owner: \$TASKFLOW_ME oppure git user.name
+Modalità (.taskflow): PUSH=$PUSH BRANCHES=$BRANCHES AGENTIC=$AGENTIC   owner: \$TASKFLOW_ME oppure persona/agente@macchina (TASKFLOW_PERSON, TASKFLOW_AGENT, TASKFLOW_MACHINE)
 EOF
 }
 

@@ -1,5 +1,6 @@
 name: taskflow
 on:
+  workflow_dispatch:   # i commit di metadati hanno [skip ci]: la verifica resta lanciabile a mano
   pull_request:
   push:
     branches: [develop, main]

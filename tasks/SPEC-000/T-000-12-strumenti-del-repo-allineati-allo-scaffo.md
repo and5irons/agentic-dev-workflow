@@ -2,12 +2,13 @@
 id: T-000-12
 spec: SPEC-000
 title: Strumenti del repo allineati allo scaffold
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/claude@mac
+claimed_at: 2026-12-06T09:20Z
+branch: task/T-000-12-strumenti-del-repo-allineati-allo-scaffo
 depends_on: 
 created_at: 2026-12-06T09:20Z
+approved_commit: 
 ---
 
 # T-000-12 — Strumenti del repo allineati allo scaffold
@@ -28,3 +29,4 @@ La fattoria usa su se stessa gli stessi strumenti che installa: `tools/` del rep
 Nato perché i task di SPEC-001/003/006 hanno toccato solo lo scaffold e la copia del repo era rimasta indietro (il revisore di T-000-04 ha dovuto usare lo script dello scaffold). Ogni task che cambia lo scaffold senza la copia la fa divergere di nuovo: va rifatto dopo T-000-04 o reso parte dei task futuri (decisione umana).
 
 ## Log
+- 2026-12-06T09:20Z — andrea/claude@mac — claim (era todo)

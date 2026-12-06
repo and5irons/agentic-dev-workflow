@@ -461,7 +461,7 @@ _BOARD_FM_AWK='
 { sub(/\r$/, "") }
 /^---[[:space:]]*$/ { n++; next }
 n == 1 { i = index($0, ":"); if (i) { k = substr($0, 1, i - 1); v = substr($0, i + 1)
-         sub(/^[ \t]+/, "", v); sub(/[ \t]+$/, "", v); gsub(/\t/, " ", v); f[k] = v }; next }
+         sub(/^[ \t]+/, "", v); sub(/[ \t]+$/, "", v); gsub(/\t/, " ", v); if (!(k in f)) f[k] = v }; next }
 n >= 2 && /^##[[:space:]]/ { infiles = ($0 ~ /^##[[:space:]]+File toccati/); next }
 n >= 2 && infiles && /^- `/ { s = $0; sub(/^- `/, "", s); sub(/`.*$/, "", s); files = files (files == "" ? "" : ",") s }
 END { printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s", kind, f["id"], f["spec"], f["title"], f["status"],
@@ -500,6 +500,8 @@ $1 == "S" { ns++; S_id[ns] = $2; S_title[ns] = $4; S_st[ns] = $5; S_tg[ns] = ($1
 $1 == "T" { nt++; for (i = 2; i <= 17; i++) T[nt, i] = $i; task_st[$2] = $5; next }
 END {
   split("lavorabili in_corso in_revisione da_correggere bloccati fatti altro", SEC, " ")
+  active = 0; for (k = 1; k <= nt; k++) if (T[k, 5] == "in-progress") active++
+  full = (agentic == 1 && active >= maxw)
   for (k = 1; k <= nt; k++) {
     st = T[k, 5]; sp = T[k, 3]; why = ""
     if (st == "done") sec = "fatti"
@@ -510,6 +512,7 @@ END {
       if (spec_st[sp] != "frozen") why = sp
       n = split(T[k, 9], d, /[ ,]+/)
       for (i = 1; i <= n; i++) if (d[i] != "" && task_st[d[i]] != "done") why = why (why == "" ? "" : ",") d[i]
+      if (why == "" && full) why = "slot"
       sec = (why == "" ? "lavorabili" : "bloccati")
     } else sec = "altro"
     T_sec[k] = sec; T_why[k] = why; ids[sec] = ids[sec] (ids[sec] == "" ? "" : ",") T[k, 2]
@@ -518,7 +521,11 @@ END {
   if (mode == "text") {
     printf "Postazione — %s (%s)%s\n", ref, kind, (offline == "true" ? ", OFFLINE: ultima ref nota" : "")
     printf "Aggiornato: %s\n", (fetched == "" ? "mai" : fetched)
+    if (agentic == 1) printf "Worker attivi: %d su %d%s\n", active, maxw, (full ? " (nessuno slot libero)" : "")
     for (i = 1; i <= ns; i++) if (S_st[i] == "draft") printf "  decisione: congelare %s — %s\n", S_id[i], S_title[i]
+    for (i = 1; i <= ns; i++) if (S_st[i] == "ready") printf "  decisione: promuovere %s — %s\n", S_id[i], S_title[i]
+    for (k = 1; k <= nt; k++) if (T[k, 5] == "changes-requested" && T[k, 12] + 0 >= budget) printf "  decisione: escalation %s — %d giri respinti\n", T[k, 2], T[k, 12]
+    if (ahead > 0) printf "  decisione: merge su main — %d commit in attesa\n", ahead
     for (s = 1; s <= 7; s++) {
       name = SEC[s]; if (ids[name] == "" && name == "altro") continue
       printf "\n%s\n", name
@@ -532,6 +539,7 @@ END {
   }
   printf "{\"schema\":%d,\"source\":{\"ref\":%s,\"kind\":%s,\"commit\":%s,\"commit_time\":%s},", schema, esc(ref), esc(kind), esc(commit), esc(ctime)
   printf "\"fetched_at\":%s,\"offline\":%s,", (fetched == "" ? "null" : esc(fetched)), offline
+  printf "\"workers\":{\"agentic\":%s,\"active\":%d,\"max\":%d,\"full\":%s},", (agentic == 1 ? "true" : "false"), active, maxw, (full ? "true" : "false")
   # corsie: una per target (SPEC-002); senza target tutte nella corrente
   printf "\"lanes\":["; nl = 0
   for (i = 1; i <= ns; i++) if (!(S_tg[i] in seen_lane)) { seen_lane[S_tg[i]] = 1; lanes[++nl] = S_tg[i] }
@@ -555,6 +563,10 @@ END {
   for (s = 1; s <= 7; s++) printf "%s%s:%s", (s > 1 ? "," : ""), esc(SEC[s]), list(ids[SEC[s]])
   printf "},\"decisions\":["; c = 0
   for (i = 1; i <= ns; i++) if (S_st[i] == "draft") printf "%s{\"kind\":\"freeze\",\"spec\":%s,\"title\":%s}", (c++ ? "," : ""), esc(S_id[i]), esc(S_title[i])
+  for (i = 1; i <= ns; i++) if (S_st[i] == "ready") printf "%s{\"kind\":\"promote\",\"spec\":%s,\"title\":%s}", (c++ ? "," : ""), esc(S_id[i]), esc(S_title[i])
+  for (k = 1; k <= nt; k++) if (T[k, 5] == "changes-requested" && T[k, 12] + 0 >= budget)
+    printf "%s{\"kind\":\"escalation\",\"task\":%s,\"title\":%s,\"review_round\":%d}", (c++ ? "," : ""), esc(T[k, 2]), esc(T[k, 4]), T[k, 12]
+  if (ahead > 0) printf "%s{\"kind\":\"merge_main\",\"commits\":%d}", (c++ ? "," : ""), ahead
   printf "]}\n"
 }'
 
@@ -563,8 +575,9 @@ cmd_board() {
   case "${1:-}" in --json) mode=json ;; "") ;; *) die "Uso: task.sh board [--json]" ;; esac
   stamp="$(cd "$(git rev-parse --git-common-dir)" && pwd)/taskflow-board-fetch"
   if [ "$PUSH" = 1 ]; then
-    if git fetch -q "$REMOTE" "+refs/heads/$BASE_BRANCH:refs/remotes/$REMOTE/$BASE_BRANCH" \
-         "+refs/heads/${BRANCH_PREFIX}*:refs/remotes/$REMOTE/${BRANCH_PREFIX}*" 2>/dev/null; then
+    if git fetch -q --prune "$REMOTE" "+refs/heads/$BASE_BRANCH:refs/remotes/$REMOTE/$BASE_BRANCH" \
+         "+refs/heads/${BRANCH_PREFIX}*:refs/remotes/$REMOTE/${BRANCH_PREFIX}*" \
+         "+refs/heads/main*:refs/remotes/$REMOTE/main*" 2>/dev/null; then
       fetched="$(now)"; printf '%s\n' "$fetched" > "$stamp" 2>/dev/null || true
     else
       offline=true; fetched="$(cat "$stamp" 2>/dev/null || true)"
@@ -576,9 +589,19 @@ cmd_board() {
     ref="$BASE_BRANCH"; kind=local
   fi
   git rev-parse -q --verify "$ref^{commit}" >/dev/null || die "Ramo $ref inesistente: niente da mostrare."
+  # La configurazione che conta è quella pubblicata sul ramo di integrazione, non quella locale.
+  local cfg agentic maxw main ahead=0
+  cfg="$(git show "$ref:.taskflow" 2>/dev/null || true)"
+  agentic="$(printf '%s\n' "$cfg" | awk -F= '/^AGENTIC=/{v=$2} END{print v+0}')"
+  maxw="$(printf '%s\n' "$cfg" | awk -F= '/^MAX_WORKERS=/{v=$2} END{print (v=="" ? 2 : v+0)}')"
+  if [ "$kind" = remote ]; then main="refs/remotes/$REMOTE/main"; else main="refs/heads/main"; fi
+  if [ "$BASE_BRANCH" != main ] && git rev-parse -q --verify "$main" >/dev/null; then
+    ahead="$(git rev-list --count "$main..$ref" 2>/dev/null || echo 0)"
+  fi
   _board_rows "$ref" | awk -v mode="$mode" -v schema="$BOARD_SCHEMA" -v ref="$ref" -v kind="$kind" \
     -v commit="$(git rev-parse "$ref")" -v ctime="$(git log -1 --format=%cI "$ref")" \
-    -v fetched="$fetched" -v offline="$offline" "$_BOARD_OUT_AWK"
+    -v fetched="$fetched" -v offline="$offline" -v agentic="$agentic" -v maxw="$maxw" \
+    -v ahead="$ahead" -v budget=2 "$_BOARD_OUT_AWK"
 }
 
 cmd_install_hooks() { git config core.hooksPath tools/hooks; chmod +x tools/hooks/* tools/task.sh 2>/dev/null || true; ok "Hook attivi (core.hooksPath=tools/hooks)."; }

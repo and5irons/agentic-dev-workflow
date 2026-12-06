@@ -2,12 +2,13 @@
 id: T-001-03
 spec: SPEC-001
 title: Lavoro non collegato e adopt
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/claude@mac
+claimed_at: 2026-12-06T02:37Z
+branch: task/T-001-03-lavoro-non-collegato
 depends_on: T-001-01
 created_at: 2026-12-06
+approved_commit: 
 ---
 
 # T-001-03 — Lavoro non collegato e adopt
@@ -30,3 +31,4 @@ Il board elenca rami e PR senza task; `task.sh adopt <ramo> T-NNN-NN` li collega
 RF-5. Spunto: factory-adopt.py di Walden Agentic Factory.
 
 ## Log
+- 2026-12-06T02:37Z — andrea/claude@mac — claim (era todo)

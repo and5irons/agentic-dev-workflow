@@ -49,24 +49,28 @@ Quello che è segnato *in arrivo* è già specificato e congelato, ma non ancora
 - **Quando:** più worker in parallelo, ognuno nel suo checkout, e nessuno integra il proprio lavoro senza la revisione di un altro.
 - **Installazione:** `bash install.sh --agentic --base develop --ci github /percorso/progetto`
 - **Comandi:** dal ramo base `claim T-000-01` e `worktree T-000-01 ../T-000-01`; nella worktree commit e `submit T-000-01`; il revisore, con un'altra identità, `review T-000-01 <SHA> approve|changes "prove"`; l'owner `finish T-000-01` integra solo lo SHA approvato.
-- **Nella postazione:** *in corso* con ramo e stato di pubblicazione; in `task.sh list` la consegna mostra l'approvazione. *In arrivo:* il limite di worker attivi (`MAX_WORKERS`, T-000-02) e lo stato *in revisione* alla consegna, che libera lo slot (T-000-03).
+- **Limite di worker:** `MAX_WORKERS` in `.taskflow` (da 1 a 3, default 2) conta i task in corso; con il limite pieno i task pronti restano *bloccati* con motivo `slot`. Le worktree funzionano anche senza remoto (`install.sh --local --agentic`).
+- **Prima di aprire il checkout** `worktree` esegue il *preflight* delle capacità richieste dal task (caso 6).
+- **Nella postazione:** *in corso* con ramo e stato di pubblicazione; in `task.sh list` la consegna mostra l'approvazione. *In arrivo:* lo stato *in revisione* alla consegna con `deliver`, che libera lo slot (T-000-03), e i giri di revisione con referto per criterio (T-000-04).
 
 ### 4. Colleghi su macchine diverse
 
 - **Quando:** tu e un collega (o i vostri agenti) lavorate da computer diversi sullo stesso repository.
 - **Installazione:** come nei casi 1 o 3; ogni clone esegue una volta `bash tools/task.sh install-hooks`.
-- **Comandi:** ogni prenotazione è un push sul ramo di integrazione: se due persone prenotano lo stesso task, vince la prima. Per passare un task a metà: `submit` dalla worktree, `pause T-000-01 "cosa resta"` dal ramo base, poi il collega `claim` e `worktree` e riparte dallo stesso SHA.
+- **Comandi:** ogni prenotazione è un push sul ramo di integrazione: se due persone prenotano lo stesso task, vince la prima. Per passare un task a metà: `submit` dalla worktree, `pause T-000-01 "cosa resta"` dal ramo base, poi il collega `claim` e `worktree` e riparte dallo stesso SHA. Un ramo nato fuori dal flusso (`feature/x` creato a mano) compare nella postazione tra i *non collegati*: `adopt feature/x T-000-01` lo collega al task senza riscriverne la storia.
 - **Nella postazione:** ognuno vede gli stessi task e gli stessi owner, perché lo stato viene dal remoto. Gli owner sono nel formato `persona/agente@macchina` (es. `andrea/claude@mac`, da `TASKFLOW_PERSON`, `TASKFLOW_AGENT` e `TASKFLOW_MACHINE`, oppure tutto insieme con `TASKFLOW_ME`); i commit di soli metadati portano `[skip ci]`, così prenotazioni e verdetti non fanno partire la CI.
 
-### 5. Un'evolutiva per una versione futura — *in arrivo* (SPEC-002)
+### 5. Un'evolutiva per una versione futura — in parte *in arrivo* (SPEC-002)
 
 - **Quando:** un'evolutiva va analizzata (ed eventualmente sviluppata) adesso, ma non deve entrare nel `develop` corrente: andrà in una versione non ancora decisa.
-- **Come funzionerà:** la spec ha `target: futura`; al freeze ottiene un ramo di corsia `lane/SPEC-NNN-…`, dove si integrano i suoi task. I suoi task non compaiono nei lavorabili di default (`available --lane futura` per vederli). `lane-sync` porta dentro `develop`; `promote` (gate umano) integra la corsia in blocco quando la versione è decisa.
+- **Già disponibile:** `freeze SPEC-001 --target futura` (o un nome di versione, es. `--target 2.0`) registra il target e crea il ramo di corsia `lane/SPEC-001-…` partendo da `develop`. I suoi task non compaiono in `available`: si vedono con `available --lane futura` (o `--all`), e `list` ha la colonna *corsia*. `check` rifiuta target sconosciuti e dipendenze dalla corrente verso una corsia. La postazione segnala una corsia indietro rispetto a `develop` o in conflitto previsto.
+- ***In arrivo:*** prenotazione, worktree e integrazione sul ramo della corsia (T-002-02): **fino ad allora non chiudere con `finish` i task di una spec futura**, perché integrerebbero in `develop`. Poi `lane-sync` per riportare `develop` nella corsia (T-002-04) e `promote`, con gate umano, per integrarla quando la versione è decisa (T-002-05).
 
-### 6. Un task che richiede un ambiente particolare — *in arrivo* (SPEC-003)
+### 6. Un task che richiede un ambiente particolare — in parte *in arrivo* (SPEC-003)
 
 - **Quando:** il task ha bisogno di un emulatore Android, di Xcode, di Godot… e non vuoi che un agente consumi token su un lavoro che non può finire.
-- **Come funzionerà:** lo specialista scrive nel task `requires: android-emulator, jdk17`; `worktree` esegue le sonde e non parte se manca qualcosa, indicando chi nella squadra ha quella capacità. La squadra (`team.tsv`: ruolo, profilo, client, modello, skill) si sceglie per tecnologia all'installazione e va confermata da una persona. A fine giro `task.sh retro` misura il tempo sprecato e propone di riusare o creare skill e agenti.
+- **Già disponibile:** lo specialista scrive nel task `requires: android-emulator, jdk17` e, nella sezione *Ambiente richiesto*, il perché; `check` rifiuta capacità che non hanno una sonda. Il catalogo in `tools/probes/` copre `git`, `network:<host>`, `python3`, `node`, `jdk<N>`, `android-sdk`, `android-emulator`, `adb-device`, `xcode`, `ios-simulator`, `godot4`, `gh`, `glab`, `herdr`; il progetto aggiunge o sostituisce le sue in `tools/probes.local/`. `task.sh preflight T-000-01` esegue le sonde e dice cosa manca e come procurarlo; in modalità agentica `worktree` lo esegue da solo e non apre il checkout se manca qualcosa (`--skip-preflight "motivo"` per saltarlo, con il motivo nel log). L'esito finisce nel log del task con chi e dove.
+- ***In arrivo:*** la squadra scelta per tecnologia (`team.tsv` da confermare, `who-can`, profilo `mobile-dev` per KMP: T-003-04) — intanto, se c'è un `team.tsv` con le colonne `membro` e `capacità`, il preflight fallito elenca chi dichiara la capacità mancante — e la retrospettiva con il tempo sprecato e le proposte di riusare o creare skill e agenti (T-003-05, T-003-06). Il modello per task (forte in analisi e revisione, base in implementazione) arriva con SPEC-006.
 
 ## La postazione: dove vedere lo stato
 
@@ -77,44 +81,65 @@ bash tools/task.sh board --json   # gli stessi dati, per script e pagine
 
 `board` fa un `git fetch` e legge spec e task **dal ramo di integrazione remoto**, non dal tuo checkout: vedi anche
 le prenotazioni dei colleghi su altre macchine. Senza rete usa l'ultima versione nota e lo dichiara. Un esempio reale,
-da questo repository:
+da questo repository (omesse le sezioni vuote, parte dei bloccati e i *fatti*):
 
 ```text
 Postazione — origin/develop (remote)
-Aggiornato: 2026-12-06T02:09Z
-Worker attivi: 4 su 2 (nessuno slot libero)
-  decisione: merge su main — 14 commit in attesa
+Aggiornato: 2026-12-06T08:14Z
+Worker attivi: 2 su 2 (nessuno slot libero)
+  decisione: merge su main — 77 commit in attesa
 
 in_corso
-  T-000-02   andrea/codex@mac   Worktree locali, prenotazione e cap dei worker
-  T-001-04   andrea/claude@mac  Pagina locale board-view.py
-  T-001-06   andrea/claude@mac  Owner persona/agente@macchina e commit di metadati senza CI
-  T-005-01   andrea/claude@mac  Casi d'uso e postazione nel README
+  T-000-03   andrea/codex@mac   Consegna ripetibile con deliver
+  T-007-01   andrea/claude@mac  README fedele allo stato, immagine e accesso alla postazione
+
+bloccati
+  T-000-04                      Referto per criterio e budget di revisione  (aspetta T-000-03)
+  T-001-05                      Strati facoltativi: PR/CI e Herdr  (aspetta slot)
+  T-002-04                      lane-sync e dati di divergenza  (aspetta T-002-02)
 ```
 
 | Sezione | Cosa contiene |
 |---|---|
 | lavorabili | spec congelata, dipendenze chiuse e (in modalità agentica) uno slot worker libero |
 | in_corso | prenotati: owner, ramo, se il ramo è pubblicato e quando è stato toccato |
-| in_revisione / da_correggere | consegne in attesa di verdetto o con rilievi, con il giro di revisione |
+| in_revisione / da_correggere | consegne in attesa di verdetto o con rilievi, con il giro di revisione (si popolano con `deliver` e i giri di revisione, *in arrivo*: T-000-03, T-000-04) |
 | bloccati | con il motivo: la dipendenza aperta, la spec ancora in bozza, oppure `slot` |
+| fatti | task chiusi |
 | decisioni | ciò che aspetta una persona: freeze, escalation dopo due giri respinti, promozione di una corsia, merge su `main` |
+| attenzione | prenotazione senza commit, ramo mai pubblicato o fermo, verdetto su uno SHA superato, due task attivi sugli stessi file, corsia indietro o in conflitto; soglie in ore in `.taskflow` (`ATTN_CLAIM_HOURS`, `ATTN_PUBLISH_HOURS`, `ATTN_IDLE_HOURS`) |
+| non_collegati | rami che nessun task dichiara, con la proposta: `adopt <ramo> T-…` o un task nuovo |
 | altro | task con uno stato che questa versione non conosce: segnalati, non nascosti |
 
 ### Pagina web
 
-```bash
-python3 tools/board-view.py --open                      # questo progetto, apre il browser
-python3 tools/board-view.py --every 10 ../app ../backend   # più progetti nella stessa pagina
-```
+![Pagina della postazione: in alto ramo, stato della rete e worker attivi sul limite; sei contatori (in corso, lavorabili adesso, in revisione, da correggere, bloccati, decisioni tue); sotto le colonne con i task e i loro owner, e a destra le decisioni che aspettano una persona, chi lavora e l'avanzamento di ogni spec.](docs/img/postazione.png)
 
-Apre `http://127.0.0.1:4790/` (`--port` per cambiarla, `--port 0` per una porta libera qualsiasi). La pagina mostra,
-per ogni progetto: ramo e stato della rete (online o ultima versione nota), worker attivi sul limite, i contatori e le
-colonne *in corso*, *lavorabili adesso*, *in revisione*, *da correggere*, *bloccati* con il motivo, e le *decisioni
-tue* (freeze, escalation, promozione di corsia, merge su `main`). È in sola lettura e si aggiorna da sola ogni 20
-secondi (`--every`, da 1 a 3600); lo stesso contenuto in JSON è su `/status.json`. Risponde solo da questa macchina
-(127.0.0.1 o localhost) e usa solo Python 3 con la libreria standard: niente da installare. Una cartella senza il
-flusso compare come scheda d'errore, senza fermare le altre.
+La stessa postazione, in una pagina del browser che si aggiorna da sola. È in sola lettura e usa solo Python 3 con la
+libreria standard: niente da installare.
+
+#### Come raggiungerla
+
+1. **Avviala** dalla cartella del progetto, dopo l'installazione:
+   ```bash
+   python3 tools/board-view.py --open
+   ```
+   Il comando stampa l'indirizzo e resta in ascolto; `--open` apre anche il browser.
+2. **Apri** `http://127.0.0.1:4790/`. Se la porta è occupata: `--port 4791`, oppure `--port 0` per una porta libera
+   qualsiasi (l'indirizzo esatto lo stampa il comando).
+3. **Più progetti nella stessa pagina:** passa le cartelle, una scheda per progetto:
+   ```bash
+   python3 tools/board-view.py --open ../app ../backend
+   ```
+   Una cartella senza il flusso compare come scheda d'errore, senza fermare le altre.
+4. **Aggiornamento:** ogni 20 secondi (`--every`, da 1 a 3600); gli stessi dati in JSON sono su `/status.json`.
+5. **Per fermarla:** `Ctrl+C` nel terminale dove l'hai avviata.
+6. **Da un'altra macchina** (il portatile mentre gli agenti girano sul Mac mini, per esempio): la pagina risponde solo
+   su 127.0.0.1 e localhost, di proposito. Non aprirla in rete: usa un tunnel SSH dal computer da cui vuoi guardare,
+   poi apri `http://127.0.0.1:4790/` lì.
+   ```bash
+   ssh -N -L 4790:127.0.0.1:4790 utente@macchina-con-il-progetto
+   ```
 
 ## Attivazione nel progetto
 

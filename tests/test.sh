@@ -418,6 +418,9 @@ PY
   cd "$BY"
   t "pagina: il testo dei task resta testo" python3 "$T/bv.py" "$BV" escape "$BY"
   t "pagina: solo libreria standard" python3 "$T/bv.py" "$BV" stdlib
+  for bad in 2.5 nan inf 0 3601; do
+    nt "pagina: --every $bad rifiutato all'avvio" python3 "$BV" --port 0 --every "$bad" "$BY"
+  done
   t "installer copia board-view.py" test -f "$A/tools/board-view.py"
 else
   echo "  (python3 assente: test della pagina saltati)"

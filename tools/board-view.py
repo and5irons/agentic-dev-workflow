@@ -15,7 +15,7 @@ integrare si fa con task.sh.
   /             la pagina, che si ricarica ogni --every secondi (20)
   /status.json  la stessa lettura come dati: una voce per cartella, con "data" o "error"
 
---port vale 4790; 0 prende una porta libera. La prima riga stampata è l'indirizzo.
+--every è un numero intero di secondi (1-3600). --port vale 4790; 0 prende una porta libera. La prima riga stampata è l'indirizzo.
 --open apre il browser di questa macchina. Codici di uscita: 0 fermato, 1 non può ascoltare,
 2 argomenti sbagliati.
 """
@@ -263,12 +263,12 @@ def make_handler(cache, every):
 def main(argv=None):
     parser = argparse.ArgumentParser(description="La postazione in una pagina del browser (sola lettura).")
     parser.add_argument("--port", type=int, default=4790)
-    parser.add_argument("--every", type=float, default=20.0, help="secondi tra un aggiornamento e l'altro (20)")
+    parser.add_argument("--every", type=int, default=20, help="secondi interi tra un aggiornamento e l'altro, da 1 a 3600 (20)")
     parser.add_argument("--open", action="store_true", help="apre il browser di questa macchina")
     parser.add_argument("folders", nargs="*")
     args = parser.parse_args(argv)
-    if args.every < 1 or not (0 <= args.port <= 65535):
-        parser.error("--every deve essere almeno 1 e --port fra 0 e 65535")
+    if not (1 <= args.every <= 3600) or not (0 <= args.port <= 65535):
+        parser.error("--every deve essere un intero fra 1 e 3600 e --port fra 0 e 65535")
     folders = args.folders or [os.path.dirname(os.path.dirname(os.path.abspath(__file__)))]
     folders = [os.path.abspath(f) for f in folders]
     try:

@@ -34,3 +34,4 @@ RF-1, RF-2, RF-3.
 
 ## Log
 - 2026-12-06T01:16Z — andrea/claude@mac — claim (era todo)
+- 2026-12-06T01:28Z — andrea/codex@mac — review changes 85bb6cb5fae1867ef8606ad02f3bfecf5d5c5c0a — macOS Bash 3.2: 136/136. Board reale, ref remota con clone indietro, offline con timestamp, altro, JSON e parità script verificati. RF-2 tools/task.sh:406-417: con tre worker attivi un task appare ancora lavorabile. RF-3 tools/task.sh:459-460: decisions contiene solo freeze e omette escalation e merge in attesa. RF-1 tools/task.sh:469-470 e :384-385: dopo la cancellazione remota il ramo risulta ancora pubblicato. tasks/SPEC-001/T-001-01-board-json.md:34-35 aggiunge note oltre alle spunte. Il finish del checkout base (tools/task.sh:404-405) respinge le modifiche della consegna sotto tasks/.

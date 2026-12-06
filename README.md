@@ -35,7 +35,7 @@ Quello che è segnato *in arrivo* è già specificato e congelato, ma non ancora
 - **Quando:** lavori tu, con o senza un'AI accanto, un task per volta.
 - **Installazione:** `bash install.sh --base develop --ci github /percorso/progetto`
 - **Comandi:** `task.sh new-spec "Titolo"` → `new-task SPEC-000 "Titolo"` → `freeze SPEC-000` → `claim T-000-01` → `finish` (o `pause "motivo"`).
-- **Nella postazione:** il task passa da *lavorabili* a *in corso* con il tuo nome; chiuso, esce dalle colonne e fa avanzare il conteggio della sua spec.
+- **Nella postazione:** il task passa da *lavorabili* a *in corso* con il tuo nome, poi a *fatti*.
 
 ### 2. Più agenti nella stessa cartella
 
@@ -81,7 +81,7 @@ bash tools/task.sh board --json   # gli stessi dati, per script e pagine
 
 `board` fa un `git fetch` e legge spec e task **dal ramo di integrazione remoto**, non dal tuo checkout: vedi anche
 le prenotazioni dei colleghi su altre macchine. Senza rete usa l'ultima versione nota e lo dichiara. Un esempio reale,
-da questo repository (sezioni vuote e parte dei bloccati omesse):
+da questo repository (omesse le sezioni vuote, parte dei bloccati e i *fatti*):
 
 ```text
 Postazione — origin/develop (remote)
@@ -103,8 +103,9 @@ bloccati
 |---|---|
 | lavorabili | spec congelata, dipendenze chiuse e (in modalità agentica) uno slot worker libero |
 | in_corso | prenotati: owner, ramo, se il ramo è pubblicato e quando è stato toccato |
-| in_revisione / da_correggere | consegne in attesa di verdetto o con rilievi, con il giro di revisione |
+| in_revisione / da_correggere | consegne in attesa di verdetto o con rilievi, con il giro di revisione (si popolano con `deliver` e i giri di revisione, *in arrivo*: T-000-03, T-000-04) |
 | bloccati | con il motivo: la dipendenza aperta, la spec ancora in bozza, oppure `slot` |
+| fatti | task chiusi |
 | decisioni | ciò che aspetta una persona: freeze, escalation dopo due giri respinti, promozione di una corsia, merge su `main` |
 | attenzione | prenotazione senza commit, ramo mai pubblicato o fermo, verdetto su uno SHA superato, due task attivi sugli stessi file, corsia indietro o in conflitto; soglie in ore in `.taskflow` (`ATTN_CLAIM_HOURS`, `ATTN_PUBLISH_HOURS`, `ATTN_IDLE_HOURS`) |
 | non_collegati | rami che nessun task dichiara, con la proposta: `adopt <ramo> T-…` o un task nuovo |
@@ -123,7 +124,7 @@ libreria standard: niente da installare.
    ```bash
    python3 tools/board-view.py --open
    ```
-   `--open` apre il browser; senza, il comando stampa l'indirizzo e resta in ascolto.
+   Il comando stampa l'indirizzo e resta in ascolto; `--open` apre anche il browser.
 2. **Apri** `http://127.0.0.1:4790/`. Se la porta è occupata: `--port 4791`, oppure `--port 0` per una porta libera
    qualsiasi (l'indirizzo esatto lo stampa il comando).
 3. **Più progetti nella stessa pagina:** passa le cartelle, una scheda per progetto:

@@ -2,12 +2,13 @@
 id: T-007-03
 spec: SPEC-007
 title: README: deliver e consegna in revisione disponibili
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/claude@mac
+claimed_at: 2026-12-06T08:25Z
+branch: task/T-007-03-readme-deliver-e-consegna-in-revisione-d
 depends_on: 
 created_at: 2026-12-06T08:25Z
+approved_commit: 
 ---
 
 # T-007-03 — README: deliver e consegna in revisione disponibili
@@ -26,3 +27,4 @@ Il README descrive come disponibile la consegna con `deliver` (T-000-03, integra
 RF-1. Nato dopo l'integrazione di T-000-03, avvenuta durante la scrittura delle note di release (T-007-02).
 
 ## Log
+- 2026-12-06T08:25Z — andrea/claude@mac — claim (era todo)

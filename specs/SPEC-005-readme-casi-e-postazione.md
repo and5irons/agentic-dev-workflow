@@ -1,10 +1,10 @@
 ---
 id: SPEC-005
 title: README con i casi d'uso e dove vedere lo stato
-status: draft
+status: frozen
 author: Claude
 created_at: 2026-12-06
-frozen_at:
+frozen_at: 2026-12-06T01:57Z
 amends:
 target: corrente
 lane_branch:

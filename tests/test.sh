@@ -419,5 +419,65 @@ env -u TASKFLOW_ME TASKFLOW_MACHINE=dell bash tools/task.sh claim T-000-09 --no-
 t "nome con @: identità completa, senza macchina aggiunta" test "$(own 9)" = "ada@example.invalid"
 g "$IX" config user.name ada
 
+echo "Postazione: pagina locale"
+if command -v python3 >/dev/null; then
+  cat > "$T/bv.py" <<'PY'
+import subprocess, sys, time, urllib.request, urllib.error, json, ast
+view, mode, folders = sys.argv[1], sys.argv[2], sys.argv[3:]
+if mode == "stdlib":
+    allowed = {"argparse","html","json","os","subprocess","sys","threading","time","webbrowser","http","http.server"}
+    mods = set()
+    for n in ast.walk(ast.parse(open(view).read())):
+        if isinstance(n, ast.Import): mods |= {a.name for a in n.names}
+        elif isinstance(n, ast.ImportFrom): mods.add(n.module)
+    assert mods <= allowed, mods - allowed
+    sys.exit(0)
+extra = ["--every", "5"] if mode == "every" else []
+p = subprocess.Popen([sys.executable, view, "--port", "0"] + extra + folders, stdout=subprocess.PIPE, text=True)
+try:
+    url = p.stdout.readline().strip()
+    assert url.startswith("http://127.0.0.1:"), url
+    def get(path="/", method="GET", host=None):
+        req = urllib.request.Request(url.rstrip("/") + path, method=method)
+        if host: req.add_header("Host", host)
+        try:
+            with urllib.request.urlopen(req, timeout=90) as r: return r.status, r.read().decode()
+        except urllib.error.HTTPError as e: return e.code, e.read().decode()
+    code, page = get()
+    if mode == "basic":
+        assert code == 200 and "In corso" in page and "Lavorabili adesso" in page, code
+        assert get(method="POST")[0] == 405 and get(method="DELETE")[0] == 405
+        assert get(host="evil.example")[0] == 403
+        assert 'http-equiv="refresh" content="20"' in page
+    elif mode == "every":
+        assert 'http-equiv="refresh" content="5"' in page
+    elif mode == "multi":
+        st = json.loads(get("/status.json")[1])
+        assert len(st) == len(folders) and "data" in st[0] and "error" in st[-1], st
+        assert page.count("<h3>") == len(folders)
+    elif mode == "escape":
+        assert "<script>alert(1)</script>" not in page and "&lt;script&gt;alert(1)&lt;/script&gt;" in page
+finally:
+    p.terminate(); p.wait(5)
+PY
+  BV="$HERE/scaffold/common/tools/board-view.py"
+  cd "$BY"
+  t "pagina: solo 127.0.0.1, GET, 405 per gli altri metodi, 403 per altri host, aggiornamento 20 s" python3 "$T/bv.py" "$BV" basic "$BY"
+  t "pagina: intervallo di aggiornamento configurabile" python3 "$T/bv.py" "$BV" every "$BY"
+  mkdir -p "$T/non-flusso"
+  t "pagina: più cartelle, e una senza flusso non rompe la pagina" python3 "$T/bv.py" "$BV" multi "$BY" "$BX" "$T/non-flusso"
+  cd "$BX"; sed -i.bak 's/^title: Primo$/title: Primo <script>alert(1)<\/script>/' tasks/SPEC-000/T-000-01-*.md && rm -f tasks/SPEC-000/*.bak
+  g "$BX" commit -qam "titolo con markup" --no-verify; g "$BX" push -q
+  cd "$BY"
+  t "pagina: il testo dei task resta testo" python3 "$T/bv.py" "$BV" escape "$BY"
+  t "pagina: solo libreria standard" python3 "$T/bv.py" "$BV" stdlib
+  for bad in 2.5 nan inf 0 3601; do
+    nt "pagina: --every $bad rifiutato all'avvio" python3 "$BV" --port 0 --every "$bad" "$BY"
+  done
+  t "installer copia board-view.py" test -f "$A/tools/board-view.py"
+else
+  echo "  (python3 assente: test della pagina saltati)"
+fi
+
 echo
 echo "Risultato: $PASS ok, $FAILN falliti"; [ "$FAILN" = 0 ]

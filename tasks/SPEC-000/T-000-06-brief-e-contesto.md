@@ -2,12 +2,13 @@
 id: T-000-06
 spec: SPEC-000
 title: Brief e contesto persistente dei ruoli
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/codex@mac
+claimed_at: 2026-12-06T23:34Z
+branch: task/T-000-06-brief-e-contesto
 depends_on: T-000-04
 created_at: 2026-12-04
+approved_commit: 
 ---
 
 # T-000-06 — Brief e contesto persistente dei ruoli
@@ -34,3 +35,4 @@ Rendere ripetibile il riavvio di tutti e quattro i ruoli leggendo soltanto il re
 RF-1, RF-4, RF-7. L’eventuale nome del profilo indica una responsabilità, senza diventare una fonte di autorità.
 
 ## Log
+- 2026-12-06T23:34Z — andrea/codex@mac — claim (era todo)

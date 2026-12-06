@@ -1,0 +1,41 @@
+---
+id: T-003-04
+spec: SPEC-003
+title: Squadra per tecnologia da confermare e who-can
+status: todo
+owner:
+claimed_at:
+branch:
+delivered_commit:
+approved_commit:
+review_round:
+criteria_format: ids
+depends_on: T-003-01
+created_at: 2026-12-06
+---
+
+# T-003-04 — Squadra per tecnologia da confermare e who-can
+
+## Obiettivo
+La squadra di agenti viene scelta per la tecnologia del progetto in impostazione iniziale.
+
+## File toccati
+- `scaffold/common/team.tsv`
+- `scaffold/stacks/`
+- `scaffold/common/agents/`
+- `install.sh`
+- `scaffold/common/tools/task.sh`
+- `tests/test.sh`
+
+## Criteri di accettazione
+- [ ] AC-1: `team.tsv` ha per ogni membro ruolo, profilo, client, modello, effort, skill e capacità dichiarate.
+- [ ] AC-2: L'installer propone il preset dello stack (`kmp`, `godot`, `web`, `generic`) e lo scrive da confermare.
+- [ ] AC-3: Finché `team.tsv` non è confermato da una persona, `check` fallisce e la modalità agentica non assegna task.
+- [ ] AC-4: `task.sh who-can T-NNN-NN` elenca i membri le cui capacità coprono `requires:` del task.
+- [ ] AC-5: Lo stack `kmp` include il profilo `mobile-dev` (Koin, design system atomico con preview, showcase, Kover) per Claude Code e Codex.
+- [ ] AC-6: `bash tests/test.sh` verde, nessuna regressione.
+
+## Note
+RF-4. Il profilo mobile-dev parte da quello scritto in claudeskill/agents.
+
+## Log

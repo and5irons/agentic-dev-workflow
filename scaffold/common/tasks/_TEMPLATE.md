@@ -6,6 +6,10 @@ status: todo
 owner:
 claimed_at:
 branch:
+delivered_commit:
+approved_commit:
+review_round:
+criteria_format: ids
 depends_on: {{DEPS}}
 created_at: {{DATE}}
 ---
@@ -19,8 +23,8 @@ Una frase: cosa esiste/funziona alla fine di questo task.
 - `path/del/file`
 
 ## Criteri di accettazione
-- [ ]
-- [ ] Build e test passano, nessuna regressione
+- [ ] AC-1: Comportamento osservabile da verificare.
+- [ ] AC-2: Build e test passano, nessuna regressione.
 
 ## Note
 

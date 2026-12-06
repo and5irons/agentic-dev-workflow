@@ -1,0 +1,18 @@
+# Retrospettive
+
+Prima di preparare un'evolutiva, cerca nell'indice le voci pertinenti al flusso,
+ai file o ai criteri coinvolti. Riprendi la lezione nella nuova spec o nel piano
+di test. Quando emerge lo stesso problema, aggiorna la voce e aggiungi la nuova prova.
+
+| Ciclo | Scheda | Da riprendere |
+|---|---|---|
+| Bootstrap di SPEC-000 | [Bootstrap locale](bootstrap.md) | Codice di uscita di `available`, verifica Herdr reale |
+
+Per una nuova voce registra:
+
+- **Osservazione ed evidenza.** Cosa è successo, con task, SHA, esito di una prova o istruzioni minime per riprodurla.
+- **Impatto.** Tentativi, attese, rilavorazione, tempo o token quando disponibili. Distingui le misure dalle stime e indica i dati mancanti.
+- **Lezione e azione.** Cosa ripetere o cambiare, con un referente o task, una verifica prevista e l'esito quando l'azione si chiude.
+
+Aggiorna l'indice al termine di ogni ciclo. Conserva una sintesi e i riferimenti
+alle prove. Le decisioni tecniche approvate restano nel registro delle decisioni.

@@ -1,0 +1,30 @@
+---
+id: T-000-03
+spec: SPEC-000
+title: Consegna ripetibile con deliver
+status: todo
+owner:
+claimed_at:
+branch:
+depends_on: T-000-02
+created_at: 2026-12-04
+---
+
+# T-000-03 — Consegna ripetibile con deliver
+
+## Obiettivo
+Registrare la consegna di un commit preciso e rilasciare lo slot di scrittura.
+
+## File toccati
+- `scaffold/common/tools/task.sh`
+- `tests/test.sh`
+
+## Criteri di accettazione
+- [ ] Il worker consegna da un checkout pulito. L'orchestratore usa deliver per convalidare l'owner e lo SHA, registrare in-review e liberare lo slot.
+- [ ] In locale il commit è leggibile dal Git condiviso. In remoto un secondo clone recupera lo SHA registrato.
+- [ ] Ripetere la stessa consegna non apre un nuovo giro. Un’interruzione dopo il push lascia metadati leggibili e il retry completa la transizione.
+
+## Note
+RF-2, RF-3. Valutare submit come alias di compatibilità con il comando precedente.
+
+## Log

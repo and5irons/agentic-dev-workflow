@@ -12,6 +12,24 @@ t() { local name="$1"; shift; if $TO "$@" >"$T/out" 2>&1; then PASS=$((PASS+1));
 nt() { local name="$1"; shift; if $TO "$@" >"$T/out" 2>&1; then FAILN=$((FAILN+1)); echo "  FAIL $name (doveva fallire)"; else PASS=$((PASS+1)); echo "  ok   $name"; fi; }
 g() { git -C "$1" "${@:2}"; }
 
+write_review_report() {
+  local file="$1"; shift
+  python3 - "$@" > "$file" <<'PYREPORT'
+import json
+import sys
+
+task, round_number, sha, reviewer, result, *options = sys.argv[1:]
+criteria = [
+    {"id": "AC-1", "outcome": result, "evidence": "Verifica eseguita sullo SHA consegnato"},
+    {"id": "AC-2", "outcome": "passato", "evidence": "Suite eseguita"},
+]
+if "incomplete" in options:
+    criteria.pop()
+json.dump({"task": task, "round": int(round_number), "sha": sha, "reviewer": reviewer,
+           "criteria": criteria, "verdict": "approve" if result == "passato" else "changes"}, sys.stdout)
+PYREPORT
+}
+
 git init -q --bare "$T/remote.git"
 git clone -q "$T/remote.git" "$T/alice" 2>/dev/null; git clone -q "$T/remote.git" "$T/bob" 2>/dev/null
 for p in alice bob; do g "$T/$p" config user.name "$p"; g "$T/$p" config user.email "$p@x.it"; g "$T/$p" config init.defaultBranch develop; done
@@ -22,6 +40,7 @@ echo "Installazione"
 t "install generic"        bash "$HERE/install.sh" "$A"
 t "install idempotente"    bash "$HERE/install.sh" "$A"
 t "task.sh eseguibile"     test -x "$A/tools/task.sh"
+t "installer copia lo schema del referto" cmp "$HERE/scaffold/common/review-report.schema.json" "$A/review-report.schema.json"
 t "hook attivi"            test "$(g $A config core.hooksPath)" = tools/hooks
 g $A add -A; g $A commit -qm "chore: taskflow"; g $A push -q
 g $L pull -q origin develop; g $L switch -q develop 2>/dev/null; g $L branch -q --set-upstream-to=origin/develop develop 2>/dev/null
@@ -379,11 +398,36 @@ t "dopo deliver un altro worker acquisisce lo slot liberato" bash tools/task.sh 
 cd "$AA"
 nt "finish remoto in-review richiede un'approvazione" bash tools/task.sh finish T-000-02
 cd "$AB"
+REPORT="$T/review.json"
+write_review_report "$REPORT" T-000-02 1 "$FIRST" reviewer passato
 t "review remoto rifiuta uno SHA diverso dalla consegna" bash -c '
-  output="$(bash tools/task.sh review T-000-02 "$1" approve "SHA errato" 2>&1)" && exit 1
+  output="$(bash tools/task.sh review T-000-02 --report "$1" 2>&1)" && exit 1
   grep -Fq "non coincide con la consegna registrata" <<<"$output"
-' _ "$FIRST"
-t "il revisore remoto approva lo SHA registrato in-review" bash tools/task.sh review T-000-02 "$DELIVERY_SHA" approve "Verificato"
+' _ "$REPORT"
+write_review_report "$REPORT" T-000-02 1 "$DELIVERY_SHA" reviewer passato incomplete
+nt "il referto incompleto non è accettato" bash tools/task.sh review T-000-02 --report "$REPORT"
+write_review_report "$REPORT" T-000-02 1 "$DELIVERY_SHA" "$DELIVERY_OWNER" passato
+nt "un referto dell'owner viene rifiutato" bash tools/task.sh review T-000-02 --report "$REPORT"
+nt "il verdetto inline non aggira il referto per criterio" bash tools/task.sh review T-000-02 "$DELIVERY_SHA" approve "Verificato"
+write_review_report "$REPORT" T-000-02 1 "$DELIVERY_SHA" reviewer passato
+REVIEW_BEFORE="$(git -C "$R" rev-parse develop)"
+printf '#!/bin/sh\nexit 1\n' > "$R/hooks/pre-receive"
+chmod +x "$R/hooks/pre-receive"
+nt "push rifiutato: referto e metadati non vengono pubblicati" bash tools/task.sh review T-000-02 --report "$REPORT"
+rm "$R/hooks/pre-receive"
+t "registrazione interrotta lascia giro e referto recuperabili" bash -c '
+  [ "$(git rev-parse HEAD)" = "$1" ] && [ -z "$(git status --porcelain)" ] &&
+  [ ! -e reviews/T-000-02/round-1.json ]
+' _ "$REVIEW_BEFORE"
+t "il revisore remoto approva lo SHA registrato in-review" bash tools/task.sh review T-000-02 --report "$REPORT"
+t "referto e task sono nello stesso commit remoto" bash -c '
+  files="$(git -C "$1" diff-tree --no-commit-id --name-only -r develop)" &&
+  grep -Fxq "$2" <<<"$files" && grep -Fxq "reviews/T-000-02/round-1.json" <<<"$files" &&
+  git -C "$1" show develop:reviews/T-000-02/round-1.json | python3 -m json.tool >/dev/null
+' _ "$R" "$DELIVERY_TASK"
+REVIEW_APPROVED="$(git rev-parse HEAD)"
+nt "un giro già registrato non è ripetibile" bash tools/task.sh review T-000-02 --report "$REPORT"
+t "i rifiuti non cambiano l’approvazione" test "$(git -C "$R" rev-parse develop)" = "$REVIEW_APPROVED"
 cd "$AA"
 t "finish remoto integra lo SHA approvato dopo deliver" bash tools/task.sh finish T-000-02
 t "il remoto conserva lo SHA integrato e il task in done" bash -c '
@@ -560,7 +604,56 @@ cd "$DELIVERY_LOCAL_WT"
 t "il worker riconsegna il commit locale dopo la ripresa" env TASKFLOW_ME=tre bash tools/task.sh submit T-000-03
 cd "$LC"
 t "deliver locale registra la nuova consegna" env TASKFLOW_ME=orchestrator bash tools/task.sh deliver T-000-03 "$DELIVERY_LOCAL_SHA" tre "Verificato dopo la ripresa"
-t "il revisore locale approva lo SHA consegnato" env TASKFLOW_ME=reviewer bash tools/task.sh review T-000-03 "$DELIVERY_LOCAL_SHA" approve "Verificato"
+write_review_report "$REPORT" T-000-03 1 "$DELIVERY_LOCAL_SHA" reviewer fallito
+t "primo rifiuto apre changes-requested" env TASKFLOW_ME=orchestrator bash tools/task.sh review T-000-03 --report "$REPORT"
+t "la correzione è prenotabile senza pause" bash -c 'bash tools/task.sh available | grep -q "^T-000-03 "'
+t "il worker prenota una correzione" env TASKFLOW_ME=tre bash tools/task.sh claim T-000-03
+cd "$DELIVERY_LOCAL_WT"
+echo correzione >> local-deliver.txt
+git add local-deliver.txt; git commit -qm "prima correzione"
+DELIVERY_LOCAL_SHA="$(git rev-parse HEAD)"
+t "il worker consegna il nuovo SHA dopo changes-requested" env TASKFLOW_ME=tre bash tools/task.sh submit T-000-03
+cd "$LC"
+t "la correzione passa di nuovo in-review" env TASKFLOW_ME=orchestrator bash tools/task.sh deliver T-000-03 "$DELIVERY_LOCAL_SHA" tre "Prima correzione"
+write_review_report "$REPORT" T-000-03 2 "$DELIVERY_LOCAL_SHA" reviewer "non verificabile"
+t "secondo referto negativo esaurisce il budget" env TASKFLOW_ME=orchestrator bash tools/task.sh review T-000-03 --report "$REPORT"
+t "escalation nel log e contatore a due" bash -c '
+  grep -qx "status: changes-requested" tasks/SPEC-000/T-000-03-*.md &&
+  grep -qx "review_round: 2" tasks/SPEC-000/T-000-03-*.md &&
+  grep -Fq "escalation: serve una decisione umana" tasks/SPEC-000/T-000-03-*.md
+'
+nt "il cap di revisione blocca un nuovo claim" env TASKFLOW_ME=tre bash tools/task.sh claim T-000-03
+t "una decisione umana autorizza il terzo giro" env TASKFLOW_ME=andrea bash tools/task.sh authorize-review T-000-03 "Verifica manuale autorizzata"
+t "il worker riprende dopo l’autorizzazione" env TASKFLOW_ME=tre bash tools/task.sh claim T-000-03
+cd "$DELIVERY_LOCAL_WT"
+echo verificato >> local-deliver.txt
+git add local-deliver.txt; git commit -qm "seconda correzione"
+DELIVERY_LOCAL_SHA="$(git rev-parse HEAD)"
+t "submit della seconda correzione" env TASKFLOW_ME=tre bash tools/task.sh submit T-000-03
+cd "$LC"
+t "deliver del giro autorizzato" env TASKFLOW_ME=orchestrator bash tools/task.sh deliver T-000-03 "$DELIVERY_LOCAL_SHA" tre "Seconda correzione"
+write_review_report "$REPORT" T-000-03 3 "$DELIVERY_LOCAL_SHA" reviewer passato
+t "il revisore locale approva lo SHA consegnato al terzo giro" env TASKFLOW_ME=orchestrator bash tools/task.sh review T-000-03 --report "$REPORT"
+cd "$DELIVERY_LOCAL_WT"
+echo sopravvenuto >> local-deliver.txt
+git add local-deliver.txt; git commit -qm "SHA aggiornato dopo approvazione"
+DELIVERY_LOCAL_SHA="$(git rev-parse HEAD)"
+cd "$LC"
+nt "l’approvazione superata non consente finish" env TASKFLOW_ME=tre bash tools/task.sh finish T-000-03
+nt "una nuova prenotazione scala anche se lo SHA superato era approvato" env TASKFLOW_ME=tre bash tools/task.sh claim T-000-03
+t "l’escalation dello SHA superato conserva il giro e revoca l’approvazione" bash -c '
+  grep -qx "status: changes-requested" tasks/SPEC-000/T-000-03-*.md &&
+  grep -qx "review_round: 3" tasks/SPEC-000/T-000-03-*.md &&
+  grep -qxE "approved_commit: *" tasks/SPEC-000/T-000-03-*.md
+'
+t "l’autorizzazione precedente era valida per un solo giro" env TASKFLOW_ME=andrea bash tools/task.sh authorize-review T-000-03 "Autorizzato il quarto giro"
+t "nuovo claim dopo escalation" env TASKFLOW_ME=tre bash tools/task.sh claim T-000-03
+cd "$DELIVERY_LOCAL_WT"
+t "submit dello SHA aggiornato" env TASKFLOW_ME=tre bash tools/task.sh submit T-000-03
+cd "$LC"
+t "deliver conserva tre giri consumati" env TASKFLOW_ME=orchestrator bash tools/task.sh deliver T-000-03 "$DELIVERY_LOCAL_SHA" tre "SHA aggiornato"
+write_review_report "$REPORT" T-000-03 4 "$DELIVERY_LOCAL_SHA" reviewer passato
+t "review dello SHA aggiornato autorizzato" env TASKFLOW_ME=orchestrator bash tools/task.sh review T-000-03 --report "$REPORT"
 DELIVERY_LOCAL_TASK="$(find tasks/SPEC-000 -name 'T-000-03-*.md')"
 WRONG_DELIVERY_SHA="$(git rev-parse HEAD)"
 sed -i.bak "s/^delivered_commit:.*/delivered_commit: $WRONG_DELIVERY_SHA/" "$DELIVERY_LOCAL_TASK" && rm -f "$DELIVERY_LOCAL_TASK.bak"

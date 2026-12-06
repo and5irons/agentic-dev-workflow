@@ -401,36 +401,77 @@ END { printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s", kind, f["
       f["owner"], f["branch"], f["claimed_at"], f["depends_on"], f["delivered_commit"], f["approved_commit"],
       f["review_round"], f["target"], files }'
 
-# Una riga per spec (S) e per task (T); i task hanno in coda sha, ora e pubblicazione del ramo.
+# Una riga per spec (S) e per task (T); i task hanno in coda sha, ora e pubblicazione del ramo
+# e i commit propri del ramo rispetto al ramo di integrazione. Poi una riga per corsia (L).
 _board_rows() {
-  local ref="$1" path row br head pub
+  local ref="$1" path row br head pub own lref
   git ls-tree -r --name-only "$ref" -- "$SPECS_DIR" "$TASKS_DIR" 2>/dev/null | while IFS= read -r path; do
     case "$path" in
-      "$SPECS_DIR"/SPEC-*.md) git show "$ref:$path" | awk -v kind=S "$_BOARD_FM_AWK"; printf '\t\t\t\n' ;;
+      "$SPECS_DIR"/SPEC-*.md) git show "$ref:$path" | awk -v kind=S "$_BOARD_FM_AWK"; printf '\t\t\t\t\n' ;;
       "$TASKS_DIR"/SPEC-*/T-*.md)
         row="$(git show "$ref:$path" | awk -v kind=T "$_BOARD_FM_AWK")"
-        br="$(printf '%s' "$row" | cut -f7)"; head=""; pub=""
+        br="$(printf '%s' "$row" | cut -f7)"; head=""; pub=""; own=""; lref=""
         if [ -n "$br" ]; then
-          if git rev-parse -q --verify "refs/remotes/$REMOTE/$br" >/dev/null; then
-            head="$(git log -1 --format='%H%x09%cI' "refs/remotes/$REMOTE/$br")"; pub=1
-          elif git rev-parse -q --verify "refs/heads/$br" >/dev/null; then
-            head="$(git log -1 --format='%H%x09%cI' "refs/heads/$br")"; pub=0
+          if git rev-parse -q --verify "refs/remotes/$REMOTE/$br" >/dev/null; then lref="refs/remotes/$REMOTE/$br"; pub=1
+          elif git rev-parse -q --verify "refs/heads/$br" >/dev/null; then lref="refs/heads/$br"; pub=0
           fi
         fi
+        if [ -n "$lref" ]; then
+          head="$(git log -1 --format='%H%x09%cI' "$lref")"
+          own="$(git rev-list --count "$ref..$lref" 2>/dev/null || true)"
+        fi
         [ -n "$head" ] || head="$(printf '\t')"
-        printf '%s\t%s\t%s\n' "$row" "$head" "$pub" ;;
+        printf '%s\t%s\t%s\t%s\n' "$row" "$head" "$pub" "$own" ;;
     esac
+  done
+  _board_lanes "$ref"
+}
+
+# Conflitto previsto tra due commit, senza toccare checkout né indice: 1 sì, 0 no.
+_merge_conflict() {
+  local rc=0
+  git merge-tree --write-tree --name-only "$1" "$2" >/dev/null 2>&1 || rc=$?
+  case "$rc" in
+    0) echo 0 ;; 1) echo 1 ;;
+    *) # git < 2.38: formato storico, i conflitti compaiono come marcatori nel diff
+       if git merge-tree "$(git merge-base "$1" "$2")" "$1" "$2" 2>/dev/null | grep -q '^+<<<<<<<'; then echo 1; else echo 0; fi ;;
+  esac
+}
+
+# Rami di corsia (SPEC-002): quanto sono indietro rispetto al ramo di integrazione e se andrebbero in conflitto.
+_board_lanes() {
+  local ref="$1" pfx l name
+  case "$ref" in "$REMOTE"/*) pfx="refs/remotes/$REMOTE/lane/" ;; *) pfx="refs/heads/lane/" ;; esac
+  git for-each-ref --format='%(refname)' "$pfx" 2>/dev/null | while IFS= read -r l; do
+    name="lane/${l#"$pfx"}"
+    printf 'L\t%s\t%s\t%s\t%s\n' "$(printf '%s' "$name" | sed -n 's#^lane/\(SPEC-[0-9]*\).*#\1#p')" "$name" \
+      "$(git rev-list --count "$l..$ref" 2>/dev/null || echo 0)" "$(_merge_conflict "$ref" "$l")"
   done
 }
 
 _BOARD_OUT_AWK='
 BEGIN { FS = "\t" }
 function esc(s) { gsub(/\\/, "\\\\", s); gsub(/"/, "\\\"", s); return "\"" s "\"" }
+# secondi dal 1970 di un orario ISO 8601 (2026-12-06T10:00Z, ...:00+01:00); -1 se illeggibile
+function epoch(s,   y, m, d, r, sec, off, sg) {
+  if (s !~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]/) return -1
+  y = substr(s, 1, 4) + 0; m = substr(s, 6, 2) + 0; d = substr(s, 9, 2) + 0; r = substr(s, 17); sec = 0
+  if (r ~ /^:[0-9][0-9]/) { sec = substr(r, 2, 2) + 0; r = substr(r, 4) }
+  sub(/^\.[0-9]+/, "", r); off = 0
+  if (r ~ /^[+-][0-9][0-9]:?[0-9][0-9]$/) { sg = (substr(r, 1, 1) == "-" ? -1 : 1); gsub(/:/, "", r)
+    off = sg * (substr(r, 2, 2) * 3600 + substr(r, 4, 2) * 60) }
+  if (m <= 2) { y--; m += 12 }
+  return (365 * y + int(y / 4) - int(y / 100) + int(y / 400) + int((153 * (m - 3) + 2) / 5) + d - 719469) * 86400 \
+    + substr(s, 12, 2) * 3600 + substr(s, 15, 2) * 60 + sec - off
+}
+function hours(t,   e) { e = epoch(t); return (e < 0 ? -1 : int((nowe - e) / 3600)) }
+function attn(rule, task, spec, reason) { na++; A_rule[na] = rule; A_task[na] = task; A_spec[na] = spec; A_why[na] = reason }
 function list(csv,   a, n, i, o) { o = ""; n = split(csv, a, /[ ,]+/)
   for (i = 1; i <= n; i++) if (a[i] != "") o = o (o == "" ? "" : ",") esc(a[i]); return "[" o "]" }
 $1 == "S" { ns++; S_id[ns] = $2; S_title[ns] = $4; S_st[ns] = $5; S_tg[ns] = ($13 == "" ? "corrente" : $13)
             spec_st[$2] = $5; spec_tg[$2] = S_tg[ns]; next }
-$1 == "T" { nt++; for (i = 2; i <= 17; i++) T[nt, i] = $i; task_st[$2] = $5; next }
+$1 == "T" { nt++; for (i = 2; i <= 18; i++) T[nt, i] = $i; task_st[$2] = $5; next }
+$1 == "L" { nlb++; L_spec[nlb] = $2; L_br[nlb] = $3; L_behind[nlb] = $4 + 0; L_conf[nlb] = $5 + 0; next }
 END {
   split("lavorabili in_corso in_revisione da_correggere bloccati fatti altro", SEC, " ")
   active = 0; for (k = 1; k <= nt; k++) if (T[k, 5] == "in-progress") active++
@@ -451,6 +492,40 @@ END {
     T_sec[k] = sec; T_why[k] = why; ids[sec] = ids[sec] (ids[sec] == "" ? "" : ",") T[k, 2]
     tot[sp]++; if (st == "done") fatti[sp]++
   }
+  # attenzione (RF-4): segnalazioni calcolate, ognuna con il task e il motivo
+  for (k = 1; k <= nt; k++) {
+    st = T[k, 5]; br = T[k, 7]; age = hours(T[k, 8])
+    if (st == "in-progress" && br != "") {
+      if (age >= claimh && T[k, 18] + 0 == 0)
+        attn("prenotazione_senza_commit", T[k, 2], T[k, 3], sprintf("prenotato da %dh, nessun commit sul ramo %s", age, br))
+      if (age >= pubh && T[k, 17] != "1")
+        attn("ramo_non_pubblicato", T[k, 2], T[k, 3], sprintf("ramo %s mai pubblicato, prenotato da %dh", br, age))
+      idle = hours(T[k, 16])
+      if (T[k, 18] + 0 > 0 && idle >= idleh)
+        attn("ramo_fermo", T[k, 2], T[k, 3], sprintf("ramo %s fermo da %dh", br, idle))
+    }
+    if (st != "done" && T[k, 15] != "" && T[k, 17] == "1") {
+      if (T[k, 11] != "" && T[k, 11] != T[k, 15])
+        attn("referto_superato", T[k, 2], T[k, 3], sprintf("approvato %s, ma il ramo è a %s", substr(T[k, 11], 1, 7), substr(T[k, 15], 1, 7)))
+      else if (st == "in-review" && T[k, 10] != "" && T[k, 10] != T[k, 15])
+        attn("referto_superato", T[k, 2], T[k, 3], sprintf("in revisione %s, ma il ramo è a %s", substr(T[k, 10], 1, 7), substr(T[k, 15], 1, 7)))
+    }
+  }
+  for (k = 1; k <= nt; k++) {
+    if (T[k, 5] != "in-progress" && T[k, 5] != "in-review" && T[k, 5] != "changes-requested") continue
+    nf = split(T[k, 14], fk, ",")
+    for (j = k + 1; j <= nt; j++) {
+      if (T[j, 5] != "in-progress" && T[j, 5] != "in-review" && T[j, 5] != "changes-requested") continue
+      common = ""; nfj = split(T[j, 14], fj, ","); delete inj
+      for (i = 1; i <= nfj; i++) if (fj[i] != "") inj[fj[i]] = 1
+      for (i = 1; i <= nf; i++) if (fk[i] in inj && fk[i] != "path/del/file") common = common (common == "" ? "" : ", ") fk[i]
+      if (common != "") attn("stessi_file", T[k, 2], T[k, 3], sprintf("stessi file di %s: %s", T[j, 2], common))
+    }
+  }
+  for (i = 1; i <= nlb; i++) {
+    if (L_behind[i] > 0) attn("corsia_indietro", "", L_spec[i], sprintf("%s indietro di %d commit rispetto a %s", L_br[i], L_behind[i], ref))
+    if (L_conf[i]) attn("corsia_in_conflitto", "", L_spec[i], sprintf("%s andrebbe in conflitto con %s", L_br[i], ref))
+  }
   if (mode == "text") {
     printf "Postazione — %s (%s)%s\n", ref, kind, (offline == "true" ? ", OFFLINE: ultima ref nota" : "")
     printf "Aggiornato: %s\n", (fetched == "" ? "mai" : fetched)
@@ -459,6 +534,7 @@ END {
     for (i = 1; i <= ns; i++) if (S_st[i] == "ready") printf "  decisione: promuovere %s — %s\n", S_id[i], S_title[i]
     for (k = 1; k <= nt; k++) if (T[k, 5] == "changes-requested" && T[k, 12] + 0 >= budget) printf "  decisione: escalation %s — %d giri respinti\n", T[k, 2], T[k, 12]
     if (ahead > 0) printf "  decisione: merge su main — %d commit in attesa\n", ahead
+    if (na > 0) { printf "\nattenzione\n"; for (i = 1; i <= na; i++) printf "  %-10s %s\n", (A_task[i] != "" ? A_task[i] : A_spec[i]), A_why[i] }
     for (s = 1; s <= 7; s++) {
       name = SEC[s]; if (ids[name] == "" && name == "altro") continue
       printf "\n%s\n", name
@@ -500,6 +576,9 @@ END {
   for (k = 1; k <= nt; k++) if (T[k, 5] == "changes-requested" && T[k, 12] + 0 >= budget)
     printf "%s{\"kind\":\"escalation\",\"task\":%s,\"title\":%s,\"review_round\":%d}", (c++ ? "," : ""), esc(T[k, 2]), esc(T[k, 4]), T[k, 12]
   if (ahead > 0) printf "%s{\"kind\":\"merge_main\",\"commits\":%d}", (c++ ? "," : ""), ahead
+  printf "],\"thresholds\":{\"claim_hours\":%d,\"publish_hours\":%d,\"idle_hours\":%d},\"attention\":[", claimh, pubh, idleh
+  for (i = 1; i <= na; i++) printf "%s{\"rule\":%s,\"task\":%s,\"spec\":%s,\"reason\":%s}", (i > 1 ? "," : ""),
+    esc(A_rule[i]), (A_task[i] == "" ? "null" : esc(A_task[i])), esc(A_spec[i]), esc(A_why[i])
   printf "]}\n"
 }'
 
@@ -510,7 +589,7 @@ cmd_board() {
   if [ "$PUSH" = 1 ]; then
     if git fetch -q --prune "$REMOTE" "+refs/heads/$BASE_BRANCH:refs/remotes/$REMOTE/$BASE_BRANCH" \
          "+refs/heads/${BRANCH_PREFIX}*:refs/remotes/$REMOTE/${BRANCH_PREFIX}*" \
-         "+refs/heads/main*:refs/remotes/$REMOTE/main*" 2>/dev/null; then
+         "+refs/heads/main*:refs/remotes/$REMOTE/main*" "+refs/heads/lane/*:refs/remotes/$REMOTE/lane/*" 2>/dev/null; then
       fetched="$(now)"; printf '%s\n' "$fetched" > "$stamp" 2>/dev/null || true
     else
       offline=true; fetched="$(cat "$stamp" 2>/dev/null || true)"
@@ -527,6 +606,11 @@ cmd_board() {
   cfg="$(git show "$ref:.taskflow" 2>/dev/null || true)"
   agentic="$(printf '%s\n' "$cfg" | awk -F= '/^AGENTIC=/{v=$2} END{print v+0}')"
   maxw="$(printf '%s\n' "$cfg" | awk -F= '/^MAX_WORKERS=/{v=$2} END{print (v=="" ? 2 : v+0)}')"
+  # Soglie di attenzione in ore (default 4, 8, 24).
+  local claimh pubh idleh
+  claimh="$(printf '%s\n' "$cfg" | awk -F= '/^ATTN_CLAIM_HOURS=/{v=$2} END{print (v=="" ? 4 : v+0)}')"
+  pubh="$(printf '%s\n' "$cfg" | awk -F= '/^ATTN_PUBLISH_HOURS=/{v=$2} END{print (v=="" ? 8 : v+0)}')"
+  idleh="$(printf '%s\n' "$cfg" | awk -F= '/^ATTN_IDLE_HOURS=/{v=$2} END{print (v=="" ? 24 : v+0)}')"
   if [ "$kind" = remote ]; then main="refs/remotes/$REMOTE/main"; else main="refs/heads/main"; fi
   if [ "$BASE_BRANCH" != main ] && git rev-parse -q --verify "$main" >/dev/null; then
     ahead="$(git rev-list --count "$main..$ref" 2>/dev/null || echo 0)"
@@ -534,7 +618,8 @@ cmd_board() {
   _board_rows "$ref" | awk -v mode="$mode" -v schema="$BOARD_SCHEMA" -v ref="$ref" -v kind="$kind" \
     -v commit="$(git rev-parse "$ref")" -v ctime="$(git log -1 --format=%cI "$ref")" \
     -v fetched="$fetched" -v offline="$offline" -v agentic="$agentic" -v maxw="$maxw" \
-    -v ahead="$ahead" -v budget=2 "$_BOARD_OUT_AWK"
+    -v ahead="$ahead" -v budget=2 -v claimh="$claimh" -v pubh="$pubh" -v idleh="$idleh" \
+    -v nowe="${TASKFLOW_NOW_EPOCH:-$(date +%s)}" "$_BOARD_OUT_AWK"
 }
 
 cmd_install_hooks() { git config core.hooksPath tools/hooks; chmod +x tools/hooks/* tools/task.sh 2>/dev/null || true; ok "Hook attivi (core.hooksPath=tools/hooks)."; }

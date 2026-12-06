@@ -2,12 +2,12 @@
 id: T-004-01
 spec: SPEC-004
 title: Sezione "Per la tua AI" nel README
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/claude@mac
+claimed_at: 2026-12-06T01:41Z
+branch: task/T-004-01-sezione-per-la-tua-ai
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on:
@@ -34,3 +34,4 @@ In cima al README c'è un prompt da incollare nella propria AI per installare e 
 RF-1..RF-4.
 
 ## Log
+- 2026-12-06T01:41Z — andrea/claude@mac — claim (era todo)

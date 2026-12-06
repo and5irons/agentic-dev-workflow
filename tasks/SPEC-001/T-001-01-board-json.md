@@ -2,12 +2,13 @@
 id: T-001-01
 spec: SPEC-001
 title: board --json dallo stato remoto
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/claude@mac
+claimed_at: 2026-12-06T01:16Z
+branch: task/T-001-01-board-json
 depends_on: 
 created_at: 2026-12-06
+approved_commit: 
 ---
 
 # T-001-01 — board --json dallo stato remoto
@@ -32,3 +33,4 @@ created_at: 2026-12-06
 RF-1, RF-2, RF-3.
 
 ## Log
+- 2026-12-06T01:16Z — andrea/claude@mac — claim (era todo)

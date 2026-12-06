@@ -2,13 +2,15 @@
 id: T-000-06
 spec: SPEC-000
 title: Brief e contesto persistente dei ruoli
-status: in-progress
+status: in-review
 owner: andrea/codex@mac
 claimed_at: 2026-12-06T23:34Z
 branch: task/T-000-06-brief-e-contesto
 depends_on: T-000-04
 created_at: 2026-12-04
 approved_commit: 
+review_mode: report
+delivered_commit: d6ad019fa8b510e96b41888ed938e078b19ca999
 ---
 
 # T-000-06 — Brief e contesto persistente dei ruoli
@@ -37,3 +39,4 @@ RF-1, RF-4, RF-7. L’eventuale nome del profilo indica una responsabilità, sen
 ## Log
 - 2026-12-06T23:34Z — andrea/codex@mac — claim (era todo)
 - 2026-12-06T23:34Z — andrea/codex@mac — preflight ok
+- 2026-12-06T23:39Z — andrea/codex@mac — deliver d6ad019fa8b510e96b41888ed938e078b19ca999 — owner andrea/codex@mac — bash tests/test.sh su macOS: 425 passati, 0 falliti. Frontmatter validato; due cloni freschi producono lo stesso brief con fonti da Git e installer verificato per guida, istruzioni e schema. Prova di portabilità dei materiali senza avviare i client.

@@ -2,12 +2,13 @@
 id: T-002-03
 spec: SPEC-002
 title: available e list per corsia
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/claude@mac
+claimed_at: 2026-12-06T02:50Z
+branch: task/T-002-03-available-per-corsia
 depends_on: T-002-01
 created_at: 2026-12-06
+approved_commit: 
 ---
 
 # T-002-03 — available e list per corsia
@@ -29,3 +30,4 @@ created_at: 2026-12-06
 RF-4.
 
 ## Log
+- 2026-12-06T02:50Z — andrea/claude@mac — claim (era todo)

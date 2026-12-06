@@ -72,10 +72,11 @@ put() { # put <origine> <destinazione-relativa> [always]
 # --- 1. strumenti (sempre aggiornati: sono il motore, non contenuto del progetto)
 put "$SRC/common/tools/task.sh" tools/task.sh always
 put "$SRC/common/tools/task-herdr.sh" tools/task-herdr.sh always
+put "$SRC/common/tools/board-view.py" tools/board-view.py always
 put "$SRC/common/tools/hooks/pre-commit" tools/hooks/pre-commit always
 put "$SRC/common/WORKFLOW.md" WORKFLOW.md "$([ "$UPDATE" = 1 ] && echo always)"
 put "$SRC/common/AGENTIC.md" AGENTIC.md always
-chmod +x tools/task.sh tools/task-herdr.sh tools/hooks/pre-commit
+chmod +x tools/task.sh tools/task-herdr.sh tools/board-view.py tools/hooks/pre-commit
 [ -e AGENTS.md ] || put "$SRC/common/AGENTS.md" AGENTS.md
 
 set_taskflow_option() {

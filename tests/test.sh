@@ -141,6 +141,33 @@ t "update mantiene PUSH=0 e il cap configurato" bash -c '
   . "$1/.taskflow" && [ "$PUSH:$BRANCHES:$AGENTIC:$MAX_WORKERS" = 0:1:1:3 ]
 ' _ "$L2"
 
+echo "Ambiente richiesto: requires e catalogo delle capacità"
+t "template comune con requires e Ambiente richiesto" bash -c "grep -q '^requires:$' '$L2/tasks/_TEMPLATE.md' && grep -q '^## Ambiente richiesto' '$L2/tasks/_TEMPLATE.md'"
+t "template godot chiede godot4 e dice perché" bash -c "grep -q '^requires: godot4$' '$G/tasks/_TEMPLATE.md' && grep -q '^- \`godot4\`: ' '$G/tasks/_TEMPLATE.md'"
+cd "$G"; bash tools/task.sh new-spec "Gioco" >/dev/null; bash tools/task.sh new-task SPEC-000 "Livello" >/dev/null
+t "un task godot nuovo con requires: godot4 è valido" bash -c "grep -q '^requires: godot4$' tasks/SPEC-000/T-000-01-*.md && bash tools/task.sh check"
+cd "$L2"; bash tools/task.sh new-spec "Ambiente" >/dev/null; bash tools/task.sh new-task SPEC-000 "Con emulatore" >/dev/null
+RQ="$(ls "$L2"/tasks/SPEC-000/T-000-01-*.md)"
+sed -i.bak '/^requires:/d' "$RQ" && rm -f "$RQ.bak"
+t "task senza requires: resta valido (solo git e shell)" bash tools/task.sh check
+rq_set() { awk -v v="$1" '/^requires:/ { next } { print } /^depends_on:/ { print "requires: " v }' "$RQ" > "$RQ.new" && mv "$RQ.new" "$RQ"; }
+rq_set "jdk17, android-sdk, android-emulator, network:maven.google.com, network:localhost:8080"
+t "capacità del catalogo, jdk<N> e network:<host> accettate" bash tools/task.sh check
+rq_set "android-emulator kubectl"
+t "check indica task e capacità sconosciuta" bash -c "bash tools/task.sh check 2>&1 | grep -q \"T-000-01: capacità sconosciuta 'kubectl'\""
+nt "check fallisce su una capacità sconosciuta" bash tools/task.sh check
+mkdir -p tools/probes.local; printf '#!/usr/bin/env bash\ncommand -v kubectl >/dev/null && echo ok || { echo "manca: installa kubectl"; exit 1; }\n' > tools/probes.local/kubectl.sh
+t "una sonda del progetto in tools/probes.local/ rende nota la capacità" bash tools/task.sh check
+rq_set "jdk"
+nt "jdk senza versione rifiutato" bash tools/task.sh check
+rq_set "network:"
+nt "network senza host rifiutato" bash tools/task.sh check
+rq_set "../../etc/passwd"
+nt "nome di capacità con percorso rifiutato" bash tools/task.sh check
+rq_set ""
+t "requires vuoto è valido" bash tools/task.sh check
+cd "$HERE"
+
 echo "Modalità agentica: due cloni, worktree e revisione del commit"
 R="$T/agentic.git"; AA="$T/agentic-alice"; AB="$T/agentic-bob"
 AW="$T/worker alice"; AW2="$T/worker alice 2"; BW="$T/worker bob"
@@ -473,6 +500,294 @@ sed -i.bak 's/AC-1: //' "$V_DEP"; rm -f "$V_DEP.bak"
 expect_check_error "check richiede ID nei nuovi task agentici" "T-000-02: criterio senza ID AC-N"
 sed -i.bak '/^criteria_format:/d' "$V_DEP"; rm -f "$V_DEP.bak"
 t "check continua a leggere task storici senza ID" bash tools/task.sh check
+
+echo "Postazione: board dallo stato remoto"
+BR="$T/board.git"; BX="$T/board-x"; BY="$T/board-y"
+git init -q --bare "$BR"; git -C "$BR" symbolic-ref HEAD refs/heads/develop
+git clone -q "$BR" "$BX" 2>/dev/null
+g "$BX" config user.name xenia; g "$BX" config user.email x@x.it
+g "$BX" switch -q -c develop; echo "# board" > "$BX/README.md"; g "$BX" add -A; g "$BX" commit -qm init; g "$BX" push -q -u origin develop 2>/dev/null
+bash "$HERE/install.sh" --ci none "$BX" >/dev/null; g "$BX" add -A; g "$BX" commit -qm taskflow; g "$BX" push -q
+cd "$BX"
+bash tools/task.sh new-spec "Board" >/dev/null
+bash tools/task.sh new-task SPEC-000 "Primo" >/dev/null
+bash tools/task.sh new-task SPEC-000 "Dipende dal primo" --depends T-000-01 >/dev/null
+bash tools/task.sh new-task SPEC-000 "Libero" >/dev/null
+g "$BX" add specs tasks; g "$BX" commit -qm spec; g "$BX" push -q
+bash tools/task.sh freeze SPEC-000 >/dev/null
+bash tools/task.sh new-spec "Ancora in bozza" >/dev/null; g "$BX" add specs tasks; g "$BX" commit -qm bozza; g "$BX" push -q
+git clone -q "$BR" "$BY"; g "$BY" config user.name yuri; g "$BY" config user.email y@x.it
+bash tools/task.sh claim T-000-01 --no-branch >/dev/null
+cd "$BY"
+cat > "$T/bj.sh" <<'BJ'
+bash tools/task.sh board --json > "$BJ_OUT" && python3 -c "import json; d=json.load(open('$BJ_OUT')); $1"
+BJ
+export BJ_OUT="$T/board.json"
+if command -v python3 >/dev/null; then
+  t "board --json è JSON valido con schema e sorgente remota" bash "$T/bj.sh" "assert d['schema']==1 and d['source']['kind']=='remote' and d['offline'] is False and d['fetched_at']"
+  t "il clone indietro vede la prenotazione del remoto" bash "$T/bj.sh" "t={x['id']:x for x in d['tasks']}; assert t['T-000-01']['section']=='in_corso' and t['T-000-01']['owner'].split('@')[0]=='xenia'"
+  t "il checkout locale è ancora indietro" bash -c "bash tools/task.sh list | grep -q 'T-000-01 *todo'"
+  t "lavorabili e bloccati per dipendenza" bash "$T/bj.sh" "s=d['sections']; t={x['id']:x for x in d['tasks']}; assert s['lavorabili']==['T-000-03'] and 'T-000-02' in s['bloccati'] and t['T-000-02']['blocked_by']==['T-000-01']"
+  t "spec in bozza tra le decisioni" bash "$T/bj.sh" "assert [x['spec'] for x in d['decisions']]==['SPEC-001']"
+  t "corsia corrente e conteggi per spec" bash "$T/bj.sh" "assert d['lanes'][0]['name']=='corrente' and d['specs'][0]['tasks_total']==3"
+  cd "$BX"; printf 'AGENTIC=1\nMAX_WORKERS=1\n' >> .taskflow; g "$BX" commit -qam "cap a uno" --no-verify; g "$BX" push -q
+  cd "$BY"
+  t "slot pieni: niente lavorabili, il motivo è lo slot" bash "$T/bj.sh" "w=d['workers']; t={x['id']:x for x in d['tasks']}; assert w['full'] and w['active']==1 and w['max']==1 and d['sections']['lavorabili']==[] and t['T-000-03']['blocked_by']==['slot']"
+  cd "$BX"; sed -i.bak '/^AGENTIC=1$/d;/^MAX_WORKERS=1$/d' .taskflow && rm -f .taskflow.bak; g "$BX" commit -qam "cap tolto" --no-verify; g "$BX" push -q
+  cd "$BY"
+  t "senza modalità agentica lo slot non blocca" bash "$T/bj.sh" "assert d['sections']['lavorabili']==['T-000-03'] and d['workers']['agentic'] is False"
+  cd "$BX"; f="$(ls tasks/SPEC-000/T-000-02-*.md)"
+  sed -i.bak -e 's/^status: todo/status: changes-requested/' -e 's/^owner:.*/owner: zeno/' -e 's/^claimed_at:.*/claimed_at: 2026-12-06T00:00Z/' \
+    -e 's#^branch:.*#branch: task/T-000-02-dipende-dal-primo#' "$f" && rm -f "$f.bak"
+  sed -i.bak -e "s/^delivered_commit:.*/delivered_commit: $(printf '%040d' 7)/" -e 's/^review_round:.*/review_round: 2/' "$f" && rm -f "$f.bak"
+  g "$BX" commit -qam "due giri respinti" --no-verify; g "$BX" push -q
+  g "$BX" push -q origin "$(git rev-parse HEAD~3):refs/heads/main"
+  cd "$BY"
+  t "escalation dopo due giri respinti tra le decisioni" bash "$T/bj.sh" "k=[x for x in d['decisions'] if x['kind']=='escalation']; assert k and k[0]['task']=='T-000-02' and k[0]['review_round']==2"
+  t "merge su main in attesa tra le decisioni" bash "$T/bj.sh" "k=[x for x in d['decisions'] if x['kind']=='merge_main']; assert k and k[0]['commits']==3"
+  cd "$BX"; g "$BX" push -q origin "HEAD:refs/heads/task/T-000-01-primo"
+  cd "$BY"
+  t "ramo pubblicato sul remoto" bash "$T/bj.sh" "assert {x['id']:x for x in d['tasks']}['T-000-01']['branch_head']['published'] is True"
+  g "$BX" push -q origin --delete task/T-000-01-primo
+  t "ramo cancellato sul remoto non risulta più pubblicato" bash "$T/bj.sh" "h={x['id']:x for x in d['tasks']}['T-000-01']['branch_head']; assert h is None or h['published'] is False"
+  g "$BY" remote set-url origin "$T/non-esiste.git"
+  t "senza rete: ultima ref nota e offline" bash "$T/bj.sh" "assert d['offline'] is True and d['fetched_at'] and {x['id']:x for x in d['tasks']}['T-000-01']['section']=='in_corso'"
+  g "$BY" remote set-url origin "$BR"
+  cd "$BX"; sed -i.bak 's/^status: todo/status: parcheggiato/' tasks/SPEC-000/T-000-03-*.md && rm -f tasks/SPEC-000/*.bak
+  g "$BX" commit -qam "stato non previsto" --no-verify; g "$BX" push -q
+  cd "$BY"
+  t "stato sconosciuto finisce in altro senza errori" bash "$T/bj.sh" "assert d['sections']['altro']==['T-000-03']"
+  t "titolo con virgolette resta JSON valido" bash -c "cd '$BX' && sed -i.bak 's/^title: Libero/title: Libero \"subito\" \\\\\\\\ ok/' tasks/SPEC-000/T-000-03-*.md && rm -f tasks/SPEC-000/*.bak && git commit -qam virgolette --no-verify && git push -q && cd '$BY' && bash tools/task.sh board --json | python3 -c 'import json,sys; json.load(sys.stdin)'"
+  echo "Postazione: attenzione"
+  cd "$BX"; f1="$(ls tasks/SPEC-000/T-000-01-*.md)"; f2="$(ls tasks/SPEC-000/T-000-02-*.md)"
+  sed -i.bak -e 's#^branch:.*#branch: task/T-000-01-primo#' -e 's/^claimed_at:.*/claimed_at: 2026-12-01T00:00Z/' "$f1" && rm -f "$f1.bak"
+  g "$BX" commit -qam "ramo dichiarato" --no-verify; g "$BX" push -q
+  cd "$BY"
+  export TASKFLOW_NOW_EPOCH=1796119200   # 2026-12-01T10:00Z: prenotato da 10 ore
+  t "soglie di default nel JSON" bash "$T/bj.sh" "assert d['thresholds']=={'claim_hours':4,'publish_hours':8,'idle_hours':24}"
+  t "attenzione: prenotazione senza commit" bash "$T/bj.sh" "a=[x for x in d['attention'] if x['rule']=='prenotazione_senza_commit']; assert a and a[0]['task']=='T-000-01' and '10h' in a[0]['reason']"
+  t "attenzione: ramo prenotato mai pubblicato" bash "$T/bj.sh" "a=[x for x in d['attention'] if x['rule']=='ramo_non_pubblicato']; assert a and a[0]['task']=='T-000-01' and 'task/T-000-01-primo' in a[0]['reason']"
+  t "attenzione nella postazione testuale" bash -c "bash tools/task.sh board | grep -A3 '^attenzione' | grep -q 'T-000-01 .*nessun commit'"
+  cd "$BX"; printf 'ATTN_CLAIM_HOURS=12\nATTN_PUBLISH_HOURS=12\n' >> .taskflow; g "$BX" commit -qam soglie --no-verify; g "$BX" push -q
+  cd "$BY"
+  t "soglie configurabili in .taskflow" bash "$T/bj.sh" "assert d['thresholds']['claim_hours']==12 and not [x for x in d['attention'] if x['task']=='T-000-01']"
+  cd "$BX"; sed -i.bak '/^ATTN_CLAIM_HOURS=12$/d;/^ATTN_PUBLISH_HOURS=12$/d' .taskflow && rm -f .taskflow.bak; g "$BX" commit -qam "soglie tolte" --no-verify; g "$BX" push -q
+  g "$BX" switch -q -c task/T-000-01-primo; echo lavoro > "$BX/lavoro.txt"; g "$BX" add lavoro.txt
+  GIT_COMMITTER_DATE="2026-12-01T02:00:00+01:00" git commit -qm lavoro --no-verify; g "$BX" push -q origin task/T-000-01-primo; g "$BX" switch -q develop
+  cd "$BY"
+  export TASKFLOW_NOW_EPOCH=1796205600   # 2026-12-02T10:00Z: ultimo commit del ramo 33 ore prima
+  t "attenzione: ramo fermo, con il fuso orario del commit" bash "$T/bj.sh" "a=[x for x in d['attention'] if x['rule']=='ramo_fermo']; assert a and a[0]['task']=='T-000-01' and 'fermo da 33h' in a[0]['reason']"
+  t "con commit pubblicati niente prenotazione vuota né ramo non pubblicato" bash "$T/bj.sh" "assert not [x for x in d['attention'] if x['task']=='T-000-01' and x['rule'] in ('prenotazione_senza_commit','ramo_non_pubblicato')]"
+  cd "$BX"; sed -i.bak "s/^approved_commit:.*/approved_commit: $(printf '%040d' 9)/" "$f1" && rm -f "$f1.bak"
+  for f in "$f1" "$f2"; do awk '{ print } /^## File toccati/ { print "- `src/comune.kt`" }' "$f" > "$f.new" && mv "$f.new" "$f"; done
+  g "$BX" commit -qam "approvato su uno sha vecchio, file in comune" --no-verify; g "$BX" push -q
+  cd "$BY"
+  t "attenzione: referto riferito a uno SHA superato" bash "$T/bj.sh" "a=[x for x in d['attention'] if x['rule']=='referto_superato']; assert a and a[0]['task']=='T-000-01' and '0000000' in a[0]['reason']"
+  t "attenzione: due task attivi con gli stessi file" bash "$T/bj.sh" "a=[x for x in d['attention'] if x['rule']=='stessi_file']; assert len(a)==1 and a[0]['task']=='T-000-01' and 'T-000-02' in a[0]['reason'] and 'src/comune.kt' in a[0]['reason'] and 'path/del/file' not in a[0]['reason']"
+  t "senza rami di corsia nessuna segnalazione di corsia" bash "$T/bj.sh" "assert not [x for x in d['attention'] if x['rule'].startswith('corsia')]"
+  cd "$BX"; g "$BX" switch -q -c lane/SPEC-000-futura "$(git rev-list --max-parents=0 HEAD)"; echo "# corsia" > README.md; g "$BX" commit -qam corsia --no-verify
+  g "$BX" push -q origin lane/SPEC-000-futura; g "$BX" switch -q develop; echo "# sviluppo" > README.md; g "$BX" commit -qam readme --no-verify; g "$BX" push -q
+  BX_HEAD="$(git -C "$BX" rev-parse HEAD)"
+  cd "$BY"
+  t "attenzione: corsia indietro rispetto al ramo di integrazione" bash "$T/bj.sh" "a=[x for x in d['attention'] if x['rule']=='corsia_indietro']; assert a and a[0]['spec']=='SPEC-000' and a[0]['task'] is None"
+  t "attenzione: conflitto previsto con git merge-tree" bash "$T/bj.sh" "a=[x for x in d['attention'] if x['rule']=='corsia_in_conflitto']; assert a and 'lane/SPEC-000-futura' in a[0]['reason']"
+  t "il calcolo del conflitto non tocca i checkout" bash -c "test -z \"\$(git -C '$BY' status --porcelain)\" && test \"\$(git -C '$BX' rev-parse HEAD)\" = '$BX_HEAD' && test -z \"\$(git -C '$BX' status --porcelain)\""
+  g "$BX" push -q origin "develop:refs/heads/lane/SPEC-000-futura" -f
+  t "corsia allineata: nessuna segnalazione" bash "$T/bj.sh" "assert not [x for x in d['attention'] if x['rule'].startswith('corsia')]"
+  unset TASKFLOW_NOW_EPOCH
+  echo "Postazione: lavoro non collegato e adopt"
+  cd "$BX"; sed -i.bak 's/^status: parcheggiato/status: todo/' tasks/SPEC-000/T-000-03-*.md && rm -f tasks/SPEC-000/*.bak
+  g "$BX" commit -qam "torna todo" --no-verify; g "$BX" push -q
+  g "$BX" push -q origin develop:refs/heads/feature/x
+  g "$BX" push -q origin develop:refs/heads/fix/T-000-03-bug
+  cd "$BY"
+  t "un ramo creato a mano compare tra i non collegati con la proposta" bash "$T/bj.sh" "u={x['branch']:x for x in d['non_collegati']}; assert u['feature/x']['proposal']=='new_task' and u['feature/x']['task'] is None and 'adopt feature/x' in u['feature/x']['command']"
+  t "un ramo che nomina un task propone adopt su quel task" bash "$T/bj.sh" "u={x['branch']:x for x in d['non_collegati']}; assert u['fix/T-000-03-bug']['proposal']=='adopt' and u['fix/T-000-03-bug']['task']=='T-000-03' and u['fix/T-000-03-bug']['command']=='task.sh adopt fix/T-000-03-bug T-000-03'"
+  t "i rami dei task, develop, main e le corsie non sono non collegati" bash "$T/bj.sh" "b=[x['branch'] for x in d['non_collegati']]; assert sorted(b)==['feature/x','fix/T-000-03-bug']"
+  t "non collegati nella postazione testuale" bash -c "bash tools/task.sh board | grep -A3 '^non_collegati' | grep -q 'feature/x'"
+  cd "$BX"
+  FX_BEFORE="$(git ls-remote "$BR" refs/heads/feature/x | cut -f1)"
+  nt "adopt rifiuta un ramo che non è sul remoto" bash tools/task.sh adopt feature/nessuno T-000-03
+  nt "adopt rifiuta il ramo di integrazione" bash tools/task.sh adopt develop T-000-03
+  t "adopt collega il ramo al task" bash tools/task.sh adopt feature/x T-000-03
+  t "adopt registra il ramo nel task" bash -c "grep -q '^branch: feature/x$' tasks/SPEC-000/T-000-03-*.md && grep -q 'adopt feature/x' tasks/SPEC-000/T-000-03-*.md"
+  t "adopt non riscrive la storia del ramo" test "$(git ls-remote "$BR" refs/heads/feature/x | cut -f1)" = "$FX_BEFORE"
+  nt "adopt rifiutato se il task ha già un ramo diverso" bash tools/task.sh adopt fix/T-000-03-bug T-000-03
+  nt "adopt rifiutato se il ramo è già di un altro task" bash tools/task.sh adopt task/T-000-01-primo T-000-03
+  cd "$BY"
+  t "dopo adopt il ramo sparisce dai non collegati" bash "$T/bj.sh" "b=[x['branch'] for x in d['non_collegati']]; assert b==['fix/T-000-03-bug'] and {x['id']:x for x in d['tasks']}['T-000-03']['branch']=='feature/x'"
+  cd "$BX"; bash tools/task.sh new-task SPEC-000 "Adottato" >/dev/null; g "$BX" add tasks; g "$BX" commit -qm adottato --no-verify; g "$BX" push -q
+  g "$BX" push -q origin develop:refs/heads/feature/y
+  bash tools/task.sh adopt feature/y T-000-04 >/dev/null
+  t "claim mantiene il ramo collegato con adopt" bash -c "bash tools/task.sh claim T-000-04 --no-branch >/dev/null && grep -q '^branch: feature/y$' tasks/SPEC-000/T-000-04-*.md"
+  cd "$BY"
+else
+  echo "  (python3 assente: verifica del JSON saltata)"
+fi
+t "board testuale" bash -c "bash tools/task.sh board | grep -q '^in_corso'"
+nt "board con argomento sconosciuto" bash tools/task.sh board --boh
+echo "Corsie: target della spec e ramo di corsia al freeze"
+CR="$T/lane.git"; CX="$T/lane-x"
+git init -q --bare "$CR"; git -C "$CR" symbolic-ref HEAD refs/heads/develop
+git clone -q "$CR" "$CX" 2>/dev/null
+g "$CX" config user.name xenia; g "$CX" config user.email x@x.it
+g "$CX" switch -q -c develop; echo "# corsie" > "$CX/README.md"; g "$CX" add -A; g "$CX" commit -qm init; g "$CX" push -q -u origin develop 2>/dev/null
+bash "$HERE/install.sh" --ci none "$CX" >/dev/null; g "$CX" add -A; g "$CX" commit -qm taskflow; g "$CX" push -q
+cd "$CX"
+bash tools/task.sh new-spec "Vecchia" >/dev/null; bash tools/task.sh new-task SPEC-000 "Vecchio" >/dev/null
+sed -i.bak '/^target:/d;/^lane_branch:/d' specs/SPEC-000-*.md && rm -f specs/*.bak
+bash tools/task.sh new-spec "Futura" >/dev/null; bash tools/task.sh new-task SPEC-001 "Anticipo" >/dev/null
+bash tools/task.sh new-spec "Versione" >/dev/null; bash tools/task.sh new-task SPEC-002 "Per la 2.0" >/dev/null
+bash tools/task.sh new-spec "Ancora corrente" >/dev/null; bash tools/task.sh new-task SPEC-003 "Corrente" >/dev/null
+g "$CX" add specs tasks; g "$CX" commit -qm specs --no-verify; g "$CX" push -q
+t "il template delle spec ha target corrente e lane_branch" bash -c "grep -q '^target: corrente$' specs/SPEC-001-*.md && grep -q '^lane_branch:$' specs/SPEC-001-*.md"
+t "una spec senza target si congela come corrente" bash tools/task.sh freeze SPEC-000
+t "senza target: nessun ramo di corsia" bash -c "! grep -q '^lane_branch: lane/' specs/SPEC-000-*.md && test -z \"\$(git ls-remote '$CR' 'refs/heads/lane/*')\""
+t "senza target il check passa e la postazione la mette nella corrente" bash -c "bash tools/task.sh check >/dev/null && bash tools/task.sh board --json | python3 -c 'import json,sys; d=json.load(sys.stdin); assert [x[\"lane\"] for x in d[\"specs\"] if x[\"id\"]==\"SPEC-000\"]==[\"corrente\"]'"
+nt "freeze rifiuta un target sconosciuto" bash tools/task.sh freeze SPEC-001 --target domani
+t "il freeze rifiutato lascia la spec in bozza" grep -q '^status: draft$' specs/SPEC-001-futura.md
+t "freeze di una spec futura" bash tools/task.sh freeze SPEC-001 --target futura
+t "freeze registra target e lane_branch" bash -c "grep -q '^target: futura$' specs/SPEC-001-futura.md && grep -q '^lane_branch: lane/SPEC-001-futura$' specs/SPEC-001-futura.md"
+t "il ramo di corsia è pubblicato e parte da develop" test "$(git ls-remote "$CR" refs/heads/lane/SPEC-001-futura | cut -f1)" = "$(git rev-parse HEAD)"
+t "freeze con un nome di versione" bash -c "bash tools/task.sh freeze SPEC-002 --target 2.0 >/dev/null && grep -q '^lane_branch: lane/SPEC-002-versione$' specs/SPEC-002-versione.md && git ls-remote --exit-code '$CR' refs/heads/lane/SPEC-002-versione >/dev/null"
+t "check accetta le corsie appena congelate" bash tools/task.sh check
+t "available di default mostra solo la corsia corrente" bash -c "q=\"\$(bash tools/task.sh available)\" && printf '%s\n' \"\$q\" | grep -q '^T-000-01 ' && ! printf '%s\n' \"\$q\" | grep -q 'T-001-01\|T-002-01'"
+t "available --lane futura mostra la spec futura congelata" bash -c "q=\"\$(bash tools/task.sh available --lane futura)\" && test \"\$(printf '%s\n' \"\$q\" | wc -l | tr -d ' ')\" = 1 && printf '%s\n' \"\$q\" | grep -q '^T-001-01 .*\[corsia: futura\]'"
+t "available --lane con un nome di versione" bash -c "bash tools/task.sh available --lane 2.0 | grep -q '^T-002-01 '"
+t "available --all mostra tutte le corsie" bash -c "test \"\$(bash tools/task.sh available --all | grep -c '^T-00[012]-01 ')\" = 3"
+nt "available --lane senza nome" bash tools/task.sh available --lane
+nt "available con un'opzione sconosciuta" bash tools/task.sh available --boh
+t "list mostra la colonna corsia per spec e task" bash -c "l=\"\$(bash tools/task.sh list)\" && printf '%s\n' \"\$l\" | grep -Eq '^SPEC +STATO +CORSIA ' && printf '%s\n' \"\$l\" | grep -Eq '^SPEC-001 +frozen +futura ' && printf '%s\n' \"\$l\" | grep -Eq '^SPEC-000 +frozen +corrente ' && printf '%s\n' \"\$l\" | grep -Eq '^T-002-01 +todo +2\.0 ' && printf '%s\n' \"\$l\" | grep -Eq '^TASK +STATO +OWNER +CORSIA '"
+sed -i.bak 's/^target: corrente$/target: boh!/' specs/SPEC-003-*.md && rm -f specs/*.bak
+t "check rifiuta un target sconosciuto" bash -c "bash tools/task.sh check 2>&1 | grep -q \"target sconosciuto 'boh!'\""
+nt "check fallisce con un target sconosciuto" bash tools/task.sh check
+sed -i.bak 's/^target: boh!$/target: corrente/' specs/SPEC-003-*.md && rm -f specs/*.bak
+sed -i.bak 's/^lane_branch: lane\/SPEC-001-futura$/lane_branch:/' specs/SPEC-001-futura.md && rm -f specs/*.bak
+t "check rifiuta una corsia senza lane_branch" bash -c "bash tools/task.sh check 2>&1 | grep -q \"target 'futura' senza lane_branch\""
+git checkout -q -- specs/SPEC-001-futura.md
+f3="$(ls tasks/SPEC-003/T-003-01-*.md)"; f1="$(ls tasks/SPEC-001/T-001-01-*.md)"
+sed -i.bak 's/^depends_on:.*/depends_on: T-001-01/' "$f3" && rm -f "$f3.bak"
+t "check rifiuta una dipendenza dalla corrente verso la futura" bash -c "bash tools/task.sh check 2>&1 | grep -q 'T-003-01 è nella corrente ma dipende da T-001-01, della corsia futura'"
+sed -i.bak 's/^depends_on:.*/depends_on:/' "$f3" && rm -f "$f3.bak"
+sed -i.bak 's/^depends_on:.*/depends_on: T-002-01/' "$f1" && rm -f "$f1.bak"
+t "check rifiuta una dipendenza tra corsie diverse" bash -c "bash tools/task.sh check 2>&1 | grep -q \"T-001-01 dipende da T-002-01, che è in un'altra corsia\""
+sed -i.bak 's/^depends_on:.*/depends_on: T-003-01,T-000-01/' "$f1" && rm -f "$f1.bak"
+t "una corsia può dipendere dalla corrente" bash tools/task.sh check
+git checkout -q -- tasks
+cd "$HERE"
+echo "Identità persona/agente@macchina e commit di metadati senza CI"
+IR="$T/ident.git"; IX="$T/ident-x"
+git init -q --bare "$IR"; git -C "$IR" symbolic-ref HEAD refs/heads/develop
+git clone -q "$IR" "$IX" 2>/dev/null
+g "$IX" config user.name ada; g "$IX" config user.email ada@x.it
+g "$IX" switch -q -c develop; echo "# id" > "$IX/README.md"; g "$IX" add -A; g "$IX" commit -qm init; g "$IX" push -q -u origin develop 2>/dev/null
+bash "$HERE/install.sh" --ci github "$IX" >/dev/null; g "$IX" add -A; g "$IX" commit -qm taskflow; g "$IX" push -q
+cd "$IX"
+bash tools/task.sh new-spec "Identità" >/dev/null
+for n in 1 2 3 4 5 6 7 8 9; do bash tools/task.sh new-task SPEC-000 "Task $n" >/dev/null; done
+g "$IX" add specs tasks; g "$IX" commit -qm spec; g "$IX" push -q
+bash tools/task.sh freeze SPEC-000 >/dev/null
+own() { awk '/^---/{n++} n==1 && /^owner:/{sub(/^owner:[ ]*/,""); print; exit}' tasks/SPEC-000/T-000-0$1-*.md; }
+t "freeze pushato da solo ha [skip ci]" bash -c "git log -1 --format=%s | grep -qF '[skip ci]'"
+TASKFLOW_PERSON=ada TASKFLOW_AGENT=claude TASKFLOW_MACHINE=mac bash tools/task.sh claim T-000-01 --no-branch >/dev/null
+t "owner persona/agente@macchina" test "$(own 1)" = "ada/claude@mac"
+t "claim pushato da solo ha [skip ci]" bash -c "git log -1 --format=%s | grep -qF 'claim by ada/claude@mac [skip ci]'"
+TASKFLOW_PERSON=ada TASKFLOW_MACHINE=Dell bash tools/task.sh claim T-000-02 --no-branch >/dev/null
+t "senza agente: persona@macchina, minuscolo" test "$(own 2)" = "ada@dell"
+env -u TASKFLOW_MACHINE TASKFLOW_PERSON=ugo bash tools/task.sh claim T-000-03 --no-branch >/dev/null
+HOSTN="$(hostname -s 2>/dev/null || hostname)"
+t "macchina di default dall'hostname" bash -c "case '$(own 3)' in ugo@?*) exit 0;; ugo) [ -z '$HOSTN' ];; *) exit 1;; esac"
+TASKFLOW_ME=persona-intera bash tools/task.sh claim T-000-04 --no-branch >/dev/null
+t "TASKFLOW_ME impone l'owner per intero" test "$(own 4)" = "persona-intera"
+TASKFLOW_ME=ada bash tools/task.sh claim T-000-05 --no-branch >/dev/null
+t "mine riconosce il formato vecchio" bash -c "TASKFLOW_PERSON=ada TASKFLOW_MACHINE=mac bash tools/task.sh mine | grep -q T-000-05"
+t "mine riconosce il formato nuovo" bash -c "TASKFLOW_PERSON=ada TASKFLOW_AGENT=claude TASKFLOW_MACHINE=mac bash tools/task.sh mine | grep -q T-000-01"
+nt "un'altra persona non sospende il task in formato vecchio" env TASKFLOW_PERSON=bea TASKFLOW_MACHINE=mac bash tools/task.sh release T-000-05 --suspend "prova"
+t "la stessa persona sospende il task in formato vecchio" env TASKFLOW_PERSON=ada TASKFLOW_MACHINE=mac bash tools/task.sh release T-000-05 --suspend "ripresa altrove"
+echo "locale" >> README.md; g "$IX" commit -qam "commit locale non pushato"
+TASKFLOW_PERSON=ada TASKFLOW_MACHINE=mac bash tools/task.sh claim T-000-06 --no-branch >/dev/null
+t "nessun [skip ci] se il push porta anche altri commit" bash -c "! git log -1 --format=%s | grep -qF '[skip ci]' && git log -1 --format=%s | grep -q 'claim by'"
+t "sospensione dello stesso owner" env TASKFLOW_PERSON=ada TASKFLOW_MACHINE=mac bash tools/task.sh release T-000-06 --suspend "x"
+sed -i.bak 's/^SKIP_CI_META=1/SKIP_CI_META=0/' .taskflow && rm -f .taskflow.bak
+t "con SKIP_CI_META=0 in .taskflow la prenotazione riesce" env TASKFLOW_ME=zoe bash tools/task.sh claim T-000-06 --no-branch
+t "SKIP_CI_META=0 disattiva [skip ci]" bash -c "git log -1 --format=%s | grep -q 'claim by zoe' && ! git log -1 --format=%s | grep -qF '[skip ci]'"
+g "$IX" checkout -q -- .taskflow
+t "CI GitHub lanciabile a mano" grep -q "workflow_dispatch" .github/workflows/taskflow.yml
+t "check accetta gli owner nuovi" bash tools/task.sh check
+TASKFLOW_ME=ada@example.invalid bash tools/task.sh claim T-000-07 --no-branch >/dev/null
+g "$IX" config user.name "ada@example.invalid"
+t "owner storico con @ (git user.name) riconosciuto da mine" bash -c "env -u TASKFLOW_ME TASKFLOW_MACHINE=mac bash tools/task.sh mine | grep -q T-000-07"
+g "$IX" config user.name "bea@example.invalid"
+nt "un'altra persona non gestisce l'owner storico con @" env -u TASKFLOW_ME TASKFLOW_MACHINE=mac bash tools/task.sh release T-000-07 --suspend "no"
+g "$IX" config user.name "ada@example.invalid"
+t "la stessa persona gestisce l'owner storico con @" env -u TASKFLOW_ME TASKFLOW_MACHINE=mac bash tools/task.sh release T-000-07 --suspend "ripreso"
+g "$IX" config user.name ada
+TASKFLOW_ME=ada/codex@mac bash tools/task.sh claim T-000-08 --no-branch >/dev/null
+nt "un owner nel formato nuovo non vale come nome storico" env -u TASKFLOW_ME TASKFLOW_MACHINE=dell bash tools/task.sh release T-000-08 --suspend "no"
+g "$IX" config user.name "ada@example.invalid"
+env -u TASKFLOW_ME TASKFLOW_MACHINE=dell bash tools/task.sh claim T-000-09 --no-branch >/dev/null
+t "nome con @: identità completa, senza macchina aggiunta" test "$(own 9)" = "ada@example.invalid"
+g "$IX" config user.name ada
+
+echo "Postazione: pagina locale"
+if command -v python3 >/dev/null; then
+  cat > "$T/bv.py" <<'PY'
+import subprocess, sys, time, urllib.request, urllib.error, json, ast
+view, mode, folders = sys.argv[1], sys.argv[2], sys.argv[3:]
+if mode == "stdlib":
+    allowed = {"argparse","html","json","os","subprocess","sys","threading","time","webbrowser","http","http.server"}
+    mods = set()
+    for n in ast.walk(ast.parse(open(view).read())):
+        if isinstance(n, ast.Import): mods |= {a.name for a in n.names}
+        elif isinstance(n, ast.ImportFrom): mods.add(n.module)
+    assert mods <= allowed, mods - allowed
+    sys.exit(0)
+extra = ["--every", "5"] if mode == "every" else []
+p = subprocess.Popen([sys.executable, view, "--port", "0"] + extra + folders, stdout=subprocess.PIPE, text=True)
+try:
+    url = p.stdout.readline().strip()
+    assert url.startswith("http://127.0.0.1:"), url
+    def get(path="/", method="GET", host=None):
+        req = urllib.request.Request(url.rstrip("/") + path, method=method)
+        if host: req.add_header("Host", host)
+        try:
+            with urllib.request.urlopen(req, timeout=90) as r: return r.status, r.read().decode()
+        except urllib.error.HTTPError as e: return e.code, e.read().decode()
+    code, page = get()
+    if mode == "basic":
+        assert code == 200 and "In corso" in page and "Lavorabili adesso" in page, code
+        assert get(method="POST")[0] == 405 and get(method="DELETE")[0] == 405
+        assert get(host="evil.example")[0] == 403
+        assert 'http-equiv="refresh" content="20"' in page
+    elif mode == "every":
+        assert 'http-equiv="refresh" content="5"' in page
+    elif mode == "multi":
+        st = json.loads(get("/status.json")[1])
+        assert len(st) == len(folders) and "data" in st[0] and "error" in st[-1], st
+        assert page.count("<h3>") == len(folders)
+    elif mode == "escape":
+        assert "<script>alert(1)</script>" not in page and "&lt;script&gt;alert(1)&lt;/script&gt;" in page
+finally:
+    p.terminate(); p.wait(5)
+PY
+  BV="$HERE/scaffold/common/tools/board-view.py"
+  cd "$BY"
+  t "pagina: solo 127.0.0.1, GET, 405 per gli altri metodi, 403 per altri host, aggiornamento 20 s" python3 "$T/bv.py" "$BV" basic "$BY"
+  t "pagina: intervallo di aggiornamento configurabile" python3 "$T/bv.py" "$BV" every "$BY"
+  mkdir -p "$T/non-flusso"
+  t "pagina: più cartelle, e una senza flusso non rompe la pagina" python3 "$T/bv.py" "$BV" multi "$BY" "$BX" "$T/non-flusso"
+  cd "$BX"; sed -i.bak 's/^title: Primo$/title: Primo <script>alert(1)<\/script>/' tasks/SPEC-000/T-000-01-*.md && rm -f tasks/SPEC-000/*.bak
+  g "$BX" commit -qam "titolo con markup" --no-verify; g "$BX" push -q
+  cd "$BY"
+  t "pagina: il testo dei task resta testo" python3 "$T/bv.py" "$BV" escape "$BY"
+  t "pagina: solo libreria standard" python3 "$T/bv.py" "$BV" stdlib
+  for bad in 2.5 nan inf 0 3601; do
+    nt "pagina: --every $bad rifiutato all'avvio" python3 "$BV" --port 0 --every "$bad" "$BY"
+  done
+  t "installer copia board-view.py" test -f "$A/tools/board-view.py"
+else
+  echo "  (python3 assente: test della pagina saltati)"
+fi
 
 echo
 echo "Risultato: $PASS ok, $FAILN falliti"; [ "$FAILN" = 0 ]

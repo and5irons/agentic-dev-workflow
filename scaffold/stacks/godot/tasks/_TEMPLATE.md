@@ -11,6 +11,7 @@ approved_commit:
 review_round:
 criteria_format: ids
 depends_on: {{DEPS}}
+requires: godot4
 created_at: {{DATE}}
 ---
 
@@ -21,6 +22,9 @@ Una frase: cosa esiste/funziona alla fine di questo task.
 
 ## File toccati
 - `res://game/...`
+
+## Ambiente richiesto
+- `godot4`: il task si verifica avviando il progetto e l'export Web con Godot 4.
 
 ## Criteri di accettazione
 - [ ] AC-1: Comportamento osservabile da verificare.

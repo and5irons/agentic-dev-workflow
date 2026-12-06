@@ -460,6 +460,46 @@ export PATH="$PATH_BEFORE_LOCAL_TESTS"
 unset TASKFLOW_TEST_GIT TASKFLOW_TEST_NETWORK TASKFLOW_TEST_RACE
 cd "$AB"
 
+echo "Preflight: ambiente del task prima di lavorare"
+PR="$T/preflight.git"; PX="$T/preflight-x"; PW="$T/preflight worktree"
+git init -q --bare "$PR"; git -C "$PR" symbolic-ref HEAD refs/heads/develop
+git clone -q "$PR" "$PX" 2>/dev/null
+g "$PX" config user.name alice; g "$PX" config user.email alice@x.it
+bash "$HERE/install.sh" --agentic --ci none "$PX" >/dev/null
+cd "$PX"; export TASKFLOW_ME=alice/claude@mac
+mkdir -p tools/probes.local
+printf '#!/usr/bin/env bash\n[ "${PF_FAKE:-}" = ok ] && { echo "ok: emulatore finto"; exit 0; }\necho "manca: nessun AVD finto — avdmanager create avd -n test"; exit 1\n' > tools/probes.local/android-emulator.sh
+printf '# confermato: alice 2026-12-06\nmembro\truolo\tcapacità\nbob@mac\tsviluppatore\tjdk17, android-sdk, android-emulator\ncarla@pc\trevisore\tandroid-emulator\ndario@pc\tsviluppatore\tnode\n' > team.tsv
+g "$PX" add -A; g "$PX" commit -qm setup; g "$PX" push -q -u origin develop
+bash tools/task.sh new-spec "App" >/dev/null
+bash tools/task.sh new-task SPEC-000 "Test strumentali" >/dev/null
+bash tools/task.sh new-task SPEC-000 "Solo shell" >/dev/null
+PT="$(ls tasks/SPEC-000/T-000-01-*.md)"
+awk '/^requires:/ { print "requires: android-emulator, git"; next } { print }' "$PT" > "$PT.new" && mv "$PT.new" "$PT"
+g "$PX" add specs tasks; g "$PX" commit -qm spec; g "$PX" push -q
+bash tools/task.sh freeze SPEC-000 >/dev/null; bash tools/task.sh claim T-000-01 >/dev/null
+nt "preflight ko quando manca una capacità" bash tools/task.sh preflight T-000-01
+t "preflight elenca cosa manca con il suggerimento" bash -c "bash tools/task.sh preflight T-000-01 2>&1 | grep -q 'manca  android-emulator .*nessun AVD finto — avdmanager create avd'"
+t "preflight mostra anche le capacità presenti" bash -c "bash tools/task.sh preflight T-000-01 2>&1 | grep -q 'ok     git '"
+t "preflight ko elenca i membri di team.tsv che dichiarano la capacità" bash -c "bash tools/task.sh preflight T-000-01 2>&1 | grep -qx '  android-emulator: bob@mac, carla@pc'"
+t "esito ko nel log del task con owner e macchina, pubblicato" bash -c "git fetch -q origin && git show origin/develop:'$PT' | grep -q '— alice/claude@mac — preflight ko: manca android-emulator$'"
+nt "worktree non apre il checkout se manca una capacità" bash tools/task.sh worktree T-000-01 "$PW"
+t "nessun checkout aperto dopo un preflight ko" bash -c "test ! -e '$PW' && ! git worktree list | grep -q 'preflight worktree'"
+t "worktree con preflight ko indica chi ha la capacità" bash -c "bash tools/task.sh worktree T-000-01 '$PW' 2>&1 | grep -q 'android-emulator: bob@mac, carla@pc'"
+nt "--skip-preflight senza motivo rifiutato" bash tools/task.sh worktree T-000-01 "$PW" --skip-preflight
+nt "--skip-preflight con motivo vuoto rifiutato" bash tools/task.sh worktree T-000-01 "$PW" --skip-preflight "  "
+t "--skip-preflight con il motivo apre il checkout" bash tools/task.sh worktree T-000-01 "$PW" --skip-preflight "emulatore sul mac di bob, verifico là"
+t "il motivo del salto è nel log" grep -q '— alice/claude@mac — preflight saltato: emulatore sul mac di bob, verifico là$' "$PT"
+git worktree remove "$PW"
+t "con l'ambiente pronto worktree apre il checkout" env PF_FAKE=ok bash tools/task.sh worktree T-000-01 "$PW"
+t "esito ok nel log con le capacità verificate" bash -c "test -d '$PW' && grep -q '— alice/claude@mac — preflight ok: android-emulator git$' '$PT'"
+git worktree remove "$PW"
+t "preflight ok da solo" env PF_FAKE=ok bash tools/task.sh preflight T-000-01
+t "task senza requires: bastano git e shell" bash -c "bash tools/task.sh preflight T-000-02 | grep -q 'nessun requires: bastano git e shell'"
+rm -f team.tsv; g "$PX" commit -qam "senza squadra"; g "$PX" push -q
+t "senza team.tsv il preflight ko lo dice" bash -c "bash tools/task.sh preflight T-000-01 2>&1 | grep -q 'Nessun team.tsv'"
+unset TASKFLOW_ME; cd "$HERE"
+
 echo "Launcher Herdr (CLI simulata)"
 H="$T/mock-bin"; mkdir "$H"
 cat > "$H/herdr" <<'EOF'

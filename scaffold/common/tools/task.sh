@@ -528,14 +528,24 @@ cmd_check() {
   # Squadra: se c'è team.tsv deve essere confermato da una persona e coerente con il catalogo delle sonde.
   if [ -f team.tsv ]; then
     team_confirmed || e "team.tsv non confermato: rivedilo e scrivi chi e quando dopo '# confermato:' (es. # confermato: andrea 2026-12-06)"
-    local trow tcap
+    local trow tcap tlv
     set -f
     while IFS= read -r trow; do
       case "$trow" in
         ERR"	"*) e "team.tsv: ${trow#ERR	}" ;;
         *) for tcap in $(printf '%s' "$trow" | cut -f6); do
              known_capability "$tcap" || e "team.tsv: ${trow%%	*} dichiara una capacità sconosciuta '$tcap'"
-           done ;;
+           done
+           printf '%s' "$trow" | cut -f7 | grep -Eq '^[A-Za-z0-9._-]+@[A-Za-z0-9._-]+$' ||
+             e "team.tsv: ${trow%%	*} ha persona@macchina non valido '$(printf '%s' "$trow" | cut -f7)' (es. andrea@mac)"
+           tlv="$(printf '%s' "$trow" | cut -f8)"
+           [ -n "$tlv" ] || e "team.tsv: ${trow%%	*} non dichiara i livelli (base, forte o entrambi)"
+           for tcap in $tlv; do case "$tcap" in base|forte) ;; *) e "team.tsv: ${trow%%	*} ha un livello sconosciuto '$tcap' (base o forte)" ;; esac; done
+           # Analisi e revisione richiedono sempre un membro forte (SPEC-006 RF-2).
+           case "$(printf '%s' "$trow" | cut -f2)" in
+             specialista|revisore|orchestratore)
+               case " $tlv " in *" forte "*) ;; *) e "team.tsv: ${trow%%	*} è $(printf '%s' "$trow" | cut -f2) ma solo base: analisi e revisione richiedono forte" ;; esac ;;
+           esac ;;
       esac
     done <<EOF
 $(team_rows)
@@ -914,9 +924,10 @@ _preflight_run() {
 }
 # ---------- squadra (SPEC-003 RF-4): team.tsv ----------
 # Colonne lette per intestazione (TAB): membro, ruolo, profilo, client, modello, effort, skill, capacità.
-TEAM_COLUMNS="membro ruolo profilo client modello effort skill capacità"
+TEAM_COLUMNS="membro persona@macchina ruolo profilo client modello effort skill capacità livelli"
 team_confirmed() { [ -f team.tsv ] && grep -Eq '^#[[:space:]]*confermato:[[:space:]]*[^[:space:]]' team.tsv; }
-# Una riga per membro: membro, ruolo, profilo, client, modello, capacità separate da spazi.
+# Una riga per membro: membro, ruolo, profilo, client, modello, capacità, persona@macchina, livelli
+# (capacità e livelli separati da spazi).
 # Righe "ERR\t<messaggio>" per intestazione o righe malformate.
 team_rows() {
   [ -f team.tsv ] || return 0
@@ -932,15 +943,19 @@ team_rows() {
       m = $(col["membro"]); if (m == "") { printf "ERR\triga %d: membro vuoto\n", NR; next }
       if (m in seen) printf "ERR\tmembro ripetuto: %s\n", m; seen[m] = 1
       caps = $(col["capacità"]); gsub(/[ ,]+/, " ", caps); gsub(/^ | $/, "", caps)
-      printf "%s\t%s\t%s\t%s\t%s\t%s\n", m, $(col["ruolo"]), $(col["profilo"]), $(col["client"]), $(col["modello"]), caps }
+      lv = $(col["livelli"]); gsub(/[ ,]+/, " ", lv); gsub(/^ | $/, "", lv)
+      printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", m, $(col["ruolo"]), $(col["profilo"]), $(col["client"]), $(col["modello"]), caps, $(col["persona@macchina"]), lv }
   ' team.tsv
 }
 # Membri le cui capacità coprono tutte quelle indicate (argomenti).
+# TEAM_LEVEL=forte esclude i membri senza il livello forte; TEAM_PERSON=<persona> tiene solo la sua squadra.
 team_cover() {
-  team_rows | awk -F'\t' -v need="$*" '
+  team_rows | awk -F'\t' -v need="$*" -v level="${TEAM_LEVEL:-}" -v person="${TEAM_PERSON:-}" '
     $1 == "ERR" { next }
     { n = split($6, have, " "); delete got; for (i = 1; i <= n; i++) got[have[i]] = 1
       k = split(need, nd, " "); ok = 1; for (i = 1; i <= k; i++) if (!(nd[i] in got)) ok = 0
+      if (level == "forte" && (" " $8 " ") !~ / forte /) ok = 0
+      p = $7; sub(/@.*/, "", p); if (person != "" && tolower(p) != tolower(person)) ok = 0
       if (ok) print }'
 }
 # Membri di team.tsv che dichiarano le capacità mancanti.
@@ -953,17 +968,19 @@ _preflight_who() {
   done
 }
 cmd_who_can() {
-  local id="${1:-}" tf reqs
-  [ -n "$id" ] || die "Uso: task.sh who-can T-NNN-NN"
-  tf="$(task_file "$id")"
+  local id="${1:-}" tf reqs lvl mine=""
+  [ -n "$id" ] || die "Uso: task.sh who-can T-NNN-NN [--mine]"
+  case "${2:-}" in "") ;; --mine) mine="$(me_person)"; mine="${mine%%[/@]*}" ;; *) die "Uso: task.sh who-can T-NNN-NN [--mine]" ;; esac
+  tf="$(task_file "$id")"; lvl="$(fm_get "$tf" level)"; lvl="${lvl:-forte}"
   [ -f team.tsv ] || die "Nessun team.tsv: la squadra si sceglie con install.sh --team kmp|godot|web|generic."
   team_confirmed || info "team.tsv non è ancora confermato: è una proposta."
   set -f; reqs="$(fm_get "$tf" requires | tr ',' ' ')"; set +f
   # shellcheck disable=SC2086
   reqs="$(echo $reqs)"
-  echo "Chi può fare $id (requires: ${reqs:-nessuno, bastano git e shell}):"
+  echo "Chi può fare $id (level: $lvl; requires: ${reqs:-nessuno, bastano git e shell}${mine:+; squadra di $mine}):"
+  # Un task forte non va a un membro solo base (SPEC-006 RF-2).
   # shellcheck disable=SC2086
-  team_cover $reqs | awk -F'\t' '{ printf "  %-18s %-12s %-12s %s/%s\n", $1, $2, ($3 == "" ? "-" : $3), $4, $5; n++ }
+  TEAM_LEVEL="$lvl" TEAM_PERSON="$mine" team_cover $reqs | awk -F'\t' '{ printf "  %-18s %-16s %-12s %-12s %s/%s  [%s]\n", $1, $7, $2, ($3 == "" ? "-" : $3), $4, $5, $8; n++ }
     END { if (!n) print "  nessun membro dichiara tutte le capacità richieste" }'
   echo "La dichiarazione è un'indicazione: la prova è task.sh preflight $id sulla macchina di chi lavora."
 }
@@ -1293,7 +1310,7 @@ Uso: tools/task.sh <comando>
 Modalità agentica (AGENTIC=1):
   worktree T-NNN-NN <percorso>          apre il task prenotato in un checkout separato (prima esegue il preflight;
                                         --skip-preflight "motivo" lo salta e registra il motivo)
-  who-can T-NNN-NN                      membri di team.tsv le cui capacità coprono requires: del task
+  who-can T-NNN-NN [--mine]             membri di team.tsv che coprono requires: e level: del task (--mine: la tua squadra)
   preflight T-NNN-NN                    verifica che l'ambiente offra le capacità di requires: (esito nel log)
   submit [T-NNN-NN]                     pubblica il commit dalla worktree (push se PUSH=1)
   deliver T-NNN-NN <SHA> <owner> "nota"  registra il commit per la revisione dal ramo base

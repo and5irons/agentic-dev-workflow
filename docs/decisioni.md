@@ -2,6 +2,19 @@
 
 Registro delle decisioni tecniche e di processo, la più recente in alto. Ogni voce: data, decisione, motivo, riferimenti.
 
+## 2026-12-07 — Brief dei ruoli portabile fra client
+
+Il modello del brief vive nella guida `AGENTIC.md` dello scaffold. Spec,
+decisioni, retrospettive, task e referti forniscono il contesto da un clone
+fresco. Un brief indica checkout e SHA, associa prove ai criteri e rinvia
+le prove ampie al task di verifica del blocco. Il profilo del revisore
+descrive le prove autonome e il referto da restituire all’orchestratore.
+
+Client e modello si scelgono per ruolo. Il modello richiesto va nel brief.
+Quando il client comunica il modello effettivo, il worker lo riporta nella
+nota di consegna e il revisore lo annota nell’evidenza del referto, usando
+i campi già previsti dallo schema. → T-000-06
+
 ## 2026-12-06 — Identità con @ o / (escalation di T-001-06 al terzo giro)
 
 - **Decisione di Andrea (opzione A):** un `git user.name` che contiene `@` o `/` vale come identità completa: `me()` lo usa così com'è, senza aggiungere agente e macchina. Il riconoscimento degli owner nel formato vecchio vale solo per i nomi semplici.

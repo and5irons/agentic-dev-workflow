@@ -428,6 +428,48 @@ else
 fi
 t "board testuale" bash -c "bash tools/task.sh board | grep -q '^in_corso'"
 nt "board con argomento sconosciuto" bash tools/task.sh board --boh
+echo "Corsie: target della spec e ramo di corsia al freeze"
+CR="$T/lane.git"; CX="$T/lane-x"
+git init -q --bare "$CR"; git -C "$CR" symbolic-ref HEAD refs/heads/develop
+git clone -q "$CR" "$CX" 2>/dev/null
+g "$CX" config user.name xenia; g "$CX" config user.email x@x.it
+g "$CX" switch -q -c develop; echo "# corsie" > "$CX/README.md"; g "$CX" add -A; g "$CX" commit -qm init; g "$CX" push -q -u origin develop 2>/dev/null
+bash "$HERE/install.sh" --ci none "$CX" >/dev/null; g "$CX" add -A; g "$CX" commit -qm taskflow; g "$CX" push -q
+cd "$CX"
+bash tools/task.sh new-spec "Vecchia" >/dev/null; bash tools/task.sh new-task SPEC-000 "Vecchio" >/dev/null
+sed -i.bak '/^target:/d;/^lane_branch:/d' specs/SPEC-000-*.md && rm -f specs/*.bak
+bash tools/task.sh new-spec "Futura" >/dev/null; bash tools/task.sh new-task SPEC-001 "Anticipo" >/dev/null
+bash tools/task.sh new-spec "Versione" >/dev/null; bash tools/task.sh new-task SPEC-002 "Per la 2.0" >/dev/null
+bash tools/task.sh new-spec "Ancora corrente" >/dev/null; bash tools/task.sh new-task SPEC-003 "Corrente" >/dev/null
+g "$CX" add specs tasks; g "$CX" commit -qm specs --no-verify; g "$CX" push -q
+t "il template delle spec ha target corrente e lane_branch" bash -c "grep -q '^target: corrente$' specs/SPEC-001-*.md && grep -q '^lane_branch:$' specs/SPEC-001-*.md"
+t "una spec senza target si congela come corrente" bash tools/task.sh freeze SPEC-000
+t "senza target: nessun ramo di corsia" bash -c "! grep -q '^lane_branch: lane/' specs/SPEC-000-*.md && test -z \"\$(git ls-remote '$CR' 'refs/heads/lane/*')\""
+t "senza target il check passa e la postazione la mette nella corrente" bash -c "bash tools/task.sh check >/dev/null && bash tools/task.sh board --json | python3 -c 'import json,sys; d=json.load(sys.stdin); assert [x[\"lane\"] for x in d[\"specs\"] if x[\"id\"]==\"SPEC-000\"]==[\"corrente\"]'"
+nt "freeze rifiuta un target sconosciuto" bash tools/task.sh freeze SPEC-001 --target domani
+t "il freeze rifiutato lascia la spec in bozza" grep -q '^status: draft$' specs/SPEC-001-futura.md
+t "freeze di una spec futura" bash tools/task.sh freeze SPEC-001 --target futura
+t "freeze registra target e lane_branch" bash -c "grep -q '^target: futura$' specs/SPEC-001-futura.md && grep -q '^lane_branch: lane/SPEC-001-futura$' specs/SPEC-001-futura.md"
+t "il ramo di corsia è pubblicato e parte da develop" test "$(git ls-remote "$CR" refs/heads/lane/SPEC-001-futura | cut -f1)" = "$(git rev-parse HEAD)"
+t "freeze con un nome di versione" bash -c "bash tools/task.sh freeze SPEC-002 --target 2.0 >/dev/null && grep -q '^lane_branch: lane/SPEC-002-versione$' specs/SPEC-002-versione.md && git ls-remote --exit-code '$CR' refs/heads/lane/SPEC-002-versione >/dev/null"
+t "check accetta le corsie appena congelate" bash tools/task.sh check
+sed -i.bak 's/^target: corrente$/target: boh!/' specs/SPEC-003-*.md && rm -f specs/*.bak
+t "check rifiuta un target sconosciuto" bash -c "bash tools/task.sh check 2>&1 | grep -q \"target sconosciuto 'boh!'\""
+nt "check fallisce con un target sconosciuto" bash tools/task.sh check
+sed -i.bak 's/^target: boh!$/target: corrente/' specs/SPEC-003-*.md && rm -f specs/*.bak
+sed -i.bak 's/^lane_branch: lane\/SPEC-001-futura$/lane_branch:/' specs/SPEC-001-futura.md && rm -f specs/*.bak
+t "check rifiuta una corsia senza lane_branch" bash -c "bash tools/task.sh check 2>&1 | grep -q \"target 'futura' senza lane_branch\""
+git checkout -q -- specs/SPEC-001-futura.md
+f3="$(ls tasks/SPEC-003/T-003-01-*.md)"; f1="$(ls tasks/SPEC-001/T-001-01-*.md)"
+sed -i.bak 's/^depends_on:.*/depends_on: T-001-01/' "$f3" && rm -f "$f3.bak"
+t "check rifiuta una dipendenza dalla corrente verso la futura" bash -c "bash tools/task.sh check 2>&1 | grep -q 'T-003-01 è nella corrente ma dipende da T-001-01, della corsia futura'"
+sed -i.bak 's/^depends_on:.*/depends_on:/' "$f3" && rm -f "$f3.bak"
+sed -i.bak 's/^depends_on:.*/depends_on: T-002-01/' "$f1" && rm -f "$f1.bak"
+t "check rifiuta una dipendenza tra corsie diverse" bash -c "bash tools/task.sh check 2>&1 | grep -q \"T-001-01 dipende da T-002-01, che è in un'altra corsia\""
+sed -i.bak 's/^depends_on:.*/depends_on: T-003-01,T-000-01/' "$f1" && rm -f "$f1.bak"
+t "una corsia può dipendere dalla corrente" bash tools/task.sh check
+git checkout -q -- tasks
+cd "$HERE"
 echo "Identità persona/agente@macchina e commit di metadati senza CI"
 IR="$T/ident.git"; IX="$T/ident-x"
 git init -q --bare "$IR"; git -C "$IR" symbolic-ref HEAD refs/heads/develop

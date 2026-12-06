@@ -2,12 +2,12 @@
 id: T-005-02
 spec: SPEC-005
 title: Pagina web della postazione nel README
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/claude@mac
+claimed_at: 2026-12-06T02:23Z
+branch: task/T-005-02-pagina-web-nel-readme
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-005-01,T-001-04
@@ -31,3 +31,4 @@ Quando la pagina web è integrata, il README spiega come aprirla.
 RF-3.
 
 ## Log
+- 2026-12-06T02:23Z — andrea/claude@mac — claim (era todo)

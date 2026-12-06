@@ -2,12 +2,12 @@
 id: T-006-01
 spec: SPEC-006
 title: level: nei task e validazione
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/claude@mac
+claimed_at: 2026-12-06T08:51Z
+branch: task/T-006-01-level-nei-task
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: 
@@ -34,3 +34,4 @@ Ogni task dichiara se basta un modello base o serve uno forte.
 ## Note
 
 ## Log
+- 2026-12-06T08:51Z — andrea/claude@mac — claim (era todo)

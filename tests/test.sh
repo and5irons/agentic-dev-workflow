@@ -196,6 +196,15 @@ t "ogni sonda dà una riga, ok o manca con suggerimento, e un exit coerente" bas
     test \"\$(printf '%s\n' \"\$o\" | wc -l | tr -d ' ')\" = 1 || { echo \"\$c: più righe\"; exit 1; }
     case \"\$rc:\$o\" in 0:ok:\ *) ;; 1:manca:\ *\ —\ ?*) ;; *) echo \"\$c: \$rc \$o\"; exit 1 ;; esac
   done"
+fake curl 'printf 000; exit 56'
+t "network manca se il proxy nega l'host (curl 56)" bash -c "$(declare -f probe); PRB='$PRB' FB='$FB' NOH='$NOH'; ! probe network:negato.example >/dev/null && probe network:negato.example | grep -q '^manca: negato.example:443 non raggiungibile (curl 56) — '"
+fake curl 'printf 000; exit 6'
+t "network manca se il nome non si risolve" bash -c "$(declare -f probe); PRB='$PRB' FB='$FB' NOH='$NOH'; ! probe network:nessuno.example >/dev/null"
+fake curl 'printf 403; exit 0'
+t "network ok con una risposta HTTP qualsiasi" bash -c "$(declare -f probe); PRB='$PRB' FB='$FB' NOH='$NOH'; probe network:repo.example:8443 | grep -qx 'ok: repo.example:8443 raggiungibile (HTTP 403)'"
+fake curl 'printf 000; exit 35'
+t "network ok se la connessione si apre e fallisce il TLS" bash -c "$(declare -f probe); PRB='$PRB' FB='$FB' NOH='$NOH'; probe network:ssh.example:22 | grep -q '^ok: ssh.example:22 raggiungibile (connessione aperta'"
+unfake curl
 mkdir -p "$L2/tools/probes.local"
 printf '#!/usr/bin/env bash\necho "ok: godot di progetto"\n' > "$L2/tools/probes.local/godot4.sh"
 t "una sonda di progetto sostituisce quella di base" bash -c "$(declare -f probe); PRB='$PRB' FB='$FB' NOH='$NOH'; probe godot4 | grep -qx 'ok: godot di progetto'"
@@ -203,6 +212,10 @@ printf '#!/usr/bin/env bash\necho "manca: cluster — kubectl config use-context
 t "una sonda di progetto aggiunge una capacità al catalogo" bash -c "$(declare -f probe); PRB='$PRB' FB='$FB' NOH='$NOH'; ! probe kubectl >/dev/null && probe kubectl | grep -qx 'manca: cluster — kubectl config use-context dev'"
 printf '#!/usr/bin/env bash\nsleep 30\necho "ok: troppo tardi"\n' > "$L2/tools/probes.local/lenta.sh"
 t "una sonda oltre il limite di tempo risulta mancante" bash -c "s=\$(date +%s); o=\"\$(PROBE_TIMEOUT=1 bash '$PRB' lenta)\"; rc=\$?; test \$rc = 1 && test \$((\$(date +%s) - s)) -le 5 && printf '%s' \"\$o\" | grep -q 'entro 1s'"
+printf '#!/usr/bin/env bash\nsleep 37 &\nwait\n' > "$L2/tools/probes.local/figli.sh"
+t "al timeout si fermano anche i processi lanciati dalla sonda" bash -c "PROBE_TIMEOUT=1 bash '$PRB' figli >/dev/null; sleep 0.5; ! pgrep -f '^sleep 37$' >/dev/null"
+rm -f "$L2/tools/probes.local/figli.sh"
+nt "PROBE_TIMEOUT non numerico rifiutato" env PROBE_TIMEOUT=abc bash "$PRB" git
 nt "nome di capacità con percorso rifiutato" bash "$PRB" "../../etc/passwd"
 t "capacità senza sonda: manca con l'indicazione del file da aggiungere" bash -c "bash '$PRB' boh | grep -q 'tools/probes.local/boh.sh'"
 rm -f "$L2/tools/probes.local/godot4.sh" "$L2/tools/probes.local/lenta.sh"

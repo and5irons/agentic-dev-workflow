@@ -18,12 +18,17 @@ if [ -f "$local_dir/$cap.sh" ]; then probe="$local_dir/$cap.sh"; arg=""
 elif [ -f "$local_dir/$name.sh" ]; then probe="$local_dir/$name.sh"
 elif [ -f "$base_dir/$name.sh" ]; then probe="$base_dir/$name.sh"
 else echo "manca: nessuna sonda per '$cap' — aggiungi tools/probes.local/$name.sh"; exit 1; fi
-limit="${PROBE_TIMEOUT:-10}"; out="$(mktemp "${TMPDIR:-/tmp}/probe.XXXXXX")"
-bash "$probe" ${arg:+"$arg"} >"$out" 2>/dev/null &
-pid=$!; waited=0
+limit="${PROBE_TIMEOUT:-10}"
+case "$limit" in ''|*[!0-9]*|0) echo "manca: PROBE_TIMEOUT deve essere un numero di secondi > 0 — es. PROBE_TIMEOUT=10"; exit 1 ;; esac
+out="$(mktemp "${TMPDIR:-/tmp}/probe.XXXXXX")"
+# Gruppo di processi proprio (set -m): al timeout si fermano anche i comandi lanciati dalla sonda.
+set -m
+bash "$probe" ${arg:+"$arg"} >"$out" 2>/dev/null </dev/null &
+pid=$!; waited=0; set +m
 while kill -0 "$pid" 2>/dev/null; do
   if [ "$waited" -ge $((limit * 10)) ]; then
-    kill "$pid" 2>/dev/null; sleep 0.2; kill -9 "$pid" 2>/dev/null
+    kill -TERM -- "-$pid" 2>/dev/null || kill "$pid" 2>/dev/null; sleep 0.2
+    kill -KILL -- "-$pid" 2>/dev/null || kill -9 "$pid" 2>/dev/null
     rm -f "$out"; echo "manca: la sonda $name non ha risposto entro ${limit}s — controlla l'installazione a mano"; exit 1
   fi
   sleep 0.1; waited=$((waited + 1))

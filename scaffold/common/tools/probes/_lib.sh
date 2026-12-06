@@ -2,7 +2,17 @@
 # Nessun effetto collaterale: le sonde leggono, non installano, non avviano emulatori né server.
 ok() { echo "ok: $*"; exit 0; }
 manca() { echo "manca: $1 — $2"; exit 1; }   # manca <cosa> <come procurarsela>
-has() { command -v "$1" >/dev/null 2>&1; }
+has() { command -v "$1" >/dev/null 2>&1 || return 1; macos_stub "$1" && return 1; return 0; }
+# Su macOS senza Command Line Tools, /usr/bin/git, python3, xcodebuild, xcrun aprono il dialogo di installazione,
+# e /usr/bin/java quello di Java: non sono strumenti veri e la sonda non deve eseguirli.
+macos_stub() {
+  is_mac || return 1
+  case "$(command -v "$1")" in
+    /usr/bin/git|/usr/bin/python3|/usr/bin/xcodebuild|/usr/bin/xcrun) ! xcode-select -p >/dev/null 2>&1 ;;
+    /usr/bin/java|/usr/bin/javac) ! /usr/libexec/java_home >/dev/null 2>&1 ;;
+    *) return 1 ;;
+  esac
+}
 is_mac() { [ "$(uname -s)" = Darwin ]; }
 # Cartella dell'Android SDK: variabili standard, poi le posizioni predefinite di Android Studio.
 android_sdk() {

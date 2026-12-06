@@ -168,6 +168,64 @@ rq_set ""
 t "requires vuoto è valido" bash tools/task.sh check
 cd "$HERE"
 
+echo "Sonde dell'ambiente: catalogo di base e sonde di progetto"
+PRB="$L2/tools/probes/run.sh"; FB="$T/fakebin"; NOH="$T/nohome"; mkdir -p "$FB" "$NOH"
+fake() { printf '#!/bin/sh\n%s\n' "$2" > "$FB/$1"; chmod +x "$FB/$1"; }
+unfake() { rm -f "$FB/$1"; }
+probe() { env -u ANDROID_HOME -u ANDROID_SDK_ROOT -u JAVA_HOME HOME="$NOH" PATH="$FB:/usr/bin:/bin" bash "$PRB" "$@"; }
+t "install copia le sonde eseguibili" bash -c "test -x '$L2/tools/probes/run.sh' && test -x '$L2/tools/probes/android-emulator.sh' && test -f '$L2/tools/probes/_lib.sh'"
+t "c'è una sonda per ogni capacità di RF-2" bash -c "cd '$L2/tools/probes' && test -f param/network.sh && test -f param/jdk.sh && for c in git python3 node android-sdk android-emulator adb-device xcode ios-simulator godot4 gh glab herdr; do test -f \$c.sh || exit 1; done"
+fake emulator 'case "$1" in -list-avds) echo Pixel_8_API_35 ;; esac'
+t "android-emulator ok con un AVD elencato" bash -c "$(declare -f probe); PRB='$PRB' FB='$FB' NOH='$NOH'; probe android-emulator | grep -q '^ok: 1 AVD'"
+fake emulator 'exit 0'
+t "android-emulator manca senza AVD, con il comando per crearlo" bash -c "$(declare -f probe); PRB='$PRB' FB='$FB' NOH='$NOH'; o=\"\$(probe android-emulator)\"; test \$? = 1 && printf '%s' \"\$o\" | grep -q '^manca: nessun AVD — .*avdmanager create avd'"
+unfake emulator
+t "android-emulator manca senza emulatore" bash -c "$(declare -f probe); PRB='$PRB' FB='$FB' NOH='$NOH'; ! probe android-emulator >/dev/null && probe android-emulator | grep -q '^manca: emulatore Android — sdkmanager'"
+fake uname 'echo Darwin'; fake xcodebuild 'echo "Xcode 16.1"; echo "Build version 16B40"'
+t "xcode ok su macOS con Xcode" bash -c "$(declare -f probe); PRB='$PRB' FB='$FB' NOH='$NOH'; probe xcode | grep -qx 'ok: Xcode 16.1'"
+fake xcodebuild 'echo "xcode-select: error: tool xcodebuild requires Xcode" >&2; exit 1'
+t "xcode manca con i soli Command Line Tools" bash -c "$(declare -f probe); PRB='$PRB' FB='$FB' NOH='$NOH'; ! probe xcode >/dev/null && probe xcode | grep -q '^manca: Xcode completo .* — installa Xcode e: sudo xcode-select'"
+unfake xcodebuild
+t "xcode manca senza xcodebuild" bash -c "$(declare -f probe); PRB='$PRB' FB='$FB' NOH='$NOH'; probe xcode | grep -q '^manca: xcodebuild — installa Xcode dall.App Store'"
+fake uname 'echo Linux'
+t "xcode manca fuori da macOS" bash -c "$(declare -f probe); PRB='$PRB' FB='$FB' NOH='$NOH'; probe xcode | grep -q '^manca: Xcode (serve macOS) — '"
+unfake uname
+fake godot 'echo 4.3.stable.official.77dcf97d8'
+t "godot4 ok con Godot 4" bash -c "$(declare -f probe); PRB='$PRB' FB='$FB' NOH='$NOH'; probe godot4 | grep -q '^ok: Godot 4.3'"
+fake godot 'echo 3.5.3.stable'
+t "godot4 manca con Godot 3" bash -c "$(declare -f probe); PRB='$PRB' FB='$FB' NOH='$NOH'; ! probe godot4 >/dev/null && probe godot4 | grep -q \"^manca: Godot 4 (trovato '3.5.3.stable'.* — .*godotengine.org\""
+unfake godot
+t "godot4 manca senza Godot" bash -c "$(declare -f probe); PRB='$PRB' FB='$FB' NOH='$NOH'; probe godot4 | grep -q '^manca: Godot 4 — scarica'"
+t "ogni sonda dà una riga, ok o manca con suggerimento, e un exit coerente" bash -c "$(declare -f probe); PRB='$PRB' FB='$FB' NOH='$NOH'
+  for c in git python3 node jdk17 android-sdk android-emulator adb-device xcode ios-simulator godot4 gh glab herdr network:127.0.0.1:1; do
+    o=\"\$(probe \$c)\"; rc=\$?
+    test \"\$(printf '%s\n' \"\$o\" | wc -l | tr -d ' ')\" = 1 || { echo \"\$c: più righe\"; exit 1; }
+    case \"\$rc:\$o\" in 0:ok:\ *) ;; 1:manca:\ *\ —\ ?*) ;; *) echo \"\$c: \$rc \$o\"; exit 1 ;; esac
+  done"
+fake curl 'printf 000; exit 56'
+t "network manca se il proxy nega l'host (curl 56)" bash -c "$(declare -f probe); PRB='$PRB' FB='$FB' NOH='$NOH'; ! probe network:negato.example >/dev/null && probe network:negato.example | grep -q '^manca: negato.example:443 non raggiungibile (curl 56) — '"
+fake curl 'printf 000; exit 6'
+t "network manca se il nome non si risolve" bash -c "$(declare -f probe); PRB='$PRB' FB='$FB' NOH='$NOH'; ! probe network:nessuno.example >/dev/null"
+fake curl 'printf 403; exit 0'
+t "network ok con una risposta HTTP qualsiasi" bash -c "$(declare -f probe); PRB='$PRB' FB='$FB' NOH='$NOH'; probe network:repo.example:8443 | grep -qx 'ok: repo.example:8443 raggiungibile (HTTP 403)'"
+fake curl 'printf 000; exit 35'
+t "network ok se la connessione si apre e fallisce il TLS" bash -c "$(declare -f probe); PRB='$PRB' FB='$FB' NOH='$NOH'; probe network:ssh.example:22 | grep -q '^ok: ssh.example:22 raggiungibile (connessione aperta'"
+unfake curl
+mkdir -p "$L2/tools/probes.local"
+printf '#!/usr/bin/env bash\necho "ok: godot di progetto"\n' > "$L2/tools/probes.local/godot4.sh"
+t "una sonda di progetto sostituisce quella di base" bash -c "$(declare -f probe); PRB='$PRB' FB='$FB' NOH='$NOH'; probe godot4 | grep -qx 'ok: godot di progetto'"
+printf '#!/usr/bin/env bash\necho "manca: cluster — kubectl config use-context dev"; exit 1\n' > "$L2/tools/probes.local/kubectl.sh"
+t "una sonda di progetto aggiunge una capacità al catalogo" bash -c "$(declare -f probe); PRB='$PRB' FB='$FB' NOH='$NOH'; ! probe kubectl >/dev/null && probe kubectl | grep -qx 'manca: cluster — kubectl config use-context dev'"
+printf '#!/usr/bin/env bash\nsleep 30\necho "ok: troppo tardi"\n' > "$L2/tools/probes.local/lenta.sh"
+t "una sonda oltre il limite di tempo risulta mancante" bash -c "s=\$(date +%s); o=\"\$(PROBE_TIMEOUT=1 bash '$PRB' lenta)\"; rc=\$?; test \$rc = 1 && test \$((\$(date +%s) - s)) -le 5 && printf '%s' \"\$o\" | grep -q 'entro 1s'"
+printf '#!/usr/bin/env bash\nsleep 37 &\nwait\n' > "$L2/tools/probes.local/figli.sh"
+t "al timeout si fermano anche i processi lanciati dalla sonda" bash -c "PROBE_TIMEOUT=1 bash '$PRB' figli >/dev/null; sleep 0.5; ! pgrep -f '^sleep 37$' >/dev/null"
+rm -f "$L2/tools/probes.local/figli.sh"
+nt "PROBE_TIMEOUT non numerico rifiutato" env PROBE_TIMEOUT=abc bash "$PRB" git
+nt "nome di capacità con percorso rifiutato" bash "$PRB" "../../etc/passwd"
+t "capacità senza sonda: manca con l'indicazione del file da aggiungere" bash -c "bash '$PRB' boh | grep -q 'tools/probes.local/boh.sh'"
+rm -f "$L2/tools/probes.local/godot4.sh" "$L2/tools/probes.local/lenta.sh"
+
 echo "Modalità agentica: due cloni, worktree e revisione del commit"
 R="$T/agentic.git"; AA="$T/agentic-alice"; AB="$T/agentic-bob"
 AW="$T/worker alice"; AW2="$T/worker alice 2"; BW="$T/worker bob"

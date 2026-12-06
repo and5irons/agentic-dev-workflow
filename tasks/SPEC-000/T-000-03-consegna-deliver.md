@@ -30,3 +30,4 @@ RF-2, RF-3. Valutare submit come alias di compatibilità con il comando preceden
 
 ## Log
 - 2026-12-06T08:04Z — andrea/codex@mac — claim (era todo)
+- 2026-12-06T08:13Z — andrea/revisore@cloud — review changes affa357bd1e0d16ed6775bfed63c866b7cad7807 — Criterio 1 non dimostrato: dopo deliver il task in-review non è più revisionabile né integrabile (review: 'non è in-progress'; finish/_assert_mine: 'non è in-progress (stato: in-review)'), verificato in un repo locale agentico con submit+deliver; il flusso spec in-review -> SHA approvato -> done resta senza uscita salvo pause. Estendere _review_apply (in-review con delivered_commit = SHA) e _finish_agentic/_assert_mine allo stato in-review, con test end-to-end deliver->review->finish. Il resto è ok: owner/SHA/base/checkout sporco rifiutati, slot liberato (board 0/2, claim successivi riusciti), retry idempotente senza commit, test.sh 325 ok, bash -n ok

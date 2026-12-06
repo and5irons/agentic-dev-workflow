@@ -353,10 +353,27 @@ t "il clone del revisore legge il commit registrato" bash -c '
   git show "origin/develop:$1" | grep -qx "delivered_commit: $2" &&
   test "$(git show "$2:deliver.txt")" = pronto
 ' _ "$DELIVERY_TASK" "$DELIVERY_SHA"
-t "ripetere deliver da un altro clone riesce senza un nuovo giro" env TASKFLOW_ME=orchestrator bash tools/task.sh deliver T-000-02 "$DELIVERY_SHA" "$DELIVERY_OWNER" "Nota diversa"
+t "ripetere deliver da un altro clone comunica nessuna modifica" bash -c '
+  output="$(TASKFLOW_ME=orchestrator bash tools/task.sh deliver T-000-02 "$1" "$2" "Nota diversa")" &&
+  grep -Fq "nessuna modifica" <<<"$output"
+' _ "$DELIVERY_SHA" "$DELIVERY_OWNER"
 t "il retry non crea un commit remoto né un secondo log" test "$(git -C "$R" rev-parse develop)" = "$DELIVERY_REGISTERED"
 if [ "$(cat "$T/cap-remote-a.rc")" = 0 ]; then DELIVERY_NEXT=T-000-04; else DELIVERY_NEXT=T-000-03; fi
 t "dopo deliver un altro worker acquisisce lo slot liberato" bash tools/task.sh claim "$DELIVERY_NEXT"
+cd "$AA"
+nt "finish remoto in-review richiede un'approvazione" bash tools/task.sh finish T-000-02
+cd "$AB"
+t "review remoto rifiuta uno SHA diverso dalla consegna" bash -c '
+  output="$(bash tools/task.sh review T-000-02 "$1" approve "SHA errato" 2>&1)" && exit 1
+  grep -Fq "non coincide con la consegna registrata" <<<"$output"
+' _ "$FIRST"
+t "il revisore remoto approva lo SHA registrato in-review" bash tools/task.sh review T-000-02 "$DELIVERY_SHA" approve "Verificato"
+cd "$AA"
+t "finish remoto integra lo SHA approvato dopo deliver" bash tools/task.sh finish T-000-02
+t "il remoto conserva lo SHA integrato e il task in done" bash -c '
+  git -C "$1" merge-base --is-ancestor "$2" develop &&
+  git -C "$1" show "develop:$3" | grep -qx "status: done"
+' _ "$R" "$DELIVERY_SHA" "$DELIVERY_TASK"
 
 echo "Worktree agentiche locali, cap e handoff"
 LC="$T/local-agentic"; LW="$T/worktree locale Alice"; LW2="$T/worktree locale Bob"
@@ -520,10 +537,73 @@ DELIVERY_LOCAL_REGISTERED="$(git rev-parse HEAD)"
 t "ripetere deliver locale lascia il registro invariato" env TASKFLOW_ME=orchestrator bash tools/task.sh deliver T-000-03 "$DELIVERY_LOCAL_SHA" tre "Verificato localmente"
 t "il retry locale non apre un nuovo giro" test "$(git rev-parse HEAD)" = "$DELIVERY_LOCAL_REGISTERED"
 t "l'owner può sospendere anche dopo deliver" env TASKFLOW_ME=tre bash tools/task.sh pause T-000-03 "handoff"
+sed -i.bak 's/^MAX_WORKERS=.*/MAX_WORKERS=2/' .taskflow && rm -f .taskflow.bak
+git add .taskflow; git commit -qm "slot per riprendere la consegna"
+t "il worker riprende la prenotazione locale" env TASKFLOW_ME=tre bash tools/task.sh claim T-000-03
+cd "$DELIVERY_LOCAL_WT"
+t "il worker riconsegna il commit locale dopo la ripresa" env TASKFLOW_ME=tre bash tools/task.sh submit T-000-03
+cd "$LC"
+t "deliver locale registra la nuova consegna" env TASKFLOW_ME=orchestrator bash tools/task.sh deliver T-000-03 "$DELIVERY_LOCAL_SHA" tre "Verificato dopo la ripresa"
+t "il revisore locale approva lo SHA consegnato" env TASKFLOW_ME=reviewer bash tools/task.sh review T-000-03 "$DELIVERY_LOCAL_SHA" approve "Verificato"
+DELIVERY_LOCAL_TASK="$(find tasks/SPEC-000 -name 'T-000-03-*.md')"
+WRONG_DELIVERY_SHA="$(git rev-parse HEAD)"
+sed -i.bak "s/^delivered_commit:.*/delivered_commit: $WRONG_DELIVERY_SHA/" "$DELIVERY_LOCAL_TASK" && rm -f "$DELIVERY_LOCAL_TASK.bak"
+git add "$DELIVERY_LOCAL_TASK"; git commit --no-verify -qm "fixture: approvazione incoerente con la consegna"
+t "finish locale rifiuta l'approvazione che non coincide con la consegna" bash -c '
+  output="$(TASKFLOW_ME=tre bash tools/task.sh finish T-000-03 2>&1)" && exit 1
+  grep -Fq "lo SHA approvato non coincide con la consegna registrata" <<<"$output"
+'
+sed -i.bak "s/^delivered_commit:.*/delivered_commit: $DELIVERY_LOCAL_SHA/" "$DELIVERY_LOCAL_TASK" && rm -f "$DELIVERY_LOCAL_TASK.bak"
+git add "$DELIVERY_LOCAL_TASK"; git commit -qm "fixture: ripristina la consegna coerente"
+t "finish locale integra lo SHA approvato dopo deliver" env TASKFLOW_ME=tre bash tools/task.sh finish T-000-03
+t "develop locale conserva lo SHA consegnato e il task in done" bash -c '
+  git merge-base --is-ancestor "$1" develop &&
+  git show "develop:$2" | grep -qx "status: done"
+' _ "$DELIVERY_LOCAL_SHA" "$DELIVERY_LOCAL_TASK"
 t "il flusso agentico locale non tenta operazioni di rete" test ! -e "$TASKFLOW_TEST_NETWORK"
 export PATH="$PATH_BEFORE_LOCAL_TESTS"
 unset TASKFLOW_TEST_GIT TASKFLOW_TEST_NETWORK TASKFLOW_TEST_RACE
 cd "$AB"
+
+echo "Preflight: ambiente del task prima di lavorare"
+PR="$T/preflight.git"; PX="$T/preflight-x"; PW="$T/preflight worktree"
+git init -q --bare "$PR"; git -C "$PR" symbolic-ref HEAD refs/heads/develop
+git clone -q "$PR" "$PX" 2>/dev/null
+g "$PX" config user.name alice; g "$PX" config user.email alice@x.it
+bash "$HERE/install.sh" --agentic --ci none "$PX" >/dev/null
+cd "$PX"; export TASKFLOW_ME=alice/claude@mac
+mkdir -p tools/probes.local
+printf '#!/usr/bin/env bash\n[ "${PF_FAKE:-}" = ok ] && { echo "ok: emulatore finto"; exit 0; }\necho "manca: nessun AVD finto — avdmanager create avd -n test"; exit 1\n' > tools/probes.local/android-emulator.sh
+printf '# confermato: alice 2026-12-06\nmembro\truolo\tcapacità\nbob@mac\tsviluppatore\tjdk17, android-sdk, android-emulator\ncarla@pc\trevisore\tandroid-emulator\ndario@pc\tsviluppatore\tnode\n' > team.tsv
+g "$PX" add -A; g "$PX" commit -qm setup; g "$PX" push -q -u origin develop
+bash tools/task.sh new-spec "App" >/dev/null
+bash tools/task.sh new-task SPEC-000 "Test strumentali" >/dev/null
+bash tools/task.sh new-task SPEC-000 "Solo shell" >/dev/null
+PT="$(ls tasks/SPEC-000/T-000-01-*.md)"
+awk '/^requires:/ { print "requires: android-emulator, git"; next } { print }' "$PT" > "$PT.new" && mv "$PT.new" "$PT"
+g "$PX" add specs tasks; g "$PX" commit -qm spec; g "$PX" push -q
+bash tools/task.sh freeze SPEC-000 >/dev/null; bash tools/task.sh claim T-000-01 >/dev/null
+nt "preflight ko quando manca una capacità" bash tools/task.sh preflight T-000-01
+t "preflight elenca cosa manca con il suggerimento" bash -c "bash tools/task.sh preflight T-000-01 2>&1 | grep -q 'manca  android-emulator .*nessun AVD finto — avdmanager create avd'"
+t "preflight mostra anche le capacità presenti" bash -c "bash tools/task.sh preflight T-000-01 2>&1 | grep -q 'ok     git '"
+t "preflight ko elenca i membri di team.tsv che dichiarano la capacità" bash -c "bash tools/task.sh preflight T-000-01 2>&1 | grep -qx '  android-emulator: bob@mac, carla@pc'"
+t "esito ko nel log del task con owner e macchina, pubblicato" bash -c "git fetch -q origin && git show origin/develop:'$PT' | grep -q '— alice/claude@mac — preflight ko: manca android-emulator$'"
+nt "worktree non apre il checkout se manca una capacità" bash tools/task.sh worktree T-000-01 "$PW"
+t "nessun checkout aperto dopo un preflight ko" bash -c "test ! -e '$PW' && ! git worktree list | grep -q 'preflight worktree'"
+t "worktree con preflight ko indica chi ha la capacità" bash -c "bash tools/task.sh worktree T-000-01 '$PW' 2>&1 | grep -q 'android-emulator: bob@mac, carla@pc'"
+nt "--skip-preflight senza motivo rifiutato" bash tools/task.sh worktree T-000-01 "$PW" --skip-preflight
+nt "--skip-preflight con motivo vuoto rifiutato" bash tools/task.sh worktree T-000-01 "$PW" --skip-preflight "  "
+t "--skip-preflight con il motivo apre il checkout" bash tools/task.sh worktree T-000-01 "$PW" --skip-preflight "emulatore sul mac di bob, verifico là"
+t "il motivo del salto è nel log" grep -q '— alice/claude@mac — preflight saltato: emulatore sul mac di bob, verifico là$' "$PT"
+git worktree remove "$PW"
+t "con l'ambiente pronto worktree apre il checkout" env PF_FAKE=ok bash tools/task.sh worktree T-000-01 "$PW"
+t "esito ok nel log con le capacità verificate" bash -c "test -d '$PW' && grep -q '— alice/claude@mac — preflight ok: android-emulator git$' '$PT'"
+git worktree remove "$PW"
+t "preflight ok da solo" env PF_FAKE=ok bash tools/task.sh preflight T-000-01
+t "task senza requires: bastano git e shell" bash -c "bash tools/task.sh preflight T-000-02 | grep -q 'nessun requires: bastano git e shell'"
+rm -f team.tsv; g "$PX" commit -qam "senza squadra"; g "$PX" push -q
+t "senza team.tsv il preflight ko lo dice" bash -c "bash tools/task.sh preflight T-000-01 2>&1 | grep -q 'Nessun team.tsv'"
+unset TASKFLOW_ME; cd "$HERE"
 
 echo "Launcher Herdr (CLI simulata)"
 H="$T/mock-bin"; mkdir "$H"

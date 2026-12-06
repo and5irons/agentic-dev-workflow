@@ -124,12 +124,14 @@ commit_transition() {
 # Con PUSH=0: solo $apply → commit locale (il lock è il commit, serializzato dal mutex).
 transact() {
   local msg="$1" apply="$2" try files
+  TRANSACTION_CHANGED=0
   lock
   if [ "$PUSH" = 0 ]; then
     files="$($apply)" || exit 1
     [ -n "$files" ] || return 0
     # shellcheck disable=SC2086
     commit_transition "$msg" $files
+    TRANSACTION_CHANGED=1
     return 0
   fi
   for try in 1 2 3; do
@@ -143,7 +145,10 @@ transact() {
     else
       commit_transition "$msg" $files
     fi
-    if git push -q "$REMOTE" "HEAD:$BASE_BRANCH" 2>/dev/null; then return 0; fi
+    if git push -q "$REMOTE" "HEAD:$BASE_BRANCH" 2>/dev/null; then
+      TRANSACTION_CHANGED=1
+      return 0
+    fi
     info "Push rifiutato (qualcuno ha pushato prima di te): riallineo e ricontrollo… ($try/3)"
     git reset -q --keep HEAD~1
   done
@@ -297,7 +302,7 @@ cmd_claim() {
 _release_apply() {
   local tf owner sf all state; tf="$(task_file "$ID")" || return 1; owner="$(fm_get "$tf" owner)"
   state="$(fm_get "$tf" status)"
-  if [ "$state" != in-progress ] && [ "$AGENTIC:$MODE:$state" != 1:suspend:in-review ]; then
+  if [ "$state" != in-progress ] && [ "$AGENTIC:$state" != 1:in-review ]; then
     echo "✗ $ID non può essere rilasciato dallo stato $state." >&2
     return 1
   fi
@@ -794,7 +799,8 @@ _cur_task_id() {
 # Prima di toccare rami e develop: il task dev'essere in-progress e mio (o --force).
 # Il ramo di integrazione è autorevole: sul ramo task il file può essere vecchio.
 _assert_mine() {
-  local tf="$1" id="$2" expected_branch="${3:-}" st owner br tmp; tmp="$(mktemp)"
+  local tf="$1" id="$2" expected_branch="${3:-}" allow_review="${4:-0}" st owner br tmp
+  tmp="$(mktemp)"
   if [ "$PUSH:$AGENTIC" = 0:1 ]; then
     if ! git show "refs/heads/$BASE_BRANCH:$tf" > "$tmp"; then
       rm -f "$tmp"
@@ -805,7 +811,9 @@ _assert_mine() {
     git show "$REMOTE/$BASE_BRANCH:$tf" > "$tmp" 2>/dev/null || cat "$tf" > "$tmp"
   fi
   st="$(fm_get "$tmp" status)"; owner="$(fm_get "$tmp" owner)"; br="$(fm_get "$tmp" branch)"; rm -f "$tmp"
-  [ "$st" = in-progress ] || die "$id non è in-progress (stato: $st): niente da chiudere o sospendere."
+  if [ "$st" != in-progress ] && [ "$allow_review:$st" != 1:in-review ]; then
+    die "$id non è in-progress (stato: $st)."
+  fi
   owner_is_me "$owner" || [ "${FORCE:-0}" = 1 ] || die "$id è di $owner, non tuo. Usa --force solo se concordato."
   [ -z "$expected_branch" ] || [ "$expected_branch" = "$br" ] || die "Consegna dalla worktree del ramo $br."
 }
@@ -859,12 +867,85 @@ published_commit() {
     git ls-remote --heads "$REMOTE" "refs/heads/$1" | awk 'NR==1 {print $1}'
   fi
 }
+# ---------- preflight (SPEC-003 RF-3): l'ambiente offre ciò che il task richiede? ----------
+# Esegue le sonde di requires: con tools/probes/run.sh. PF_OK e PF_MISSING raccolgono l'esito.
+_preflight_run() {
+  local tf="$1" runner="tools/probes/run.sh" reqs cap out rc
+  PF_OK=""; PF_MISSING=""
+  reqs="$(fm_get "$tf" requires | tr ',' ' ')"
+  set -f
+  # shellcheck disable=SC2086
+  set -- $reqs
+  set +f
+  if [ "$#" = 0 ]; then echo "  ok     nessun requires: bastano git e shell"; return 0; fi
+  [ -f "$runner" ] || die "Manca $runner: aggiorna gli strumenti con install.sh --update."
+  for cap in "$@"; do
+    rc=0; out="$(bash "$runner" "$cap" 2>/dev/null)" || rc=$?
+    if [ "$rc" = 0 ]; then PF_OK="$PF_OK $cap"; printf '  ok     %-18s %s\n' "$cap" "${out#ok: }"
+    else PF_MISSING="$PF_MISSING $cap"; printf '  manca  %-18s %s\n' "$cap" "${out#manca: }"; fi
+  done
+  PF_OK="${PF_OK# }"; PF_MISSING="${PF_MISSING# }"
+  [ -z "$PF_MISSING" ]
+}
+# Membri di team.tsv che dichiarano le capacità mancanti: colonne "membro" e "capacità" (lette dall'intestazione).
+_preflight_who() {
+  local cap who
+  [ -f team.tsv ] || { echo "  Nessun team.tsv: nessun membro dichiara capacità."; return 0; }
+  for cap in $PF_MISSING; do
+    who="$(awk -F'\t' -v cap="$cap" '
+      /^#/ || /^[[:space:]]*$/ { next }
+      !h { for (i = 1; i <= NF; i++) { c = tolower($i); if (c == "membro") m = i; if (c == "capacità" || c == "capacita") k = i }; h = 1; next }
+      m && k { n = split($k, a, /[ ,]+/); for (i = 1; i <= n; i++) if (a[i] == cap) { o = o (o == "" ? "" : ", ") $m; break } }
+      END { print o }' team.tsv)"
+    if [ -n "$who" ]; then echo "  $cap: $who"; else echo "  $cap: nessun membro di team.tsv la dichiara"; fi
+  done
+}
+_preflight_log_apply() { local tf; tf="$(task_file "$ID")" || return 1; log_line "$tf" "$PF_LOG"; echo "$tf"; }
+# Registra l'esito nel log del task (con chi e dove: me() è persona/agente@macchina).
+_preflight_record() { ID="$1"; PF_LOG="$2"; transact "task($1): $3" _preflight_log_apply; }
+
+cmd_preflight() {
+  local id="${1:-}" tf
+  [ -n "$id" ] || die "Uso: task.sh preflight T-NNN-NN"
+  lock; require_base; require_clean; sync_base
+  tf="$(task_file "$id")"
+  echo "Preflight $id su $(me):"
+  if _preflight_run "$tf"; then
+    _preflight_record "$id" "preflight ok${PF_OK:+: $PF_OK}" "preflight ok"
+    ok "Ambiente pronto per $id."
+  else
+    _preflight_record "$id" "preflight ko: manca $PF_MISSING" "preflight ko"
+    echo "Chi dichiara le capacità mancanti:"; _preflight_who
+    die "Ambiente incompleto per $id: manca $PF_MISSING."
+  fi
+}
+
 cmd_worktree() {
   require_agentic
-  local id="${1:-}" path="${2:-}" tf br published=""
-  [ -n "$id" ] && [ -n "$path" ] || die "Uso: task.sh worktree T-NNN-NN <percorso>"
+  local id="${1:-}" path="${2:-}" tf br published="" skip=""
+  [ -n "$id" ] && [ -n "$path" ] || die "Uso: task.sh worktree T-NNN-NN <percorso> [--skip-preflight \"motivo\"]"
+  case "${3:-}" in
+    "") ;;
+    --skip-preflight) skip="${4:-}"; [ -n "$(printf '%s' "$skip" | tr -d '[:space:]')" ] || die "--skip-preflight richiede il motivo, che va nel log del task." ;;
+    *) die "Uso: task.sh worktree T-NNN-NN <percorso> [--skip-preflight \"motivo\"]" ;;
+  esac
   lock; require_base; require_clean; sync_base
-  tf="$(task_file "$id")"; _assert_mine "$tf" "$id"; br="$(fm_get "$tf" branch)"
+  tf="$(task_file "$id")"; _assert_mine "$tf" "$id"
+  # Prima di aprire il checkout: l'ambiente deve offrire ciò che il task richiede.
+  if [ -n "$skip" ]; then
+    _preflight_record "$id" "preflight saltato: $skip" "preflight saltato"
+    info "Preflight saltato per $id: $skip"
+  else
+    echo "Preflight $id su $(me):"
+    if _preflight_run "$tf"; then
+      _preflight_record "$id" "preflight ok${PF_OK:+: $PF_OK}" "preflight ok"
+    else
+      _preflight_record "$id" "preflight ko: manca $PF_MISSING" "preflight ko"
+      echo "Chi dichiara le capacità mancanti:"; _preflight_who
+      die "Checkout non aperto: manca $PF_MISSING. Procurati le capacità, passa il task (pause) o usa --skip-preflight \"motivo\"."
+    fi
+  fi
+  br="$(fm_get "$tf" branch)"
   if [ "$PUSH" = 1 ]; then
     published="$(published_commit "$br")" || die "Non riesco a leggere il ramo remoto $br."
   fi
@@ -936,16 +1017,34 @@ cmd_deliver() {
   case "$DELIVER_OWNER$DELIVER_NOTE" in *$'\n'*|*$'\r'*) die "Owner e nota devono stare su una riga." ;; esac
   lock; require_base; require_clean
   transact "task($ID): deliver $DELIVER_SHA" _deliver_apply
-  ok "$ID: consegna registrata in-review per $DELIVER_SHA."
+  if [ "$TRANSACTION_CHANGED" = 1 ]; then
+    ok "$ID: consegna registrata in-review per $DELIVER_SHA."
+  else
+    ok "$ID: nessuna modifica, consegna $DELIVER_SHA già registrata."
+  fi
 }
 _review_apply() {
-  local tf br published
+  local tf br published state round
   tf="$(task_file "$ID")" || return 1
-  [ "$(fm_get "$tf" status)" = in-progress ] || { echo "✗ $ID non è in-progress" >&2; return 1; }
+  state="$(fm_get "$tf" status)"
+  case "$state" in
+    in-progress) ;;
+    in-review)
+      [ "$(fm_get "$tf" delivered_commit)" = "$CANDIDATE" ] ||
+        { echo "✗ Lo SHA della revisione non coincide con la consegna registrata." >&2; return 1; }
+      ;;
+    *) echo "✗ $ID non è in-progress o in-review." >&2; return 1 ;;
+  esac
   [ "$(fm_get "$tf" owner)" != "$(me)" ] || { echo "✗ Serve un revisore con identità diversa dal responsabile del task." >&2; return 1; }
   br="$(fm_get "$tf" branch)"
   published="$(published_commit "$br")" || return 1
   [ -n "$published" ] && [ "$published" = "$CANDIDATE" ] || { echo "✗ Lo SHA non corrisponde al ramo pubblicato." >&2; return 1; }
+  if [ "$state" = in-review ]; then
+    round="$(fm_get "$tf" review_round)"
+    [[ "${round:-0}" =~ ^[0-9]+$ ]] ||
+      { echo "✗ Contatore di revisione non valido per $ID." >&2; return 1; }
+    fm_set "$tf" review_round "$((10#${round:-0} + 1))"
+  fi
   fm_set "$tf" approved_commit ""
   if [ "$VERDICT" = approve ]; then fm_set "$tf" approved_commit "$CANDIDATE"; fi
   log_line "$tf" "review $VERDICT $CANDIDATE — $REASON"
@@ -968,9 +1067,13 @@ _finish_agentic() {
   lock; require_base; require_clean
   for try in 1 2 3; do
     sync_base
-    tf="$(task_file "$ID")"; _assert_mine "$tf" "$ID"
+    tf="$(task_file "$ID")"; _assert_mine "$tf" "$ID" "" 1
     approved="$(fm_get "$tf" approved_commit)"
     [ -n "$approved" ] || die "$ID è in attesa di revisione positiva."
+    if [ "$(fm_get "$tf" status)" = in-review ]; then
+      [ "$approved" = "$(fm_get "$tf" delivered_commit)" ] ||
+        die "$ID: lo SHA approvato non coincide con la consegna registrata."
+    fi
     br="$(fm_get "$tf" branch)"
     if [ "$PUSH" = 0 ]; then
       tip="$(published_commit "$br")"
@@ -1120,7 +1223,9 @@ Uso: tools/task.sh <comando>
   install-hooks                         attiva il pre-commit del repo
 
 Modalità agentica (AGENTIC=1):
-  worktree T-NNN-NN <percorso>          apre il task prenotato in un checkout separato
+  worktree T-NNN-NN <percorso>          apre il task prenotato in un checkout separato (prima esegue il preflight;
+                                        --skip-preflight "motivo" lo salta e registra il motivo)
+  preflight T-NNN-NN                    verifica che l'ambiente offra le capacità di requires: (esito nel log)
   submit [T-NNN-NN]                     pubblica il commit dalla worktree (push se PUSH=1)
   deliver T-NNN-NN <SHA> <owner> "nota"  registra il commit per la revisione dal ramo base
   review T-NNN-NN <SHA> approve|changes "verifiche o rilievi"   registra il verdetto dal ramo base
@@ -1141,6 +1246,6 @@ fi
 case "$cmd" in
   new-spec) cmd_new_spec "$@";; new-task) cmd_new_task "$@";; freeze) cmd_freeze "$@";;
   claim) cmd_claim "$@";; finish) cmd_finish "$@";; pause) cmd_pause "$@";; release) cmd_release "$@";; list) cmd_list "$@";; available) cmd_available "$@";;
-  worktree) cmd_worktree "$@";; submit) cmd_submit "$@";; deliver) cmd_deliver "$@";; review) cmd_review "$@";;
+  worktree) cmd_worktree "$@";; preflight) cmd_preflight "$@";; submit) cmd_submit "$@";; deliver) cmd_deliver "$@";; review) cmd_review "$@";;
   board) cmd_board "$@";; adopt) cmd_adopt "$@";; mine) cmd_mine;; check) cmd_check "$@";; install-hooks) cmd_install_hooks;; *) usage;;
 esac

@@ -2,12 +2,12 @@
 id: T-003-02
 spec: SPEC-003
 title: Catalogo di sonde e sonde di progetto
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/claude@mac
+claimed_at: 2026-12-06T07:44Z
+branch: task/T-003-02-catalogo-di-sonde
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-003-01
@@ -35,3 +35,4 @@ Una sonda per capacità dice in pochi secondi se l'ambiente corrente la offre.
 RF-2. `android-emulator` verifica un AVD elencato e il binario dell'emulatore, senza avviarlo.
 
 ## Log
+- 2026-12-06T07:44Z — andrea/claude@mac — claim (era todo)

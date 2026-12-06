@@ -2,12 +2,13 @@
 id: T-000-02
 spec: SPEC-000
 title: Worktree locali, prenotazione e cap dei worker
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/codex@mac
+claimed_at: 2026-12-06T01:23Z
+branch: task/T-000-02-worktree-locali-e-cap
 depends_on: T-000-01
 created_at: 2026-12-04
+approved_commit: 
 ---
 
 # T-000-02 — Worktree locali, prenotazione e cap dei worker
@@ -30,3 +31,4 @@ Far lavorare più worker in checkout separati usando commit locali e uno slot pe
 RF-2, RF-7. Un mutex nel Git comune protegge le transazioni sullo stesso host.
 
 ## Log
+- 2026-12-06T01:23Z — andrea/codex@mac — claim (era todo)

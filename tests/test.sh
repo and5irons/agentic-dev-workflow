@@ -385,6 +385,7 @@ if command -v python3 >/dev/null; then
   g "$BX" commit -qam "approvato su uno sha vecchio, file in comune" --no-verify; g "$BX" push -q
   cd "$BY"
   t "attenzione: referto riferito a uno SHA superato" bash "$T/bj.sh" "a=[x for x in d['attention'] if x['rule']=='referto_superato']; assert a and a[0]['task']=='T-000-01' and '0000000' in a[0]['reason']"
+  t "attenzione: due task attivi con gli stessi file" bash "$T/bj.sh" "a=[x for x in d['attention'] if x['rule']=='stessi_file']; assert len(a)==1 and a[0]['task']=='T-000-01' and 'T-000-02' in a[0]['reason'] and 'src/comune.kt' in a[0]['reason'] and 'path/del/file' not in a[0]['reason']"
   t "senza rami di corsia nessuna segnalazione di corsia" bash "$T/bj.sh" "assert not [x for x in d['attention'] if x['rule'].startswith('corsia')]"
   cd "$BX"; g "$BX" switch -q -c lane/SPEC-000-futura "$(git rev-list --max-parents=0 HEAD)"; echo "# corsia" > README.md; g "$BX" commit -qam corsia --no-verify
   g "$BX" push -q origin lane/SPEC-000-futura; g "$BX" switch -q develop; echo "# sviluppo" > README.md; g "$BX" commit -qam readme --no-verify; g "$BX" push -q

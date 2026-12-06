@@ -8,9 +8,9 @@ claimed_at: 2026-12-06T23:13Z
 branch: task/T-000-04-referto-e-budget
 depends_on: T-000-03
 created_at: 2026-12-04
-approved_commit: 
+approved_commit: a072d8eb58ac5885bf794421aa2526ddc9de1e3b
 delivered_commit: a072d8eb58ac5885bf794421aa2526ddc9de1e3b
-review_round: 1
+review_round: 2
 ---
 
 # T-000-04 — Referto per criterio e budget di revisione
@@ -41,3 +41,4 @@ RF-4, RF-5, RF-6. Il revisore restituisce il file da una sessione in sola lettur
 - 2026-12-06T23:13Z — andrea/codex@mac — suspended: Riapertura della consegna dopo merge develop
 - 2026-12-06T23:13Z — andrea/codex@mac — claim (era suspended)
 - 2026-12-06T23:14Z — andrea/codex@mac — deliver a072d8eb58ac5885bf794421aa2526ddc9de1e3b — owner andrea/codex@mac — merge develop
+- 2026-12-06T23:21Z — andrea/revisore@cloud — review approve a072d8eb58ac5885bf794421aa2526ddc9de1e3b — Giro 2 dopo merge develop: diff T-000-04 rispetto a 091adb0 identico riga per riga a quello approvato di d090bd4 (task.sh, schema, test.sh, install.sh, build-single.py); cmp tools/task.sh scaffold ok (deviazione autorizzata fuori File toccati); nessuna perdita di develop (team_rows/team_cover/who-can --mine, level, preflight, known_capability, adopt, attenzione, corsie invariati); merge-tree con develop pulito; bash -n ok; tests/test.sh 425/0 vs develop 396/0 (nessun test perso, 1 rinominato già nella versione approvata, 30 nuovi); sandbox: referto incoerente/giro errato/owner/inline rifiutati con HEAD invariato, changes -> changes-requested, 2 giri -> escalation e claim bloccato, authorize-review -> giro 3 approve con reviews/T/round-3.json nello stesso commit.

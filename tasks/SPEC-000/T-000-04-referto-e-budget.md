@@ -2,13 +2,14 @@
 id: T-000-04
 spec: SPEC-000
 title: Referto per criterio e budget di revisione
-status: in-progress
+status: in-review
 owner: andrea/codex@mac
 claimed_at: 2026-12-06T08:31Z
 branch: task/T-000-04-referto-e-budget
 depends_on: T-000-03
 created_at: 2026-12-04
 approved_commit: 
+delivered_commit: d090bd4912dba721907e4e052dae5662701edd12
 ---
 
 # T-000-04 — Referto per criterio e budget di revisione
@@ -34,3 +35,4 @@ RF-4, RF-5, RF-6. Il revisore restituisce il file da una sessione in sola lettur
 
 ## Log
 - 2026-12-06T08:31Z — andrea/codex@mac — claim (era todo)
+- 2026-12-06T08:36Z — andrea/codex@mac — deliver d090bd4912dba721907e4e052dae5662701edd12 — owner andrea/codex@mac — bash tests/test.sh su macOS: 383 passati, 0 falliti. Verificati referti, correzioni, budget, retry e merge di prova.

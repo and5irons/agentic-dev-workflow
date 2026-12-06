@@ -25,13 +25,15 @@ L'owner segue il formato `persona/agente@macchina` e i commit di soli metadati n
 - `scaffold/ci/gitlab/.gitlab-ci.yml`
 
 ## Criteri di accettazione
-- [ ] `me()` compone l'owner da `TASKFLOW_PERSON`, `TASKFLOW_AGENT` e `TASKFLOW_MACHINE` (default: git user.name, vuoto, hostname breve)
-- [ ] I commit di claim/freeze/suspend/review hanno `[skip ci]`; la CI dei metadati resta eseguibile a mano
-- [ ] Owner nel formato vecchio ancora riconosciuto da `mine`, `pause`, `finish`
+- [x] `me()` compone l'owner da `TASKFLOW_PERSON`, `TASKFLOW_AGENT` e `TASKFLOW_MACHINE` (default: git user.name, vuoto, hostname breve)
+- [x] I commit di claim/freeze/suspend/review hanno `[skip ci]`; la CI dei metadati resta eseguibile a mano
+- [x] Owner nel formato vecchio ancora riconosciuto da `mine`, `pause`, `finish`
 - [ ] `bash tests/test.sh` verde su Linux e macOS, nessuna regressione
 
 ## Note
-RF-8. Decisione del 06/12, vedi docs/decisioni.md.
+RF-8.
+Consegna: 141 test ok su Linux; macOS/bash 3.2 non verificato (il repo non ha CI), criterio lasciato aperto.
+`[skip ci]` solo se il commit di metadati è l'unico del push (mai in modalità locale con push manuale). SKIP_CI_META si imposta in `.taskflow`. Decisione del 06/12, vedi docs/decisioni.md.
 
 ## Log
 - 2026-12-06T01:24Z — andrea/claude@mac — claim (era todo)

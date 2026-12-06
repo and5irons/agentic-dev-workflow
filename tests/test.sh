@@ -303,5 +303,45 @@ expect_check_error "check richiede ID nei nuovi task agentici" "T-000-02: criter
 sed -i.bak '/^criteria_format:/d' "$V_DEP"; rm -f "$V_DEP.bak"
 t "check continua a leggere task storici senza ID" bash tools/task.sh check
 
+echo "Identità persona/agente@macchina e commit di metadati senza CI"
+IR="$T/ident.git"; IX="$T/ident-x"
+git init -q --bare "$IR"; git -C "$IR" symbolic-ref HEAD refs/heads/develop
+git clone -q "$IR" "$IX" 2>/dev/null
+g "$IX" config user.name ada; g "$IX" config user.email ada@x.it
+g "$IX" switch -q -c develop; echo "# id" > "$IX/README.md"; g "$IX" add -A; g "$IX" commit -qm init; g "$IX" push -q -u origin develop 2>/dev/null
+bash "$HERE/install.sh" --ci github "$IX" >/dev/null; g "$IX" add -A; g "$IX" commit -qm taskflow; g "$IX" push -q
+cd "$IX"
+bash tools/task.sh new-spec "Identità" >/dev/null
+for n in 1 2 3 4 5 6; do bash tools/task.sh new-task SPEC-000 "Task $n" >/dev/null; done
+g "$IX" add specs tasks; g "$IX" commit -qm spec; g "$IX" push -q
+bash tools/task.sh freeze SPEC-000 >/dev/null
+own() { awk '/^---/{n++} n==1 && /^owner:/{sub(/^owner:[ ]*/,""); print; exit}' tasks/SPEC-000/T-000-0$1-*.md; }
+t "freeze pushato da solo ha [skip ci]" bash -c "git log -1 --format=%s | grep -qF '[skip ci]'"
+TASKFLOW_PERSON=ada TASKFLOW_AGENT=claude TASKFLOW_MACHINE=mac bash tools/task.sh claim T-000-01 --no-branch >/dev/null
+t "owner persona/agente@macchina" test "$(own 1)" = "ada/claude@mac"
+t "claim pushato da solo ha [skip ci]" bash -c "git log -1 --format=%s | grep -qF 'claim by ada/claude@mac [skip ci]'"
+TASKFLOW_PERSON=ada TASKFLOW_MACHINE=Dell bash tools/task.sh claim T-000-02 --no-branch >/dev/null
+t "senza agente: persona@macchina, minuscolo" test "$(own 2)" = "ada@dell"
+env -u TASKFLOW_MACHINE TASKFLOW_PERSON=ugo bash tools/task.sh claim T-000-03 --no-branch >/dev/null
+HOSTN="$(hostname -s 2>/dev/null || hostname)"
+t "macchina di default dall'hostname" bash -c "case '$(own 3)' in ugo@?*) exit 0;; ugo) [ -z '$HOSTN' ];; *) exit 1;; esac"
+TASKFLOW_ME=persona-intera bash tools/task.sh claim T-000-04 --no-branch >/dev/null
+t "TASKFLOW_ME impone l'owner per intero" test "$(own 4)" = "persona-intera"
+TASKFLOW_ME=ada bash tools/task.sh claim T-000-05 --no-branch >/dev/null
+t "mine riconosce il formato vecchio" bash -c "TASKFLOW_PERSON=ada TASKFLOW_MACHINE=mac bash tools/task.sh mine | grep -q T-000-05"
+t "mine riconosce il formato nuovo" bash -c "TASKFLOW_PERSON=ada TASKFLOW_AGENT=claude TASKFLOW_MACHINE=mac bash tools/task.sh mine | grep -q T-000-01"
+nt "un'altra persona non sospende il task in formato vecchio" env TASKFLOW_PERSON=bea TASKFLOW_MACHINE=mac bash tools/task.sh release T-000-05 --suspend "prova"
+t "la stessa persona sospende il task in formato vecchio" env TASKFLOW_PERSON=ada TASKFLOW_MACHINE=mac bash tools/task.sh release T-000-05 --suspend "ripresa altrove"
+echo "locale" >> README.md; g "$IX" commit -qam "commit locale non pushato"
+TASKFLOW_PERSON=ada TASKFLOW_MACHINE=mac bash tools/task.sh claim T-000-06 --no-branch >/dev/null
+t "nessun [skip ci] se il push porta anche altri commit" bash -c "! git log -1 --format=%s | grep -qF '[skip ci]' && git log -1 --format=%s | grep -q 'claim by'"
+t "sospensione dello stesso owner" env TASKFLOW_PERSON=ada TASKFLOW_MACHINE=mac bash tools/task.sh release T-000-06 --suspend "x"
+sed -i.bak 's/^SKIP_CI_META=1/SKIP_CI_META=0/' .taskflow && rm -f .taskflow.bak
+t "con SKIP_CI_META=0 in .taskflow la prenotazione riesce" env TASKFLOW_ME=zoe bash tools/task.sh claim T-000-06 --no-branch
+t "SKIP_CI_META=0 disattiva [skip ci]" bash -c "git log -1 --format=%s | grep -q 'claim by zoe' && ! git log -1 --format=%s | grep -qF '[skip ci]'"
+g "$IX" checkout -q -- .taskflow
+t "CI GitHub lanciabile a mano" grep -q "workflow_dispatch" .github/workflows/taskflow.yml
+t "check accetta gli owner nuovi" bash tools/task.sh check
+
 echo
 echo "Risultato: $PASS ok, $FAILN falliti"; [ "$FAILN" = 0 ]

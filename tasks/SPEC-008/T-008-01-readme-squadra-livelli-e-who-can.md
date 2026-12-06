@@ -2,7 +2,7 @@
 id: T-008-01
 spec: SPEC-008
 title: README: squadra, livelli e who-can
-status: in-review
+status: done
 owner: andrea/claude@mac
 claimed_at: 2026-12-06T23:14Z
 branch: task/T-008-01-readme-squadra-livelli-e-who-can
@@ -34,3 +34,4 @@ Il README descrive come disponibili squadra, livelli e who-can, e lascia in arri
 - 2026-12-06T23:15Z — andrea/claude@mac — preflight ok
 - 2026-12-06T23:25Z — andrea/claude@mac — deliver 5925ede6650e6197bc34fe0a3643be13a43cbfc4 — owner andrea/claude@mac — README: squadra, livelli, who-can, referto e giri
 - 2026-12-06T23:27Z — andrea/revisore@cloud — review approve 5925ede6650e6197bc34fe0a3643be13a43cbfc4 — giro 1 — revisore andrea/revisore@cloud — reviews/T-008-01/round-1.json
+- 2026-12-06T23:27Z — andrea/claude@mac — done

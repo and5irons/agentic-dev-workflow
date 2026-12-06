@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Collaudo end-to-end con un remoto locale e due "colleghi". Uso: bash tests/test.sh
 set -uo pipefail
+# I cloni di prova usano le proprie identità Git salvo dove il caso imposta un owner.
+unset TASKFLOW_ME
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
 PASS=0; FAILN=0
@@ -132,8 +134,12 @@ t "update"                 bash "$HERE/install.sh" --update "$G"
 L2="$T/loc2"; git init -q "$L2"; g $L2 config user.name l; g $L2 config user.email l@x.it
 t "install --local"        bash "$HERE/install.sh" --local --ci none "$L2"
 t ".taskflow PUSH=0 BRANCHES=0" bash -c "grep -qx PUSH=0 $L2/.taskflow && grep -qx BRANCHES=0 $L2/.taskflow"
-nt "modalità locale e agentica incompatibili" bash "$HERE/install.sh" --local --agentic --ci none "$L2"
 nt "update agentico non sovrascrive modalità locale" bash "$HERE/install.sh" --update --agentic "$L2"
+sed -i.bak 's/^MAX_WORKERS=.*/MAX_WORKERS=3/' "$L2/.taskflow" && rm -f "$L2/.taskflow.bak"
+t "update esplicito abilita worktree locali" bash "$HERE/install.sh" --update --local --agentic "$L2"
+t "update mantiene PUSH=0 e il cap configurato" bash -c '
+  . "$1/.taskflow" && [ "$PUSH:$BRANCHES:$AGENTIC:$MAX_WORKERS" = 0:1:1:3 ]
+' _ "$L2"
 
 echo "Ambiente richiesto: requires e catalogo delle capacità"
 t "template comune con requires e Ambiente richiesto" bash -c "grep -q '^requires:$' '$L2/tasks/_TEMPLATE.md' && grep -q '^## Ambiente richiesto' '$L2/tasks/_TEMPLATE.md'"
@@ -178,6 +184,8 @@ g "$AA" add -A; g "$AA" commit -qm setup; g "$AA" push -q -u origin develop
 bash tools/task.sh new-spec "Pilota" >/dev/null
 bash tools/task.sh new-task SPEC-000 "Feature" >/dev/null
 bash tools/task.sh new-task SPEC-000 "Indipendente" >/dev/null
+bash tools/task.sh new-task SPEC-000 "Contendente A" >/dev/null
+bash tools/task.sh new-task SPEC-000 "Contendente B" >/dev/null
 g "$AA" add specs tasks; g "$AA" commit -qm spec; g "$AA" push -q
 t "freeze agentico" bash tools/task.sh freeze SPEC-000
 git clone -q "$R" "$AB"
@@ -230,6 +238,169 @@ t "codice sul remoto" git -C "$R" show develop:feature.txt
 t "task remoto done con evidenze" bash -c 'git -C "$1" show develop:tasks/SPEC-000/T-000-01-feature.md | grep -q "^status: done$" && git -C "$1" show develop:tasks/SPEC-000/T-000-01-feature.md | grep -Fq "Due righe verificate"' _ "$R"
 t "update mantiene modalità agentica" bash "$HERE/install.sh" --update "$AB"
 t "AGENTIC=1 dopo update" grep -qx AGENTIC=1 .taskflow
+
+echo "Corsa agentica remota per l'ultimo slot"
+( cd "$AA" && bash tools/task.sh claim T-000-03 >"$T/cap-remote-a" 2>&1; echo $? >"$T/cap-remote-a.rc" ) &
+( cd "$AB" && bash tools/task.sh claim T-000-04 >"$T/cap-remote-b" 2>&1; echo $? >"$T/cap-remote-b.rc" ) &
+wait
+t "un solo vincitore fra due cloni" bash -c '
+  a=$(cat "$1/cap-remote-a.rc"); b=$(cat "$1/cap-remote-b.rc")
+  [ "$a:$b" = 0:1 ] || [ "$a:$b" = 1:0 ] || { cat "$1"/cap-remote-{a,b}; exit 1; }
+' _ "$T"
+t "il perdente remoto vede il cap aggiornato" grep -Fq 'Nessuno slot worker libero (2/2)' "$T"/cap-remote-{a,b}
+t "due soli slot occupati su develop remoto" bash -c '
+  [ "$(git -C "$1" grep -l "^status: in-progress$" develop -- tasks | wc -l)" -eq 2 ]
+' _ "$R"
+
+echo "Worktree agentiche locali, cap e handoff"
+LC="$T/local-agentic"; LW="$T/worktree locale Alice"; LW2="$T/worktree locale Bob"
+git init -q "$LC"
+g "$LC" switch -q -c develop
+g "$LC" config user.name operatore; g "$LC" config user.email operatore@x.it
+t "install --local --agentic" bash "$HERE/install.sh" --local --agentic --ci none "$LC"
+cd "$LC"
+t "modalità locale agentica con cap 2" bash -c '
+  . ./.taskflow && [ "$PUSH:$BRANCHES:$AGENTIC:$MAX_WORKERS" = 0:1:1:2 ]
+'
+# Il default vale anche quando si aggiorna un'installazione priva della nuova opzione.
+sed -i.bak '/^MAX_WORKERS=/d' .taskflow && rm -f .taskflow.bak
+g "$LC" add -A; g "$LC" commit -qm setup
+
+LOCAL_GIT_BIN="$T/no-network"; mkdir "$LOCAL_GIT_BIN"
+export TASKFLOW_TEST_GIT="$(command -v git)" TASKFLOW_TEST_NETWORK="$T/network-attempt"
+cat > "$LOCAL_GIT_BIN/git" <<'EOF'
+#!/usr/bin/env bash
+case "$1" in
+  fetch|pull|push|ls-remote) printf '%s\n' "$1" >> "$TASKFLOW_TEST_NETWORK"; exit 1 ;;
+esac
+exec "$TASKFLOW_TEST_GIT" "$@"
+EOF
+chmod +x "$LOCAL_GIT_BIN/git"
+PATH_BEFORE_LOCAL_TESTS="$PATH"
+export PATH="$LOCAL_GIT_BIN:$PATH"
+
+bash tools/task.sh new-spec "Locale agentica" >/dev/null
+bash tools/task.sh new-task SPEC-000 "Sviluppo" >/dev/null
+bash tools/task.sh new-task SPEC-000 "Corsa due" >/dev/null
+bash tools/task.sh new-task SPEC-000 "Corsa tre" >/dev/null
+bash tools/task.sh new-task SPEC-000 "In attesa" >/dev/null
+git add specs tasks; git commit -qm spec
+t "freeze senza remoto" bash tools/task.sh freeze SPEC-000
+REJECT_HOOKS="$T/reject-hooks"; mkdir "$REJECT_HOOKS"
+printf '#!/usr/bin/env bash\nexit 1\n' > "$REJECT_HOOKS/pre-commit"
+chmod +x "$REJECT_HOOKS/pre-commit"
+git config core.hooksPath "$REJECT_HOOKS"
+BEFORE_FAILED_CLAIM="$(git rev-parse HEAD)"
+nt "un commit rifiutato annulla il claim locale" env TASKFLOW_ME=alice/worker@mac bash tools/task.sh claim T-000-01
+t "un claim fallito lascia checkout e ref pronti per un nuovo tentativo" bash -c '
+  [ "$(git rev-parse HEAD)" = "$1" ] && [ -z "$(git status --porcelain)" ]
+' _ "$BEFORE_FAILED_CLAIM"
+git config core.hooksPath tools/hooks
+t "Alice occupa il primo slot" env TASKFLOW_ME=alice/worker@mac bash tools/task.sh claim T-000-01
+t "Alice apre un ramo in una worktree locale" env TASKFLOW_ME=alice/worker@mac bash tools/task.sh worktree T-000-01 "$LW"
+t "checkout di controllo e worker su rami distinti" bash -c '
+  [ "$(git branch --show-current)" = develop ] &&
+    [ "$(git -C "$1" branch --show-current)" = task/T-000-01-sviluppo ]
+' _ "$LW"
+nt "un altro owner non può aprire la worktree" env TASKFLOW_ME=bob/worker@mac bash tools/task.sh worktree T-000-01 "$LW2"
+
+# La prima prenotazione resta nel pre-commit, con l'indice già preparato.
+RACE_HOOKS="$T/race-hooks"; mkdir "$RACE_HOOKS"
+export TASKFLOW_TEST_RACE="$T"
+cat > "$RACE_HOOKS/pre-commit" <<'EOF'
+#!/usr/bin/env bash
+set -e
+test -d "$(git rev-parse --git-common-dir)/taskflow.lock"
+touch "$TASKFLOW_TEST_RACE/first-in-hook"
+for i in $(seq 1 50); do
+  if [ -e "$TASKFLOW_TEST_RACE/allow-commit" ]; then
+    exec bash tools/task.sh check --staged
+  fi
+  sleep 0.1
+done
+exit 1
+EOF
+chmod +x "$RACE_HOOKS/pre-commit"
+git config core.hooksPath "$RACE_HOOKS"
+( TASKFLOW_ME=due bash tools/task.sh claim T-000-02 >"$T/cap-local-a" 2>&1; echo $? >"$T/cap-local-a.rc" ) &
+for i in $(seq 1 50); do [ ! -e "$T/first-in-hook" ] || break; sleep 0.1; done
+t "il mutex è ancora presente durante il commit" bash -c '
+  [ -e "$1/first-in-hook" ] && [ -d .git/taskflow.lock ]
+' _ "$T"
+( TASKFLOW_ME=tre bash tools/task.sh claim T-000-03 >"$T/cap-local-b" 2>&1; echo $? >"$T/cap-local-b.rc" ) &
+t "il secondo claim resta in attesa con l'indice in uso" bash -c 'sleep 0.4; test ! -f "$1/cap-local-b.rc"' _ "$T"
+touch "$T/allow-commit"
+wait
+git config core.hooksPath tools/hooks
+t "ultimo slot locale assegnato a un solo worker" bash -c '
+  [ "$(cat "$1/cap-local-a.rc"):$(cat "$1/cap-local-b.rc")" = 0:1 ] || { cat "$1"/cap-local-{a,b}; exit 1; }
+' _ "$T"
+t "il perdente locale vede il cap, non un indice sporco" grep -Fq 'Nessuno slot worker libero (2/2)' "$T/cap-local-b"
+t "il mutex è rilasciato al termine del claim" test ! -d .git/taskflow.lock
+
+cd "$LW"
+echo feature > feature.txt
+nt "submit locale rifiuta una worktree sporca" env TASKFLOW_ME=alice/worker@mac bash tools/task.sh submit T-000-01
+git add feature.txt; git commit -qm feature
+LOCAL_SHA="$(git rev-parse HEAD)"
+t "submit locale rende disponibile lo SHA nel Git comune" env TASKFLOW_ME=alice/worker@mac bash tools/task.sh submit T-000-01
+cd "$LC"
+t "il checkout base legge lo SHA salvato dal worker" test "$(git rev-parse task/T-000-01-sviluppo)" = "$LOCAL_SHA"
+t "Alice sospende e libera lo slot" env TASKFLOW_ME=alice/worker@mac bash tools/task.sh pause T-000-01 "Handoff a Bob"
+t "un altro task occupa lo slot liberato" env TASKFLOW_ME=tre bash tools/task.sh claim T-000-03
+t "la ripresa in un nuovo processo deve riacquisire lo slot" bash -c '
+  output="$(TASKFLOW_ME=bob/worker@mac bash tools/task.sh claim T-000-01 2>&1)" && exit 1
+  printf "%s\n" "$output" | grep -Fq "Nessuno slot worker libero (2/2)"
+'
+t "il claim rifiutato lascia la sospensione registrata" bash -c '
+  git show develop:tasks/SPEC-000/T-000-01-sviluppo.md | grep -Fxq "status: suspended"
+'
+
+printf '\nMAX_WORKERS=3\n' >> .taskflow
+t "un cap non committato non cambia la capacità di develop" bash -c '
+  output="$(TASKFLOW_ME=bob/worker@mac bash tools/task.sh claim T-000-01 2>&1)" && exit 1
+  printf "%s\n" "$output" | grep -Fq "Committa .taskflow sul ramo develop"
+'
+git add .taskflow; git commit -qm "cap a tre"
+t "con cap a tre Bob acquisisce il terzo slot" env TASKFLOW_ME=bob/worker@mac bash tools/task.sh claim T-000-01
+t "il ramo di integrazione registra il nuovo owner" bash -c '
+  git show develop:tasks/SPEC-000/T-000-01-sviluppo.md | grep -Fxq "owner: bob/worker@mac"
+'
+nt "il ramo attivo non si apre in una seconda worktree" env TASKFLOW_ME=bob/worker@mac bash tools/task.sh worktree T-000-01 "$LW2"
+cd "$LW"
+t "il vecchio checkout rifiuta Alice dopo il cambio di owner" bash -c '
+  output="$(TASKFLOW_ME=alice/worker@mac bash tools/task.sh submit T-000-01 2>&1)" && exit 1
+  printf "%s\n" "$output" | grep -Fq "è di bob/worker@mac"
+'
+cd "$LC"
+git worktree remove "$LW"
+t "Bob riapre il ramo esistente" env TASKFLOW_ME=bob/worker@mac bash tools/task.sh worktree T-000-01 "$LW2"
+t "Bob ritrova lo SHA esatto del lavoro di Alice" test "$(g "$LW2" rev-parse HEAD)" = "$LOCAL_SHA"
+cd "$LW2"
+t "Bob consegna anche se la worktree conserva i metadati precedenti" env TASKFLOW_ME=bob/worker@mac bash tools/task.sh submit T-000-01
+cd "$LC"
+t "revisore locale registra lo SHA del ramo condiviso" env TASKFLOW_ME=reviewer bash tools/task.sh review T-000-01 "$LOCAL_SHA" approve "Verificato"
+t "il flusso locale integra lo SHA approvato" env TASKFLOW_ME=bob/worker@mac bash tools/task.sh finish T-000-01
+t "lo SHA approvato è nella storia di develop locale" git merge-base --is-ancestor "$LOCAL_SHA" develop
+
+for cap in 0 4 02 ''; do
+  sed -i.bak "s/^MAX_WORKERS=.*/MAX_WORKERS=$cap/" .taskflow && rm -f .taskflow.bak
+  t "rifiuta MAX_WORKERS='$cap'" bash -c '
+    output="$(bash tools/task.sh check 2>&1)" && exit 1
+    printf "%s\n" "$output" | grep -Fq "MAX_WORKERS deve essere 1, 2 o 3"
+  '
+done
+sed -i.bak 's/^MAX_WORKERS=.*/MAX_WORKERS=1/' .taskflow && rm -f .taskflow.bak
+t "accetta MAX_WORKERS=1" bash tools/task.sh check
+git add .taskflow; git commit -qm "cap a uno"
+t "il cap a uno blocca nuovi claim se gli slot attivi lo superano" bash -c '
+  output="$(TASKFLOW_ME=quattro bash tools/task.sh claim T-000-04 2>&1)" && exit 1
+  printf "%s\n" "$output" | grep -Fq "Nessuno slot worker libero (2/1)"
+'
+t "il flusso agentico locale non tenta operazioni di rete" test ! -e "$TASKFLOW_TEST_NETWORK"
+export PATH="$PATH_BEFORE_LOCAL_TESTS"
+unset TASKFLOW_TEST_GIT TASKFLOW_TEST_NETWORK TASKFLOW_TEST_RACE
+cd "$AB"
 
 echo "Launcher Herdr (CLI simulata)"
 H="$T/mock-bin"; mkdir "$H"

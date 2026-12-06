@@ -67,11 +67,13 @@ Quello che è segnato *in arrivo* è già specificato e congelato, ma non ancora
 - **Già disponibile:** `freeze SPEC-001 --target futura` (o un nome di versione, es. `--target 2.0`) registra il target e crea il ramo di corsia `lane/SPEC-001-…` partendo da `develop`. I suoi task non compaiono in `available`: si vedono con `available --lane futura` (o `--all`), e `list` ha la colonna *corsia*. `check` rifiuta target sconosciuti e dipendenze dalla corrente verso una corsia. La postazione segnala una corsia indietro rispetto a `develop` o in conflitto previsto.
 - ***In arrivo:*** prenotazione, worktree e integrazione sul ramo della corsia (T-002-02): **fino ad allora non chiudere con `finish` i task di una spec futura**, perché integrerebbero in `develop`. Poi `lane-sync` per riportare `develop` nella corsia (T-002-04) e `promote`, con gate umano, per integrarla quando la versione è decisa (T-002-05).
 
-### 6. Un task che richiede un ambiente particolare — in parte *in arrivo* (SPEC-003)
+### 6. Un task che richiede un ambiente particolare, la squadra e il modello — in parte *in arrivo* (SPEC-003, SPEC-006)
 
 - **Quando:** il task ha bisogno di un emulatore Android, di Xcode, di Godot… e non vuoi che un agente consumi token su un lavoro che non può finire.
 - **Già disponibile:** lo specialista scrive nel task `requires: android-emulator, jdk17` e, nella sezione *Ambiente richiesto*, il perché; `check` rifiuta capacità che non hanno una sonda. Il catalogo in `tools/probes/` copre `git`, `network:<host>`, `python3`, `node`, `jdk<N>`, `android-sdk`, `android-emulator`, `adb-device`, `xcode`, `ios-simulator`, `godot4`, `gh`, `glab`, `herdr`; il progetto aggiunge o sostituisce le sue in `tools/probes.local/`. `task.sh preflight T-000-01` esegue le sonde e dice cosa manca e come procurarlo; in modalità agentica `worktree` lo esegue da solo e non apre il checkout se manca qualcosa (`--skip-preflight "motivo"` per saltarlo, con il motivo nel log). L'esito finisce nel log del task con chi e dove.
-- ***In arrivo:*** la squadra scelta per tecnologia (`team.tsv` da confermare, `who-can`, profilo `mobile-dev` per KMP: T-003-04) — intanto, se c'è un `team.tsv` con le colonne `membro` e `capacità`, il preflight fallito elenca chi dichiara la capacità mancante — e la retrospettiva con il tempo sprecato e le proposte di riusare o creare skill e agenti (T-003-05, T-003-06). Il modello per task (forte in analisi e revisione, base in implementazione) arriva con SPEC-006.
+- **Squadra per tecnologia:** all'installazione `--team kmp|godot|web|generic` (anche dopo, con `--update --team …`) scrive in `team.tsv` una squadra proposta: per ogni membro `persona@macchina`, ruolo, profilo, client, modello, effort, skill, capacità dichiarate e livelli (`base`, `forte` o entrambi). Senza `--team` non c'è squadra e nessun vincolo. È una proposta: finché una persona non compila la riga `# confermato:` (es. `# confermato: andrea 2026-12-06`), `check` fallisce e la modalità agentica non assegna task. `check` controlla anche colonne, capacità con sonda, livelli, e che specialista e revisore siano `forte`. Con lo stack kmp arriva il profilo `mobile-dev` per Claude Code (`.claude/agents/`) e Codex (`.codex/agents/`). Se un preflight fallisce, elenca chi nella squadra dichiara la capacità mancante.
+- **Livello del modello:** ogni task dichiara `level: base` (lavoro meccanico, criteri chiari: costa meno token) o `level: forte` (analisi, scelte di progetto; è il default). `list` ha la colonna *livello* e la postazione il campo `level`. `task.sh who-can T-000-01` elenca i membri che coprono `requires:` e il livello del task (un task `forte` esclude chi è solo `base`); `--mine` mostra solo la tua squadra.
+- ***In arrivo:*** la risalita a `forte` di un task `base` respinto in revisione (T-006-03), il brief e l'avvio di Herdr con il modello del membro scelto (T-006-04, T-000-06, T-000-07), la retrospettiva con il tempo sprecato e le proposte di riusare o creare skill e agenti (T-003-05, T-003-06) e le misure per livello e modello (T-006-05).
 
 ## La postazione: dove vedere lo stato
 
@@ -150,7 +152,13 @@ Da questa cartella, per un progetto nuovo:
 bash install.sh --agentic --base develop --ci github /percorso/del/progetto
 ```
 
-Per aggiornare un progetto con il flusso spec/task già installato:
+Con la squadra proposta per la tecnologia del progetto (da confermare, vedi caso 6):
+
+```bash
+bash install.sh --agentic --team kmp --base develop --ci github /percorso/del/progetto
+```
+
+Per aggiornare un progetto con il flusso spec/task già installato (aggiungi `--team …` per proporre la squadra):
 
 ```bash
 bash install.sh --update --agentic /percorso/del/progetto

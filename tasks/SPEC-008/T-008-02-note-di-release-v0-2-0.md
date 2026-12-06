@@ -27,3 +27,4 @@ Le note di v0.2.0 sono pronte per la GitHub Release.
 
 ## Log
 - 2026-12-06T23:27Z — andrea/claude@mac — claim (era todo)
+- 2026-12-06T23:27Z — andrea/claude@mac — preflight ok

@@ -223,5 +223,85 @@ t "Herdr apre il checkout con l'identità scelta" grep -Fq "[--cwd][$(cd "$BW" &
 t "Herdr avvia Codex nel pane restituito" grep -Fxq "[agent][start][reviewer][--kind][codex][--pane][w1:p1]" "$T/herdr.log"
 t "Herdr consegna il prompt all'agente" grep -Fxq "[agent][prompt][reviewer][Verifica commit $SECOND]" "$T/herdr.log"
 
+echo "Disponibilità, metadati di revisione e ID dei criteri"
+V="$T/review-metadata"
+git init -q "$V"; g "$V" config user.name validator; g "$V" config user.email validator@x.it
+t "installazione per validare i metadati" bash "$HERE/install.sh" --agentic --ci none "$V"
+cd "$V"
+bash tools/task.sh new-spec "Metadati" >/dev/null
+bash tools/task.sh new-task SPEC-000 "Da revisionare" >/dev/null
+bash tools/task.sh new-task SPEC-000 "Dipendente" --depends T-000-01 >/dev/null
+V_SPEC=specs/SPEC-000-metadati.md
+V_TASK=tasks/SPEC-000/T-000-01-da-revisionare.md
+V_DEP=tasks/SPEC-000/T-000-02-dipendente.md
+
+fixture_field() {
+  sed -i.bak "s|^$2:.*|$2: $3|" "$1" && rm -f "$1.bak"
+}
+expect_check_error() {
+  t "$1" bash -c '
+    if output="$(bash tools/task.sh check 2>&1)"; then
+      printf "%s\n" "$output"
+      exit 1
+    fi
+    printf "%s\n" "$output" | grep -Fq "$1" || { printf "%s\n" "$output"; exit 1; }
+  ' _ "$2"
+}
+
+empty_queue='queue="$(bash tools/task.sh available)" && [ -z "$queue" ]'
+t "available su una spec in bozza restituisce una lista vuota e codice 0" bash -c "$empty_queue"
+fixture_field "$V_SPEC" status frozen
+fixture_field "$V_SPEC" frozen_at 2026-12-06T01:00Z
+t "available ha codice 0 anche se l'ultimo task ha una dipendenza aperta" bash -c '
+  queue="$(bash tools/task.sh available)" &&
+    printf "%s\n" "$queue" | grep -E "^T-000-01 +todo" &&
+    ! printf "%s\n" "$queue" | grep -q "^T-000-02 "
+'
+fixture_field "$V_DEP" depends_on T-000-99
+nt "available segnala una dipendenza inesistente" bash tools/task.sh available
+fixture_field "$V_DEP" depends_on T-000-01
+t "il template generico genera criteri distinti" grep -Fq -- '- [ ] AC-2:' "$V_TASK"
+t "il template Godot installato genera criteri distinti" grep -Fq -- '- [ ] AC-2:' "$G/tasks/_TEMPLATE.md"
+
+DELIVERED="$(printf '%040d' 1)"
+OTHER="$(printf '%040d' 2)"
+fixture_field "$V_TASK" status in-review
+fixture_field "$V_TASK" branch task/T-000-01-da-revisionare
+fixture_field "$V_TASK" claimed_at 2026-12-06T01:00Z
+fixture_field "$V_TASK" delivered_commit "$DELIVERED"
+fixture_field "$V_TASK" review_round 0
+expect_check_error "check rifiuta una revisione senza owner" "T-000-01 in-review senza owner/claimed_at"
+fixture_field "$V_TASK" owner alice
+t "check accetta in-review prima del primo verdetto" bash tools/task.sh check
+t "available ha codice 0 se tutti i task sono in revisione o bloccati" bash -c "$empty_queue"
+fixture_field "$V_TASK" delivered_commit ""
+expect_check_error "check rifiuta una revisione senza consegna" "T-000-01 in-review senza branch/delivered_commit"
+fixture_field "$V_TASK" delivered_commit "$DELIVERED"
+fixture_field "$V_TASK" approved_commit "$OTHER"
+fixture_field "$V_TASK" review_round 1
+expect_check_error "check rifiuta un'approvazione per un altro SHA" "approved_commit non coincide con delivered_commit"
+fixture_field "$V_TASK" approved_commit "$DELIVERED"
+t "check accetta in-review con approvazione sullo stesso SHA" bash tools/task.sh check
+t "list mostra consegna, approvazione e contatore" bash -c '
+  list="$(bash tools/task.sh list in-review)" &&
+    printf "%s\n" "$list" | grep -Eq "^T-000-01 +in-review +alice " &&
+    printf "%s\n" "$list" | grep -Fq "[consegna=$1] [approvazione=$1] [giro=1]"
+' _ "$DELIVERED"
+fixture_field "$V_TASK" status changes-requested
+expect_check_error "check rifiuta changes-requested con un'approvazione" "changes-requested con approved_commit"
+fixture_field "$V_TASK" approved_commit ""
+fixture_field "$V_TASK" review_round invalid
+expect_check_error "check rifiuta un contatore non numerico" "review_round deve essere un intero non negativo"
+fixture_field "$V_TASK" review_round 1
+t "check accetta changes-requested dopo un verdetto negativo" bash tools/task.sh check
+t "list riconosce changes-requested" bash -c 'bash tools/task.sh list changes-requested | grep -Eq "^T-000-01 +changes-requested "'
+
+sed -i.bak 's/AC-2:/AC-1:/' "$V_DEP"; rm -f "$V_DEP.bak"
+expect_check_error "check rifiuta ID duplicati in un nuovo task" "T-000-02: criterio duplicato AC-1"
+sed -i.bak 's/AC-1: //' "$V_DEP"; rm -f "$V_DEP.bak"
+expect_check_error "check richiede ID nei nuovi task agentici" "T-000-02: criterio senza ID AC-N"
+sed -i.bak '/^criteria_format:/d' "$V_DEP"; rm -f "$V_DEP.bak"
+t "check continua a leggere task storici senza ID" bash tools/task.sh check
+
 echo
 echo "Risultato: $PASS ok, $FAILN falliti"; [ "$FAILN" = 0 ]

@@ -19,7 +19,7 @@ BASE_BRANCH=develop; REMOTE=origin; BRANCH_PREFIX=task/; PUSH=1; BRANCHES=1; AGE
 [ -f .taskflow ] && . ./.taskflow
 SPECS_DIR=specs; TASKS_DIR=tasks
 SPEC_STATUSES="draft frozen done"
-TASK_STATUSES="todo in-progress suspended done"
+TASK_STATUSES="todo in-progress in-review changes-requested suspended done"
 
 # ---------- utilità ----------
 die()  { echo "✗ $*" >&2; exit 1; }
@@ -200,31 +200,121 @@ cmd_release() {
 }
 
 cmd_list() {
-  local filter="${1:-}" f
+  local filter="${1:-}" f st delivered approval round
   printf '%-10s %-8s %s\n' SPEC STATO TITOLO
   for f in $(all_specs); do printf '%-10s %-8s %s\n' "$(fm_get "$f" id)" "$(fm_get "$f" status)" "$(fm_get "$f" title)"; done
   echo
   printf '%-10s %-12s %-18s %s\n' TASK STATO OWNER TITOLO
   for f in $(all_tasks); do
-    local st; st="$(fm_get "$f" status)"
+    st="$(fm_get "$f" status)"
     [ -z "$filter" ] || [ "$filter" = "$st" ] || continue
-    printf '%-10s %-12s %-18s %s\n' "$(fm_get "$f" id)" "$st" "$(fm_get "$f" owner)" "$(fm_get "$f" title)"
+    delivered="$(fm_get "$f" delivered_commit)"
+    approval="$(fm_get "$f" approved_commit)"
+    round="$(fm_get "$f" review_round)"
+    printf '%-10s %-12s %-18s %s' "$(fm_get "$f" id)" "$st" "$(fm_get "$f" owner)" "$(fm_get "$f" title)"
+    if [ -n "$delivered" ]; then printf ' [consegna=%s]' "$delivered"; fi
+    if [ -n "$approval" ]; then printf ' [approvazione=%s]' "$approval"; fi
+    if [ -n "$round" ]; then printf ' [giro=%s]' "$round"; fi
+    printf '\n'
   done
 }
 cmd_available() {
-  local f
+  local f st spec spec_path dep dep_path ready
   for f in $(all_tasks); do
-    local st sp dep okd=1; st="$(fm_get "$f" status)"; sp="$(fm_get "$f" spec)"
+    st="$(fm_get "$f" status)"
     in_list "$st" "todo suspended" || continue
-    [ "$(fm_get "$(spec_file "$sp")" status)" = frozen ] || continue
-    for dep in $(fm_get "$f" depends_on | tr ',' ' '); do [ "$(fm_get "$(task_file "$dep")" status)" = done ] || okd=0; done
-    [ $okd = 1 ] && printf '%-10s %-10s %s\n' "$(fm_get "$f" id)" "$st" "$(fm_get "$f" title)"
+    spec="$(fm_get "$f" spec)"
+    spec_path="$(spec_file "$spec")" || return 1
+    [ "$(fm_get "$spec_path" status)" = frozen ] || continue
+    ready=1
+    for dep in $(fm_get "$f" depends_on | tr ',' ' '); do
+      dep_path="$(task_file "$dep")" || return 1
+      if [ "$(fm_get "$dep_path" status)" != done ]; then ready=0; fi
+    done
+    [ "$ready" = 1 ] || continue
+    printf '%-10s %-10s %s\n' "$(fm_get "$f" id)" "$st" "$(fm_get "$f" title)"
   done
 }
 cmd_mine() { local f m; m="$(me)"; for f in $(all_tasks); do [ "$(fm_get "$f" owner)" = "$m" ] && [ "$(fm_get "$f" status)" = in-progress ] && echo "$(fm_get "$f" id)  $(fm_get "$f" title)  [$(fm_get "$f" branch)]"; done; return 0; }
 
 # Corpo della spec senza la riga 'status:' e 'frozen_at:' (che possono cambiare dopo il freeze)
 spec_frozen_part() { awk '/^---[[:space:]]*$/{n++} n==1 && (/^status:/ || /^frozen_at:/) {next} {sub(/\r$/,""); print}'; }
+
+is_commit_id() { [[ "$1" =~ ^([[:xdigit:]]{40}|[[:xdigit:]]{64})$ ]]; }
+
+check_review_metadata() {
+  local f="$1" id="$2" st="$3" delivered approval round branch
+  delivered="$(fm_get "$f" delivered_commit)"
+  approval="$(fm_get "$f" approved_commit)"
+  round="$(fm_get "$f" review_round)"
+
+  case "$st" in
+    in-progress|in-review|changes-requested)
+      [ -n "$(fm_get "$f" owner)" ] && [ -n "$(fm_get "$f" claimed_at)" ] ||
+        e "$id $st senza owner/claimed_at"
+      ;;
+  esac
+
+  if [ -n "$delivered" ] && ! is_commit_id "$delivered"; then
+    e "$id: delivered_commit deve essere uno SHA completo"
+  fi
+  if [ -n "$approval" ] && ! is_commit_id "$approval"; then
+    e "$id: approved_commit deve essere uno SHA completo"
+  fi
+  if [ -n "$round" ] && ! [[ "$round" =~ ^[0-9]+$ ]]; then
+    e "$id: review_round deve essere un intero non negativo"
+  fi
+  # Il flusso 0.1.0 registra le approvazioni senza il campo delivered_commit.
+  if [ -n "$delivered" ] && [ -n "$approval" ] && [ "$delivered" != "$approval" ]; then
+    e "$id: approved_commit non coincide con delivered_commit"
+  fi
+
+  case "$st" in
+    todo)
+      if [ -n "$delivered" ] || [ -n "$approval" ] || [[ "$round" =~ [1-9] ]]; then
+        e "$id: todo con metadati di revisione"
+      fi
+      ;;
+    in-review|changes-requested)
+      branch="$(fm_get "$f" branch)"
+      [ -n "$branch" ] && [ -n "$delivered" ] || e "$id $st senza branch/delivered_commit"
+      if [ "$st" = changes-requested ]; then
+        [[ "$round" =~ [1-9] ]] || e "$id: changes-requested richiede almeno un giro di revisione"
+        [ -z "$approval" ] || e "$id: changes-requested con approved_commit"
+      elif [ -n "$approval" ] && ! [[ "$round" =~ [1-9] ]]; then
+        e "$id: l'approvazione richiede almeno un giro di revisione"
+      fi
+      ;;
+    done)
+      [ -z "$delivered" ] || [ -n "$approval" ] || e "$id: consegna chiusa senza approved_commit"
+      ;;
+  esac
+}
+
+check_criteria_ids() {
+  local f="$1" id="$2" format
+  format="$(fm_get "$f" criteria_format)"
+  awk -v id="$id" -v format="$format" '
+    function error(message) { print "✗ " id ": " message; failed=1 }
+    { sub(/\r$/, "") }
+    /^##[[:space:]]+Criteri di accettazione[[:space:]]*$/ { in_criteria=1; next }
+    /^##[[:space:]]/ { in_criteria=0 }
+    in_criteria && /^[[:space:]]*[-*+][[:space:]]+\[[ xX]\]/ {
+      count++
+      criterion=$0
+      sub(/^[[:space:]]*[-*+][[:space:]]+\[[ xX]\][[:space:]]*/, "", criterion)
+      split(criterion, parts, /[[:space:]:]+/)
+      key=parts[1]
+      if (key ~ /^AC-[0-9]+$/) {
+        if (++seen[key] > 1) error("criterio duplicato " key)
+      } else if (format == "ids") error("criterio senza ID AC-N")
+    }
+    END {
+      if (format == "ids" && !count) error("mancano criteri di accettazione con ID")
+      exit failed
+    }
+  ' "$f" >&2
+}
 
 cmd_check() {
   local err=0 f mode="${1:-}" ref="${2:-}"
@@ -244,7 +334,8 @@ cmd_check() {
     local spf; spf="$(find "$SPECS_DIR" -maxdepth 1 -name "$sp-*.md" | head -1)"
     [ -n "$spf" ] || { e "$f: spec '$sp' inesistente"; continue; }
     [ "$st" = todo ] || [ "$(fm_get "$spf" status)" != draft ] || e "$id è '$st' ma $sp è ancora draft"
-    if [ "$st" = in-progress ]; then [ -n "$(fm_get "$f" owner)" ] && [ -n "$(fm_get "$f" claimed_at)" ] || e "$id in-progress senza owner/claimed_at"; fi
+    check_review_metadata "$f" "$id" "$st"
+    if [ "$AGENTIC" = 1 ]; then check_criteria_ids "$f" "$id" || err=1; fi
   done
   # Spec congelate: il contenuto non deve cambiare (staged vs HEAD, oppure working tree vs ref)
   if [ "$mode" = --staged ] || [ "$mode" = --against ]; then

@@ -8,3 +8,5 @@ PUSH=1
 BRANCHES=1
 # Modalità agentica: worktree separate, consegna e revisione del commit prima del merge.
 AGENTIC=0
+# Commit di soli metadati (claim, freeze, review, sospensioni) con [skip ci] quando vengono pushati da soli. 0 per disattivare.
+SKIP_CI_META=1

@@ -2,12 +2,13 @@
 id: T-000-03
 spec: SPEC-000
 title: Consegna ripetibile con deliver
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/codex@mac
+claimed_at: 2026-12-06T08:04Z
+branch: task/T-000-03-consegna-deliver
 depends_on: T-000-02
 created_at: 2026-12-04
+approved_commit: 
 ---
 
 # T-000-03 — Consegna ripetibile con deliver
@@ -28,3 +29,4 @@ Registrare la consegna di un commit preciso e rilasciare lo slot di scrittura.
 RF-2, RF-3. Valutare submit come alias di compatibilità con il comando precedente.
 
 ## Log
+- 2026-12-06T08:04Z — andrea/codex@mac — claim (era todo)

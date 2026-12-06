@@ -2,12 +2,13 @@
 id: T-000-01
 spec: SPEC-000
 title: Stati di revisione e criteri con ID
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/codex@mac
+claimed_at: 2026-12-06T01:01Z
+branch: task/T-000-01-stati-e-criteri
 depends_on:
 created_at: 2026-12-04
+approved_commit: 
 ---
 
 # T-000-01 — Stati di revisione e criteri con ID
@@ -32,3 +33,4 @@ Rendere leggibili e verificabili gli stati di sviluppo e revisione nei metadati 
 RF-1, RF-4. Definire la compatibilità dei campi prima di aggiungere i comandi che li scrivono.
 
 ## Log
+- 2026-12-06T01:01Z — andrea/codex@mac — claim (era todo)

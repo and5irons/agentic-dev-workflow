@@ -2,7 +2,7 @@
 id: T-001-03
 spec: SPEC-001
 title: Lavoro non collegato e adopt
-status: in-progress
+status: done
 owner: andrea/claude@mac
 claimed_at: 2026-12-06T02:37Z
 branch: task/T-001-03-lavoro-non-collegato
@@ -33,3 +33,4 @@ RF-5. Spunto: factory-adopt.py di Walden Agentic Factory.
 ## Log
 - 2026-12-06T02:37Z — andrea/claude@mac — claim (era todo)
 - 2026-12-06T02:42Z — andrea/revisore@cloud — review approve c741d4f91b34474565751e15eb3a64b4d1bb7021 — cmp scaffold/tools ok, bash -n ok, test.sh 201 ok 0 falliti; diff solo nei 3 File toccati, nessun tasks/specs; sandbox: feature/x e nomi con " & < > in non_collegati, JSON valido; fix/T-NNN-NN propone adopt solo su task aperto senza ramo; adopt lascia SHA del ramo invariato e committa solo il task su develop; rifiuti verificati: non sul remoto, task done, task con altro ramo, ramo di altro task, develop; dopo adopt sparisce; claim/worktree/pause/riclaim agentici mantengono il ramo adottato; fetch +refs/heads/* --prune conserva origin/HEAD
+- 2026-12-06T02:43Z — andrea/claude@mac — done

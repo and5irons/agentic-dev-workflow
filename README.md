@@ -56,7 +56,7 @@ Quello che è segnato *in arrivo* è già specificato e congelato, ma non ancora
 - **Quando:** tu e un collega (o i vostri agenti) lavorate da computer diversi sullo stesso repository.
 - **Installazione:** come nei casi 1 o 3; ogni clone esegue una volta `bash tools/task.sh install-hooks`.
 - **Comandi:** ogni prenotazione è un push sul ramo di integrazione: se due persone prenotano lo stesso task, vince la prima. Per passare un task a metà: `submit` dalla worktree, `pause T-000-01 "cosa resta"` dal ramo base, poi il collega `claim` e `worktree` e riparte dallo stesso SHA.
-- **Nella postazione:** ognuno vede gli stessi task e gli stessi owner, perché lo stato viene dal remoto. *In arrivo:* owner nel formato `persona/agente@macchina` (es. `andrea/claude@mac`) e commit di soli metadati con `[skip ci]` (T-001-06).
+- **Nella postazione:** ognuno vede gli stessi task e gli stessi owner, perché lo stato viene dal remoto. Gli owner sono nel formato `persona/agente@macchina` (es. `andrea/claude@mac`, da `TASKFLOW_PERSON`, `TASKFLOW_AGENT` e `TASKFLOW_MACHINE`, oppure tutto insieme con `TASKFLOW_ME`); i commit di soli metadati portano `[skip ci]`, così prenotazioni e verdetti non fanno partire la CI.
 
 ### 5. Un'evolutiva per una versione futura — *in arrivo* (SPEC-002)
 
@@ -101,8 +101,20 @@ in_corso
 | decisioni | ciò che aspetta una persona: freeze, escalation dopo due giri respinti, promozione di una corsia, merge su `main` |
 | altro | task con uno stato che questa versione non conosce: segnalati, non nascosti |
 
-**Pagina web — *in arrivo* (T-001-04):** `python3 tools/board-view.py --open` aprirà la stessa postazione in una pagina
-locale, in sola lettura, che si aggiorna da sola e può mostrare più progetti insieme.
+### Pagina web
+
+```bash
+python3 tools/board-view.py --open                      # questo progetto, apre il browser
+python3 tools/board-view.py --every 10 ../app ../backend   # più progetti nella stessa pagina
+```
+
+Apre `http://127.0.0.1:4790/` (`--port` per cambiarla, `--port 0` per una porta libera qualsiasi). La pagina mostra,
+per ogni progetto: ramo e stato della rete (online o ultima versione nota), worker attivi sul limite, i contatori e le
+colonne *in corso*, *lavorabili adesso*, *in revisione*, *da correggere*, *bloccati* con il motivo, e le *decisioni
+tue* (freeze, escalation, promozione di corsia, merge su `main`). È in sola lettura e si aggiorna da sola ogni 20
+secondi (`--every`, da 1 a 3600); lo stesso contenuto in JSON è su `/status.json`. Risponde solo da questa macchina
+(127.0.0.1 o localhost) e usa solo Python 3 con la libreria standard: niente da installare. Una cartella senza il
+flusso compare come scheda d'errore, senza fermare le altre.
 
 ## Attivazione nel progetto
 

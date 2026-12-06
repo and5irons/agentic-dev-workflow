@@ -397,6 +397,32 @@ if command -v python3 >/dev/null; then
   g "$BX" push -q origin "develop:refs/heads/lane/SPEC-000-futura" -f
   t "corsia allineata: nessuna segnalazione" bash "$T/bj.sh" "assert not [x for x in d['attention'] if x['rule'].startswith('corsia')]"
   unset TASKFLOW_NOW_EPOCH
+  echo "Postazione: lavoro non collegato e adopt"
+  cd "$BX"; sed -i.bak 's/^status: parcheggiato/status: todo/' tasks/SPEC-000/T-000-03-*.md && rm -f tasks/SPEC-000/*.bak
+  g "$BX" commit -qam "torna todo" --no-verify; g "$BX" push -q
+  g "$BX" push -q origin develop:refs/heads/feature/x
+  g "$BX" push -q origin develop:refs/heads/fix/T-000-03-bug
+  cd "$BY"
+  t "un ramo creato a mano compare tra i non collegati con la proposta" bash "$T/bj.sh" "u={x['branch']:x for x in d['non_collegati']}; assert u['feature/x']['proposal']=='new_task' and u['feature/x']['task'] is None and 'adopt feature/x' in u['feature/x']['command']"
+  t "un ramo che nomina un task propone adopt su quel task" bash "$T/bj.sh" "u={x['branch']:x for x in d['non_collegati']}; assert u['fix/T-000-03-bug']['proposal']=='adopt' and u['fix/T-000-03-bug']['task']=='T-000-03' and u['fix/T-000-03-bug']['command']=='task.sh adopt fix/T-000-03-bug T-000-03'"
+  t "i rami dei task, develop, main e le corsie non sono non collegati" bash "$T/bj.sh" "b=[x['branch'] for x in d['non_collegati']]; assert sorted(b)==['feature/x','fix/T-000-03-bug']"
+  t "non collegati nella postazione testuale" bash -c "bash tools/task.sh board | grep -A3 '^non_collegati' | grep -q 'feature/x'"
+  cd "$BX"
+  FX_BEFORE="$(git ls-remote "$BR" refs/heads/feature/x | cut -f1)"
+  nt "adopt rifiuta un ramo che non è sul remoto" bash tools/task.sh adopt feature/nessuno T-000-03
+  nt "adopt rifiuta il ramo di integrazione" bash tools/task.sh adopt develop T-000-03
+  t "adopt collega il ramo al task" bash tools/task.sh adopt feature/x T-000-03
+  t "adopt registra il ramo nel task" bash -c "grep -q '^branch: feature/x$' tasks/SPEC-000/T-000-03-*.md && grep -q 'adopt feature/x' tasks/SPEC-000/T-000-03-*.md"
+  t "adopt non riscrive la storia del ramo" test "$(git ls-remote "$BR" refs/heads/feature/x | cut -f1)" = "$FX_BEFORE"
+  nt "adopt rifiutato se il task ha già un ramo diverso" bash tools/task.sh adopt fix/T-000-03-bug T-000-03
+  nt "adopt rifiutato se il ramo è già di un altro task" bash tools/task.sh adopt task/T-000-01-primo T-000-03
+  cd "$BY"
+  t "dopo adopt il ramo sparisce dai non collegati" bash "$T/bj.sh" "b=[x['branch'] for x in d['non_collegati']]; assert b==['fix/T-000-03-bug'] and {x['id']:x for x in d['tasks']}['T-000-03']['branch']=='feature/x'"
+  cd "$BX"; bash tools/task.sh new-task SPEC-000 "Adottato" >/dev/null; g "$BX" add tasks; g "$BX" commit -qm adottato --no-verify; g "$BX" push -q
+  g "$BX" push -q origin develop:refs/heads/feature/y
+  bash tools/task.sh adopt feature/y T-000-04 >/dev/null
+  t "claim mantiene il ramo collegato con adopt" bash -c "bash tools/task.sh claim T-000-04 --no-branch >/dev/null && grep -q '^branch: feature/y$' tasks/SPEC-000/T-000-04-*.md"
+  cd "$BY"
 else
   echo "  (python3 assente: verifica del JSON saltata)"
 fi

@@ -158,6 +158,21 @@ cmd_new_task() {
   ok "Creato $f"
 }
 
+# Ambiente richiesto (SPEC-003): capacità che un task può dichiarare in requires:.
+# Catalogo di base, più le sonde del progetto in tools/probes/ e tools/probes.local/ (<nome>.sh).
+CAPABILITIES="git python3 node android-sdk android-emulator adb-device xcode ios-simulator godot4 gh glab herdr"
+known_capability() {
+  local c="$1" base
+  in_list "$c" "$CAPABILITIES" && return 0
+  case "$c" in
+    network:*) printf '%s' "${c#network:}" | grep -Eq '^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]+)?$' && return 0 ;;
+    jdk*) printf '%s' "${c#jdk}" | grep -Eq '^[0-9]+$' && return 0 ;;
+  esac
+  base="${c%%:*}"
+  printf '%s' "$base" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]*$' || return 1
+  [ -f "tools/probes/$base.sh" ] || [ -f "tools/probes.local/$base.sh" ]
+}
+
 # Corsie (SPEC-002): target di una spec. Vuoto = corrente (spec scritte prima delle corsie).
 valid_target() { case "$1" in ""|corrente|futura) return 0 ;; esac; printf '%s' "$1" | grep -Eq '^v?[0-9][0-9A-Za-z._-]*$'; }
 is_lane_target() { [ -n "$1" ] && [ "$1" != corrente ]; }
@@ -411,6 +426,11 @@ cmd_check() {
     local spf; spf="$(find "$SPECS_DIR" -maxdepth 1 -name "$sp-*.md" | head -1)"
     [ -n "$spf" ] || { e "$f: spec '$sp' inesistente"; continue; }
     [ "$st" = todo ] || [ "$(fm_get "$spf" status)" != draft ] || e "$id è '$st' ma $sp è ancora draft"
+    # Ambiente richiesto: ogni capacità deve avere una sonda. Senza requires: solo git e shell.
+    local cap
+    for cap in $(fm_get "$f" requires | tr ',' ' '); do
+      known_capability "$cap" || e "$id: capacità sconosciuta '$cap' in requires (catalogo: $CAPABILITIES, network:<host>, jdk<N>, oppure tools/probes.local/${cap%%:*}.sh)"
+    done
     # Corsie: un task dipende solo dalla corrente o dalla propria corsia, mai da un'altra corsia.
     local dep df dsp dspf
     for dep in $(fm_get "$f" depends_on | tr ',' ' '); do

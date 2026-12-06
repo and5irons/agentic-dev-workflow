@@ -303,5 +303,48 @@ expect_check_error "check richiede ID nei nuovi task agentici" "T-000-02: criter
 sed -i.bak '/^criteria_format:/d' "$V_DEP"; rm -f "$V_DEP.bak"
 t "check continua a leggere task storici senza ID" bash tools/task.sh check
 
+echo "Postazione: board dallo stato remoto"
+BR="$T/board.git"; BX="$T/board-x"; BY="$T/board-y"
+git init -q --bare "$BR"; git -C "$BR" symbolic-ref HEAD refs/heads/develop
+git clone -q "$BR" "$BX" 2>/dev/null
+g "$BX" config user.name xenia; g "$BX" config user.email x@x.it
+g "$BX" switch -q -c develop; echo "# board" > "$BX/README.md"; g "$BX" add -A; g "$BX" commit -qm init; g "$BX" push -q -u origin develop 2>/dev/null
+bash "$HERE/install.sh" --ci none "$BX" >/dev/null; g "$BX" add -A; g "$BX" commit -qm taskflow; g "$BX" push -q
+cd "$BX"
+bash tools/task.sh new-spec "Board" >/dev/null
+bash tools/task.sh new-task SPEC-000 "Primo" >/dev/null
+bash tools/task.sh new-task SPEC-000 "Dipende dal primo" --depends T-000-01 >/dev/null
+bash tools/task.sh new-task SPEC-000 "Libero" >/dev/null
+g "$BX" add specs tasks; g "$BX" commit -qm spec; g "$BX" push -q
+bash tools/task.sh freeze SPEC-000 >/dev/null
+bash tools/task.sh new-spec "Ancora in bozza" >/dev/null; g "$BX" add specs tasks; g "$BX" commit -qm bozza; g "$BX" push -q
+git clone -q "$BR" "$BY"; g "$BY" config user.name yuri; g "$BY" config user.email y@x.it
+bash tools/task.sh claim T-000-01 --no-branch >/dev/null
+cd "$BY"
+cat > "$T/bj.sh" <<'BJ'
+bash tools/task.sh board --json > "$BJ_OUT" && python3 -c "import json; d=json.load(open('$BJ_OUT')); $1"
+BJ
+export BJ_OUT="$T/board.json"
+if command -v python3 >/dev/null; then
+  t "board --json è JSON valido con schema e sorgente remota" bash "$T/bj.sh" "assert d['schema']==1 and d['source']['kind']=='remote' and d['offline'] is False and d['fetched_at']"
+  t "il clone indietro vede la prenotazione del remoto" bash "$T/bj.sh" "t={x['id']:x for x in d['tasks']}; assert t['T-000-01']['section']=='in_corso' and t['T-000-01']['owner']=='xenia'"
+  t "il checkout locale è ancora indietro" bash -c "bash tools/task.sh list | grep -q 'T-000-01 *todo'"
+  t "lavorabili e bloccati per dipendenza" bash "$T/bj.sh" "s=d['sections']; t={x['id']:x for x in d['tasks']}; assert s['lavorabili']==['T-000-03'] and 'T-000-02' in s['bloccati'] and t['T-000-02']['blocked_by']==['T-000-01']"
+  t "spec in bozza tra le decisioni" bash "$T/bj.sh" "assert [x['spec'] for x in d['decisions']]==['SPEC-001']"
+  t "corsia corrente e conteggi per spec" bash "$T/bj.sh" "assert d['lanes'][0]['name']=='corrente' and d['specs'][0]['tasks_total']==3"
+  g "$BY" remote set-url origin "$T/non-esiste.git"
+  t "senza rete: ultima ref nota e offline" bash "$T/bj.sh" "assert d['offline'] is True and d['fetched_at'] and {x['id']:x for x in d['tasks']}['T-000-01']['section']=='in_corso'"
+  g "$BY" remote set-url origin "$BR"
+  cd "$BX"; sed -i.bak 's/^status: todo/status: parcheggiato/' tasks/SPEC-000/T-000-03-*.md && rm -f tasks/SPEC-000/*.bak
+  g "$BX" commit -qam "stato non previsto" --no-verify; g "$BX" push -q
+  cd "$BY"
+  t "stato sconosciuto finisce in altro senza errori" bash "$T/bj.sh" "assert d['sections']['altro']==['T-000-03']"
+  t "titolo con virgolette resta JSON valido" bash -c "cd '$BX' && sed -i.bak 's/^title: Libero/title: Libero \"subito\" \\\\\\\\ ok/' tasks/SPEC-000/T-000-03-*.md && rm -f tasks/SPEC-000/*.bak && git commit -qam virgolette --no-verify && git push -q && cd '$BY' && bash tools/task.sh board --json | python3 -c 'import json,sys; json.load(sys.stdin)'"
+else
+  echo "  (python3 assente: verifica del JSON saltata)"
+fi
+t "board testuale" bash -c "bash tools/task.sh board | grep -q '^in_corso'"
+nt "board con argomento sconosciuto" bash tools/task.sh board --boh
+
 echo
 echo "Risultato: $PASS ok, $FAILN falliti"; [ "$FAILN" = 0 ]

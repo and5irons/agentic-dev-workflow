@@ -2,12 +2,13 @@
 id: T-000-04
 spec: SPEC-000
 title: Referto per criterio e budget di revisione
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/codex@mac
+claimed_at: 2026-12-06T08:31Z
+branch: task/T-000-04-referto-e-budget
 depends_on: T-000-03
 created_at: 2026-12-04
+approved_commit: 
 ---
 
 # T-000-04 — Referto per criterio e budget di revisione
@@ -32,3 +33,4 @@ Accettare referti completi sullo SHA consegnato e limitare i giri automatici.
 RF-4, RF-5, RF-6. Il revisore restituisce il file da una sessione in sola lettura.
 
 ## Log
+- 2026-12-06T08:31Z — andrea/codex@mac — claim (era todo)

@@ -286,6 +286,10 @@ cmd_claim() {
   ID="${1:-}"; [ -n "$ID" ] || die "Uso: task.sh claim T-NNN-NN [--no-branch]"
   # Anche il controllo dell'indice va serializzato con il commit del collega.
   lock
+  # La modalità agentica non assegna task finché la squadra proposta non è confermata da una persona.
+  if [ "$AGENTIC" = 1 ] && [ -f team.tsv ] && ! team_confirmed; then
+    die "team.tsv non è confermato: rivedi la squadra e scrivi chi e quando dopo '# confermato:'. Fino ad allora niente assegnazioni."
+  fi
   require_base; transact "task($ID): claim by $(me)" _claim_apply
   local tf br; tf="$(task_file "$ID")"; br="$(fm_get "$tf" branch)"
   ok "$ID prenotato da $(me)."
@@ -517,6 +521,23 @@ cmd_check() {
       [ "$(printf '%s\n' "$old" | spec_frozen_part)" = "$(printf '%s\n' "$new" | spec_frozen_part)" ] \
         || e "$f è congelata ($oldst): non si modifica. Crea una nuova spec con 'amends: $(basename "$f" .md | cut -c1-8)'."
     done
+  fi
+  # Squadra: se c'è team.tsv deve essere confermato da una persona e coerente con il catalogo delle sonde.
+  if [ -f team.tsv ]; then
+    team_confirmed || e "team.tsv non confermato: rivedilo e scrivi chi e quando dopo '# confermato:' (es. # confermato: andrea 2026-12-06)"
+    local trow tcap
+    set -f
+    while IFS= read -r trow; do
+      case "$trow" in
+        ERR"	"*) e "team.tsv: ${trow#ERR	}" ;;
+        *) for tcap in $(printf '%s' "$trow" | cut -f6); do
+             known_capability "$tcap" || e "team.tsv: ${trow%%	*} dichiara una capacità sconosciuta '$tcap'"
+           done ;;
+      esac
+    done <<EOF
+$(team_rows)
+EOF
+    set +f
   fi
   [ $err = 0 ] && ok "Controlli superati." || exit 1
 }
@@ -887,19 +908,62 @@ _preflight_run() {
   PF_OK="${PF_OK# }"; PF_MISSING="${PF_MISSING# }"
   [ -z "$PF_MISSING" ]
 }
-# Membri di team.tsv che dichiarano le capacità mancanti: colonne "membro" e "capacità" (lette dall'intestazione).
+# ---------- squadra (SPEC-003 RF-4): team.tsv ----------
+# Colonne lette per intestazione (TAB): membro, ruolo, profilo, client, modello, effort, skill, capacità.
+TEAM_COLUMNS="membro ruolo profilo client modello effort skill capacità"
+team_confirmed() { [ -f team.tsv ] && grep -Eq '^#[[:space:]]*confermato:[[:space:]]*[^[:space:]]' team.tsv; }
+# Una riga per membro: membro, ruolo, profilo, client, modello, capacità separate da spazi.
+# Righe "ERR\t<messaggio>" per intestazione o righe malformate.
+team_rows() {
+  [ -f team.tsv ] || return 0
+  awk -F'\t' -v want="$TEAM_COLUMNS" '
+    { sub(/\r$/, "") }
+    /^#/ || /^[[:space:]]*$/ { next }
+    !h { h = 1; nh = NF
+      for (i = 1; i <= NF; i++) { c = tolower($i); gsub(/^[[:space:]]+|[[:space:]]+$/, "", c); if (c == "capacita") c = "capacità"; col[c] = i }
+      nw = split(want, w, " ")
+      for (i = 1; i <= nw; i++) if (!(w[i] in col)) printf "ERR\tmanca la colonna %s nell'"'"'intestazione\n", w[i]
+      next }
+    { if (NF != nh) { printf "ERR\triga %d: %d campi invece di %d (separatore TAB)\n", NR, NF, nh; next }
+      m = $(col["membro"]); if (m == "") { printf "ERR\triga %d: membro vuoto\n", NR; next }
+      if (m in seen) printf "ERR\tmembro ripetuto: %s\n", m; seen[m] = 1
+      caps = $(col["capacità"]); gsub(/[ ,]+/, " ", caps); gsub(/^ | $/, "", caps)
+      printf "%s\t%s\t%s\t%s\t%s\t%s\n", m, $(col["ruolo"]), $(col["profilo"]), $(col["client"]), $(col["modello"]), caps }
+  ' team.tsv
+}
+# Membri le cui capacità coprono tutte quelle indicate (argomenti).
+team_cover() {
+  team_rows | awk -F'\t' -v need="$*" '
+    $1 == "ERR" { next }
+    { n = split($6, have, " "); delete got; for (i = 1; i <= n; i++) got[have[i]] = 1
+      k = split(need, nd, " "); ok = 1; for (i = 1; i <= k; i++) if (!(nd[i] in got)) ok = 0
+      if (ok) print }'
+}
+# Membri di team.tsv che dichiarano le capacità mancanti.
 _preflight_who() {
   local cap who
   [ -f team.tsv ] || { echo "  Nessun team.tsv: nessun membro dichiara capacità."; return 0; }
   for cap in $PF_MISSING; do
-    who="$(awk -F'\t' -v cap="$cap" '
-      /^#/ || /^[[:space:]]*$/ { next }
-      !h { for (i = 1; i <= NF; i++) { c = tolower($i); if (c == "membro") m = i; if (c == "capacità" || c == "capacita") k = i }; h = 1; next }
-      m && k { n = split($k, a, /[ ,]+/); for (i = 1; i <= n; i++) if (a[i] == cap) { o = o (o == "" ? "" : ", ") $m; break } }
-      END { print o }' team.tsv)"
+    who="$(team_cover "$cap" | cut -f1 | paste -sd, - | sed 's/,/, /g')"
     if [ -n "$who" ]; then echo "  $cap: $who"; else echo "  $cap: nessun membro di team.tsv la dichiara"; fi
   done
 }
+cmd_who_can() {
+  local id="${1:-}" tf reqs
+  [ -n "$id" ] || die "Uso: task.sh who-can T-NNN-NN"
+  tf="$(task_file "$id")"
+  [ -f team.tsv ] || die "Nessun team.tsv: la squadra si sceglie con install.sh --team kmp|godot|web|generic."
+  team_confirmed || info "team.tsv non è ancora confermato: è una proposta."
+  set -f; reqs="$(fm_get "$tf" requires | tr ',' ' ')"; set +f
+  # shellcheck disable=SC2086
+  reqs="$(echo $reqs)"
+  echo "Chi può fare $id (requires: ${reqs:-nessuno, bastano git e shell}):"
+  # shellcheck disable=SC2086
+  team_cover $reqs | awk -F'\t' '{ printf "  %-18s %-12s %-12s %s/%s\n", $1, $2, ($3 == "" ? "-" : $3), $4, $5; n++ }
+    END { if (!n) print "  nessun membro dichiara tutte le capacità richieste" }'
+  echo "La dichiarazione è un'indicazione: la prova è task.sh preflight $id sulla macchina di chi lavora."
+}
+
 _preflight_log_apply() { local tf; tf="$(task_file "$ID")" || return 1; log_line "$tf" "$PF_LOG"; echo "$tf"; }
 # Registra l'esito nel log del task (con chi e dove: me() è persona/agente@macchina).
 _preflight_record() { ID="$1"; PF_LOG="$2"; transact "task($1): $3" _preflight_log_apply; }
@@ -1225,6 +1289,7 @@ Uso: tools/task.sh <comando>
 Modalità agentica (AGENTIC=1):
   worktree T-NNN-NN <percorso>          apre il task prenotato in un checkout separato (prima esegue il preflight;
                                         --skip-preflight "motivo" lo salta e registra il motivo)
+  who-can T-NNN-NN                      membri di team.tsv le cui capacità coprono requires: del task
   preflight T-NNN-NN                    verifica che l'ambiente offra le capacità di requires: (esito nel log)
   submit [T-NNN-NN]                     pubblica il commit dalla worktree (push se PUSH=1)
   deliver T-NNN-NN <SHA> <owner> "nota"  registra il commit per la revisione dal ramo base
@@ -1247,5 +1312,5 @@ case "$cmd" in
   new-spec) cmd_new_spec "$@";; new-task) cmd_new_task "$@";; freeze) cmd_freeze "$@";;
   claim) cmd_claim "$@";; finish) cmd_finish "$@";; pause) cmd_pause "$@";; release) cmd_release "$@";; list) cmd_list "$@";; available) cmd_available "$@";;
   worktree) cmd_worktree "$@";; preflight) cmd_preflight "$@";; submit) cmd_submit "$@";; deliver) cmd_deliver "$@";; review) cmd_review "$@";;
-  board) cmd_board "$@";; adopt) cmd_adopt "$@";; mine) cmd_mine;; check) cmd_check "$@";; install-hooks) cmd_install_hooks;; *) usage;;
+  board) cmd_board "$@";; who-can) cmd_who_can "$@";; adopt) cmd_adopt "$@";; mine) cmd_mine;; check) cmd_check "$@";; install-hooks) cmd_install_hooks;; *) usage;;
 esac

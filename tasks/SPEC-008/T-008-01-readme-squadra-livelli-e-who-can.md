@@ -2,12 +2,13 @@
 id: T-008-01
 spec: SPEC-008
 title: README: squadra, livelli e who-can
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/claude@mac
+claimed_at: 2026-12-06T23:14Z
+branch: task/T-008-01-readme-squadra-livelli-e-who-can
 depends_on: 
 created_at: 2026-12-06T09:28Z
+approved_commit: 
 ---
 
 # T-008-01 — README: squadra, livelli e who-can
@@ -25,3 +26,4 @@ Il README descrive come disponibili squadra, livelli e who-can, e lascia in arri
 ## Note
 
 ## Log
+- 2026-12-06T23:14Z — andrea/claude@mac — claim (era todo)

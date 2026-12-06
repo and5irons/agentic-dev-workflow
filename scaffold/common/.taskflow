@@ -10,3 +10,8 @@ BRANCHES=1
 AGENTIC=0
 # Commit di soli metadati (claim, freeze, review, sospensioni) con [skip ci] quando vengono pushati da soli. 0 per disattivare.
 SKIP_CI_META=1
+# Postazione (task.sh board): soglie di attenzione in ore.
+# Prenotazione senza commit sul ramo, ramo prenotato mai pubblicato, ramo fermo.
+ATTN_CLAIM_HOURS=4
+ATTN_PUBLISH_HOURS=8
+ATTN_IDLE_HOURS=24

@@ -1,7 +1,7 @@
 ---
 id: SPEC-007
 title: README per la prima release
-status: frozen
+status: done
 author: andrea/claude@mac
 created_at: 2026-12-06T08:09Z
 frozen_at: 2026-12-06T08:11Z

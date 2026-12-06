@@ -2,12 +2,12 @@
 id: T-003-01
 spec: SPEC-003
 title: requires: nei task e validazione in check
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/claude@mac
+claimed_at: 2026-12-06T02:54Z
+branch: task/T-003-01-requires-nei-task
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: 
@@ -35,3 +35,4 @@ Lo specialista dichiara l'ambiente richiesto nel task e `check` lo valida contro
 RF-1.
 
 ## Log
+- 2026-12-06T02:54Z — andrea/claude@mac — claim (era todo)

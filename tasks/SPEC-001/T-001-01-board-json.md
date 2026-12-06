@@ -1,0 +1,34 @@
+---
+id: T-001-01
+spec: SPEC-001
+title: board --json dallo stato remoto
+status: todo
+owner:
+claimed_at:
+branch:
+depends_on: 
+created_at: 2026-12-06
+---
+
+# T-001-01 — board --json dallo stato remoto
+
+## Obiettivo
+`task.sh board --json` restituisce lo stato del progetto letto dalla ref remota del ramo di integrazione.
+
+## File toccati
+- `scaffold/common/tools/task.sh`
+- `tools/task.sh`
+- `tests/test.sh`
+- `dist/SKILL.single.md`
+
+## Criteri di accettazione
+- [ ] Da un clone indietro di N commit, `board` mostra lo stato del remoto, non quello locale
+- [ ] JSON con `schema`, `fetched_at`, `offline`, corsie, sezioni di RF-2 e decisioni di RF-3
+- [ ] Senza rete: ultima ref nota e `offline: true`, nessun errore
+- [ ] Stati sconosciuti (es. introdotti da SPEC-000) non rompono il comando: finiscono in una sezione `altro`
+- [ ] `bash tests/test.sh` verde su Linux e macOS, nessuna regressione
+
+## Note
+RF-1, RF-2, RF-3.
+
+## Log

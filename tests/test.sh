@@ -360,6 +360,43 @@ if command -v python3 >/dev/null; then
   cd "$BY"
   t "stato sconosciuto finisce in altro senza errori" bash "$T/bj.sh" "assert d['sections']['altro']==['T-000-03']"
   t "titolo con virgolette resta JSON valido" bash -c "cd '$BX' && sed -i.bak 's/^title: Libero/title: Libero \"subito\" \\\\\\\\ ok/' tasks/SPEC-000/T-000-03-*.md && rm -f tasks/SPEC-000/*.bak && git commit -qam virgolette --no-verify && git push -q && cd '$BY' && bash tools/task.sh board --json | python3 -c 'import json,sys; json.load(sys.stdin)'"
+  echo "Postazione: attenzione"
+  cd "$BX"; f1="$(ls tasks/SPEC-000/T-000-01-*.md)"; f2="$(ls tasks/SPEC-000/T-000-02-*.md)"
+  sed -i.bak -e 's#^branch:.*#branch: task/T-000-01-primo#' -e 's/^claimed_at:.*/claimed_at: 2026-12-01T00:00Z/' "$f1" && rm -f "$f1.bak"
+  g "$BX" commit -qam "ramo dichiarato" --no-verify; g "$BX" push -q
+  cd "$BY"
+  export TASKFLOW_NOW_EPOCH=1796119200   # 2026-12-01T10:00Z: prenotato da 10 ore
+  t "soglie di default nel JSON" bash "$T/bj.sh" "assert d['thresholds']=={'claim_hours':4,'publish_hours':8,'idle_hours':24}"
+  t "attenzione: prenotazione senza commit" bash "$T/bj.sh" "a=[x for x in d['attention'] if x['rule']=='prenotazione_senza_commit']; assert a and a[0]['task']=='T-000-01' and '10h' in a[0]['reason']"
+  t "attenzione: ramo prenotato mai pubblicato" bash "$T/bj.sh" "a=[x for x in d['attention'] if x['rule']=='ramo_non_pubblicato']; assert a and a[0]['task']=='T-000-01' and 'task/T-000-01-primo' in a[0]['reason']"
+  t "attenzione nella postazione testuale" bash -c "bash tools/task.sh board | grep -A3 '^attenzione' | grep -q 'T-000-01 .*nessun commit'"
+  cd "$BX"; printf 'ATTN_CLAIM_HOURS=12\nATTN_PUBLISH_HOURS=12\n' >> .taskflow; g "$BX" commit -qam soglie --no-verify; g "$BX" push -q
+  cd "$BY"
+  t "soglie configurabili in .taskflow" bash "$T/bj.sh" "assert d['thresholds']['claim_hours']==12 and not [x for x in d['attention'] if x['task']=='T-000-01']"
+  cd "$BX"; sed -i.bak '/^ATTN_CLAIM_HOURS=12$/d;/^ATTN_PUBLISH_HOURS=12$/d' .taskflow && rm -f .taskflow.bak; g "$BX" commit -qam "soglie tolte" --no-verify; g "$BX" push -q
+  g "$BX" switch -q -c task/T-000-01-primo; echo lavoro > "$BX/lavoro.txt"; g "$BX" add lavoro.txt
+  GIT_COMMITTER_DATE="2026-12-01T02:00:00+01:00" git commit -qm lavoro --no-verify; g "$BX" push -q origin task/T-000-01-primo; g "$BX" switch -q develop
+  cd "$BY"
+  export TASKFLOW_NOW_EPOCH=1796205600   # 2026-12-02T10:00Z: ultimo commit del ramo 33 ore prima
+  t "attenzione: ramo fermo, con il fuso orario del commit" bash "$T/bj.sh" "a=[x for x in d['attention'] if x['rule']=='ramo_fermo']; assert a and a[0]['task']=='T-000-01' and 'fermo da 33h' in a[0]['reason']"
+  t "con commit pubblicati niente prenotazione vuota né ramo non pubblicato" bash "$T/bj.sh" "assert not [x for x in d['attention'] if x['task']=='T-000-01' and x['rule'] in ('prenotazione_senza_commit','ramo_non_pubblicato')]"
+  cd "$BX"; sed -i.bak "s/^approved_commit:.*/approved_commit: $(printf '%040d' 9)/" "$f1" && rm -f "$f1.bak"
+  for f in "$f1" "$f2"; do awk '{ print } /^## File toccati/ { print "- `src/comune.kt`" }' "$f" > "$f.new" && mv "$f.new" "$f"; done
+  g "$BX" commit -qam "approvato su uno sha vecchio, file in comune" --no-verify; g "$BX" push -q
+  cd "$BY"
+  t "attenzione: referto riferito a uno SHA superato" bash "$T/bj.sh" "a=[x for x in d['attention'] if x['rule']=='referto_superato']; assert a and a[0]['task']=='T-000-01' and '0000000' in a[0]['reason']"
+  t "attenzione: due task attivi con gli stessi file" bash "$T/bj.sh" "a=[x for x in d['attention'] if x['rule']=='stessi_file']; assert len(a)==1 and a[0]['task']=='T-000-01' and 'T-000-02' in a[0]['reason'] and 'src/comune.kt' in a[0]['reason'] and 'path/del/file' not in a[0]['reason']"
+  t "senza rami di corsia nessuna segnalazione di corsia" bash "$T/bj.sh" "assert not [x for x in d['attention'] if x['rule'].startswith('corsia')]"
+  cd "$BX"; g "$BX" switch -q -c lane/SPEC-000-futura "$(git rev-list --max-parents=0 HEAD)"; echo "# corsia" > README.md; g "$BX" commit -qam corsia --no-verify
+  g "$BX" push -q origin lane/SPEC-000-futura; g "$BX" switch -q develop; echo "# sviluppo" > README.md; g "$BX" commit -qam readme --no-verify; g "$BX" push -q
+  BX_HEAD="$(git -C "$BX" rev-parse HEAD)"
+  cd "$BY"
+  t "attenzione: corsia indietro rispetto al ramo di integrazione" bash "$T/bj.sh" "a=[x for x in d['attention'] if x['rule']=='corsia_indietro']; assert a and a[0]['spec']=='SPEC-000' and a[0]['task'] is None"
+  t "attenzione: conflitto previsto con git merge-tree" bash "$T/bj.sh" "a=[x for x in d['attention'] if x['rule']=='corsia_in_conflitto']; assert a and 'lane/SPEC-000-futura' in a[0]['reason']"
+  t "il calcolo del conflitto non tocca i checkout" bash -c "test -z \"\$(git -C '$BY' status --porcelain)\" && test \"\$(git -C '$BX' rev-parse HEAD)\" = '$BX_HEAD' && test -z \"\$(git -C '$BX' status --porcelain)\""
+  g "$BX" push -q origin "develop:refs/heads/lane/SPEC-000-futura" -f
+  t "corsia allineata: nessuna segnalazione" bash "$T/bj.sh" "assert not [x for x in d['attention'] if x['rule'].startswith('corsia')]"
+  unset TASKFLOW_NOW_EPOCH
 else
   echo "  (python3 assente: verifica del JSON saltata)"
 fi

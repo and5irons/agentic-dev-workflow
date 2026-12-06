@@ -2,12 +2,13 @@
 id: T-001-02
 spec: SPEC-001
 title: Regole di attenzione e soglie
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/claude@mac
+claimed_at: 2026-12-06T02:28Z
+branch: task/T-001-02-attenzione
 depends_on: T-001-01
 created_at: 2026-12-06
+approved_commit: 
 ---
 
 # T-001-02 — Regole di attenzione e soglie
@@ -31,3 +32,4 @@ La sezione `attenzione` del board segnala i casi di RF-4 con task e motivo.
 RF-4. La regola sulla corsia futura si attiva solo se SPEC-002 è presente.
 
 ## Log
+- 2026-12-06T02:28Z — andrea/claude@mac — claim (era todo)

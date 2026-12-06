@@ -2,12 +2,12 @@
 id: T-006-02
 spec: SPEC-006
 title: Livelli e persona@macchina in team.tsv, who-can --mine
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/claude@mac
+claimed_at: 2026-12-06T09:07Z
+branch: task/T-006-02-livelli-e-squadre
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-003-04,T-006-01
@@ -34,3 +34,4 @@ Ogni membro della squadra ha persona, macchina e livelli; ciascuno vede la propr
 ## Note
 
 ## Log
+- 2026-12-06T09:07Z — andrea/claude@mac — claim (era todo)

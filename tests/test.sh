@@ -187,6 +187,22 @@ rq_set ""
 t "requires vuoto è valido" bash tools/task.sh check
 cd "$HERE"
 
+echo "Livello del modello: level: base | forte"
+t "template con level: forte e il motivo" bash -c "grep -q '^level: forte$' '$L2/tasks/_TEMPLATE.md' && grep -q '^## Livello del modello' '$L2/tasks/_TEMPLATE.md' && grep -q '^level: forte$' '$G/tasks/_TEMPLATE.md'"
+cd "$L2"
+lv_set() { awk -v v="$1" '/^level:/ { next } { print } /^depends_on:/ { if (v != "-") print "level: " v }' "$RQ" > "$RQ.new" && mv "$RQ.new" "$RQ"
+  git -C "$L2" add -A >/dev/null; git -C "$L2" commit -qm "livello $1" --no-verify >/dev/null 2>&1 || true; }
+git -C "$L2" switch -q -c develop 2>/dev/null || git -C "$L2" switch -q develop
+lv_set -
+t "senza level: il task è valido e vale forte" bash -c "bash tools/task.sh check >/dev/null && bash tools/task.sh list | grep -Eq '^T-000-01 +[a-z-]+ +.* forte +Con emulatore' && bash tools/task.sh board --json | python3 -c 'import json,sys; d=json.load(sys.stdin); assert {x[\"id\"]:x for x in d[\"tasks\"]}[\"T-000-01\"][\"level\"]==\"forte\"'"
+lv_set base
+t "level: base accettato, in list e nella postazione" bash -c "bash tools/task.sh check >/dev/null && bash tools/task.sh list | grep -Eq '^TASK +STATO +OWNER +CORSIA +LIVELLO ' && bash tools/task.sh list | grep -Eq '^T-000-01 .* base +Con emulatore' && bash tools/task.sh board --json | python3 -c 'import json,sys; d=json.load(sys.stdin); assert {x[\"id\"]:x for x in d[\"tasks\"]}[\"T-000-01\"][\"level\"]==\"base\"'"
+lv_set medio
+nt "check rifiuta un livello diverso da base e forte" bash tools/task.sh check
+t "il messaggio indica task e valori ammessi" bash -c "bash tools/task.sh check 2>&1 | grep -q \"T-000-01: level 'medio' non valido (base o forte)\""
+lv_set forte
+cd "$HERE"
+
 echo "Sonde dell'ambiente: catalogo di base e sonde di progetto"
 PRB="$L2/tools/probes/run.sh"; FB="$T/fakebin"; NOH="$T/nohome"; mkdir -p "$FB" "$NOH"
 fake() { printf '#!/bin/sh\n%s\n' "$2" > "$FB/$1"; chmod +x "$FB/$1"; }
@@ -667,7 +683,7 @@ bash "$HERE/install.sh" --agentic --ci none "$PX" >/dev/null
 cd "$PX"; export TASKFLOW_ME=alice/claude@mac
 mkdir -p tools/probes.local
 printf '#!/usr/bin/env bash\n[ "${PF_FAKE:-}" = ok ] && { echo "ok: emulatore finto"; exit 0; }\necho "manca: nessun AVD finto — avdmanager create avd -n test"; exit 1\n' > tools/probes.local/android-emulator.sh
-printf '# confermato: alice 2026-12-06\nmembro\truolo\tcapacità\nbob@mac\tsviluppatore\tjdk17, android-sdk, android-emulator\ncarla@pc\trevisore\tandroid-emulator\ndario@pc\tsviluppatore\tnode\n' > team.tsv
+printf '# confermato: alice 2026-12-06\nmembro\tpersona@macchina\truolo\tprofilo\tclient\tmodello\teffort\tskill\tcapacità\tlivelli\nbob@mac\tbob@mac\tsviluppatore\t-\tclaude\tsonnet\tmedium\t-\tjdk17, android-sdk, android-emulator\tbase, forte\ncarla@pc\tcarla@pc\trevisore\t-\tcodex\tdefault\thigh\t-\tandroid-emulator\tforte\ndario@pc\tdario@pc\tsviluppatore\t-\tclaude\tsonnet\tmedium\t-\tnode\tbase\n' > team.tsv
 g "$PX" add -A; g "$PX" commit -qm setup; g "$PX" push -q -u origin develop
 bash tools/task.sh new-spec "App" >/dev/null
 bash tools/task.sh new-task SPEC-000 "Test strumentali" >/dev/null
@@ -696,6 +712,80 @@ t "preflight ok da solo" env PF_FAKE=ok bash tools/task.sh preflight T-000-01
 t "task senza requires: bastano git e shell" bash -c "bash tools/task.sh preflight T-000-02 | grep -q 'nessun requires: bastano git e shell'"
 rm -f team.tsv; g "$PX" commit -qam "senza squadra"; g "$PX" push -q
 t "senza team.tsv il preflight ko lo dice" bash -c "bash tools/task.sh preflight T-000-01 2>&1 | grep -q 'Nessun team.tsv'"
+unset TASKFLOW_ME; cd "$HERE"
+
+echo "Squadra per tecnologia: team.tsv da confermare e who-can"
+QR="$T/team.git"; QX="$T/team-x"
+git init -q --bare "$QR"; git -C "$QR" symbolic-ref HEAD refs/heads/develop
+git clone -q "$QR" "$QX" 2>/dev/null
+g "$QX" config user.name alice; g "$QX" config user.email alice@x.it
+t "install agentico con la squadra kmp" bash "$HERE/install.sh" --agentic --team kmp --ci none "$QX"
+cd "$QX"; export TASKFLOW_ME=alice/claude@mac
+t "team.tsv ha ruolo, profilo, client, modello, effort, skill e capacità" bash -c "grep -q \"\$(printf 'ruolo\tprofilo\tclient\tmodello\teffort\tskill\tcapacità')\" team.tsv"
+t "team.tsv è scritto da confermare" grep -qx '# confermato:' team.tsv
+t "lo stack kmp include mobile-dev per Claude Code e Codex" bash -c "test -f .claude/agents/mobile-dev.md && test -f .codex/agents/mobile-dev.toml && grep -q 'mobile-dev' team.tsv"
+t "mobile-dev: Koin, design system atomico con preview, showcase, Kover" bash -c "for k in Koin Preview showcase Kover atoms molecules; do grep -qi \"\$k\" .claude/agents/mobile-dev.md || exit 1; done"
+nt "check fallisce finché team.tsv non è confermato" bash tools/task.sh check
+t "check dice cosa fare" bash -c "bash tools/task.sh check 2>&1 | grep -q 'team.tsv non confermato'"
+g "$QX" add -A; g "$QX" commit -qm setup --no-verify; g "$QX" push -q -u origin develop
+bash tools/task.sh new-spec "App" >/dev/null
+bash tools/task.sh new-task SPEC-000 "Schermata" >/dev/null; bash tools/task.sh new-task SPEC-000 "Solo shell" >/dev/null; bash tools/task.sh new-task SPEC-000 "iOS" >/dev/null
+QT1="$(ls tasks/SPEC-000/T-000-01-*.md)"; QT3="$(ls tasks/SPEC-000/T-000-03-*.md)"
+awk '/^requires:/ { print "requires: jdk17, android-emulator"; next } { print }' "$QT1" > "$QT1.new" && mv "$QT1.new" "$QT1"
+awk '/^requires:/ { print "requires: xcode"; next } { print }' "$QT3" > "$QT3.new" && mv "$QT3.new" "$QT3"
+g "$QX" add specs tasks; g "$QX" commit -qm spec --no-verify; g "$QX" push -q
+sed -i.bak 's/^status: draft/status: frozen/; s/^frozen_at:.*/frozen_at: 2026-12-06T09:00Z/' specs/SPEC-000-*.md && rm -f specs/*.bak
+g "$QX" commit -qam freeze --no-verify; g "$QX" push -q
+nt "la modalità agentica non assegna task con la squadra da confermare" bash tools/task.sh claim T-000-01
+t "il rifiuto spiega la conferma" bash -c "bash tools/task.sh claim T-000-01 2>&1 | grep -q 'team.tsv non è confermato'"
+t "who-can elenca chi copre requires" bash -c "o=\"\$(bash tools/task.sh who-can T-000-01)\"; printf '%s\n' \"\$o\" | grep -q '^  sviluppatore ' && ! printf '%s\n' \"\$o\" | grep -q 'sviluppatore-ios\|revisore'"
+t "who-can con requires vuoto elenca tutta la squadra" bash -c "test \"\$(bash tools/task.sh who-can T-000-02 | grep -c '^  [a-z]')\" = 4"
+t "who-can per un task iOS" bash -c "bash tools/task.sh who-can T-000-03 | grep -q '^  sviluppatore-ios .*mobile-dev'"
+sed -i.bak 's/^# confermato:$/# confermato: alice 2026-12-06/' team.tsv && rm -f team.tsv.bak
+t "confermata la squadra, check passa" bash tools/task.sh check
+g "$QX" commit -qam "squadra confermata"; g "$QX" push -q
+t "confermata la squadra, la modalità agentica assegna" bash tools/task.sh claim T-000-02
+t "team.tsv ha persona@macchina e livelli" bash -c "head -12 team.tsv | grep -q \"\$(printf 'membro\tpersona@macchina\truolo')\" && grep -q \"\$(printf 'capacità\tlivelli')\" team.tsv"
+cp team.tsv team.ok
+awk -F'\t' -v OFS='\t' '$1 == "revisore" { $10 = "base" } { print }' team.ok > team.tsv
+t "analisi e revisione non vanno a un membro solo base" bash -c "bash tools/task.sh check 2>&1 | grep -q 'revisore è revisore ma solo base'"
+awk -F'\t' -v OFS='\t' '$1 == "specialista" { $10 = "base" } { print }' team.ok > team.tsv
+nt "check rifiuta uno specialista solo base" bash tools/task.sh check
+awk -F'\t' -v OFS='\t' '$1 == "sviluppatore" { $10 = "medio" } { print }' team.ok > team.tsv
+t "check rifiuta un livello sconosciuto" bash -c "bash tools/task.sh check 2>&1 | grep -q \"sviluppatore ha un livello sconosciuto 'medio'\""
+awk -F'\t' -v OFS='\t' '$1 == "sviluppatore" { $10 = "" } { print }' team.ok > team.tsv
+t "check rifiuta un membro senza livelli" bash -c "bash tools/task.sh check 2>&1 | grep -q 'sviluppatore non dichiara i livelli'"
+awk -F'\t' -v OFS='\t' '$1 == "sviluppatore" { $2 = "senza chiocciola" } { print }' team.ok > team.tsv
+t "check rifiuta persona@macchina non valido" bash -c "bash tools/task.sh check 2>&1 | grep -q \"sviluppatore ha persona@macchina non valido 'senza chiocciola'\""
+{ cat team.ok; printf 'junior\talice@mac\tworker\t-\tclaude\thaiku\tlow\t-\tgit, jdk17, android-emulator\tbase\n'; } > team.tsv
+t "who-can esclude i membri solo base da un task forte" bash -c "bash tools/task.sh check >/dev/null && ! bash tools/task.sh who-can T-000-01 | grep -q '^  junior '"
+awk '/^level:/ { print "level: base"; next } { print }' "$QT1" > "$QT1.new" && mv "$QT1.new" "$QT1"
+t "who-can include i membri base per un task base" bash -c "bash tools/task.sh who-can T-000-01 | grep -q '^  junior .*alice@mac' && bash tools/task.sh who-can T-000-01 | grep -q '^  sviluppatore '"
+git checkout -q -- "$QT1"
+awk -F'\t' -v OFS='\t' '$1 == "sviluppatore" || $1 == "junior" { $2 = "alice@mac" } $1 == "revisore" { $2 = "bob@pc" } { print }' team.tsv > team.new && mv team.new team.tsv
+t "who-can --mine limita alla squadra della persona corrente" bash -c "o=\"\$(bash tools/task.sh who-can T-000-02 --mine)\"; printf '%s\n' \"\$o\" | grep -q '^  sviluppatore ' && ! printf '%s\n' \"\$o\" | grep -q '^  revisore \|^  specialista '"
+t "who-can --mine di un'altra persona" bash -c "TASKFLOW_ME=bob/codex@pc bash tools/task.sh who-can T-000-02 --mine | grep -q '^  revisore ' && ! TASKFLOW_ME=bob/codex@pc bash tools/task.sh who-can T-000-02 --mine | grep -q '^  sviluppatore '"
+nt "who-can con un'opzione sconosciuta" bash tools/task.sh who-can T-000-02 --tutti
+printf 'tester\ttu@mac\ttester\t-\tclaude\tsonnet\tlow\t-\tgit, kubectl\tbase\n' >> team.tsv
+t "check rifiuta una capacità dichiarata senza sonda" bash -c "bash tools/task.sh check 2>&1 | grep -q \"tester dichiara una capacità sconosciuta 'kubectl'\""
+cp team.ok team.tsv; printf 'rotto\tsolo due campi\n' >> team.tsv
+t "check rifiuta una riga con i campi sbagliati" bash -c "bash tools/task.sh check 2>&1 | grep -q 'campi invece di 10'"
+cp team.ok team.tsv; sed -i.bak 's/\teffort//' team.tsv && rm -f team.tsv.bak
+t "check rifiuta un'intestazione senza una colonna" bash -c "bash tools/task.sh check 2>&1 | grep -q 'manca la colonna effort'"
+cp team.ok team.tsv; awk '{ printf "%s\r\n", $0 }' team.ok > team.tsv
+t "team.tsv con fine riga Windows funziona" bash -c "bash tools/task.sh check >/dev/null && bash tools/task.sh who-can T-000-01 | grep -q '^  sviluppatore '"
+cp team.ok team.tsv; rm -f team.ok
+for preset in generic godot web kmp; do
+  PD="$T/team-$preset"; git init -q "$PD"; g "$PD" config user.name p; g "$PD" config user.email p@x.it
+  t "preset $preset installato da confermare" bash -c "bash '$HERE/install.sh' --local --team $preset --ci none '$PD' >/dev/null 2>&1; grep -qx '# confermato:' '$PD/team.tsv' && sed 's/^# confermato:\$/# confermato: prova/' '$PD/team.tsv' > '$PD/t' && mv '$PD/t' '$PD/team.tsv' && (cd '$PD' && bash tools/task.sh check >/dev/null)"
+done
+nt "preset sconosciuto rifiutato" bash "$HERE/install.sh" --local --team boh --ci none "$T/team-generic"
+t "senza --team nessuna squadra" test ! -e "$L2/team.tsv"
+t "la squadra si aggiunge anche dopo, con --update --team" bash -c "bash '$HERE/install.sh' --update --team web '$L2' >/dev/null 2>&1; grep -q 'preset \"web\"' '$L2/team.tsv'"
+rm -f "$L2/team.tsv"
+if command -v python3 >/dev/null 2>&1; then
+  t "il profilo Codex è generato dal Markdown e allineato" bash -c "d=\$(mktemp -d); cp '$HERE/scaffold/common/agents/mobile-dev.md' '$HERE/scaffold/common/agents/build-codex.py' \"\$d/\"; python3 \"\$d/build-codex.py\" >/dev/null && cmp -s \"\$d/codex/mobile-dev.toml\" '$HERE/scaffold/common/agents/codex/mobile-dev.toml'"
+fi
 unset TASKFLOW_ME; cd "$HERE"
 
 echo "Launcher Herdr (CLI simulata)"

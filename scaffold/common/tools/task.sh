@@ -127,6 +127,7 @@ transact() {
   lock
   if [ "$PUSH" = 0 ]; then
     files="$($apply)" || exit 1
+    [ -n "$files" ] || return 0
     # shellcheck disable=SC2086
     commit_transition "$msg" $files
     return 0
@@ -134,6 +135,7 @@ transact() {
   for try in 1 2 3; do
     sync_base
     files="$($apply)" || exit 1
+    [ -n "$files" ] || return 0
     # shellcheck disable=SC2086
     # Evita la CI soltanto se il push contiene il solo commit di metadati.
     if [ "${SKIP_CI_META:-1}" = 1 ] && [ "$(git rev-list --count "$REMOTE/$BASE_BRANCH..HEAD" 2>/dev/null || echo 1)" = 0 ]; then
@@ -268,7 +270,10 @@ _claim_apply() {
   fm_set "$tf" status in-progress; fm_set "$tf" owner "$(me)"; fm_set "$tf" claimed_at "$(now)"
   # Un ramo collegato con adopt resta quello del task.
   [ -n "$(fm_get "$tf" branch)" ] || fm_set "$tf" branch "$BRANCH_PREFIX$(basename "$tf" .md)"
-  if [ "$AGENTIC" = 1 ]; then fm_set "$tf" approved_commit ""; fi
+  if [ "$AGENTIC" = 1 ]; then
+    fm_set "$tf" approved_commit ""
+    if [ -n "$(fm_get "$tf" delivered_commit)" ]; then fm_set "$tf" delivered_commit ""; fi
+  fi
   log_line "$tf" "claim${st:+ (era $st)}"
   echo "$tf"
 }
@@ -290,9 +295,13 @@ cmd_claim() {
 }
 
 _release_apply() {
-  local tf owner sf all; tf="$(task_file "$ID")" || return 1; owner="$(fm_get "$tf" owner)"
-  [ "$(fm_get "$tf" status)" = "in-progress" ] || { echo "✗ $ID non è in-progress" >&2; return 1; }
-  owner_is_me "$owner" || [ "$FORCE" = 1 ] || { echo "✗ $ID è di $owner. Usa --force solo se concordato." >&2; return 1; }
+  local tf owner sf all state; tf="$(task_file "$ID")" || return 1; owner="$(fm_get "$tf" owner)"
+  state="$(fm_get "$tf" status)"
+  if [ "$state" != in-progress ] && [ "$AGENTIC:$MODE:$state" != 1:suspend:in-review ]; then
+    echo "✗ $ID non può essere rilasciato dallo stato $state." >&2
+    return 1
+  fi
+  owner_is_me "$owner" || [ "${FORCE:-0}" = 1 ] || { echo "✗ $ID è di $owner. Usa --force solo se concordato." >&2; return 1; }
   if [ "$MODE" = done ]; then
     fm_set "$tf" status done; log_line "$tf" "done"
   else
@@ -888,6 +897,47 @@ cmd_submit() {
     ok "$id disponibile nel Git locale: $(git rev-parse HEAD)"
   fi
 }
+# L'orchestratore registra lo SHA già pubblicato da submit. Nessun aggiornamento
+# ai metadati avviene prima della convalida sullo stato corrente.
+_deliver_apply() {
+  local tf owner state branch published
+  tf="$(task_file "$ID")" || return 1
+  owner="$(fm_get "$tf" owner)"
+  [ -n "$owner" ] && [ "$owner" = "$DELIVER_OWNER" ] ||
+    { echo "✗ $ID: l'owner della consegna non coincide con quello della prenotazione." >&2; return 1; }
+  state="$(fm_get "$tf" status)"
+  case "$state" in
+    in-progress) ;;
+    in-review)
+      [ "$(fm_get "$tf" delivered_commit)" = "$DELIVER_SHA" ] ||
+        { echo "✗ $ID è già in-review per un altro SHA." >&2; return 1; }
+      ;;
+    *) echo "✗ $ID non è in-progress (stato: $state)." >&2; return 1 ;;
+  esac
+  branch="$(fm_get "$tf" branch)"
+  [ -n "$branch" ] || { echo "✗ $ID non ha un ramo registrato." >&2; return 1; }
+  published="$(published_commit "$branch")" || return 1
+  [ "$published" = "$DELIVER_SHA" ] ||
+    { echo "✗ Lo SHA della consegna non coincide con la punta disponibile di $branch." >&2; return 1; }
+  # Un retry non modifica nota, approvazione o contatore del giro.
+  [ "$state" != in-review ] || return 0
+  fm_set "$tf" status in-review
+  fm_set "$tf" delivered_commit "$DELIVER_SHA"
+  fm_set "$tf" approved_commit ""
+  log_line "$tf" "deliver $DELIVER_SHA — owner $DELIVER_OWNER — $DELIVER_NOTE"
+  echo "$tf"
+}
+cmd_deliver() {
+  require_agentic
+  local ID="${1:-}" DELIVER_SHA="${2:-}" DELIVER_OWNER="${3:-}" DELIVER_NOTE="${4:-}"
+  [ "$#" = 4 ] && [ -n "$ID" ] && is_commit_id "$DELIVER_SHA" &&
+    [ -n "$DELIVER_OWNER" ] && [ -n "$DELIVER_NOTE" ] ||
+    die 'Uso: task.sh deliver T-NNN-NN <SHA completo> <owner> "nota della consegna"'
+  case "$DELIVER_OWNER$DELIVER_NOTE" in *$'\n'*|*$'\r'*) die "Owner e nota devono stare su una riga." ;; esac
+  lock; require_base; require_clean
+  transact "task($ID): deliver $DELIVER_SHA" _deliver_apply
+  ok "$ID: consegna registrata in-review per $DELIVER_SHA."
+}
 _review_apply() {
   local tf br published
   tf="$(task_file "$ID")" || return 1
@@ -1071,7 +1121,8 @@ Uso: tools/task.sh <comando>
 
 Modalità agentica (AGENTIC=1):
   worktree T-NNN-NN <percorso>          apre il task prenotato in un checkout separato
-  submit [T-NNN-NN]                     consegna il commit dalla worktree (push se PUSH=1)
+  submit [T-NNN-NN]                     pubblica il commit dalla worktree (push se PUSH=1)
+  deliver T-NNN-NN <SHA> <owner> "nota"  registra il commit per la revisione dal ramo base
   review T-NNN-NN <SHA> approve|changes "verifiche o rilievi"   registra il verdetto dal ramo base
   pause T-NNN-NN "motivo"               dal ramo base, dopo submit
   finish T-NNN-NN                       dal ramo base, integra il commit approvato
@@ -1090,6 +1141,6 @@ fi
 case "$cmd" in
   new-spec) cmd_new_spec "$@";; new-task) cmd_new_task "$@";; freeze) cmd_freeze "$@";;
   claim) cmd_claim "$@";; finish) cmd_finish "$@";; pause) cmd_pause "$@";; release) cmd_release "$@";; list) cmd_list "$@";; available) cmd_available "$@";;
-  worktree) cmd_worktree "$@";; submit) cmd_submit "$@";; review) cmd_review "$@";;
+  worktree) cmd_worktree "$@";; submit) cmd_submit "$@";; deliver) cmd_deliver "$@";; review) cmd_review "$@";;
   board) cmd_board "$@";; adopt) cmd_adopt "$@";; mine) cmd_mine;; check) cmd_check "$@";; install-hooks) cmd_install_hooks;; *) usage;;
 esac

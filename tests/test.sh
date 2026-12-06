@@ -135,6 +135,33 @@ t ".taskflow PUSH=0 BRANCHES=0" bash -c "grep -qx PUSH=0 $L2/.taskflow && grep -
 nt "modalità locale e agentica incompatibili" bash "$HERE/install.sh" --local --agentic --ci none "$L2"
 nt "update agentico non sovrascrive modalità locale" bash "$HERE/install.sh" --update --agentic "$L2"
 
+echo "Ambiente richiesto: requires e catalogo delle capacità"
+t "template comune con requires e Ambiente richiesto" bash -c "grep -q '^requires:$' '$L2/tasks/_TEMPLATE.md' && grep -q '^## Ambiente richiesto' '$L2/tasks/_TEMPLATE.md'"
+t "template godot chiede godot4 e dice perché" bash -c "grep -q '^requires: godot4$' '$G/tasks/_TEMPLATE.md' && grep -q '^- \`godot4\`: ' '$G/tasks/_TEMPLATE.md'"
+cd "$G"; bash tools/task.sh new-spec "Gioco" >/dev/null; bash tools/task.sh new-task SPEC-000 "Livello" >/dev/null
+t "un task godot nuovo con requires: godot4 è valido" bash -c "grep -q '^requires: godot4$' tasks/SPEC-000/T-000-01-*.md && bash tools/task.sh check"
+cd "$L2"; bash tools/task.sh new-spec "Ambiente" >/dev/null; bash tools/task.sh new-task SPEC-000 "Con emulatore" >/dev/null
+RQ="$(ls "$L2"/tasks/SPEC-000/T-000-01-*.md)"
+sed -i.bak '/^requires:/d' "$RQ" && rm -f "$RQ.bak"
+t "task senza requires: resta valido (solo git e shell)" bash tools/task.sh check
+rq_set() { awk -v v="$1" '/^requires:/ { next } { print } /^depends_on:/ { print "requires: " v }' "$RQ" > "$RQ.new" && mv "$RQ.new" "$RQ"; }
+rq_set "jdk17, android-sdk, android-emulator, network:maven.google.com, network:localhost:8080"
+t "capacità del catalogo, jdk<N> e network:<host> accettate" bash tools/task.sh check
+rq_set "android-emulator kubectl"
+t "check indica task e capacità sconosciuta" bash -c "bash tools/task.sh check 2>&1 | grep -q \"T-000-01: capacità sconosciuta 'kubectl'\""
+nt "check fallisce su una capacità sconosciuta" bash tools/task.sh check
+mkdir -p tools/probes.local; printf '#!/usr/bin/env bash\ncommand -v kubectl >/dev/null && echo ok || { echo "manca: installa kubectl"; exit 1; }\n' > tools/probes.local/kubectl.sh
+t "una sonda del progetto in tools/probes.local/ rende nota la capacità" bash tools/task.sh check
+rq_set "jdk"
+nt "jdk senza versione rifiutato" bash tools/task.sh check
+rq_set "network:"
+nt "network senza host rifiutato" bash tools/task.sh check
+rq_set "../../etc/passwd"
+nt "nome di capacità con percorso rifiutato" bash tools/task.sh check
+rq_set ""
+t "requires vuoto è valido" bash tools/task.sh check
+cd "$HERE"
+
 echo "Modalità agentica: due cloni, worktree e revisione del commit"
 R="$T/agentic.git"; AA="$T/agentic-alice"; AB="$T/agentic-bob"
 AW="$T/worker alice"; AW2="$T/worker alice 2"; BW="$T/worker bob"

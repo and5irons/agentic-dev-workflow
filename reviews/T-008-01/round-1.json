@@ -1,0 +1,19 @@
+{
+  "task": "T-008-01",
+  "round": 1,
+  "sha": "5925ede6650e6197bc34fe0a3643be13a43cbfc4",
+  "reviewer": "andrea/revisore@cloud",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "git diff origin/develop...5925ede tocca solo README.md (+16/-6). Ogni affermazione nuova verificata sul codice di develop e in un repo di prova: install.sh --team kmp|godot|web|generic e --update --team (install_team, provato con --update --team web); colonne di team.tsv in TEAM_COLUMNS e nei 4 preset; riga '# confermato:' -> check fallisce (provato rc=1, poi rc=0 dopo conferma) e cmd_claim rifiuta in AGENTIC; check verifica colonne, capacita' con sonda (known_capability), persona@macchina, livelli e forte per specialista/revisore/orchestratore; --team kmp installa .claude/agents/mobile-dev.md e .codex/agents/mobile-dev.toml (provato); preflight fallito elenca i membri (_preflight_who); level base|forte con default forte, colonna LIVELLO in list (provata), campo level in board --json; who-can esclude i solo-base dai task forte e --mine filtra per persona (provati). Referto JSON: campi ed esiti come review-report.schema.json, approve solo se tutti passato, rifiuti per referto incompleto/owner/altro SHA/giro errato prima di ogni scrittura, reviews/T/round-N.json nello stesso transact; review classico solo in-progress senza delivered_commit/review_mode. changes -> changes-requested (da_correggere), claim lo riprende, budget 2 (review_budget_allows), authorize-review vale per round+1 ed e' azzerato dal referto successivo, pause/claim non toccano review_round; escalation tra le decisioni della postazione e [giro=]/[approvazione=] in list. Le vecchie marcature in arrivo per T-003-04, SPEC-006 (T-006-01/02) e T-000-04 sono state rimosse; nessun'altra marcatura superata nel README."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Restano in arrivo con il loro task solo funzioni assenti: T-006-03, T-006-04, T-006-05, T-000-06, T-000-07, T-003-05, T-003-06 sono tutti todo in task.sh list su develop; in arrivo del caso 5 (T-002-02/04/05) ancora todo. Nessuna affermazione falsa trovata. Note non bloccanti: il giro per task compare in board --json e nella pagina web ma non nel board testuale; 'stack kmp' nel caso 6 indica --team kmp (--stack accetta solo godot|generic); who-can su un task base elenca anche i membri solo forte."
+    }
+  ],
+  "verdict": "approve"
+}

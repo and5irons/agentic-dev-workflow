@@ -1,10 +1,12 @@
 # Squadra del progetto (SPEC-003 RF-4), preset "kmp". È una proposta: rivedi membri, client, modelli e capacità
 # dichiarate, poi conferma scrivendo chi e quando dopo "confermato:" (es. "# confermato: andrea 2026-12-06").
 # Finché non è confermata, task.sh check fallisce e la modalità agentica non assegna task.
-# Colonne separate da TAB. capacità: nomi del catalogo delle sonde (tools/probes/), separati da virgole.
+# Colonne separate da TAB. persona@macchina: di chi è il membro (sostituisci tu@macchina, es. andrea@mac).
+# capacità: nomi del catalogo delle sonde (tools/probes/), separati da virgole. livelli: base, forte o entrambi;
+# specialista e revisore devono avere forte, un membro solo base prende solo task level: base.
 # confermato:
-membro	ruolo	profilo	client	modello	effort	skill	capacità
-specialista	specialista	-	claude	opus	high	-	git
-sviluppatore	worker	mobile-dev	claude	sonnet	medium	-	git, jdk17, android-sdk, android-emulator
-sviluppatore-ios	worker	mobile-dev	codex	default	medium	-	git, jdk17, xcode, ios-simulator
-revisore	revisore	mobile-dev	codex	default	high	-	git, jdk17, android-sdk
+membro	persona@macchina	ruolo	profilo	client	modello	effort	skill	capacità	livelli
+specialista	tu@macchina	specialista	-	claude	opus	high	-	git	forte
+sviluppatore	tu@macchina	worker	mobile-dev	claude	sonnet	medium	-	git, jdk17, android-sdk, android-emulator	base, forte
+sviluppatore-ios	tu@macchina	worker	mobile-dev	codex	default	medium	-	git, jdk17, xcode, ios-simulator	base, forte
+revisore	tu@macchina	revisore	mobile-dev	codex	default	high	-	git, jdk17, android-sdk	forte

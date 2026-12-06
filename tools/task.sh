@@ -180,7 +180,8 @@ _claim_apply() {
     [ "$(fm_get "$(task_file "$dep")" status)" = "done" ] || { echo "✗ Dipendenza $dep non completata" >&2; return 1; }
   done
   fm_set "$tf" status in-progress; fm_set "$tf" owner "$(me)"; fm_set "$tf" claimed_at "$(now)"
-  fm_set "$tf" branch "$BRANCH_PREFIX$(basename "$tf" .md)"
+  # Un ramo collegato con adopt resta quello del task.
+  [ -n "$(fm_get "$tf" branch)" ] || fm_set "$tf" branch "$BRANCH_PREFIX$(basename "$tf" .md)"
   if [ "$AGENTIC" = 1 ]; then fm_set "$tf" approved_commit ""; fi
   log_line "$tf" "claim${st:+ (era $st)}"
   echo "$tf"
@@ -425,6 +426,20 @@ _board_rows() {
     esac
   done
   _board_lanes "$ref"
+  _board_branches "$ref"
+}
+
+# Rami candidati al "lavoro non collegato" (RF-5): tutti tranne integrazione, main/master e corsie.
+# Chi è collegato a un task lo decide l'awk, che conosce il campo branch dei task.
+_board_branches() {
+  local ref="$1" pfx r name
+  case "$ref" in "$REMOTE"/*) pfx="refs/remotes/$REMOTE/" ;; *) pfx="refs/heads/" ;; esac
+  git for-each-ref --format='%(refname)%09%(objectname)%09%(committerdate:iso-strict)' "$pfx" 2>/dev/null |
+    while IFS="$(printf '\t')" read -r r sha t; do
+      name="${r#"$pfx"}"
+      case "$name" in HEAD|"$BASE_BRANCH"|main|master|lane/*) continue ;; esac
+      printf 'B\t%s\t%s\t%s\n' "$name" "$sha" "$t"
+    done
 }
 
 # Conflitto previsto tra due commit, senza toccare checkout né indice: 1 sì, 0 no.
@@ -471,6 +486,7 @@ function list(csv,   a, n, i, o) { o = ""; n = split(csv, a, /[ ,]+/)
 $1 == "S" { ns++; S_id[ns] = $2; S_title[ns] = $4; S_st[ns] = $5; S_tg[ns] = ($13 == "" ? "corrente" : $13)
             spec_st[$2] = $5; spec_tg[$2] = S_tg[ns]; next }
 $1 == "T" { nt++; for (i = 2; i <= 18; i++) T[nt, i] = $i; task_st[$2] = $5; next }
+$1 == "B" { nb++; B_name[nb] = $2; B_sha[nb] = $3; B_time[nb] = $4; next }
 $1 == "L" { nlb++; L_spec[nlb] = $2; L_br[nlb] = $3; L_behind[nlb] = $4 + 0; L_conf[nlb] = $5 + 0; next }
 END {
   split("lavorabili in_corso in_revisione da_correggere bloccati fatti altro", SEC, " ")
@@ -526,6 +542,16 @@ END {
     if (L_behind[i] > 0) attn("corsia_indietro", "", L_spec[i], sprintf("%s indietro di %d commit rispetto a %s", L_br[i], L_behind[i], ref))
     if (L_conf[i]) attn("corsia_in_conflitto", "", L_spec[i], sprintf("%s andrebbe in conflitto con %s", L_br[i], ref))
   }
+  # lavoro non collegato (RF-5): rami che nessun task dichiara, con la proposta di collegamento
+  for (k = 1; k <= nt; k++) { if (T[k, 7] != "") linked[T[k, 7]] = 1; tidx[T[k, 2]] = k }
+  for (i = 1; i <= nb; i++) {
+    if (B_name[i] in linked) continue
+    nu++; U_br[nu] = B_name[i]; U_sha[nu] = B_sha[i]; U_time[nu] = B_time[i]; U_task[nu] = ""
+    if (match(B_name[i], /T-[0-9]+-[0-9]+/)) { id = substr(B_name[i], RSTART, RLENGTH)
+      if ((id in tidx) && T[tidx[id], 5] != "done" && T[tidx[id], 7] == "") U_task[nu] = id }
+    if (U_task[nu] != "") U_cmd[nu] = "task.sh adopt " B_name[i] " " U_task[nu]
+    else U_cmd[nu] = "task.sh new-task SPEC-NNN \"Titolo\", poi task.sh adopt " B_name[i] " T-NNN-NN"
+  }
   if (mode == "text") {
     printf "Postazione — %s (%s)%s\n", ref, kind, (offline == "true" ? ", OFFLINE: ultima ref nota" : "")
     printf "Aggiornato: %s\n", (fetched == "" ? "mai" : fetched)
@@ -534,6 +560,7 @@ END {
     for (i = 1; i <= ns; i++) if (S_st[i] == "ready") printf "  decisione: promuovere %s — %s\n", S_id[i], S_title[i]
     for (k = 1; k <= nt; k++) if (T[k, 5] == "changes-requested" && T[k, 12] + 0 >= budget) printf "  decisione: escalation %s — %d giri respinti\n", T[k, 2], T[k, 12]
     if (ahead > 0) printf "  decisione: merge su main — %d commit in attesa\n", ahead
+    if (nu > 0) { printf "\nnon_collegati\n"; for (i = 1; i <= nu; i++) printf "  %-30s → %s\n", U_br[i], U_cmd[i] }
     if (na > 0) { printf "\nattenzione\n"; for (i = 1; i <= na; i++) printf "  %-10s %s\n", (A_task[i] != "" ? A_task[i] : A_spec[i]), A_why[i] }
     for (s = 1; s <= 7; s++) {
       name = SEC[s]; if (ids[name] == "" && name == "altro") continue
@@ -579,6 +606,10 @@ END {
   printf "],\"thresholds\":{\"claim_hours\":%d,\"publish_hours\":%d,\"idle_hours\":%d},\"attention\":[", claimh, pubh, idleh
   for (i = 1; i <= na; i++) printf "%s{\"rule\":%s,\"task\":%s,\"spec\":%s,\"reason\":%s}", (i > 1 ? "," : ""),
     esc(A_rule[i]), (A_task[i] == "" ? "null" : esc(A_task[i])), esc(A_spec[i]), esc(A_why[i])
+  printf "],\"non_collegati\":["
+  for (i = 1; i <= nu; i++) printf "%s{\"branch\":%s,\"sha\":%s,\"time\":%s,\"proposal\":%s,\"task\":%s,\"command\":%s}", (i > 1 ? "," : ""),
+    esc(U_br[i]), esc(U_sha[i]), esc(U_time[i]), (U_task[i] != "" ? "\"adopt\"" : "\"new_task\""),
+    (U_task[i] == "" ? "null" : esc(U_task[i])), esc(U_cmd[i])
   printf "]}\n"
 }'
 
@@ -587,9 +618,8 @@ cmd_board() {
   case "${1:-}" in --json) mode=json ;; "") ;; *) die "Uso: task.sh board [--json]" ;; esac
   stamp="$(cd "$(git rev-parse --git-common-dir)" && pwd)/taskflow-board-fetch"
   if [ "$PUSH" = 1 ]; then
-    if git fetch -q --prune "$REMOTE" "+refs/heads/$BASE_BRANCH:refs/remotes/$REMOTE/$BASE_BRANCH" \
-         "+refs/heads/${BRANCH_PREFIX}*:refs/remotes/$REMOTE/${BRANCH_PREFIX}*" \
-         "+refs/heads/main*:refs/remotes/$REMOTE/main*" "+refs/heads/lane/*:refs/remotes/$REMOTE/lane/*" 2>/dev/null; then
+    # Tutti i rami: servono anche quelli non collegati a nessun task (RF-5).
+    if git fetch -q --prune "$REMOTE" "+refs/heads/*:refs/remotes/$REMOTE/*" 2>/dev/null; then
       fetched="$(now)"; printf '%s\n' "$fetched" > "$stamp" 2>/dev/null || true
     else
       offline=true; fetched="$(cat "$stamp" 2>/dev/null || true)"
@@ -850,6 +880,33 @@ cmd_pause() {
   ok "$id sospeso, ramo $br salvato. Sei su $BASE_BRANCH."
 }
 
+# adopt: collega a un task un ramo nato fuori dal flusso (RF-5). Registra solo il nome nel task:
+# il ramo non viene toccato, nessuna storia riscritta.
+_adopt_apply() {
+  local tf st cur t; tf="$(task_file "$ID")" || return 1; st="$(fm_get "$tf" status)"; cur="$(fm_get "$tf" branch)"
+  [ "$st" != done ] || { echo "✗ $ID è chiuso: crea un task nuovo per questo ramo." >&2; return 1; }
+  if [ -n "$cur" ] && [ "$cur" != "$ADOPT_BR" ]; then echo "✗ $ID ha già il ramo $cur." >&2; return 1; fi
+  for t in $(all_tasks); do
+    [ "$t" = "$tf" ] && continue
+    [ "$(fm_get "$t" branch)" = "$ADOPT_BR" ] && { echo "✗ Il ramo $ADOPT_BR è già di $(fm_get "$t" id)." >&2; return 1; }
+  done
+  [ "$cur" = "$ADOPT_BR" ] && { echo "✗ $ID ha già il ramo $ADOPT_BR: niente da fare." >&2; return 1; }
+  fm_set "$tf" branch "$ADOPT_BR"; log_line "$tf" "adopt $ADOPT_BR"
+  echo "$tf"
+}
+cmd_adopt() {
+  ADOPT_BR="${1:-}"; ID="${2:-}"
+  [ -n "$ADOPT_BR" ] && [ -n "$ID" ] || die "Uso: task.sh adopt <ramo> T-NNN-NN"
+  case "$ADOPT_BR" in "$BASE_BRANCH"|main|master|lane/*) die "$ADOPT_BR non è un ramo di task." ;; esac
+  if [ "$PUSH" = 1 ]; then
+    git ls-remote --exit-code --heads "$REMOTE" "$ADOPT_BR" >/dev/null 2>&1 || die "Il ramo $ADOPT_BR non è su $REMOTE: pubblicalo prima, così i colleghi lo vedono."
+  else
+    git rev-parse -q --verify "refs/heads/$ADOPT_BR" >/dev/null || die "Il ramo $ADOPT_BR non esiste."
+  fi
+  require_base; transact "task($ID): adopt $ADOPT_BR" _adopt_apply
+  ok "$ADOPT_BR collegato a $ID (il ramo non è stato modificato)."
+}
+
 usage() { cat <<EOF
 Uso: tools/task.sh <comando>
 
@@ -866,6 +923,7 @@ Uso: tools/task.sh <comando>
   release T-NNN-NN --suspend "motivo"   libera il task, il ramo resta per chi riprende
   list [stato]  |  mine                 panoramica / i miei task
   board [--json]                        postazione: stato letto dal remoto (sola lettura)
+  adopt <ramo> T-NNN-NN                 collega a un task un ramo nato fuori dal flusso
   check [--staged | --against <ref>]    validazioni (hook e CI)
   install-hooks                         attiva il pre-commit del repo
 
@@ -888,5 +946,5 @@ case "$cmd" in
   new-spec) cmd_new_spec "$@";; new-task) cmd_new_task "$@";; freeze) cmd_freeze "$@";;
   claim) cmd_claim "$@";; finish) cmd_finish "$@";; pause) cmd_pause "$@";; release) cmd_release "$@";; list) cmd_list "$@";; available) cmd_available;;
   worktree) cmd_worktree "$@";; submit) cmd_submit "$@";; review) cmd_review "$@";;
-  board) cmd_board "$@";; mine) cmd_mine;; check) cmd_check "$@";; install-hooks) cmd_install_hooks;; *) usage;;
+  board) cmd_board "$@";; adopt) cmd_adopt "$@";; mine) cmd_mine;; check) cmd_check "$@";; install-hooks) cmd_install_hooks;; *) usage;;
 esac

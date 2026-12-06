@@ -50,13 +50,18 @@ Per progetti con `AGENTIC=1` in `.taskflow`, usa la modalità C per prenotazione
 
 ## Modalità C — Orchestrare agenti e collaboratori remoti
 
-Leggi [AGENTIC.md](scaffold/common/AGENTIC.md), installato anche nella radice del progetto. Lo specialista
-mantiene il contesto tecnico del progetto e prepara spec e task. L'orchestratore ricostruisce assegnazioni,
-dipendenze e revisioni dai file del progetto e da Git. Usa sessioni nuove per ogni worker e per ogni revisione.
-Il worker consegna via `submit` dalla worktree. Il revisore registra il verdetto sullo SHA esatto. L'owner
-integra dal checkout del ramo base con `finish <id>`. Per cambiare owner usa `submit → pause → claim → worktree`.
-Herdr è facoltativo. Usa `tools/task-herdr.sh` per avviare una sessione nuova in un checkout e la skill di Herdr
-per gestire i pane. Scegli il client per ogni ruolo e chiudi la sessione dopo la consegna o il verdetto.
+Riprendi il ruolo assegnato usando la guida [AGENTIC.md](scaffold/common/AGENTIC.md),
+installata anche nella radice del progetto. Contiene le fonti versionate per ricostruire
+il contesto e il brief portabile con criteri, checkout, SHA, prove del task, prove
+di blocco e scelta di client e modello. Per un’evolutiva lo specialista parte
+dall’indice delle retrospettive e collega le lezioni pertinenti al nuovo lavoro.
+
+Il worker pubblica con `submit` dalla worktree. L’orchestratore registra con
+`deliver` lo SHA consegnato, prepara una sessione nuova per il revisore e importa
+il referto per criterio. Per il revisore usa anche il profilo [reviewer](agents/reviewer.md).
+Quando lo SHA è approvato l’orchestratore integra sul ramo base con `finish <id>`.
+Herdr è facoltativo. Usa `tools/task-herdr.sh` quando serve avviare un client in
+un checkout separato.
 
 ## Problemi comuni
 

@@ -5,51 +5,105 @@ usa `install.sh --update --agentic`. Commit e push dell'aggiornamento sul ramo d
 lo rendono disponibile agli altri cloni. La modalità richiede `PUSH=1`, `BRANCHES=1` e
 l'accesso Git in scrittura al ramo di integrazione per chi prenota, registra i verdetti o integra.
 
-## Ruoli e contesto
+## Riprendere da Git
 
-| Ruolo | Input e responsabilità |
-|---|---|
-| Specialista | Regole del progetto, architettura e decisioni versionate. Redige spec, task, criteri osservabili e comandi di verifica. Riusa un profilo di dominio, per esempio `mobile-dev` su KMP. |
-| Orchestratore | Spec, dipendenze, prenotazioni e log su Git. Coordina task indipendenti, assegna worktree e chiama il revisore. Ricostruisce la coda da Git dopo un cambio di client. |
-| Worker | Sessione nuova per un task, con spec, file, criteri e worktree. Committa le modifiche, esegue le verifiche e consegna lo SHA con l'esito. |
-| Revisore | Sessione nuova per ogni verdetto. Legge spec, criteri e diff dello SHA, ripete le verifiche rilevanti e registra l'esito con un'identità distinta dall'owner. |
+Apri il repository al ramo di integrazione e allinea il clone quando lavori con un
+remoto. Il file del task sul ramo di integrazione registra owner, ramo, stato,
+`delivered_commit`, `approved_commit`, `review_round`, referto e log.
+`TASKFLOW_ME` identifica l’operatore. I permessi si assegnano nel remoto Git
+o tramite la separazione fra checkout di controllo e checkout di lavoro.
 
-Il contesto che deve sopravvivere a una sessione va nei file del progetto, nel log del task
-o nel messaggio del commit. Per un passaggio sono sufficienti ID, ramo, SHA, esito delle verifiche
-e prossimo passo. Chi cambia solo client mantiene il proprio `TASKFLOW_ME` e riapre il task
-in una nuova sessione dopo aver fermato lo scrittore precedente. Usa valori distinti per owner
-e revisore. `TASKFLOW_ME` è un'etichetta del flusso. I permessi sono quelli del remoto Git.
+| Ruolo | Da leggere all’avvio | Risultato da lasciare |
+|---|---|---|
+| Specialista | `AGENTS.md`, `.taskflow`, spec pertinenti in `specs/`, `docs/decisioni.md` e, per un’evolutiva, `docs/retrospettive/README.md` e le schede collegate | Spec e task versionati, criteri osservabili e ripartizione delle prove. Prima del freeze collega ogni lezione pertinente a un criterio, al piano di test o a una decisione, citando la scheda e la sua evidenza. |
+| Orchestratore | `bash tools/task.sh available`, `list` e `list in-review`, file dei task sotto `tasks/`, referti sotto `reviews/<task>/` e decisioni versionate | Ricostruisci dipendenze, prenotazioni, consegne e giri consumati. Prepara il brief, registra consegna e referto sul ramo base e integra lo SHA approvato. |
+| Worker | Brief, spec congelata, file del task e worktree assegnata | Commit sul ramo del task, SHA completo pubblicato, esito delle prove mirate e verifiche rinviate al blocco. |
+| Revisore | Brief, spec congelata, file del task, diff e worktree separata allo SHA consegnato | Referto JSON per criterio con evidenze indipendenti. Il profilo `agents/reviewer.md` nel sorgente della skill descrive la sequenza di verifica. |
 
-## Un task dall'apertura alla revisione
+Se un progetto nuovo è ancora privo di retrospettive, registralo nel brief
+dell’evolutiva. Il freeze, la decisione su un giro oltre il budget e il merge su
+`main` spettano a una persona abilitata. Un profilo di ruolo descrive
+responsabilità e contesto tecnico. L’autorità deriva dai permessi operativi.
 
-Usa un clone per persona. Tieni il checkout del ramo base pulito per gestire i metadati.
-In ciascun esempio sostituisci ID, identità, SHA e percorso del task.
+## Brief portabile fra client
 
-1. Dal checkout del ramo base, l'owner prenota e crea la worktree.
+Usa questo formato in testo semplice. Nel passaggio tra client, copia lo stesso
+brief e apri il checkout indicato. I percorsi nella tabella dei ruoli e nel brief
+sono relativi alla radice del progetto, quindi ogni macchina può risolverli dal
+proprio clone. Quando cambia lo SHA, lo stato o il prossimo passo, ricostruisci
+il brief leggendo il repository e il registro del task.
+
+```text
+Ruolo e profilo:
+Repository e ramo d’integrazione:
+Identità TASKFLOW_ME:
+Client scelto:
+Modello richiesto (se esplicito):
+Spec congelata e decisioni rilevanti:
+Task, dipendenze e file autorizzati:
+Ramo e checkout assegnato (percorso nel clone o della worktree):
+SHA completo di partenza per il worker:
+SHA completo della base per il diff e SHA consegnato per il revisore:
+Giro atteso e referti precedenti (per una revisione):
+Criteri (ID, comportamento atteso, evidenza richiesta):
+Verifiche del task (criterio, comando, ambiente, risultato atteso):
+Verifiche di blocco (ID del task dedicato, comando o pipeline, stato):
+Retrospettive pertinenti (scheda e criterio, prova o decisione aggiornata):
+Esito del passaggio e prossimo passo:
+```
+
+Per prove di blocco non assegnate scrivi «nessuna verifica di blocco assegnata».
+Se la spec indica una prova di blocco senza un task identificato, chiedi
+all’orchestratore di indicarne l’ID prima di considerare la prova delegata.
+Il worker esegue le prove mirate, il revisore le replica e l’orchestratore
+accoda le prove ampie sul blocco integrato. Un check obbligatorio di blocco
+fallito o mancante resta aperto per il gate verso `main`.
+
+Scegli client e modello separatamente per ogni ruolo. Per esempio, apri Codex
+o Claude Code nella stessa worktree assegnata e incolla lo stesso brief,
+senza importare le chat. Se ometti il modello, usa il default del client.
+Se il modello esplicito manca, chiedi una scelta prima dell’avvio. Nel report
+del ruolo indica il modello effettivo quando il client lo comunica. Per il
+worker va nella nota di consegna, per il revisore in `evidence` di un criterio
+del referto. Quando il dato manca, scrivi «modello effettivo non disponibile».
+
+## Un task dall’apertura alla revisione
+
+1. Dal checkout pulito del ramo base, l’orchestratore usa l’identità del writer
+   per `bash tools/task.sh claim <task>` e
+   `bash tools/task.sh worktree <task> <percorso>`. Fornisce al worker il brief
+   con SHA di partenza e file autorizzati. Per ogni task apre una sessione nuova.
+2. Nella worktree, il worker esegue le prove assegnate, committa i file autorizzati
+   e pubblica con `bash tools/task.sh submit <task>` da un checkout pulito.
+   Restituisce SHA completo e nota. I metadati in `specs/`, `tasks/` e
+   `.taskflow` si gestiscono dal ramo di integrazione.
+3. Dal ramo base l’orchestratore registra la consegna e libera lo slot del worker.
 
    ```bash
-   export TASKFLOW_ME=andrea
-   bash tools/task.sh claim T-000-01
-   bash tools/task.sh worktree T-000-01 /percorso/assoluto/T-000-01
+   bash tools/task.sh deliver <task> <SHA> <owner> "Comandi eseguiti ed esiti"
    ```
 
-2. Nella worktree, il worker committa i file del task e pubblica il commit con
-   `bash tools/task.sh submit T-000-01`. Il checkout deve essere pulito. Conserva nelle
-   note di consegna i comandi e gli esiti reali delle verifiche. Spec, file dei task e
-   `.taskflow` si gestiscono dal ramo base.
-3. Il revisore recupera il ramo pubblicato e verifica lo SHA consegnato, anche da un altro clone.
-   Può usare una worktree separata a quello SHA per eseguire le prove. Dal proprio checkout
-   del ramo base registra il verdetto. Usa `changes` con i rilievi se servono correzioni.
-
-   ```bash
-   TASKFLOW_ME=giulia bash tools/task.sh review T-000-01 "SHA_COMPLETO" approve "RF-1 verificato, ./gradlew :feature:check superato"
-   ```
-
-4. L'owner esegue `bash tools/task.sh finish T-000-01` dal checkout del ramo base.
-   Il comando integra lo SHA approvato e pubblica il codice e lo stato `done` insieme.
-   Se lo SHA sul ramo è cambiato, serve una nuova revisione. Il ramo del task resta disponibile
-   per consultare i commit. La revisione registra le prove dichiarate dal revisore.
-   I controlli sull'intero ramo integrato vanno eseguiti dalla CI o secondo le regole del progetto.
+4. L’orchestratore prepara una nuova sessione di revisione in un checkout separato
+   allo SHA esatto e dà al revisore un’identità distinta dall’owner. Il revisore
+   consulta spec, criteri e diff dalla base indicata. Riesegue le prove pertinenti
+   in uno spazio di verifica temporaneo con il sorgente in sola lettura.
+   Restituisce il referto, indicando per ogni criterio `passato`, `fallito` o
+   `non verificabile`, con comando ed esito, evidenza osservata o motivo del blocco.
+   Usa gli ID esistenti, oppure `AC-1`, `AC-2` e così via nell’ordine dei criteri
+   per i task storici privi di ID. Usa lo schema `review-report.schema.json`
+   nel progetto installato oppure `scaffold/common/review-report.schema.json`
+   nel repository della skill. Il referto contiene `task`, `round`, `sha`, `reviewer`,
+   `criteria` (con `id`, `outcome`, `evidence`) e `verdict`.
+   Usa `approve` solo se tutti i criteri sono passati.
+5. L’orchestratore importa il referto dal ramo base con
+   `bash tools/task.sh review <task> --report <file-json>`.
+   Se il task è `changes-requested`, una correzione richiede un nuovo `claim`
+   e una nuova consegna. A budget esaurito, serve una decisione umana da
+   registrare con `authorize-review <task> "decisione"`.
+6. L’orchestratore integra sul ramo base con `bash tools/task.sh finish <task>`,
+   con l’identità dell’owner richiesta dal comando. Se la punta del ramo è
+   cambiata dopo l’approvazione, prepara una nuova consegna e revisione.
+   Le prove di blocco si eseguono sul codice integrato secondo gli ID del brief.
 
 ## Passaggio di consegne
 

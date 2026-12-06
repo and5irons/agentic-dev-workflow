@@ -14,6 +14,7 @@ skill = skill.replace(
 FILES = [
     (".taskflow", "scaffold/common/.taskflow", "bash"),
     ("tools/task.sh", "scaffold/common/tools/task.sh", "bash"),
+    ("review-report.schema.json", "scaffold/common/review-report.schema.json", "json"),
     ("tools/task-herdr.sh", "scaffold/common/tools/task-herdr.sh", "bash"),
     ("tools/hooks/pre-commit", "scaffold/common/tools/hooks/pre-commit", "bash"),
     ("specs/_TEMPLATE.md (generico)", "scaffold/common/specs/_TEMPLATE.md", "markdown"),

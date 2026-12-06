@@ -70,6 +70,11 @@ put() { # put <origine> <destinazione-relativa> [always]
 put "$SRC/common/tools/task.sh" tools/task.sh always
 put "$SRC/common/tools/task-herdr.sh" tools/task-herdr.sh always
 put "$SRC/common/tools/board-view.py" tools/board-view.py always
+# Sonde dell'ambiente (SPEC-003): il catalogo di base si aggiorna sempre; tools/probes.local/ è del progetto.
+for probe in "$SRC"/common/tools/probes/*.sh "$SRC"/common/tools/probes/param/*.sh; do
+  put "$probe" "tools/probes/${probe#"$SRC/common/tools/probes/"}" always
+done
+chmod +x tools/probes/*.sh tools/probes/param/*.sh
 put "$SRC/common/tools/hooks/pre-commit" tools/hooks/pre-commit always
 put "$SRC/common/WORKFLOW.md" WORKFLOW.md "$([ "$UPDATE" = 1 ] && echo always)"
 put "$SRC/common/AGENTIC.md" AGENTIC.md always

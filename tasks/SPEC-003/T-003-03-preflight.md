@@ -2,12 +2,12 @@
 id: T-003-03
 spec: SPEC-003
 title: preflight e blocco in worktree
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/claude@mac
+claimed_at: 2026-12-06T08:04Z
+branch: task/T-003-03-preflight
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-003-02,T-000-02
@@ -35,3 +35,4 @@ Prima di lavorare, il task verifica di avere l'ambiente che richiede.
 RF-3. La postazione (SPEC-001) legge l'esito dal log.
 
 ## Log
+- 2026-12-06T08:04Z — andrea/claude@mac — claim (era todo)

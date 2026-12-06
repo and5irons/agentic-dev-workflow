@@ -27,3 +27,4 @@ Il README descrive come disponibili squadra, livelli e who-can, e lascia in arri
 
 ## Log
 - 2026-12-06T23:14Z — andrea/claude@mac — claim (era todo)
+- 2026-12-06T23:15Z — andrea/claude@mac — preflight ok

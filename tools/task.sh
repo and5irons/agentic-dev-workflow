@@ -6,16 +6,15 @@
 # se due persone prenotano lo stesso task, il secondo push viene rifiutato
 # (non fast-forward), lo script riallinea, vede il task già preso e si ferma.
 #
-# Modalità locale (.taskflow: PUSH=0 BRANCHES=0) — più agenti/persone nella STESSA cartella:
-# il lock è un commit locale su BASE_BRANCH, serializzato da un mutex (.git/taskflow.lock);
-# niente pull/push automatici (si pusha quando si vuole), niente rami task.
+# Con PUSH=0 i commit su BASE_BRANCH restano locali e sono serializzati da un mutex nel Git comune.
+# BRANCHES=0 usa un checkout condiviso. AGENTIC=1 BRANCHES=1 usa rami e worktree separati.
 # Owner nel formato persona/agente@macchina: vedi me() e TASKFLOW_ME/PERSON/AGENT/MACHINE.
 set -euo pipefail
 
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || { echo "✗ Non sei in un repository git" >&2; exit 1; }
 cd "$ROOT"
 
-BASE_BRANCH=develop; REMOTE=origin; BRANCH_PREFIX=task/; PUSH=1; BRANCHES=1; AGENTIC=0
+BASE_BRANCH=develop; REMOTE=origin; BRANCH_PREFIX=task/; PUSH=1; BRANCHES=1; AGENTIC=0; MAX_WORKERS=2
 [ -f .taskflow ] && . ./.taskflow
 SPECS_DIR=specs; TASKS_DIR=tasks
 SPEC_STATUSES="draft frozen done"
@@ -80,50 +79,76 @@ require_base() {
   [ "$cur" = "$BASE_BRANCH" ] || die "Operazione da fare su '$BASE_BRANCH' (sei su '$cur').
   Committa/pusha il lavoro sul tuo ramo, poi: git switch $BASE_BRANCH"
   git diff --cached --quiet || die "Hai modifiche in stage: committale o toglile prima."
-  # Modalità locale: la cartella è condivisa, un task file modificato da un altro agente (es. spunte) non deve
+  # Modalità locale classica: un task file modificato da un altro agente (es. spunte) non deve
   # bloccare tutti. Ogni operazione committa solo i propri file (pathspec), quindi basta l'assenza di stage.
-  [ "$PUSH" = 0 ] && return 0
+  [ "$PUSH:$AGENTIC" = 0:0 ] && return 0
+  if [ "$AGENTIC" = 1 ]; then
+    git ls-files --error-unmatch .taskflow >/dev/null 2>&1 && git diff --quiet -- .taskflow ||
+      die "Committa .taskflow sul ramo $BASE_BRANCH prima di proseguire."
+  fi
   git diff --quiet -- "$SPECS_DIR" "$TASKS_DIR" || die "Modifiche non committate in $SPECS_DIR/ o $TASKS_DIR/: sistemale prima."
-  [ -z "$(git ls-files --others --exclude-standard -- "$SPECS_DIR" "$TASKS_DIR")" ] || die "File nuovi non committati in $SPECS_DIR/ o $TASKS_DIR/: committali e pushali prima (i colleghi devono vederli)."
+  [ -z "$(git ls-files --others --exclude-standard -- "$SPECS_DIR" "$TASKS_DIR")" ] || die "File nuovi non committati in $SPECS_DIR/ o $TASKS_DIR/: committali prima."
 }
 sync_base() { [ "$PUSH" = 0 ] && return 0; git pull -q --rebase --autostash "$REMOTE" "$BASE_BRANCH" || die "Pull fallito: risolvi e riprova."; }
 
 # Mutex di cartella: due task.sh nella stessa cartella non modificano spec/task insieme.
 # I checkout collegati condividono il mutex con il clone principale.
 LOCKDIR="$(git rev-parse --git-common-dir)/taskflow.lock"
+LOCK_HELD=0
 lock() {
+  [ "$LOCK_HELD" = 0 ] || return 0
   local i
   for i in $(seq 1 50); do
-    if mkdir "$LOCKDIR" 2>/dev/null; then trap 'rmdir "$LOCKDIR" 2>/dev/null || true' EXIT; return 0; fi
+    if mkdir "$LOCKDIR" 2>/dev/null; then
+      LOCK_HELD=1
+      # Il mutex resta alla shell principale anche quando l'operazione usa sostituzioni di comando.
+      trap '[ "$BASH_SUBSHELL" -ne 0 ] || rmdir "$LOCKDIR" 2>/dev/null || true' EXIT
+      return 0
+    fi
     sleep 0.2
   done
   die "Un'altra operazione task.sh è in corso ($LOCKDIR). Se è rimasta appesa: rmdir $LOCKDIR"
+}
+
+commit_transition() {
+  local msg="$1"; shift
+  if git add -- "$@" && git commit -q -m "$msg" -- "$@"; then return 0; fi
+  if [ "$AGENTIC" = 1 ]; then
+    git restore --source=HEAD --staged --worktree -- "$@" ||
+      die "Commit fallito e ripristino dei metadati non riuscito."
+  fi
+  die "Commit dei metadati fallito."
 }
 
 # Esegue: sync → $apply (valida+modifica, stampa i file toccati) → commit → push. Ritenta se il push è rifiutato.
 # Con PUSH=0: solo $apply → commit locale (il lock è il commit, serializzato dal mutex).
 transact() {
   local msg="$1" apply="$2" try files
+  TRANSACTION_CHANGED=0
   lock
   if [ "$PUSH" = 0 ]; then
     files="$($apply)" || exit 1
+    [ -n "$files" ] || return 0
     # shellcheck disable=SC2086
-    git add -- $files
-    git commit -q -m "$msg" -- $files
+    commit_transition "$msg" $files
+    TRANSACTION_CHANGED=1
     return 0
   fi
   for try in 1 2 3; do
     sync_base
     files="$($apply)" || exit 1
+    [ -n "$files" ] || return 0
     # shellcheck disable=SC2086
-    git add -- $files
-    # Commit di soli metadati pushato da solo: la CI non riparte. Mai se il push porta anche altri commit.
+    # Evita la CI soltanto se il push contiene il solo commit di metadati.
     if [ "${SKIP_CI_META:-1}" = 1 ] && [ "$(git rev-list --count "$REMOTE/$BASE_BRANCH..HEAD" 2>/dev/null || echo 1)" = 0 ]; then
-      git commit -q -m "$msg [skip ci]" -- $files
+      commit_transition "$msg [skip ci]" $files
     else
-      git commit -q -m "$msg" -- $files
+      commit_transition "$msg" $files
     fi
-    if git push -q "$REMOTE" "HEAD:$BASE_BRANCH" 2>/dev/null; then return 0; fi
+    if git push -q "$REMOTE" "HEAD:$BASE_BRANCH" 2>/dev/null; then
+      TRANSACTION_CHANGED=1
+      return 0
+    fi
     info "Push rifiutato (qualcuno ha pushato prima di te): riallineo e ricontrollo… ($try/3)"
     git reset -q --keep HEAD~1
   done
@@ -156,6 +181,21 @@ cmd_new_task() {
   local id="T-$num-$n" f="$dir/T-$num-$n-$(slug "$title").md"
   sed -e "s/{{ID}}/$id/g" -e "s/{{SPEC}}/$spec/g" -e "s/{{TITLE}}/$(esc "$title")/g" -e "s/{{DEPS}}/$deps/g" -e "s/{{DATE}}/$(now)/g" "$TASKS_DIR/_TEMPLATE.md" > "$f"
   ok "Creato $f"
+}
+
+# Ambiente richiesto (SPEC-003): capacità che un task può dichiarare in requires:.
+# Catalogo di base, più le sonde del progetto in tools/probes/ e tools/probes.local/ (<nome>.sh).
+CAPABILITIES="git python3 node android-sdk android-emulator adb-device xcode ios-simulator godot4 gh glab herdr"
+known_capability() {
+  local c="$1" base
+  in_list "$c" "$CAPABILITIES" && return 0
+  case "$c" in
+    network:*) printf '%s' "${c#network:}" | grep -Eq '^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]+)?$' && return 0 ;;
+    jdk*) printf '%s' "${c#jdk}" | grep -Eq '^[0-9]+$' && return 0 ;;
+  esac
+  base="${c%%:*}"
+  printf '%s' "$base" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]*$' || return 1
+  [ -f "tools/probes/$base.sh" ] || [ -f "tools/probes.local/$base.sh" ]
 }
 
 # Corsie (SPEC-002): target di una spec. Vuoto = corrente (spec scritte prima delle corsie).
@@ -197,6 +237,28 @@ cmd_freeze() {
   fi
 }
 
+validate_worker_cap() {
+  case "$MAX_WORKERS" in
+    1|2|3) ;;
+    *) die "MAX_WORKERS deve essere 1, 2 o 3 (valore: '$MAX_WORKERS')." ;;
+  esac
+}
+
+require_worker_slot() (
+  local f active=0
+  # In remoto sync_base può aver aggiornato il cap prima di questo tentativo.
+  MAX_WORKERS=2
+  if [ -f .taskflow ]; then . ./.taskflow; fi
+  validate_worker_cap
+  for f in $(all_tasks); do
+    if [ "$(fm_get "$f" status)" = in-progress ]; then
+      active=$((active + 1))
+    fi
+  done
+  [ "$active" -lt "$MAX_WORKERS" ] ||
+    die "Nessuno slot worker libero ($active/$MAX_WORKERS)."
+)
+
 _claim_apply() {
   local tf sf st owner dep; tf="$(task_file "$ID")" || return 1; sf="$(spec_file "$(fm_get "$tf" spec)")" || return 1
   [ "$(fm_get "$sf" status)" = "frozen" ] || { echo "✗ La spec $(fm_get "$tf" spec) non è congelata: niente sviluppo." >&2; return 1; }
@@ -209,15 +271,25 @@ _claim_apply() {
   for dep in $(fm_get "$tf" depends_on | tr ',' ' '); do
     [ "$(fm_get "$(task_file "$dep")" status)" = "done" ] || { echo "✗ Dipendenza $dep non completata" >&2; return 1; }
   done
+  if [ "$AGENTIC" = 1 ]; then require_worker_slot || return 1; fi
   fm_set "$tf" status in-progress; fm_set "$tf" owner "$(me)"; fm_set "$tf" claimed_at "$(now)"
   # Un ramo collegato con adopt resta quello del task.
   [ -n "$(fm_get "$tf" branch)" ] || fm_set "$tf" branch "$BRANCH_PREFIX$(basename "$tf" .md)"
-  if [ "$AGENTIC" = 1 ]; then fm_set "$tf" approved_commit ""; fi
+  if [ "$AGENTIC" = 1 ]; then
+    fm_set "$tf" approved_commit ""
+    if [ -n "$(fm_get "$tf" delivered_commit)" ]; then fm_set "$tf" delivered_commit ""; fi
+  fi
   log_line "$tf" "claim${st:+ (era $st)}"
   echo "$tf"
 }
 cmd_claim() {
   ID="${1:-}"; [ -n "$ID" ] || die "Uso: task.sh claim T-NNN-NN [--no-branch]"
+  # Anche il controllo dell'indice va serializzato con il commit del collega.
+  lock
+  # La modalità agentica non assegna task finché la squadra proposta non è confermata da una persona.
+  if [ "$AGENTIC" = 1 ] && [ -f team.tsv ] && ! team_confirmed; then
+    die "team.tsv non è confermato: rivedi la squadra e scrivi chi e quando dopo '# confermato:'. Fino ad allora niente assegnazioni."
+  fi
   require_base; transact "task($ID): claim by $(me)" _claim_apply
   local tf br; tf="$(task_file "$ID")"; br="$(fm_get "$tf" branch)"
   ok "$ID prenotato da $(me)."
@@ -232,9 +304,13 @@ cmd_claim() {
 }
 
 _release_apply() {
-  local tf owner sf all; tf="$(task_file "$ID")" || return 1; owner="$(fm_get "$tf" owner)"
-  [ "$(fm_get "$tf" status)" = "in-progress" ] || { echo "✗ $ID non è in-progress" >&2; return 1; }
-  owner_is_me "$owner" || [ "$FORCE" = 1 ] || { echo "✗ $ID è di $owner. Usa --force solo se concordato." >&2; return 1; }
+  local tf owner sf all state; tf="$(task_file "$ID")" || return 1; owner="$(fm_get "$tf" owner)"
+  state="$(fm_get "$tf" status)"
+  if [ "$state" != in-progress ] && [ "$AGENTIC:$state" != 1:in-review ]; then
+    echo "✗ $ID non può essere rilasciato dallo stato $state." >&2
+    return 1
+  fi
+  owner_is_me "$owner" || [ "${FORCE:-0}" = 1 ] || { echo "✗ $ID è di $owner. Usa --force solo se concordato." >&2; return 1; }
   if [ "$MODE" = done ]; then
     fm_set "$tf" status done; log_line "$tf" "done"
   else
@@ -261,11 +337,11 @@ cmd_release() {
 }
 
 cmd_list() {
-  local filter="${1:-}" f st delivered approval round sp lane
+  local filter="${1:-}" f st delivered approval round sp lane lvl
   printf '%-10s %-8s %-10s %s\n' SPEC STATO CORSIA TITOLO
   for f in $(all_specs); do printf '%-10s %-8s %-10s %s\n' "$(fm_get "$f" id)" "$(fm_get "$f" status)" "$(spec_target "$f")" "$(fm_get "$f" title)"; done
   echo
-  printf '%-10s %-12s %-18s %-10s %s\n' TASK STATO OWNER CORSIA TITOLO
+  printf '%-10s %-12s %-18s %-10s %-8s %s\n' TASK STATO OWNER CORSIA LIVELLO TITOLO
   for f in $(all_tasks); do
     st="$(fm_get "$f" status)"
     [ -z "$filter" ] || [ "$filter" = "$st" ] || continue
@@ -274,7 +350,8 @@ cmd_list() {
     round="$(fm_get "$f" review_round)"
     sp="$(find "$SPECS_DIR" -maxdepth 1 -name "$(fm_get "$f" spec)-*.md" 2>/dev/null | head -1)"
     if [ -n "$sp" ]; then lane="$(spec_target "$sp")"; else lane="?"; fi
-    printf '%-10s %-12s %-18s %-10s %s' "$(fm_get "$f" id)" "$st" "$(fm_get "$f" owner)" "$lane" "$(fm_get "$f" title)"
+    lvl="$(fm_get "$f" level)"
+    printf '%-10s %-12s %-18s %-10s %-8s %s' "$(fm_get "$f" id)" "$st" "$(fm_get "$f" owner)" "$lane" "${lvl:-forte}" "$(fm_get "$f" title)"
     if [ -n "$delivered" ]; then printf ' [consegna=%s]' "$delivered"; fi
     if [ -n "$approval" ]; then printf ' [approvazione=%s]' "$approval"; fi
     if [ -n "$round" ]; then printf ' [giro=%s]' "$round"; fi
@@ -411,6 +488,13 @@ cmd_check() {
     local spf; spf="$(find "$SPECS_DIR" -maxdepth 1 -name "$sp-*.md" | head -1)"
     [ -n "$spf" ] || { e "$f: spec '$sp' inesistente"; continue; }
     [ "$st" = todo ] || [ "$(fm_get "$spf" status)" != draft ] || e "$id è '$st' ma $sp è ancora draft"
+    # Livello del modello (SPEC-006): base o forte; senza level: vale forte.
+    case "$(fm_get "$f" level)" in ""|base|forte) ;; *) e "$id: level '$(fm_get "$f" level)' non valido (base o forte)" ;; esac
+    # Ambiente richiesto: ogni capacità deve avere una sonda. Senza requires: solo git e shell.
+    local cap
+    for cap in $(fm_get "$f" requires | tr ',' ' '); do
+      known_capability "$cap" || e "$id: capacità sconosciuta '$cap' in requires (catalogo: $CAPABILITIES, network:<host>, jdk<N>, oppure tools/probes.local/${cap%%:*}.sh)"
+    done
     # Corsie: un task dipende solo dalla corrente o dalla propria corsia, mai da un'altra corsia.
     local dep df dsp dspf
     for dep in $(fm_get "$f" depends_on | tr ',' ' '); do
@@ -441,6 +525,33 @@ cmd_check() {
         || e "$f è congelata ($oldst): non si modifica. Crea una nuova spec con 'amends: $(basename "$f" .md | cut -c1-8)'."
     done
   fi
+  # Squadra: se c'è team.tsv deve essere confermato da una persona e coerente con il catalogo delle sonde.
+  if [ -f team.tsv ]; then
+    team_confirmed || e "team.tsv non confermato: rivedilo e scrivi chi e quando dopo '# confermato:' (es. # confermato: andrea 2026-12-06)"
+    local trow tcap tlv
+    set -f
+    while IFS= read -r trow; do
+      case "$trow" in
+        ERR"	"*) e "team.tsv: ${trow#ERR	}" ;;
+        *) for tcap in $(printf '%s' "$trow" | cut -f6); do
+             known_capability "$tcap" || e "team.tsv: ${trow%%	*} dichiara una capacità sconosciuta '$tcap'"
+           done
+           printf '%s' "$trow" | cut -f7 | grep -Eq '^[A-Za-z0-9._-]+@[A-Za-z0-9._-]+$' ||
+             e "team.tsv: ${trow%%	*} ha persona@macchina non valido '$(printf '%s' "$trow" | cut -f7)' (es. andrea@mac)"
+           tlv="$(printf '%s' "$trow" | cut -f8)"
+           [ -n "$tlv" ] || e "team.tsv: ${trow%%	*} non dichiara i livelli (base, forte o entrambi)"
+           for tcap in $tlv; do case "$tcap" in base|forte) ;; *) e "team.tsv: ${trow%%	*} ha un livello sconosciuto '$tcap' (base o forte)" ;; esac; done
+           # Analisi e revisione richiedono sempre un membro forte (SPEC-006 RF-2).
+           case "$(printf '%s' "$trow" | cut -f2)" in
+             specialista|revisore|orchestratore)
+               case " $tlv " in *" forte "*) ;; *) e "team.tsv: ${trow%%	*} è $(printf '%s' "$trow" | cut -f2) ma solo base: analisi e revisione richiedono forte" ;; esac ;;
+           esac ;;
+      esac
+    done <<EOF
+$(team_rows)
+EOF
+    set +f
+  fi
   [ $err = 0 ] && ok "Controlli superati." || exit 1
 }
 
@@ -457,17 +568,18 @@ n >= 2 && /^##[[:space:]]/ { infiles = ($0 ~ /^##[[:space:]]+File toccati/); nex
 n >= 2 && infiles && /^- `/ { s = $0; sub(/^- `/, "", s); sub(/`.*$/, "", s); files = files (files == "" ? "" : ",") s }
 END { printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s", kind, f["id"], f["spec"], f["title"], f["status"],
       f["owner"], f["branch"], f["claimed_at"], f["depends_on"], f["delivered_commit"], f["approved_commit"],
-      f["review_round"], f["target"], files }'
+      f["review_round"], f["target"], files "\t" f["level"] }'
 
 # Una riga per spec (S) e per task (T); i task hanno in coda sha, ora e pubblicazione del ramo
 # e i commit propri del ramo rispetto al ramo di integrazione. Poi una riga per corsia (L).
 _board_rows() {
-  local ref="$1" path row br head pub own lref
+  local ref="$1" path row br head pub own lref level
   git ls-tree -r --name-only "$ref" -- "$SPECS_DIR" "$TASKS_DIR" 2>/dev/null | while IFS= read -r path; do
     case "$path" in
       "$SPECS_DIR"/SPEC-*.md) git show "$ref:$path" | awk -v kind=S "$_BOARD_FM_AWK"; printf '\t\t\t\t\n' ;;
       "$TASKS_DIR"/SPEC-*/T-*.md)
         row="$(git show "$ref:$path" | awk -v kind=T "$_BOARD_FM_AWK")"
+        level="${row##*	}"; row="${row%	*}"
         br="$(printf '%s' "$row" | cut -f7)"; head=""; pub=""; own=""; lref=""
         if [ -n "$br" ]; then
           if git rev-parse -q --verify "refs/remotes/$REMOTE/$br" >/dev/null; then lref="refs/remotes/$REMOTE/$br"; pub=1
@@ -479,7 +591,7 @@ _board_rows() {
           own="$(git rev-list --count "$ref..$lref" 2>/dev/null || true)"
         fi
         [ -n "$head" ] || head="$(printf '\t')"
-        printf '%s\t%s\t%s\t%s\n' "$row" "$head" "$pub" "$own" ;;
+        printf '%s\t%s\t%s\t%s\t%s\n' "$row" "$head" "$pub" "$own" "$level" ;;
     esac
   done
   _board_lanes "$ref"
@@ -542,7 +654,7 @@ function list(csv,   a, n, i, o) { o = ""; n = split(csv, a, /[ ,]+/)
   for (i = 1; i <= n; i++) if (a[i] != "") o = o (o == "" ? "" : ",") esc(a[i]); return "[" o "]" }
 $1 == "S" { ns++; S_id[ns] = $2; S_title[ns] = $4; S_st[ns] = $5; S_tg[ns] = ($13 == "" ? "corrente" : $13)
             spec_st[$2] = $5; spec_tg[$2] = S_tg[ns]; next }
-$1 == "T" { nt++; for (i = 2; i <= 18; i++) T[nt, i] = $i; task_st[$2] = $5; next }
+$1 == "T" { nt++; for (i = 2; i <= 19; i++) T[nt, i] = $i; task_st[$2] = $5; next }
 $1 == "B" { nb++; B_name[nb] = $2; B_sha[nb] = $3; B_time[nb] = $4; next }
 $1 == "L" { nlb++; L_spec[nlb] = $2; L_br[nlb] = $3; L_behind[nlb] = $4 + 0; L_conf[nlb] = $5 + 0; next }
 END {
@@ -647,8 +759,8 @@ END {
     printf "%s{\"id\":%s,\"spec\":%s,\"title\":%s,\"status\":%s,\"section\":%s,\"lane\":%s,\"owner\":%s,\"branch\":%s,\"claimed_at\":%s,",
       (k > 1 ? "," : ""), esc(T[k, 2]), esc(T[k, 3]), esc(T[k, 4]), esc(T[k, 5]), esc(T_sec[k]),
       esc(spec_tg[T[k, 3]] == "" ? "corrente" : spec_tg[T[k, 3]]), esc(T[k, 6]), esc(T[k, 7]), esc(T[k, 8])
-    printf "\"depends_on\":%s,\"blocked_by\":%s,\"delivered_commit\":%s,\"approved_commit\":%s,\"review_round\":%s,\"files\":%s,",
-      list(T[k, 9]), list(T_why[k]), esc(T[k, 10]), esc(T[k, 11]), esc(T[k, 12]), list(T[k, 14])
+    printf "\"depends_on\":%s,\"blocked_by\":%s,\"delivered_commit\":%s,\"approved_commit\":%s,\"review_round\":%s,\"files\":%s,\"level\":%s,",
+      list(T[k, 9]), list(T_why[k]), esc(T[k, 10]), esc(T[k, 11]), esc(T[k, 12]), list(T[k, 14]), esc((T[k, 19] == "" ? "forte" : T[k, 19]))
     if (T[k, 15] == "") printf "\"branch_head\":null}"
     else printf "\"branch_head\":{\"sha\":%s,\"time\":%s,\"published\":%s}}", esc(T[k, 15]), esc(T[k, 16]), (T[k, 17] == "1" ? "true" : "false")
   }
@@ -720,16 +832,25 @@ _cur_task_id() {
   echo "$id"
 }
 # Prima di toccare rami e develop: il task dev'essere in-progress e mio (o --force).
-# Lo stato valido è quello su $BASE_BRANCH remoto: sul ramo task il file può essere vecchio.
+# Il ramo di integrazione è autorevole: sul ramo task il file può essere vecchio.
 _assert_mine() {
-  local tf="$1" id="$2" st owner tmp; tmp="$(mktemp)"
-  if [ "$PUSH" = 0 ]; then cat "$tf" > "$tmp"; else
+  local tf="$1" id="$2" expected_branch="${3:-}" allow_review="${4:-0}" st owner br tmp
+  tmp="$(mktemp)"
+  if [ "$PUSH:$AGENTIC" = 0:1 ]; then
+    if ! git show "refs/heads/$BASE_BRANCH:$tf" > "$tmp"; then
+      rm -f "$tmp"
+      die "$id non è registrato su $BASE_BRANCH."
+    fi
+  elif [ "$PUSH" = 0 ]; then cat "$tf" > "$tmp"; else
     git fetch -q "$REMOTE" "$BASE_BRANCH" 2>/dev/null || true
     git show "$REMOTE/$BASE_BRANCH:$tf" > "$tmp" 2>/dev/null || cat "$tf" > "$tmp"
   fi
-  st="$(fm_get "$tmp" status)"; owner="$(fm_get "$tmp" owner)"; rm -f "$tmp"
-  [ "$st" = in-progress ] || die "$id non è in-progress (stato: $st): niente da chiudere o sospendere."
+  st="$(fm_get "$tmp" status)"; owner="$(fm_get "$tmp" owner)"; br="$(fm_get "$tmp" branch)"; rm -f "$tmp"
+  if [ "$st" != in-progress ] && [ "$allow_review:$st" != 1:in-review ]; then
+    die "$id non è in-progress (stato: $st)."
+  fi
   owner_is_me "$owner" || [ "${FORCE:-0}" = 1 ] || die "$id è di $owner, non tuo. Usa --force solo se concordato."
+  [ -z "$expected_branch" ] || [ "$expected_branch" = "$br" ] || die "Consegna dalla worktree del ramo $br."
 }
 # Committa tutto il lavoro in corso sul ramo task e lo pusha.
 _save_branch() {
@@ -775,15 +896,144 @@ _pause_local() {
 require_agentic() { [ "$AGENTIC" = 1 ] || die "Abilita AGENTIC=1 in .taskflow."; }
 require_clean() { [ -z "$(git status --porcelain)" ] || die "Serve un checkout pulito: salva prima le modifiche."; }
 published_commit() {
-  git ls-remote --heads "$REMOTE" "refs/heads/$1" | awk 'NR==1 {print $1}'
+  if [ "$PUSH" = 0 ]; then
+    git rev-parse --verify --quiet "refs/heads/$1^{commit}" || true
+  else
+    git ls-remote --heads "$REMOTE" "refs/heads/$1" | awk 'NR==1 {print $1}'
+  fi
 }
+# ---------- preflight (SPEC-003 RF-3): l'ambiente offre ciò che il task richiede? ----------
+# Esegue le sonde di requires: con tools/probes/run.sh. PF_OK e PF_MISSING raccolgono l'esito.
+_preflight_run() {
+  local tf="$1" runner="tools/probes/run.sh" reqs cap out rc
+  PF_OK=""; PF_MISSING=""
+  reqs="$(fm_get "$tf" requires | tr ',' ' ')"
+  set -f
+  # shellcheck disable=SC2086
+  set -- $reqs
+  set +f
+  if [ "$#" = 0 ]; then echo "  ok     nessun requires: bastano git e shell"; return 0; fi
+  [ -f "$runner" ] || die "Manca $runner: aggiorna gli strumenti con install.sh --update."
+  for cap in "$@"; do
+    rc=0; out="$(bash "$runner" "$cap" 2>/dev/null)" || rc=$?
+    if [ "$rc" = 0 ]; then PF_OK="$PF_OK $cap"; printf '  ok     %-18s %s\n' "$cap" "${out#ok: }"
+    else PF_MISSING="$PF_MISSING $cap"; printf '  manca  %-18s %s\n' "$cap" "${out#manca: }"; fi
+  done
+  PF_OK="${PF_OK# }"; PF_MISSING="${PF_MISSING# }"
+  [ -z "$PF_MISSING" ]
+}
+# ---------- squadra (SPEC-003 RF-4): team.tsv ----------
+# Colonne lette per intestazione (TAB): membro, ruolo, profilo, client, modello, effort, skill, capacità.
+TEAM_COLUMNS="membro persona@macchina ruolo profilo client modello effort skill capacità livelli"
+team_confirmed() { [ -f team.tsv ] && grep -Eq '^#[[:space:]]*confermato:[[:space:]]*[^[:space:]]' team.tsv; }
+# Una riga per membro: membro, ruolo, profilo, client, modello, capacità, persona@macchina, livelli
+# (capacità e livelli separati da spazi).
+# Righe "ERR\t<messaggio>" per intestazione o righe malformate.
+team_rows() {
+  [ -f team.tsv ] || return 0
+  awk -F'\t' -v want="$TEAM_COLUMNS" '
+    { sub(/\r$/, "") }
+    /^#/ || /^[[:space:]]*$/ { next }
+    !h { h = 1; nh = NF
+      for (i = 1; i <= NF; i++) { c = tolower($i); gsub(/^[[:space:]]+|[[:space:]]+$/, "", c); if (c == "capacita") c = "capacità"; col[c] = i }
+      nw = split(want, w, " ")
+      for (i = 1; i <= nw; i++) if (!(w[i] in col)) printf "ERR\tmanca la colonna %s nell'"'"'intestazione\n", w[i]
+      next }
+    { if (NF != nh) { printf "ERR\triga %d: %d campi invece di %d (separatore TAB)\n", NR, NF, nh; next }
+      m = $(col["membro"]); if (m == "") { printf "ERR\triga %d: membro vuoto\n", NR; next }
+      if (m in seen) printf "ERR\tmembro ripetuto: %s\n", m; seen[m] = 1
+      caps = $(col["capacità"]); gsub(/[ ,]+/, " ", caps); gsub(/^ | $/, "", caps)
+      lv = $(col["livelli"]); gsub(/[ ,]+/, " ", lv); gsub(/^ | $/, "", lv)
+      printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", m, $(col["ruolo"]), $(col["profilo"]), $(col["client"]), $(col["modello"]), caps, $(col["persona@macchina"]), lv }
+  ' team.tsv
+}
+# Membri le cui capacità coprono tutte quelle indicate (argomenti).
+# TEAM_LEVEL=forte esclude i membri senza il livello forte; TEAM_PERSON=<persona> tiene solo la sua squadra.
+team_cover() {
+  team_rows | awk -F'\t' -v need="$*" -v level="${TEAM_LEVEL:-}" -v person="${TEAM_PERSON:-}" '
+    $1 == "ERR" { next }
+    { n = split($6, have, " "); delete got; for (i = 1; i <= n; i++) got[have[i]] = 1
+      k = split(need, nd, " "); ok = 1; for (i = 1; i <= k; i++) if (!(nd[i] in got)) ok = 0
+      if (level == "forte" && (" " $8 " ") !~ / forte /) ok = 0
+      p = $7; sub(/@.*/, "", p); if (person != "" && tolower(p) != tolower(person)) ok = 0
+      if (ok) print }'
+}
+# Membri di team.tsv che dichiarano le capacità mancanti.
+_preflight_who() {
+  local cap who
+  [ -f team.tsv ] || { echo "  Nessun team.tsv: nessun membro dichiara capacità."; return 0; }
+  for cap in $PF_MISSING; do
+    who="$(team_cover "$cap" | cut -f1 | paste -sd, - | sed 's/,/, /g')"
+    if [ -n "$who" ]; then echo "  $cap: $who"; else echo "  $cap: nessun membro di team.tsv la dichiara"; fi
+  done
+}
+cmd_who_can() {
+  local id="${1:-}" tf reqs lvl mine=""
+  [ -n "$id" ] || die "Uso: task.sh who-can T-NNN-NN [--mine]"
+  case "${2:-}" in "") ;; --mine) mine="$(me_person)"; mine="${mine%%[/@]*}" ;; *) die "Uso: task.sh who-can T-NNN-NN [--mine]" ;; esac
+  tf="$(task_file "$id")"; lvl="$(fm_get "$tf" level)"; lvl="${lvl:-forte}"
+  [ -f team.tsv ] || die "Nessun team.tsv: la squadra si sceglie con install.sh --team kmp|godot|web|generic."
+  team_confirmed || info "team.tsv non è ancora confermato: è una proposta."
+  set -f; reqs="$(fm_get "$tf" requires | tr ',' ' ')"; set +f
+  # shellcheck disable=SC2086
+  reqs="$(echo $reqs)"
+  echo "Chi può fare $id (level: $lvl; requires: ${reqs:-nessuno, bastano git e shell}${mine:+; squadra di $mine}):"
+  # Un task forte non va a un membro solo base (SPEC-006 RF-2).
+  # shellcheck disable=SC2086
+  TEAM_LEVEL="$lvl" TEAM_PERSON="$mine" team_cover $reqs | awk -F'\t' '{ printf "  %-18s %-16s %-12s %-12s %s/%s  [%s]\n", $1, $7, $2, ($3 == "" ? "-" : $3), $4, $5, $8; n++ }
+    END { if (!n) print "  nessun membro dichiara tutte le capacità richieste" }'
+  echo "La dichiarazione è un'indicazione: la prova è task.sh preflight $id sulla macchina di chi lavora."
+}
+
+_preflight_log_apply() { local tf; tf="$(task_file "$ID")" || return 1; log_line "$tf" "$PF_LOG"; echo "$tf"; }
+# Registra l'esito nel log del task (con chi e dove: me() è persona/agente@macchina).
+_preflight_record() { ID="$1"; PF_LOG="$2"; transact "task($1): $3" _preflight_log_apply; }
+
+cmd_preflight() {
+  local id="${1:-}" tf
+  [ -n "$id" ] || die "Uso: task.sh preflight T-NNN-NN"
+  lock; require_base; require_clean; sync_base
+  tf="$(task_file "$id")"
+  echo "Preflight $id su $(me):"
+  if _preflight_run "$tf"; then
+    _preflight_record "$id" "preflight ok${PF_OK:+: $PF_OK}" "preflight ok"
+    ok "Ambiente pronto per $id."
+  else
+    _preflight_record "$id" "preflight ko: manca $PF_MISSING" "preflight ko"
+    echo "Chi dichiara le capacità mancanti:"; _preflight_who
+    die "Ambiente incompleto per $id: manca $PF_MISSING."
+  fi
+}
+
 cmd_worktree() {
   require_agentic
-  local id="${1:-}" path="${2:-}" tf br published
-  [ -n "$id" ] && [ -n "$path" ] || die "Uso: task.sh worktree T-NNN-NN <percorso>"
-  require_base; require_clean; lock; sync_base
-  tf="$(task_file "$id")"; _assert_mine "$tf" "$id"; br="$(fm_get "$tf" branch)"
-  published="$(published_commit "$br")" || die "Non riesco a leggere il ramo remoto $br."
+  local id="${1:-}" path="${2:-}" tf br published="" skip=""
+  [ -n "$id" ] && [ -n "$path" ] || die "Uso: task.sh worktree T-NNN-NN <percorso> [--skip-preflight \"motivo\"]"
+  case "${3:-}" in
+    "") ;;
+    --skip-preflight) skip="${4:-}"; [ -n "$(printf '%s' "$skip" | tr -d '[:space:]')" ] || die "--skip-preflight richiede il motivo, che va nel log del task." ;;
+    *) die "Uso: task.sh worktree T-NNN-NN <percorso> [--skip-preflight \"motivo\"]" ;;
+  esac
+  lock; require_base; require_clean; sync_base
+  tf="$(task_file "$id")"; _assert_mine "$tf" "$id"
+  # Prima di aprire il checkout: l'ambiente deve offrire ciò che il task richiede.
+  if [ -n "$skip" ]; then
+    _preflight_record "$id" "preflight saltato: $skip" "preflight saltato"
+    info "Preflight saltato per $id: $skip"
+  else
+    echo "Preflight $id su $(me):"
+    if _preflight_run "$tf"; then
+      _preflight_record "$id" "preflight ok${PF_OK:+: $PF_OK}" "preflight ok"
+    else
+      _preflight_record "$id" "preflight ko: manca $PF_MISSING" "preflight ko"
+      echo "Chi dichiara le capacità mancanti:"; _preflight_who
+      die "Checkout non aperto: manca $PF_MISSING. Procurati le capacità, passa il task (pause) o usa --skip-preflight \"motivo\"."
+    fi
+  fi
+  br="$(fm_get "$tf" branch)"
+  if [ "$PUSH" = 1 ]; then
+    published="$(published_commit "$br")" || die "Non riesco a leggere il ramo remoto $br."
+  fi
   if [ -n "$published" ]; then
     git fetch -q "$REMOTE" "refs/heads/$br:refs/remotes/$REMOTE/$br"
     if git show-ref --verify --quiet "refs/heads/$br"; then
@@ -802,20 +1052,84 @@ cmd_worktree() {
 cmd_submit() {
   require_agentic
   local id tf br
-  id="$(_cur_task_id "${1:-}")"; tf="$(task_file "$id")"; br="$(fm_get "$tf" branch)"
-  _assert_mine "$tf" "$id"; require_clean
-  [ "$(git symbolic-ref --short HEAD)" = "$br" ] || die "Pubblica dalla worktree del ramo $br."
-  git push -q -u "$REMOTE" "$br"
-  ok "$id pubblicato: $(git rev-parse HEAD)"
+  lock
+  id="$(_cur_task_id "${1:-}")"; tf="$(task_file "$id")"
+  br="$(git symbolic-ref --short HEAD)" || die "Consegna dal ramo del task."
+  _assert_mine "$tf" "$id" "$br"; require_clean
+  if [ "$PUSH" = 1 ]; then
+    git push -q -u "$REMOTE" "$br"
+    ok "$id pubblicato: $(git rev-parse HEAD)"
+  else
+    ok "$id disponibile nel Git locale: $(git rev-parse HEAD)"
+  fi
+}
+# L'orchestratore registra lo SHA già pubblicato da submit. Nessun aggiornamento
+# ai metadati avviene prima della convalida sullo stato corrente.
+_deliver_apply() {
+  local tf owner state branch published
+  tf="$(task_file "$ID")" || return 1
+  owner="$(fm_get "$tf" owner)"
+  [ -n "$owner" ] && [ "$owner" = "$DELIVER_OWNER" ] ||
+    { echo "✗ $ID: l'owner della consegna non coincide con quello della prenotazione." >&2; return 1; }
+  state="$(fm_get "$tf" status)"
+  case "$state" in
+    in-progress) ;;
+    in-review)
+      [ "$(fm_get "$tf" delivered_commit)" = "$DELIVER_SHA" ] ||
+        { echo "✗ $ID è già in-review per un altro SHA." >&2; return 1; }
+      ;;
+    *) echo "✗ $ID non è in-progress (stato: $state)." >&2; return 1 ;;
+  esac
+  branch="$(fm_get "$tf" branch)"
+  [ -n "$branch" ] || { echo "✗ $ID non ha un ramo registrato." >&2; return 1; }
+  published="$(published_commit "$branch")" || return 1
+  [ "$published" = "$DELIVER_SHA" ] ||
+    { echo "✗ Lo SHA della consegna non coincide con la punta disponibile di $branch." >&2; return 1; }
+  # Un retry non modifica nota, approvazione o contatore del giro.
+  [ "$state" != in-review ] || return 0
+  fm_set "$tf" status in-review
+  fm_set "$tf" delivered_commit "$DELIVER_SHA"
+  fm_set "$tf" approved_commit ""
+  log_line "$tf" "deliver $DELIVER_SHA — owner $DELIVER_OWNER — $DELIVER_NOTE"
+  echo "$tf"
+}
+cmd_deliver() {
+  require_agentic
+  local ID="${1:-}" DELIVER_SHA="${2:-}" DELIVER_OWNER="${3:-}" DELIVER_NOTE="${4:-}"
+  [ "$#" = 4 ] && [ -n "$ID" ] && is_commit_id "$DELIVER_SHA" &&
+    [ -n "$DELIVER_OWNER" ] && [ -n "$DELIVER_NOTE" ] ||
+    die 'Uso: task.sh deliver T-NNN-NN <SHA completo> <owner> "nota della consegna"'
+  case "$DELIVER_OWNER$DELIVER_NOTE" in *$'\n'*|*$'\r'*) die "Owner e nota devono stare su una riga." ;; esac
+  lock; require_base; require_clean
+  transact "task($ID): deliver $DELIVER_SHA" _deliver_apply
+  if [ "$TRANSACTION_CHANGED" = 1 ]; then
+    ok "$ID: consegna registrata in-review per $DELIVER_SHA."
+  else
+    ok "$ID: nessuna modifica, consegna $DELIVER_SHA già registrata."
+  fi
 }
 _review_apply() {
-  local tf br published
+  local tf br published state round
   tf="$(task_file "$ID")" || return 1
-  [ "$(fm_get "$tf" status)" = in-progress ] || { echo "✗ $ID non è in-progress" >&2; return 1; }
+  state="$(fm_get "$tf" status)"
+  case "$state" in
+    in-progress) ;;
+    in-review)
+      [ "$(fm_get "$tf" delivered_commit)" = "$CANDIDATE" ] ||
+        { echo "✗ Lo SHA della revisione non coincide con la consegna registrata." >&2; return 1; }
+      ;;
+    *) echo "✗ $ID non è in-progress o in-review." >&2; return 1 ;;
+  esac
   [ "$(fm_get "$tf" owner)" != "$(me)" ] || { echo "✗ Serve un revisore con identità diversa dal responsabile del task." >&2; return 1; }
   br="$(fm_get "$tf" branch)"
   published="$(published_commit "$br")" || return 1
   [ -n "$published" ] && [ "$published" = "$CANDIDATE" ] || { echo "✗ Lo SHA non corrisponde al ramo pubblicato." >&2; return 1; }
+  if [ "$state" = in-review ]; then
+    round="$(fm_get "$tf" review_round)"
+    [[ "${round:-0}" =~ ^[0-9]+$ ]] ||
+      { echo "✗ Contatore di revisione non valido per $ID." >&2; return 1; }
+    fm_set "$tf" review_round "$((10#${round:-0} + 1))"
+  fi
   fm_set "$tf" approved_commit ""
   if [ "$VERDICT" = approve ]; then fm_set "$tf" approved_commit "$CANDIDATE"; fi
   log_line "$tf" "review $VERDICT $CANDIDATE — $REASON"
@@ -828,22 +1142,30 @@ cmd_review() {
     die "Uso: task.sh review T-NNN-NN <SHA completo> approve|changes \"verifiche o rilievi\""
   case "$VERDICT" in approve|changes) ;; *) die "Verdetto: approve oppure changes." ;; esac
   case "$REASON" in *$'\n'*|*$'\r'*) die "Riassumi le verifiche o i rilievi su una riga." ;; esac
-  require_base; require_clean
+  lock; require_base; require_clean
   transact "task($ID): review $VERDICT" _review_apply
   ok "$ID: revisione $VERDICT registrata."
 }
 _finish_agentic() {
   local tf sf br approved start tip paths try
   ID="${1:-}"; [ -n "$ID" ] && [ "$#" = 1 ] || die "Uso: task.sh finish T-NNN-NN (dal ramo base)"
-  require_base; require_clean; lock
+  lock; require_base; require_clean
   for try in 1 2 3; do
     sync_base
-    tf="$(task_file "$ID")"; _assert_mine "$tf" "$ID"
+    tf="$(task_file "$ID")"; _assert_mine "$tf" "$ID" "" 1
     approved="$(fm_get "$tf" approved_commit)"
     [ -n "$approved" ] || die "$ID è in attesa di revisione positiva."
+    if [ "$(fm_get "$tf" status)" = in-review ]; then
+      [ "$approved" = "$(fm_get "$tf" delivered_commit)" ] ||
+        die "$ID: lo SHA approvato non coincide con la consegna registrata."
+    fi
     br="$(fm_get "$tf" branch)"
-    git fetch -q "$REMOTE" "refs/heads/$br:refs/remotes/$REMOTE/$br"
-    tip="$(git rev-parse "refs/remotes/$REMOTE/$br")"
+    if [ "$PUSH" = 0 ]; then
+      tip="$(published_commit "$br")"
+    else
+      git fetch -q "$REMOTE" "refs/heads/$br:refs/remotes/$REMOTE/$br"
+      tip="$(git rev-parse "refs/remotes/$REMOTE/$br")"
+    fi
     [ "$tip" = "$approved" ] || die "$ID: il commit pubblicato è cambiato. Serve una nuova revisione."
     git diff --quiet "HEAD...${approved}" -- "$SPECS_DIR" "$TASKS_DIR" .taskflow ||
       die "Il ramo modifica spec, task o configurazione: gestisci questi file dal ramo base."
@@ -861,7 +1183,7 @@ _finish_agentic() {
       else git restore --source="$start" --staged --worktree -- "$tf" "$sf"; fi
       die "Integrazione interrotta."
     fi
-    if git push -q "$REMOTE" "HEAD:$BASE_BRANCH"; then
+    if [ "$PUSH" = 0 ] || git push -q "$REMOTE" "HEAD:$BASE_BRANCH"; then
       ok "$ID chiuso: integrato il commit approvato $approved."
       return
     fi
@@ -874,16 +1196,16 @@ _pause_agentic_apply() {
   local tf published
   tf="$(task_file "$ID")" || return 1
   published="$(published_commit "$(fm_get "$tf" branch)")" || return 1
-  [ -n "$published" ] || { echo "✗ Salva e pubblica il lavoro con submit prima di sospendere." >&2; return 1; }
+  [ -n "$published" ] || { echo "✗ Salva il lavoro sul ramo del task e usa submit prima di sospendere." >&2; return 1; }
   _release_apply
 }
 _pause_agentic() {
   ID="${1:-}"; REASON="${2:-}"
   [ -n "$ID" ] && [ -n "$REASON" ] && [ "$#" = 2 ] || die "Uso: task.sh pause T-NNN-NN \"motivo\" (dal ramo base, dopo submit)"
-  require_base; require_clean
+  lock; require_base; require_clean
   MODE=suspend
   transact "task($ID): suspend" _pause_agentic_apply
-  ok "$ID sospeso. Il prossimo responsabile riparte dal ramo pubblicato."
+  ok "$ID sospeso. Il prossimo responsabile riparte dal ramo salvato."
 }
 
 # UN SOLO COMANDO per chiudere: commit + push ramo + merge su develop + push + task done.
@@ -986,23 +1308,30 @@ Uso: tools/task.sh <comando>
   install-hooks                         attiva il pre-commit del repo
 
 Modalità agentica (AGENTIC=1):
-  worktree T-NNN-NN <percorso>          apre il task prenotato in un checkout separato
-  submit [T-NNN-NN]                     pubblica il commit dalla worktree
+  worktree T-NNN-NN <percorso>          apre il task prenotato in un checkout separato (prima esegue il preflight;
+                                        --skip-preflight "motivo" lo salta e registra il motivo)
+  who-can T-NNN-NN [--mine]             membri di team.tsv che coprono requires: e level: del task (--mine: la tua squadra)
+  preflight T-NNN-NN                    verifica che l'ambiente offra le capacità di requires: (esito nel log)
+  submit [T-NNN-NN]                     pubblica il commit dalla worktree (push se PUSH=1)
+  deliver T-NNN-NN <SHA> <owner> "nota"  registra il commit per la revisione dal ramo base
   review T-NNN-NN <SHA> approve|changes "verifiche o rilievi"   registra il verdetto dal ramo base
   pause T-NNN-NN "motivo"               dal ramo base, dopo submit
   finish T-NNN-NN                       dal ramo base, integra il commit approvato
 
-Modalità (.taskflow): PUSH=$PUSH BRANCHES=$BRANCHES AGENTIC=$AGENTIC   owner: \$TASKFLOW_ME oppure persona/agente@macchina (TASKFLOW_PERSON, TASKFLOW_AGENT, TASKFLOW_MACHINE)
+Modalità (.taskflow): PUSH=$PUSH BRANCHES=$BRANCHES AGENTIC=$AGENTIC MAX_WORKERS=$MAX_WORKERS
+Owner: \$TASKFLOW_ME oppure persona/agente@macchina (TASKFLOW_PERSON, TASKFLOW_AGENT, TASKFLOW_MACHINE)
 EOF
 }
 
 cmd="${1:-help}"; shift || true
-if [ "$AGENTIC" = 1 ] && { [ "$PUSH" != 1 ] || [ "$BRANCHES" != 1 ]; }; then
-  die "AGENTIC=1 richiede PUSH=1 e BRANCHES=1."
+validate_worker_cap
+if [ "$AGENTIC" = 1 ]; then
+  [ "$BRANCHES" = 1 ] || die "AGENTIC=1 richiede BRANCHES=1."
+  case "$PUSH" in 0|1) ;; *) die "AGENTIC=1 richiede PUSH=0 o PUSH=1." ;; esac
 fi
 case "$cmd" in
   new-spec) cmd_new_spec "$@";; new-task) cmd_new_task "$@";; freeze) cmd_freeze "$@";;
   claim) cmd_claim "$@";; finish) cmd_finish "$@";; pause) cmd_pause "$@";; release) cmd_release "$@";; list) cmd_list "$@";; available) cmd_available "$@";;
-  worktree) cmd_worktree "$@";; submit) cmd_submit "$@";; review) cmd_review "$@";;
-  board) cmd_board "$@";; adopt) cmd_adopt "$@";; mine) cmd_mine;; check) cmd_check "$@";; install-hooks) cmd_install_hooks;; *) usage;;
+  worktree) cmd_worktree "$@";; preflight) cmd_preflight "$@";; submit) cmd_submit "$@";; deliver) cmd_deliver "$@";; review) cmd_review "$@";;
+  board) cmd_board "$@";; who-can) cmd_who_can "$@";; adopt) cmd_adopt "$@";; mine) cmd_mine;; check) cmd_check "$@";; install-hooks) cmd_install_hooks;; *) usage;;
 esac

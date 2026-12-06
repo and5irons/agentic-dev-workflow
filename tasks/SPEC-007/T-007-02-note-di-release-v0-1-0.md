@@ -2,12 +2,13 @@
 id: T-007-02
 spec: SPEC-007
 title: Note di release v0.1.0
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/claude@mac
+claimed_at: 2026-12-06T08:21Z
+branch: task/T-007-02-note-di-release-v0-1-0
 depends_on: 
 created_at: 2026-12-06T08:09Z
+approved_commit: 
 ---
 
 # T-007-02 — Note di release v0.1.0
@@ -26,3 +27,4 @@ Le note della prima release sono pronte per la GitHub Release.
 RF-4. Merge su main, tag e pubblicazione restano della persona.
 
 ## Log
+- 2026-12-06T08:21Z — andrea/claude@mac — claim (era todo)

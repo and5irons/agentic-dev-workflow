@@ -36,3 +36,4 @@ RF-1, RF-4, RF-7. L’eventuale nome del profilo indica una responsabilità, sen
 
 ## Log
 - 2026-12-06T23:34Z — andrea/codex@mac — claim (era todo)
+- 2026-12-06T23:34Z — andrea/codex@mac — preflight ok

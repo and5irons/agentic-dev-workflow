@@ -2,12 +2,13 @@
 id: T-008-02
 spec: SPEC-008
 title: Note di release v0.2.0
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/claude@mac
+claimed_at: 2026-12-06T23:27Z
+branch: task/T-008-02-note-di-release-v0-2-0
 depends_on: 
 created_at: 2026-12-06T09:28Z
+approved_commit: 
 ---
 
 # T-008-02 — Note di release v0.2.0
@@ -25,3 +26,4 @@ Le note di v0.2.0 sono pronte per la GitHub Release.
 ## Note
 
 ## Log
+- 2026-12-06T23:27Z — andrea/claude@mac — claim (era todo)

@@ -259,19 +259,58 @@ require_worker_slot() (
     die "Nessuno slot worker libero ($active/$MAX_WORKERS)."
 )
 
+review_round_count() {
+  local round
+  round="$(fm_get "$1" review_round)"
+  [[ "${round:-0}" =~ ^[0-9]{1,9}$ ]] || die "Contatore di revisione non valido."
+  printf '%s\n' "$((10#${round:-0}))"
+}
+
+review_budget_allows() {
+  local round
+  round="$(review_round_count "$1")" || return 1
+  [ "$round" -lt 2 ] || [ "$(fm_get "$1" authorized_review_round)" = "$((round + 1))" ]
+}
+
+review_delivery_is_stale() {
+  local branch tip
+  branch="$(fm_get "$1" branch)"
+  [ -n "$branch" ] || return 1
+  tip="$(published_commit "$branch")" || return 1
+  [ -n "$tip" ] && [ "$tip" != "$(fm_get "$1" delivered_commit)" ]
+}
+
 _claim_apply() {
   local tf sf st owner dep; tf="$(task_file "$ID")" || return 1; sf="$(spec_file "$(fm_get "$tf" spec)")" || return 1
   [ "$(fm_get "$sf" status)" = "frozen" ] || { echo "✗ La spec $(fm_get "$tf" spec) non è congelata: niente sviluppo." >&2; return 1; }
   st="$(fm_get "$tf" status)"; owner="$(fm_get "$tf" owner)"
   case "$st" in
     todo|suspended) ;;
+    changes-requested)
+      [ "$AGENTIC" = 1 ] || return 1
+      ;;
+    in-review)
+      if [ "$AGENTIC" != 1 ] || ! review_delivery_is_stale "$tf"; then
+        echo "✗ $ID ha una consegna in revisione ancora corrente." >&2; return 1
+      fi
+      if ! review_budget_allows "$tf"; then
+        fm_set "$tf" status changes-requested
+        fm_set "$tf" approved_commit ""
+        log_line "$tf" "escalation: consegna superata e budget di revisione esaurito"
+        echo "$tf"
+        return 0
+      fi
+      ;;
     in-progress) echo "✗ $ID è già prenotato da: $owner (dal $(fm_get "$tf" claimed_at))" >&2; return 1 ;;
     *) echo "✗ $ID è in stato '$st'" >&2; return 1 ;;
   esac
   for dep in $(fm_get "$tf" depends_on | tr ',' ' '); do
     [ "$(fm_get "$(task_file "$dep")" status)" = "done" ] || { echo "✗ Dipendenza $dep non completata" >&2; return 1; }
   done
-  if [ "$AGENTIC" = 1 ]; then require_worker_slot || return 1; fi
+  if [ "$AGENTIC" = 1 ]; then
+    review_budget_allows "$tf" || { echo "✗ $ID: budget esaurito, serve authorize-review." >&2; return 1; }
+    require_worker_slot || return 1
+  fi
   fm_set "$tf" status in-progress; fm_set "$tf" owner "$(me)"; fm_set "$tf" claimed_at "$(now)"
   # Un ramo collegato con adopt resta quello del task.
   [ -n "$(fm_get "$tf" branch)" ] || fm_set "$tf" branch "$BRANCH_PREFIX$(basename "$tf" .md)"
@@ -292,6 +331,8 @@ cmd_claim() {
   fi
   require_base; transact "task($ID): claim by $(me)" _claim_apply
   local tf br; tf="$(task_file "$ID")"; br="$(fm_get "$tf" branch)"
+  [ "$(fm_get "$tf" status)" = in-progress ] ||
+    die "$ID: escalation registrata, serve authorize-review prima di prenotare."
   ok "$ID prenotato da $(me)."
   if [ "$BRANCHES" = 1 ] && [ "$AGENTIC" != 1 ] && [ "${2:-}" != "--no-branch" ]; then
     if git ls-remote --exit-code --heads "$REMOTE" "$br" >/dev/null 2>&1; then
@@ -368,7 +409,11 @@ cmd_available() {
   esac
   for f in $(all_tasks); do
     st="$(fm_get "$f" status)"
-    in_list "$st" "todo suspended" || continue
+    if [ "$AGENTIC" = 1 ] && [ "$st" = changes-requested ]; then
+      review_budget_allows "$f" || continue
+    else
+      in_list "$st" "todo suspended" || continue
+    fi
     spec="$(fm_get "$f" spec)"
     spec_path="$(spec_file "$spec")" || return 1
     [ "$(fm_get "$spec_path" status)" = frozen ] || continue
@@ -1087,6 +1132,8 @@ _deliver_apply() {
     { echo "✗ Lo SHA della consegna non coincide con la punta disponibile di $branch." >&2; return 1; }
   # Un retry non modifica nota, approvazione o contatore del giro.
   [ "$state" != in-review ] || return 0
+  review_budget_allows "$tf" || { echo "✗ $ID: budget esaurito, serve authorize-review." >&2; return 1; }
+  fm_set "$tf" review_mode report
   fm_set "$tf" status in-review
   fm_set "$tf" delivered_commit "$DELIVER_SHA"
   fm_set "$tf" approved_commit ""
@@ -1108,43 +1155,183 @@ cmd_deliver() {
     ok "$ID: nessuna modifica, consegna $DELIVER_SHA già registrata."
   fi
 }
+# Il referto viene letto una volta. Si rivalidano contenuto, giro e punta a ogni retry.
+validate_review_report() {
+  python3 -c '
+import json
+import re
+import sys
+from pathlib import Path
+
+task_path, task_id, expected_round, owner, criteria_format = sys.argv[1:]
+
+def unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"chiave duplicata: {key}")
+        result[key] = value
+    return result
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+try:
+    report = json.load(sys.stdin, object_pairs_hook=unique_object)
+    require(isinstance(report, dict) and set(report) == {
+        "task", "round", "sha", "reviewer", "criteria", "verdict"
+    }, "campi del referto non validi")
+    require(report["task"] == task_id, "referto di un altro task")
+    require(type(report["round"]) is int and report["round"] == int(expected_round),
+            f"giro non valido: atteso {expected_round}")
+    sha, reviewer = report["sha"], report["reviewer"]
+    require(isinstance(sha, str) and re.fullmatch(r"[a-f0-9]{40}|[a-f0-9]{64}", sha),
+            "serve uno SHA completo")
+    require(isinstance(reviewer, str) and reviewer.strip() == reviewer and reviewer and
+            not any(ord(ch) < 32 or ord(ch) == 127 for ch in reviewer), "revisore non valido")
+    require(reviewer != owner and ("/" in owner or "@" in owner or
+            re.split(r"[/@]", reviewer, maxsplit=1)[0] != owner),
+            "serve un revisore con identità diversa dall\x27owner")
+
+    expected = []
+    in_criteria = False
+    for line in Path(task_path).read_text(encoding="utf-8").splitlines():
+        if re.match(r"^##\s", line):
+            in_criteria = line.strip() == "## Criteri di accettazione"
+        match = re.match(r"^\s*[-*+]\s+\[[ xX]\]\s*(.*)", line) if in_criteria else None
+        if match:
+            criterion_id = re.match(r"^(AC-[0-9]+)(?=[:\s]|$)", match[1])
+            require(criterion_id or criteria_format != "ids", "criterio senza ID")
+            # Per task storici congelati senza ID si usa l\x27ordine delle spunte.
+            expected.append(criterion_id[1] if criterion_id else f"AC-{len(expected) + 1}")
+    require(expected and len(set(expected)) == len(expected), "criteri assenti o ambigui")
+
+    criteria = report["criteria"]
+    require(isinstance(criteria, list), "criteri del referto non validi")
+    seen, passed = set(), True
+    for item in criteria:
+        require(isinstance(item, dict) and set(item) == {"id", "outcome", "evidence"},
+                "un criterio richiede ID, esito ed evidenza")
+        criterion_id = item["id"]
+        require(isinstance(criterion_id, str) and criterion_id in expected and criterion_id not in seen,
+                "criterio estraneo o duplicato")
+        require(item["outcome"] in ("passato", "fallito", "non verificabile"), "esito non valido")
+        require(isinstance(item["evidence"], str) and item["evidence"].strip(), "evidenza mancante")
+        seen.add(criterion_id)
+        passed = passed and item["outcome"] == "passato"
+    require(seen == set(expected), "referto incompleto")
+    verdict = "approve" if passed else "changes"
+    require(report["verdict"] == verdict, "verdetto incoerente con gli esiti")
+    print(f"{sha}\t{verdict}\t{reviewer}")
+except (ValueError, OSError) as exc:
+    sys.exit(f"✗ Referto: {exc}")
+' "$@" <<< "$REPORT_JSON"
+}
+
 _review_apply() {
-  local tf br published state round
+  local tf br published state owner round sha verdict reviewer details directory report
   tf="$(task_file "$ID")" || return 1
   state="$(fm_get "$tf" status)"
-  case "$state" in
-    in-progress) ;;
-    in-review)
-      [ "$(fm_get "$tf" delivered_commit)" = "$CANDIDATE" ] ||
-        { echo "✗ Lo SHA della revisione non coincide con la consegna registrata." >&2; return 1; }
-      ;;
-    *) echo "✗ $ID non è in-progress o in-review." >&2; return 1 ;;
-  esac
-  [ "$(fm_get "$tf" owner)" != "$(me)" ] || { echo "✗ Serve un revisore con identità diversa dal responsabile del task." >&2; return 1; }
+  owner="$(fm_get "$tf" owner)"
+
+  if [ -z "$REPORT_JSON" ]; then
+    # Compatibilità per task mai consegnati con deliver.
+    [ "$state" = in-progress ] && [ -z "$(fm_get "$tf" review_mode)" ] &&
+      [ -z "$(fm_get "$tf" delivered_commit)" ] && [ "$(review_round_count "$tf")" = 0 ] ||
+      { echo "✗ Per questo task usa review T-NNN-NN --report <file JSON> dopo deliver." >&2; return 1; }
+    owner_is_me "$owner" &&
+      { echo "✗ Serve un revisore con identità diversa dal responsabile del task." >&2; return 1; }
+    sha="$CANDIDATE"; verdict="$VERDICT"
+  else
+    [ "$state" = in-review ] || { echo "✗ $ID non è in-review." >&2; return 1; }
+    review_budget_allows "$tf" || { echo "✗ $ID: budget esaurito, serve authorize-review." >&2; return 1; }
+    round="$(review_round_count "$tf")" || return 1
+    round=$((round + 1))
+    details="$(validate_review_report "$tf" "$ID" "$round" "$owner" "$(fm_get "$tf" criteria_format)")" || return 1
+    IFS=$'\t' read -r sha verdict reviewer <<< "$details"
+    [ "$(fm_get "$tf" delivered_commit)" = "$sha" ] ||
+      { echo "✗ Lo SHA della revisione non coincide con la consegna registrata." >&2; return 1; }
+    [ -z "$(fm_get "$tf" approved_commit)" ] ||
+      { echo "✗ La consegna ha già un referto favorevole." >&2; return 1; }
+  fi
+
   br="$(fm_get "$tf" branch)"
   published="$(published_commit "$br")" || return 1
-  [ -n "$published" ] && [ "$published" = "$CANDIDATE" ] || { echo "✗ Lo SHA non corrisponde al ramo pubblicato." >&2; return 1; }
-  if [ "$state" = in-review ]; then
-    round="$(fm_get "$tf" review_round)"
-    [[ "${round:-0}" =~ ^[0-9]+$ ]] ||
-      { echo "✗ Contatore di revisione non valido per $ID." >&2; return 1; }
-    fm_set "$tf" review_round "$((10#${round:-0} + 1))"
+  [ -n "$published" ] && [ "$published" = "$sha" ] ||
+    { echo "✗ Lo SHA non corrisponde al ramo pubblicato." >&2; return 1; }
+  if [ -n "$REPORT_JSON" ]; then
+    directory="reviews/$ID"
+    report="$directory/round-$round.json"
+    if [ -L reviews ] || [ -L "$directory" ] || [ -e "$report" ] || [ -L "$report" ]; then
+      echo "✗ Percorso del referto non disponibile: $report." >&2; return 1
+    fi
+    mkdir -p -- "$directory" && printf '%s\n' "$REPORT_JSON" > "$report" || return 1
+    fm_set "$tf" review_mode report
+    fm_set "$tf" review_round "$round"
+    fm_set "$tf" review_report "$report"
+    if [ -n "$(fm_get "$tf" authorized_review_round)" ]; then fm_set "$tf" authorized_review_round ""; fi
+    if [ "$verdict" = changes ]; then fm_set "$tf" status changes-requested; fi
+    log_line "$tf" "review $verdict $sha — giro $round — revisore $reviewer — $report"
+    if [ "$verdict" = changes ] && [ "$round" -ge 2 ]; then
+      log_line "$tf" "escalation: serve una decisione umana per un nuovo giro"
+    fi
+    echo "$report"
+  else
+    log_line "$tf" "review $verdict $sha — $REASON"
   fi
   fm_set "$tf" approved_commit ""
-  if [ "$VERDICT" = approve ]; then fm_set "$tf" approved_commit "$CANDIDATE"; fi
-  log_line "$tf" "review $VERDICT $CANDIDATE — $REASON"
+  if [ "$verdict" = approve ]; then fm_set "$tf" approved_commit "$sha"; fi
   echo "$tf"
 }
 cmd_review() {
   require_agentic
-  ID="${1:-}"; CANDIDATE="${2:-}"; VERDICT="${3:-}"; REASON="${4:-}"
-  [ "$#" = 4 ] && [ -n "$ID" ] && [ -n "$CANDIDATE" ] && [ -n "$REASON" ] ||
-    die "Uso: task.sh review T-NNN-NN <SHA completo> approve|changes \"verifiche o rilievi\""
-  case "$VERDICT" in approve|changes) ;; *) die "Verdetto: approve oppure changes." ;; esac
-  case "$REASON" in *$'\n'*|*$'\r'*) die "Riassumi le verifiche o i rilievi su una riga." ;; esac
+  local ID="${1:-}" CANDIDATE="" VERDICT="" REASON="" REPORT_JSON=""
+  [[ "$ID" =~ ^T-[0-9]+-[0-9]+$ ]] || die "Indica un task valido."
+  if [ "${2:-}" = --report ]; then
+    [ "$#" = 3 ] && [ -f "$3" ] || die "Uso: task.sh review T-NNN-NN --report <file JSON>"
+    REPORT_JSON="$(cat -- "$3")" && [ -n "$REPORT_JSON" ] || die "Referto mancante o vuoto."
+  else
+    [ "$#" = 4 ] && is_commit_id "$2" && [ -n "$4" ] ||
+      die 'Uso: task.sh review T-NNN-NN <SHA completo> approve|changes "prove"'
+    CANDIDATE="$2"; VERDICT="$3"; REASON="$4"
+    case "$VERDICT" in approve|changes) ;; *) die "Verdetto: approve oppure changes." ;; esac
+    case "$REASON" in *$'\n'*|*$'\r'*) die "Riassumi le verifiche o i rilievi su una riga." ;; esac
+  fi
   lock; require_base; require_clean
-  transact "task($ID): review $VERDICT" _review_apply
-  ok "$ID: revisione $VERDICT registrata."
+  transact "task($ID): review ${VERDICT:-report}" _review_apply
+  ok "$ID: revisione ${VERDICT:+$VERDICT }registrata."
+}
+
+_authorize_review_apply() {
+  local tf state round
+  tf="$(task_file "$ID")" || return 1
+  round="$(review_round_count "$tf")" || return 1
+  [ "$round" -ge 2 ] || { echo "✗ Il budget automatico non è esaurito." >&2; return 1; }
+  [ "$(fm_get "$tf" authorized_review_round)" != "$((round + 1))" ] || return 0
+  state="$(fm_get "$tf" status)"
+  case "$state" in
+    changes-requested|suspended) ;;
+    in-review)
+      review_delivery_is_stale "$tf" || { echo "✗ La consegna in-review è ancora corrente." >&2; return 1; }
+      fm_set "$tf" status changes-requested
+      fm_set "$tf" approved_commit ""
+      ;;
+    *) echo "✗ Impossibile autorizzare un nuovo giro dallo stato $state." >&2; return 1 ;;
+  esac
+  fm_set "$tf" authorized_review_round "$((round + 1))"
+  log_line "$tf" "decisione umana: autorizzato giro $((round + 1)) — $REASON"
+  echo "$tf"
+}
+cmd_authorize_review() {
+  require_agentic
+  local ID="${1:-}" REASON="${2:-}"
+  [ "$#" = 2 ] && [[ "$ID" =~ ^T-[0-9]+-[0-9]+$ ]] && [ -n "$REASON" ] ||
+    die 'Uso: task.sh authorize-review T-NNN-NN "decisione umana"'
+  case "$REASON" in *$'\n'*|*$'\r'*) die "La decisione deve stare su una riga." ;; esac
+  lock; require_base; require_clean
+  transact "task($ID): authorize-review" _authorize_review_apply
+  ok "$ID: autorizzazione al prossimo giro registrata."
 }
 _finish_agentic() {
   local tf sf br approved start tip paths try
@@ -1314,7 +1501,9 @@ Modalità agentica (AGENTIC=1):
   preflight T-NNN-NN                    verifica che l'ambiente offra le capacità di requires: (esito nel log)
   submit [T-NNN-NN]                     pubblica il commit dalla worktree (push se PUSH=1)
   deliver T-NNN-NN <SHA> <owner> "nota"  registra il commit per la revisione dal ramo base
-  review T-NNN-NN <SHA> approve|changes "verifiche o rilievi"   registra il verdetto dal ramo base
+  review T-NNN-NN --report <file JSON>  registra referto e verdetto dal ramo base
+  review T-NNN-NN <SHA> approve|changes "prove"   compatibilità prima di deliver
+  authorize-review T-NNN-NN "decisione"          registra la decisione umana per un giro ulteriore
   pause T-NNN-NN "motivo"               dal ramo base, dopo submit
   finish T-NNN-NN                       dal ramo base, integra il commit approvato
 
@@ -1332,6 +1521,6 @@ fi
 case "$cmd" in
   new-spec) cmd_new_spec "$@";; new-task) cmd_new_task "$@";; freeze) cmd_freeze "$@";;
   claim) cmd_claim "$@";; finish) cmd_finish "$@";; pause) cmd_pause "$@";; release) cmd_release "$@";; list) cmd_list "$@";; available) cmd_available "$@";;
-  worktree) cmd_worktree "$@";; preflight) cmd_preflight "$@";; submit) cmd_submit "$@";; deliver) cmd_deliver "$@";; review) cmd_review "$@";;
+  worktree) cmd_worktree "$@";; preflight) cmd_preflight "$@";; submit) cmd_submit "$@";; deliver) cmd_deliver "$@";; review) cmd_review "$@";; authorize-review) cmd_authorize_review "$@";;
   board) cmd_board "$@";; who-can) cmd_who_can "$@";; adopt) cmd_adopt "$@";; mine) cmd_mine;; check) cmd_check "$@";; install-hooks) cmd_install_hooks;; *) usage;;
 esac

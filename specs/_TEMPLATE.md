@@ -6,6 +6,8 @@ author: {{AUTHOR}}
 created_at: {{DATE}}
 frozen_at:
 amends:
+target: corrente
+lane_branch:
 ---
 
 # {{ID}} — {{TITLE}}

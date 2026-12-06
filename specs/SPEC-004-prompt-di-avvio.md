@@ -49,7 +49,6 @@ Installa e avvia nel mio progetto il flusso Agentic Dev Workflow (spec → freez
 
 ## 4. Fuori scopo
 
-- Rendere pubblico il repository (oggi è privato: chi non ha accesso non può clonarlo).
 - Un installer che si scarica da sé o un pacchetto npm.
 
 ## 5. Task

@@ -32,3 +32,4 @@ RF-7. La prova reale del launcher richiede Herdr e credenziali del client scelto
 
 ## Log
 - 2026-12-06T23:59Z — andrea/codex@mac — claim (era todo)
+- 2026-12-06T23:59Z — andrea/codex@mac — preflight ok

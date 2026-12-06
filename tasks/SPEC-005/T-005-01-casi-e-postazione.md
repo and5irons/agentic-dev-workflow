@@ -2,12 +2,12 @@
 id: T-005-01
 spec: SPEC-005
 title: Casi d'uso e postazione nel README
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/claude@mac
+claimed_at: 2026-12-06T02:09Z
+branch: task/T-005-01-casi-e-postazione
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-004-01
@@ -33,3 +33,4 @@ Il README dice quale modalità usare in ciascun caso e dove vedere lo stato.
 RF-1..RF-4.
 
 ## Log
+- 2026-12-06T02:09Z — andrea/claude@mac — claim (era todo)

@@ -186,7 +186,10 @@ t "xcode ok su macOS con Xcode" bash -c "$(declare -f probe); PRB='$PRB' FB='$FB
 fake xcodebuild 'echo "xcode-select: error: tool xcodebuild requires Xcode" >&2; exit 1'
 t "xcode manca con i soli Command Line Tools" bash -c "$(declare -f probe); PRB='$PRB' FB='$FB' NOH='$NOH'; ! probe xcode >/dev/null && probe xcode | grep -q '^manca: Xcode completo .* — installa Xcode e: sudo xcode-select'"
 unfake xcodebuild
-t "xcode manca senza xcodebuild" bash -c "$(declare -f probe); PRB='$PRB' FB='$FB' NOH='$NOH'; probe xcode | grep -q '^manca: xcodebuild — installa Xcode dall.App Store'"
+# Su macOS /usr/bin/xcodebuild resta presente anche senza una toolchain.
+fake xcode-select 'exit 1'
+t "xcode manca senza xcodebuild utilizzabile" bash -c "$(declare -f probe); PRB='$PRB' FB='$FB' NOH='$NOH'; probe xcode | grep -q '^manca: xcodebuild — installa Xcode dall.App Store'"
+unfake xcode-select
 fake uname 'echo Linux'
 t "xcode manca fuori da macOS" bash -c "$(declare -f probe); PRB='$PRB' FB='$FB' NOH='$NOH'; probe xcode | grep -q '^manca: Xcode (serve macOS) — '"
 unfake uname
@@ -309,6 +312,51 @@ t "il perdente remoto vede il cap aggiornato" grep -Fq 'Nessuno slot worker libe
 t "due soli slot occupati su develop remoto" bash -c '
   [ "$(git -C "$1" grep -l "^status: in-progress$" develop -- tasks | wc -l)" -eq 2 ]
 ' _ "$R"
+
+echo "Consegna agentica remota ripetibile"
+cd "$AW2"
+echo pronto > deliver.txt
+nt "deliver: submit rifiuta una worktree sporca" bash tools/task.sh submit T-000-02
+git add deliver.txt; git commit -qm "pronto per la revisione"
+DELIVERY_SHA="$(git rev-parse HEAD)"
+cd "$AA"
+DELIVERY_TASK=tasks/SPEC-000/T-000-02-indipendente.md
+DELIVERY_OWNER="$(git -C "$R" show "develop:$DELIVERY_TASK" | sed -n 's/^owner: //p')"
+nt "deliver remoto rifiuta uno SHA ancora non pubblicato" env TASKFLOW_ME=orchestrator bash tools/task.sh deliver T-000-02 "$DELIVERY_SHA" "$DELIVERY_OWNER" "Prove verdi"
+cd "$AW2"
+t "deliver: il worker pubblica da una worktree pulita" bash tools/task.sh submit T-000-02
+cd "$AA"
+nt "deliver remoto rifiuta una consegna associata a un altro owner" env TASKFLOW_ME=orchestrator bash tools/task.sh deliver T-000-02 "$DELIVERY_SHA" altro "Prove verdi"
+nt "deliver remoto rifiuta uno SHA diverso dalla punta pubblicata" env TASKFLOW_ME=orchestrator bash tools/task.sh deliver T-000-02 "$FIRST" "$DELIVERY_OWNER" "Prove verdi"
+DELIVERY_BASE="$(git -C "$R" rev-parse develop)"
+printf '#!/bin/sh\nexit 1\n' > "$R/hooks/pre-receive"
+chmod +x "$R/hooks/pre-receive"
+nt "deliver: errore dopo il push del worker, prima della registrazione" env TASKFLOW_ME=orchestrator bash tools/task.sh deliver T-000-02 "$DELIVERY_SHA" "$DELIVERY_OWNER" "Prove verdi"
+rm "$R/hooks/pre-receive"
+t "deliver fallito conserva la base remota e lascia il checkout pulito" bash -c '
+  [ "$(git -C "$1" rev-parse develop)" = "$2" ] &&
+  [ "$(git rev-parse HEAD)" = "$2" ] &&
+  [ -z "$(git status --porcelain)" ] &&
+  git -C "$1" show "develop:$3" | grep -qx "status: in-progress"
+' _ "$R" "$DELIVERY_BASE" "$DELIVERY_TASK"
+t "il retry registra la consegna in precedenza pubblicata" env TASKFLOW_ME=orchestrator bash tools/task.sh deliver T-000-02 "$DELIVERY_SHA" "$DELIVERY_OWNER" "Prove verdi"
+t "deliver registra stato, SHA e nota sul remoto" bash -c '
+  data="$(git -C "$1" show "develop:$2")" &&
+  grep -qx "status: in-review" <<<"$data" &&
+  grep -qx "delivered_commit: $3" <<<"$data" &&
+  grep -Fq "Prove verdi" <<<"$data"
+' _ "$R" "$DELIVERY_TASK" "$DELIVERY_SHA"
+DELIVERY_REGISTERED="$(git rev-parse HEAD)"
+cd "$AB"
+t "il clone del revisore recupera develop e il ramo consegnato" git fetch origin develop task/T-000-02-indipendente
+t "il clone del revisore legge il commit registrato" bash -c '
+  git show "origin/develop:$1" | grep -qx "delivered_commit: $2" &&
+  test "$(git show "$2:deliver.txt")" = pronto
+' _ "$DELIVERY_TASK" "$DELIVERY_SHA"
+t "ripetere deliver da un altro clone riesce senza un nuovo giro" env TASKFLOW_ME=orchestrator bash tools/task.sh deliver T-000-02 "$DELIVERY_SHA" "$DELIVERY_OWNER" "Nota diversa"
+t "il retry non crea un commit remoto né un secondo log" test "$(git -C "$R" rev-parse develop)" = "$DELIVERY_REGISTERED"
+if [ "$(cat "$T/cap-remote-a.rc")" = 0 ]; then DELIVERY_NEXT=T-000-04; else DELIVERY_NEXT=T-000-03; fi
+t "dopo deliver un altro worker acquisisce lo slot liberato" bash tools/task.sh claim "$DELIVERY_NEXT"
 
 echo "Worktree agentiche locali, cap e handoff"
 LC="$T/local-agentic"; LW="$T/worktree locale Alice"; LW2="$T/worktree locale Bob"
@@ -455,6 +503,23 @@ t "il cap a uno blocca nuovi claim se gli slot attivi lo superano" bash -c '
   output="$(TASKFLOW_ME=quattro bash tools/task.sh claim T-000-04 2>&1)" && exit 1
   printf "%s\n" "$output" | grep -Fq "Nessuno slot worker libero (2/1)"
 '
+DELIVERY_LOCAL_WT="$T/worktree consegna locale"
+t "deliver locale: worktree del worker" env TASKFLOW_ME=tre bash tools/task.sh worktree T-000-03 "$DELIVERY_LOCAL_WT"
+cd "$DELIVERY_LOCAL_WT"
+echo pronto > local-deliver.txt
+git add local-deliver.txt; git commit -qm "consegna locale"
+DELIVERY_LOCAL_SHA="$(git rev-parse HEAD)"
+t "deliver locale: submit dal checkout pulito" env TASKFLOW_ME=tre bash tools/task.sh submit T-000-03
+cd "$LC"
+t "deliver locale registra il commit dal Git comune" env TASKFLOW_ME=orchestrator bash tools/task.sh deliver T-000-03 "$DELIVERY_LOCAL_SHA" tre "Verificato localmente"
+t "lo SHA locale è leggibile e in-review sul ramo base" bash -c '
+  bash tools/task.sh list in-review | grep -F "T-000-03" | grep -Fq "[consegna=$1]" &&
+  test "$(git show "$1:local-deliver.txt")" = pronto
+' _ "$DELIVERY_LOCAL_SHA"
+DELIVERY_LOCAL_REGISTERED="$(git rev-parse HEAD)"
+t "ripetere deliver locale lascia il registro invariato" env TASKFLOW_ME=orchestrator bash tools/task.sh deliver T-000-03 "$DELIVERY_LOCAL_SHA" tre "Verificato localmente"
+t "il retry locale non apre un nuovo giro" test "$(git rev-parse HEAD)" = "$DELIVERY_LOCAL_REGISTERED"
+t "l'owner può sospendere anche dopo deliver" env TASKFLOW_ME=tre bash tools/task.sh pause T-000-03 "handoff"
 t "il flusso agentico locale non tenta operazioni di rete" test ! -e "$TASKFLOW_TEST_NETWORK"
 export PATH="$PATH_BEFORE_LOCAL_TESTS"
 unset TASKFLOW_TEST_GIT TASKFLOW_TEST_NETWORK TASKFLOW_TEST_RACE

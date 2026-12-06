@@ -48,10 +48,11 @@ Quello che è segnato *in arrivo* è già specificato e congelato, ma non ancora
 
 - **Quando:** più worker in parallelo, ognuno nel suo checkout, e nessuno integra il proprio lavoro senza la revisione di un altro.
 - **Installazione:** `bash install.sh --agentic --base develop --ci github /percorso/progetto`
-- **Comandi:** dal ramo base `claim T-000-01` e `worktree T-000-01 ../T-000-01`; nella worktree commit e `submit T-000-01`; il revisore, con un'altra identità, `review T-000-01 <SHA> approve|changes "prove"`; l'owner `finish T-000-01` integra solo lo SHA approvato.
+- **Comandi:** dal ramo base `claim T-000-01` e `worktree T-000-01 ../T-000-01`; nella worktree commit e `submit T-000-01`; dal ramo base `deliver T-000-01 <SHA completo> <owner> "nota"` registra la consegna; il revisore, con un'altra identità, `review T-000-01 <SHA> approve|changes "prove"`; l'owner `finish T-000-01` integra solo lo SHA approvato.
 - **Limite di worker:** `MAX_WORKERS` in `.taskflow` (da 1 a 3, default 2) conta i task in corso; con il limite pieno i task pronti restano *bloccati* con motivo `slot`. Le worktree funzionano anche senza remoto (`install.sh --local --agentic`).
 - **Prima di aprire il checkout** `worktree` esegue il *preflight* delle capacità richieste dal task (caso 6).
-- **Nella postazione:** *in corso* con ramo e stato di pubblicazione; in `task.sh list` la consegna mostra l'approvazione. *In arrivo:* lo stato *in revisione* alla consegna con `deliver`, che libera lo slot (T-000-03), e i giri di revisione con referto per criterio (T-000-04).
+- **Consegna:** `deliver` convalida owner e SHA, porta il task *in revisione* e libera lo slot del worker; ripeterla con lo stesso SHA non cambia nulla. `review` e `finish` accettano il task in revisione solo per lo SHA consegnato (resta possibile anche `submit` → `review` → `finish` senza `deliver`).
+- **Nella postazione:** *in corso* con ramo e stato di pubblicazione, poi *in revisione* con lo SHA consegnato; in `task.sh list` la consegna mostra l'approvazione. *In arrivo:* i giri di revisione con referto per criterio, lo stato *da correggere* dopo un verdetto negativo e l'escalation dopo due giri respinti (T-000-04). Per ora un `changes` su un task in revisione lo lascia in revisione: si riparte con `pause` e `claim`.
 
 ### 4. Colleghi su macchine diverse
 
@@ -103,7 +104,7 @@ bloccati
 |---|---|
 | lavorabili | spec congelata, dipendenze chiuse e (in modalità agentica) uno slot worker libero |
 | in_corso | prenotati: owner, ramo, se il ramo è pubblicato e quando è stato toccato |
-| in_revisione / da_correggere | consegne in attesa di verdetto o con rilievi, con il giro di revisione (si popolano con `deliver` e i giri di revisione, *in arrivo*: T-000-03, T-000-04) |
+| in_revisione / da_correggere | consegne registrate con `deliver` in attesa di verdetto; *da correggere* si popola con i giri di revisione, *in arrivo* (T-000-04) |
 | bloccati | con il motivo: la dipendenza aperta, la spec ancora in bozza, oppure `slot` |
 | fatti | task chiusi |
 | decisioni | ciò che aspetta una persona: freeze, escalation dopo due giri respinti, promozione di una corsia, merge su `main` |

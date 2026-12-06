@@ -1,0 +1,10 @@
+# Configurazione del flusso spec/task (letta da tools/task.sh)
+BASE_BRANCH=develop
+REMOTE=origin
+BRANCH_PREFIX=task/
+# Modalità locale — più agenti nella stessa cartella: PUSH=0 (lock = commit locale, niente push automatici)
+# e BRANCHES=0 (niente rami task, si lavora tutti su BASE_BRANCH). Default: 1 e 1.
+PUSH=1
+BRANCHES=1
+# Modalità agentica: worktree separate, consegna e revisione del commit prima del merge.
+AGENTIC=1

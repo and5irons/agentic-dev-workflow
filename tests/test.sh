@@ -168,6 +168,22 @@ rq_set ""
 t "requires vuoto è valido" bash tools/task.sh check
 cd "$HERE"
 
+echo "Livello del modello: level: base | forte"
+t "template con level: forte e il motivo" bash -c "grep -q '^level: forte$' '$L2/tasks/_TEMPLATE.md' && grep -q '^## Livello del modello' '$L2/tasks/_TEMPLATE.md' && grep -q '^level: forte$' '$G/tasks/_TEMPLATE.md'"
+cd "$L2"
+lv_set() { awk -v v="$1" '/^level:/ { next } { print } /^depends_on:/ { if (v != "-") print "level: " v }' "$RQ" > "$RQ.new" && mv "$RQ.new" "$RQ"
+  git -C "$L2" add -A >/dev/null; git -C "$L2" commit -qm "livello $1" --no-verify >/dev/null 2>&1 || true; }
+git -C "$L2" switch -q -c develop 2>/dev/null || git -C "$L2" switch -q develop
+lv_set -
+t "senza level: il task è valido e vale forte" bash -c "bash tools/task.sh check >/dev/null && bash tools/task.sh list | grep -Eq '^T-000-01 +[a-z-]+ +.* forte +Con emulatore' && bash tools/task.sh board --json | python3 -c 'import json,sys; d=json.load(sys.stdin); assert {x[\"id\"]:x for x in d[\"tasks\"]}[\"T-000-01\"][\"level\"]==\"forte\"'"
+lv_set base
+t "level: base accettato, in list e nella postazione" bash -c "bash tools/task.sh check >/dev/null && bash tools/task.sh list | grep -Eq '^TASK +STATO +OWNER +CORSIA +LIVELLO ' && bash tools/task.sh list | grep -Eq '^T-000-01 .* base +Con emulatore' && bash tools/task.sh board --json | python3 -c 'import json,sys; d=json.load(sys.stdin); assert {x[\"id\"]:x for x in d[\"tasks\"]}[\"T-000-01\"][\"level\"]==\"base\"'"
+lv_set medio
+nt "check rifiuta un livello diverso da base e forte" bash tools/task.sh check
+t "il messaggio indica task e valori ammessi" bash -c "bash tools/task.sh check 2>&1 | grep -q \"T-000-01: level 'medio' non valido (base o forte)\""
+lv_set forte
+cd "$HERE"
+
 echo "Sonde dell'ambiente: catalogo di base e sonde di progetto"
 PRB="$L2/tools/probes/run.sh"; FB="$T/fakebin"; NOH="$T/nohome"; mkdir -p "$FB" "$NOH"
 fake() { printf '#!/bin/sh\n%s\n' "$2" > "$FB/$1"; chmod +x "$FB/$1"; }

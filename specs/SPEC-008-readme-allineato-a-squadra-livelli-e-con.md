@@ -1,10 +1,10 @@
 ---
 id: SPEC-008
 title: README allineato a squadra, livelli e consegna
-status: draft
+status: frozen
 author: andrea/claude@mac
 created_at: 2026-12-06T09:28Z
-frozen_at:
+frozen_at: 2026-12-06T23:09Z
 amends: SPEC-007
 target: corrente
 lane_branch:

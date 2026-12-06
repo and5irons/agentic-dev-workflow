@@ -2,7 +2,7 @@
 id: T-000-04
 spec: SPEC-000
 title: Referto per criterio e budget di revisione
-status: in-review
+status: suspended
 owner: andrea/codex@mac
 claimed_at: 2026-12-06T08:31Z
 branch: task/T-000-04-referto-e-budget
@@ -38,3 +38,4 @@ RF-4, RF-5, RF-6. Il revisore restituisce il file da una sessione in sola lettur
 - 2026-12-06T08:31Z — andrea/codex@mac — claim (era todo)
 - 2026-12-06T08:36Z — andrea/codex@mac — deliver d090bd4912dba721907e4e052dae5662701edd12 — owner andrea/codex@mac — bash tests/test.sh su macOS: 383 passati, 0 falliti. Verificati referti, correzioni, budget, retry e merge di prova.
 - 2026-12-06T08:50Z — andrea/revisore@cloud — review approve d090bd4912dba721907e4e052dae5662701edd12 — AC-1 schema+validatore: 13 referti invalidi rifiutati a mano (incompleto, owner, giro errato/stringa, SHA corto/altro, altro task, criterio estraneo, evidenza vuota, campo extra, esito ignoto, verdetto incoerente, inline dopo deliver), HEAD invariato; approvazione solo con tutti passato. AC-2 giro ripetuto, referto su SHA già approvato, SHA superato non toccano approved_commit. AC-3 referto negativo -> changes-requested; correzione con claim diretto senza pause (claim richiesto da RF-2); dopo 2 giri claim/deliver/review bloccati, approvazione superata -> escalation, authorize-review registra la decisione nel log ed è monouso. AC-4 referto reviews/T/round-N.json e task nello stesso commit, push rifiutato senza residui; pause+claim di altro owner conserva review_round. Task storici senza AC-N validati per ordine, check verde. bash -n ok, tests/test.sh 383/0, diff nel perimetro, merge-tree con develop pulito.
+- 2026-12-06T23:13Z — andrea/codex@mac — suspended: Riapertura della consegna dopo merge develop

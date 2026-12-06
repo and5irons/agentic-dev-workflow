@@ -42,11 +42,12 @@ me() {
   m="$(printf '%s' "$m" | LC_ALL=C tr '[:upper:]' '[:lower:]' | LC_ALL=C sed 's/[^a-z0-9._-]/-/g')"
   printf '%s%s%s\n' "$p" "${a:+/$a}" "${m:+@$m}"
 }
-# Un task è mio se l'owner coincide con me(), o se è nel formato vecchio (solo il nome) e coincide con la persona.
+# Un task è mio se l'owner coincide con me(), o con la sola persona (formato vecchio, prima di persona/agente@macchina).
 owner_is_me() {
-  local o="$1"; [ "$o" = "$(me)" ] && return 0
-  case "$o" in */*|*@*) return 1 ;; esac
-  [ -n "$o" ] && [ "$o" = "$(me_person)" ]
+  local o="$1"; [ -n "$o" ] || return 1
+  [ "$o" = "$(me)" ] && return 0
+  # Formato vecchio: l'owner era il solo git user.name (anche se contiene @ o /, es. una mail).
+  [ "$o" = "$(me_person)" ]
 }
 slug() { echo "$1" | LC_ALL=C tr '[:upper:]' '[:lower:]' | LC_ALL=C sed 's/[^a-z0-9]/-/g; s/--*/-/g; s/^-//; s/-$//' | cut -c1-40; }
 esc() { printf '%s' "$1" | sed 's/[\/&|]/\\&/g'; }

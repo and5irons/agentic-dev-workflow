@@ -6,16 +6,15 @@
 # se due persone prenotano lo stesso task, il secondo push viene rifiutato
 # (non fast-forward), lo script riallinea, vede il task già preso e si ferma.
 #
-# Modalità locale (.taskflow: PUSH=0 BRANCHES=0) — più agenti/persone nella STESSA cartella:
-# il lock è un commit locale su BASE_BRANCH, serializzato da un mutex (.git/taskflow.lock);
-# niente pull/push automatici (si pusha quando si vuole), niente rami task.
+# Con PUSH=0 i commit su BASE_BRANCH restano locali e sono serializzati da un mutex nel Git comune.
+# BRANCHES=0 usa un checkout condiviso. AGENTIC=1 BRANCHES=1 usa rami e worktree separati.
 # TASKFLOW_ME=<nome> distingue gli owner quando condividono la stessa identità git.
 set -euo pipefail
 
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || { echo "✗ Non sei in un repository git" >&2; exit 1; }
 cd "$ROOT"
 
-BASE_BRANCH=develop; REMOTE=origin; BRANCH_PREFIX=task/; PUSH=1; BRANCHES=1; AGENTIC=0
+BASE_BRANCH=develop; REMOTE=origin; BRANCH_PREFIX=task/; PUSH=1; BRANCHES=1; AGENTIC=0; MAX_WORKERS=2
 [ -f .taskflow ] && . ./.taskflow
 SPECS_DIR=specs; TASKS_DIR=tasks
 SPEC_STATUSES="draft frozen done"
@@ -55,24 +54,45 @@ require_base() {
   [ "$cur" = "$BASE_BRANCH" ] || die "Operazione da fare su '$BASE_BRANCH' (sei su '$cur').
   Committa/pusha il lavoro sul tuo ramo, poi: git switch $BASE_BRANCH"
   git diff --cached --quiet || die "Hai modifiche in stage: committale o toglile prima."
-  # Modalità locale: la cartella è condivisa, un task file modificato da un altro agente (es. spunte) non deve
+  # Modalità locale classica: un task file modificato da un altro agente (es. spunte) non deve
   # bloccare tutti. Ogni operazione committa solo i propri file (pathspec), quindi basta l'assenza di stage.
-  [ "$PUSH" = 0 ] && return 0
+  [ "$PUSH:$AGENTIC" = 0:0 ] && return 0
+  if [ "$AGENTIC" = 1 ]; then
+    git ls-files --error-unmatch .taskflow >/dev/null 2>&1 && git diff --quiet -- .taskflow ||
+      die "Committa .taskflow sul ramo $BASE_BRANCH prima di proseguire."
+  fi
   git diff --quiet -- "$SPECS_DIR" "$TASKS_DIR" || die "Modifiche non committate in $SPECS_DIR/ o $TASKS_DIR/: sistemale prima."
-  [ -z "$(git ls-files --others --exclude-standard -- "$SPECS_DIR" "$TASKS_DIR")" ] || die "File nuovi non committati in $SPECS_DIR/ o $TASKS_DIR/: committali e pushali prima (i colleghi devono vederli)."
+  [ -z "$(git ls-files --others --exclude-standard -- "$SPECS_DIR" "$TASKS_DIR")" ] || die "File nuovi non committati in $SPECS_DIR/ o $TASKS_DIR/: committali prima."
 }
 sync_base() { [ "$PUSH" = 0 ] && return 0; git pull -q --rebase --autostash "$REMOTE" "$BASE_BRANCH" || die "Pull fallito: risolvi e riprova."; }
 
 # Mutex di cartella: due task.sh nella stessa cartella non modificano spec/task insieme.
 # I checkout collegati condividono il mutex con il clone principale.
 LOCKDIR="$(git rev-parse --git-common-dir)/taskflow.lock"
+LOCK_HELD=0
 lock() {
+  [ "$LOCK_HELD" = 0 ] || return 0
   local i
   for i in $(seq 1 50); do
-    if mkdir "$LOCKDIR" 2>/dev/null; then trap 'rmdir "$LOCKDIR" 2>/dev/null || true' EXIT; return 0; fi
+    if mkdir "$LOCKDIR" 2>/dev/null; then
+      LOCK_HELD=1
+      # Il mutex resta alla shell principale anche quando l'operazione usa sostituzioni di comando.
+      trap '[ "$BASH_SUBSHELL" -ne 0 ] || rmdir "$LOCKDIR" 2>/dev/null || true' EXIT
+      return 0
+    fi
     sleep 0.2
   done
   die "Un'altra operazione task.sh è in corso ($LOCKDIR). Se è rimasta appesa: rmdir $LOCKDIR"
+}
+
+commit_transition() {
+  local msg="$1"; shift
+  if git add -- "$@" && git commit -q -m "$msg" -- "$@"; then return 0; fi
+  if [ "$AGENTIC" = 1 ]; then
+    git restore --source=HEAD --staged --worktree -- "$@" ||
+      die "Commit fallito e ripristino dei metadati non riuscito."
+  fi
+  die "Commit dei metadati fallito."
 }
 
 # Esegue: sync → $apply (valida+modifica, stampa i file toccati) → commit → push. Ritenta se il push è rifiutato.
@@ -83,16 +103,14 @@ transact() {
   if [ "$PUSH" = 0 ]; then
     files="$($apply)" || exit 1
     # shellcheck disable=SC2086
-    git add -- $files
-    git commit -q -m "$msg" -- $files
+    commit_transition "$msg" $files
     return 0
   fi
   for try in 1 2 3; do
     sync_base
     files="$($apply)" || exit 1
     # shellcheck disable=SC2086
-    git add -- $files
-    git commit -q -m "$msg" -- $files
+    commit_transition "$msg" $files
     if git push -q "$REMOTE" "HEAD:$BASE_BRANCH" 2>/dev/null; then return 0; fi
     info "Push rifiutato (qualcuno ha pushato prima di te): riallineo e ricontrollo… ($try/3)"
     git reset -q --keep HEAD~1
@@ -137,6 +155,28 @@ _freeze_apply() {
 }
 cmd_freeze() { ID="${1:-}"; [ -n "$ID" ] || die "Uso: task.sh freeze SPEC-NNN"; require_base; transact "spec($ID): freeze" _freeze_apply; ok "$ID congelata: i task sono prenotabili."; }
 
+validate_worker_cap() {
+  case "$MAX_WORKERS" in
+    1|2|3) ;;
+    *) die "MAX_WORKERS deve essere 1, 2 o 3 (valore: '$MAX_WORKERS')." ;;
+  esac
+}
+
+require_worker_slot() (
+  local f active=0
+  # In remoto sync_base può aver aggiornato il cap prima di questo tentativo.
+  MAX_WORKERS=2
+  if [ -f .taskflow ]; then . ./.taskflow; fi
+  validate_worker_cap
+  for f in $(all_tasks); do
+    if [ "$(fm_get "$f" status)" = in-progress ]; then
+      active=$((active + 1))
+    fi
+  done
+  [ "$active" -lt "$MAX_WORKERS" ] ||
+    die "Nessuno slot worker libero ($active/$MAX_WORKERS)."
+)
+
 _claim_apply() {
   local tf sf st owner dep; tf="$(task_file "$ID")" || return 1; sf="$(spec_file "$(fm_get "$tf" spec)")" || return 1
   [ "$(fm_get "$sf" status)" = "frozen" ] || { echo "✗ La spec $(fm_get "$tf" spec) non è congelata: niente sviluppo." >&2; return 1; }
@@ -149,6 +189,7 @@ _claim_apply() {
   for dep in $(fm_get "$tf" depends_on | tr ',' ' '); do
     [ "$(fm_get "$(task_file "$dep")" status)" = "done" ] || { echo "✗ Dipendenza $dep non completata" >&2; return 1; }
   done
+  if [ "$AGENTIC" = 1 ]; then require_worker_slot || return 1; fi
   fm_set "$tf" status in-progress; fm_set "$tf" owner "$(me)"; fm_set "$tf" claimed_at "$(now)"
   fm_set "$tf" branch "$BRANCH_PREFIX$(basename "$tf" .md)"
   if [ "$AGENTIC" = 1 ]; then fm_set "$tf" approved_commit ""; fi
@@ -157,6 +198,8 @@ _claim_apply() {
 }
 cmd_claim() {
   ID="${1:-}"; [ -n "$ID" ] || die "Uso: task.sh claim T-NNN-NN [--no-branch]"
+  # Anche il controllo dell'indice va serializzato con il commit del collega.
+  lock
   require_base; transact "task($ID): claim by $(me)" _claim_apply
   local tf br; tf="$(task_file "$ID")"; br="$(fm_get "$tf" branch)"
   ok "$ID prenotato da $(me)."
@@ -367,16 +410,22 @@ _cur_task_id() {
   echo "$id"
 }
 # Prima di toccare rami e develop: il task dev'essere in-progress e mio (o --force).
-# Lo stato valido è quello su $BASE_BRANCH remoto: sul ramo task il file può essere vecchio.
+# Il ramo di integrazione è autorevole: sul ramo task il file può essere vecchio.
 _assert_mine() {
-  local tf="$1" id="$2" st owner tmp; tmp="$(mktemp)"
-  if [ "$PUSH" = 0 ]; then cat "$tf" > "$tmp"; else
+  local tf="$1" id="$2" expected_branch="${3:-}" st owner br tmp; tmp="$(mktemp)"
+  if [ "$PUSH:$AGENTIC" = 0:1 ]; then
+    if ! git show "refs/heads/$BASE_BRANCH:$tf" > "$tmp"; then
+      rm -f "$tmp"
+      die "$id non è registrato su $BASE_BRANCH."
+    fi
+  elif [ "$PUSH" = 0 ]; then cat "$tf" > "$tmp"; else
     git fetch -q "$REMOTE" "$BASE_BRANCH" 2>/dev/null || true
     git show "$REMOTE/$BASE_BRANCH:$tf" > "$tmp" 2>/dev/null || cat "$tf" > "$tmp"
   fi
-  st="$(fm_get "$tmp" status)"; owner="$(fm_get "$tmp" owner)"; rm -f "$tmp"
+  st="$(fm_get "$tmp" status)"; owner="$(fm_get "$tmp" owner)"; br="$(fm_get "$tmp" branch)"; rm -f "$tmp"
   [ "$st" = in-progress ] || die "$id non è in-progress (stato: $st): niente da chiudere o sospendere."
   [ "$owner" = "$(me)" ] || [ "${FORCE:-0}" = 1 ] || die "$id è di $owner, non tuo. Usa --force solo se concordato."
+  [ -z "$expected_branch" ] || [ "$expected_branch" = "$br" ] || die "Consegna dalla worktree del ramo $br."
 }
 # Committa tutto il lavoro in corso sul ramo task e lo pusha.
 _save_branch() {
@@ -422,15 +471,21 @@ _pause_local() {
 require_agentic() { [ "$AGENTIC" = 1 ] || die "Abilita AGENTIC=1 in .taskflow."; }
 require_clean() { [ -z "$(git status --porcelain)" ] || die "Serve un checkout pulito: salva prima le modifiche."; }
 published_commit() {
-  git ls-remote --heads "$REMOTE" "refs/heads/$1" | awk 'NR==1 {print $1}'
+  if [ "$PUSH" = 0 ]; then
+    git rev-parse --verify --quiet "refs/heads/$1^{commit}" || true
+  else
+    git ls-remote --heads "$REMOTE" "refs/heads/$1" | awk 'NR==1 {print $1}'
+  fi
 }
 cmd_worktree() {
   require_agentic
-  local id="${1:-}" path="${2:-}" tf br published
+  local id="${1:-}" path="${2:-}" tf br published=""
   [ -n "$id" ] && [ -n "$path" ] || die "Uso: task.sh worktree T-NNN-NN <percorso>"
-  require_base; require_clean; lock; sync_base
+  lock; require_base; require_clean; sync_base
   tf="$(task_file "$id")"; _assert_mine "$tf" "$id"; br="$(fm_get "$tf" branch)"
-  published="$(published_commit "$br")" || die "Non riesco a leggere il ramo remoto $br."
+  if [ "$PUSH" = 1 ]; then
+    published="$(published_commit "$br")" || die "Non riesco a leggere il ramo remoto $br."
+  fi
   if [ -n "$published" ]; then
     git fetch -q "$REMOTE" "refs/heads/$br:refs/remotes/$REMOTE/$br"
     if git show-ref --verify --quiet "refs/heads/$br"; then
@@ -449,11 +504,16 @@ cmd_worktree() {
 cmd_submit() {
   require_agentic
   local id tf br
-  id="$(_cur_task_id "${1:-}")"; tf="$(task_file "$id")"; br="$(fm_get "$tf" branch)"
-  _assert_mine "$tf" "$id"; require_clean
-  [ "$(git symbolic-ref --short HEAD)" = "$br" ] || die "Pubblica dalla worktree del ramo $br."
-  git push -q -u "$REMOTE" "$br"
-  ok "$id pubblicato: $(git rev-parse HEAD)"
+  lock
+  id="$(_cur_task_id "${1:-}")"; tf="$(task_file "$id")"
+  br="$(git symbolic-ref --short HEAD)" || die "Consegna dal ramo del task."
+  _assert_mine "$tf" "$id" "$br"; require_clean
+  if [ "$PUSH" = 1 ]; then
+    git push -q -u "$REMOTE" "$br"
+    ok "$id pubblicato: $(git rev-parse HEAD)"
+  else
+    ok "$id disponibile nel Git locale: $(git rev-parse HEAD)"
+  fi
 }
 _review_apply() {
   local tf br published
@@ -475,22 +535,26 @@ cmd_review() {
     die "Uso: task.sh review T-NNN-NN <SHA completo> approve|changes \"verifiche o rilievi\""
   case "$VERDICT" in approve|changes) ;; *) die "Verdetto: approve oppure changes." ;; esac
   case "$REASON" in *$'\n'*|*$'\r'*) die "Riassumi le verifiche o i rilievi su una riga." ;; esac
-  require_base; require_clean
+  lock; require_base; require_clean
   transact "task($ID): review $VERDICT" _review_apply
   ok "$ID: revisione $VERDICT registrata."
 }
 _finish_agentic() {
   local tf sf br approved start tip paths try
   ID="${1:-}"; [ -n "$ID" ] && [ "$#" = 1 ] || die "Uso: task.sh finish T-NNN-NN (dal ramo base)"
-  require_base; require_clean; lock
+  lock; require_base; require_clean
   for try in 1 2 3; do
     sync_base
     tf="$(task_file "$ID")"; _assert_mine "$tf" "$ID"
     approved="$(fm_get "$tf" approved_commit)"
     [ -n "$approved" ] || die "$ID è in attesa di revisione positiva."
     br="$(fm_get "$tf" branch)"
-    git fetch -q "$REMOTE" "refs/heads/$br:refs/remotes/$REMOTE/$br"
-    tip="$(git rev-parse "refs/remotes/$REMOTE/$br")"
+    if [ "$PUSH" = 0 ]; then
+      tip="$(published_commit "$br")"
+    else
+      git fetch -q "$REMOTE" "refs/heads/$br:refs/remotes/$REMOTE/$br"
+      tip="$(git rev-parse "refs/remotes/$REMOTE/$br")"
+    fi
     [ "$tip" = "$approved" ] || die "$ID: il commit pubblicato è cambiato. Serve una nuova revisione."
     git diff --quiet "HEAD...${approved}" -- "$SPECS_DIR" "$TASKS_DIR" .taskflow ||
       die "Il ramo modifica spec, task o configurazione: gestisci questi file dal ramo base."
@@ -508,7 +572,7 @@ _finish_agentic() {
       else git restore --source="$start" --staged --worktree -- "$tf" "$sf"; fi
       die "Integrazione interrotta."
     fi
-    if git push -q "$REMOTE" "HEAD:$BASE_BRANCH"; then
+    if [ "$PUSH" = 0 ] || git push -q "$REMOTE" "HEAD:$BASE_BRANCH"; then
       ok "$ID chiuso: integrato il commit approvato $approved."
       return
     fi
@@ -521,16 +585,16 @@ _pause_agentic_apply() {
   local tf published
   tf="$(task_file "$ID")" || return 1
   published="$(published_commit "$(fm_get "$tf" branch)")" || return 1
-  [ -n "$published" ] || { echo "✗ Salva e pubblica il lavoro con submit prima di sospendere." >&2; return 1; }
+  [ -n "$published" ] || { echo "✗ Salva il lavoro sul ramo del task e usa submit prima di sospendere." >&2; return 1; }
   _release_apply
 }
 _pause_agentic() {
   ID="${1:-}"; REASON="${2:-}"
   [ -n "$ID" ] && [ -n "$REASON" ] && [ "$#" = 2 ] || die "Uso: task.sh pause T-NNN-NN \"motivo\" (dal ramo base, dopo submit)"
-  require_base; require_clean
+  lock; require_base; require_clean
   MODE=suspend
   transact "task($ID): suspend" _pause_agentic_apply
-  ok "$ID sospeso. Il prossimo responsabile riparte dal ramo pubblicato."
+  ok "$ID sospeso. Il prossimo responsabile riparte dal ramo salvato."
 }
 
 # UN SOLO COMANDO per chiudere: commit + push ramo + merge su develop + push + task done.
@@ -604,18 +668,21 @@ Uso: tools/task.sh <comando>
 
 Modalità agentica (AGENTIC=1):
   worktree T-NNN-NN <percorso>          apre il task prenotato in un checkout separato
-  submit [T-NNN-NN]                     pubblica il commit dalla worktree
+  submit [T-NNN-NN]                     consegna il commit dalla worktree (push se PUSH=1)
   review T-NNN-NN <SHA> approve|changes "verifiche o rilievi"   registra il verdetto dal ramo base
   pause T-NNN-NN "motivo"               dal ramo base, dopo submit
   finish T-NNN-NN                       dal ramo base, integra il commit approvato
 
-Modalità (.taskflow): PUSH=$PUSH BRANCHES=$BRANCHES AGENTIC=$AGENTIC   owner: \$TASKFLOW_ME oppure git user.name
+Modalità (.taskflow): PUSH=$PUSH BRANCHES=$BRANCHES AGENTIC=$AGENTIC MAX_WORKERS=$MAX_WORKERS
+Owner: \$TASKFLOW_ME oppure git user.name
 EOF
 }
 
 cmd="${1:-help}"; shift || true
-if [ "$AGENTIC" = 1 ] && { [ "$PUSH" != 1 ] || [ "$BRANCHES" != 1 ]; }; then
-  die "AGENTIC=1 richiede PUSH=1 e BRANCHES=1."
+validate_worker_cap
+if [ "$AGENTIC" = 1 ]; then
+  [ "$BRANCHES" = 1 ] || die "AGENTIC=1 richiede BRANCHES=1."
+  case "$PUSH" in 0|1) ;; *) die "AGENTIC=1 richiede PUSH=0 o PUSH=1." ;; esac
 fi
 case "$cmd" in
   new-spec) cmd_new_spec "$@";; new-task) cmd_new_task "$@";; freeze) cmd_freeze "$@";;

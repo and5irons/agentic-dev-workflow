@@ -6,9 +6,9 @@
 #   --stack godot|generic    template e CLAUDE.md adatti al progetto (default: generic)
 #   --base  <ramo>           ramo di integrazione (default: develop)
 #   --ci    github|gitlab|none   workflow di controllo (default: github)
-#   --local                  modalità locale: più agenti nella stessa cartella (PUSH=0 BRANCHES=0)
-#   --agentic                abilita worktree e revisione indipendente (richiede PUSH=1 BRANCHES=1)
-#   --update                 aggiorna solo tools/ e WORKFLOW.md (mantiene specs, tasks, .taskflow, CLAUDE.md)
+#   --local                  commit locali (PUSH=0); senza --agentic usa un checkout condiviso
+#   --agentic                abilita worktree e revisione indipendente (BRANCHES=1)
+#   --update                 aggiorna gli strumenti; con --local --agentic attiva le worktree locali
 #   --force                  sovrascrive anche i file già presenti
 #
 # Non fa commit e non fa push: li fai tu. Compatibile con bash 3.2 (macOS).
@@ -40,7 +40,6 @@ info(){ echo "→ $*"; }
 case "$STACK" in godot|generic) ;; *) die "--stack: godot oppure generic" ;; esac
 case "$CI" in github|gitlab|none) ;; *) die "--ci: github, gitlab oppure none" ;; esac
 [ -d "$SRC" ] || die "Cartella scaffold/ non trovata accanto a install.sh"
-[ "$LOCAL:$AGENTIC" != 1:1 ] || die "--local e --agentic sono incompatibili."
 
 TARGET="${TARGET:-$PWD}"
 [ -d "$TARGET" ] || die "Cartella inesistente: $TARGET"
@@ -48,12 +47,16 @@ TARGET="$(cd "$TARGET" && pwd)"
 git -C "$TARGET" rev-parse --show-toplevel >/dev/null 2>&1 || die "$TARGET non è un repository git (esegui prima: git init)"
 ROOT="$(git -C "$TARGET" rev-parse --show-toplevel)"
 cd "$ROOT"
-if [ "$AGENTIC" = 1 ] && [ -e .taskflow ] && { [ "$UPDATE" = 1 ] || [ "$FORCE" = 0 ]; }; then
-  bash -c 'PUSH=1; BRANCHES=1; . ./.taskflow; [ "$PUSH:$BRANCHES" = 1:1 ]' ||
-    die "--agentic richiede PUSH=1 e BRANCHES=1 in .taskflow."
-fi
 if [ "$AGENTIC:$UPDATE" = 1:1 ] && [ ! -f .taskflow ]; then
   die "Manca .taskflow: usa --agentic senza --update per la prima installazione."
+fi
+if [ "$AGENTIC" = 1 ] && [ -e .taskflow ] && [ "$LOCAL:$UPDATE" != 1:1 ] &&
+   { [ "$UPDATE" = 1 ] || [ "$FORCE" = 0 ]; }; then
+  bash -c '
+    PUSH=1; BRANCHES=1; . ./.taskflow
+    case "$PUSH:$BRANCHES:$1" in 0:1:*|1:1:0) exit 0 ;; esac
+    exit 1
+  ' _ "$LOCAL" || die "Configurazione incompatibile: usa --update --local --agentic per attivare le worktree locali."
 fi
 
 # copia un file; non sovrascrive se esiste (salvo --force o $3=always)
@@ -75,13 +78,21 @@ put "$SRC/common/AGENTIC.md" AGENTIC.md always
 chmod +x tools/task.sh tools/task-herdr.sh tools/hooks/pre-commit
 [ -e AGENTS.md ] || put "$SRC/common/AGENTS.md" AGENTS.md
 
+set_taskflow_option() {
+  local key="$1" value="$2"
+  if grep -q "^$key=" .taskflow; then
+    sed -i.bak "s/^$key=.*/$key=$value/" .taskflow && rm -f .taskflow.bak
+  else
+    printf '\n%s=%s\n' "$key" "$value" >> .taskflow
+  fi
+}
 enable_agentic() {
   [ "$AGENTIC" = 1 ] || return 0
-  if grep -q '^AGENTIC=' .taskflow; then
-    sed -i.bak 's/^AGENTIC=.*/AGENTIC=1/' .taskflow && rm -f .taskflow.bak
-  else
-    printf '\nAGENTIC=1\n' >> .taskflow
+  if [ "$LOCAL" = 1 ]; then
+    set_taskflow_option PUSH 0
+    set_taskflow_option BRANCHES 1
   fi
+  set_taskflow_option AGENTIC 1
 }
 if [ "$UPDATE" = 1 ]; then
   enable_agentic
@@ -92,8 +103,9 @@ fi
 
 # --- 2. configurazione
 if [ ! -e .taskflow ] || [ "$FORCE" = 1 ]; then
-  P=1; [ "$LOCAL" = 1 ] && P=0
-  sed -e "s/^BASE_BRANCH=.*/BASE_BRANCH=$BASE/" -e "s/^PUSH=.*/PUSH=$P/" -e "s/^BRANCHES=.*/BRANCHES=$P/" "$SRC/common/.taskflow" > .taskflow
+  P=1; B=1
+  if [ "$LOCAL" = 1 ]; then P=0; B="$AGENTIC"; fi
+  sed -e "s/^BASE_BRANCH=.*/BASE_BRANCH=$BASE/" -e "s/^PUSH=.*/PUSH=$P/" -e "s/^BRANCHES=.*/BRANCHES=$B/" "$SRC/common/.taskflow" > .taskflow
   ok ".taskflow (base: $BASE$([ "$LOCAL" = 1 ] && echo ', modalità locale'))"
 else
   info "Esiste già, lo lascio: .taskflow"

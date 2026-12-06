@@ -27,7 +27,7 @@ In cima al README c'è un prompt da incollare nella propria AI per installare e 
 - [ ] AC-1: La sezione "Per la tua AI" è la prima del README, con il prompt in un blocco copiabile e una riga su cosa farà e non farà.
 - [ ] AC-2: Il prompt rispetta RF-2: esamina senza modificare, aspetta l'OK, nessuna installazione di sistema, commit, push, freeze, agenti o prenotazioni.
 - [ ] AC-3: I comandi citati esistono nella versione del repo (install.sh e tools/task.sh), verificato lanciandoli su un progetto di prova.
-- [ ] AC-4: Il README avvisa che il repository è privato e che serve l'accesso per clonarlo.
+- [ ] AC-4: Il README dice da dove clonare (repository pubblico su GitHub) e quali versioni di git, bash e python3 servono.
 - [ ] AC-5: `bash tests/test.sh` verde, nessuna regressione.
 
 ## Note

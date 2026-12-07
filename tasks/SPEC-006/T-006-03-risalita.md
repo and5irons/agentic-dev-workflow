@@ -33,3 +33,4 @@ Un task base respinto passa a forte, e il log dice chi e con quale modello ha co
 
 ## Log
 - 2026-12-07T00:51Z — andrea/codex@mac — claim (era todo)
+- 2026-12-07T00:52Z — andrea/codex@mac — preflight ok

@@ -1176,4 +1176,122 @@ else
 fi
 
 echo
+echo "Gate di integrazione: credenziali di prova e referto sul merge effettivo"
+GR="$T/gates.git"; GC="$T/gates-control"; GW="$T/gates-worker"; GP="$T/gates-peer"
+git init -q --bare "$GR"
+git -C "$GR" symbolic-ref HEAD refs/heads/develop
+git clone -q "$GR" "$GC" 2>/dev/null
+g "$GC" config user.name controllo; g "$GC" config user.email controllo@x.it
+cd "$GC"
+t "installazione per i gate agentici" bash "$HERE/install.sh" --agentic --ci none "$GC"
+printf '\nORCHESTRATOR_ID=orchestratore@fixture\nHUMAN_ID=persona@fixture\n' >> .taskflow
+printf 'base iniziale\n' > base.txt
+bash tools/task.sh new-spec "Gate integrazione" >/dev/null
+bash tools/task.sh new-task SPEC-000 "Lavoro protetto" >/dev/null
+git add -A; git commit -qm setup
+git push -qu origin develop
+
+# Il banco di prova inietta il ruolo che sul remoto reale deriva dalla credenziale
+# autenticata. L'hook ignora TASKFLOW_ME e autore del commit.
+cat > "$GR/hooks/pre-receive" <<'GATE'
+#!/usr/bin/env bash
+while read -r old new ref; do
+  case "$ref:${TASKFLOW_TEST_CREDENTIAL:-}" in
+    refs/heads/main:persona|refs/heads/develop:persona|refs/heads/task/T-000-01-lavoro-protetto:worker) ;;
+    refs/heads/develop:orchestratore)
+      # La policy della fixture riconosce il freeze dai contenuti, anche via git push.
+      for path in $(git diff --name-only "$old" "$new" -- specs); do
+        before="$(git show "$old:$path" 2>/dev/null | sed -n 's/^status: //p' | head -1)"
+        after="$(git show "$new:$path" 2>/dev/null | sed -n 's/^status: //p' | head -1)"
+        if [ "$before" != frozen ] && [ "$after" = frozen ]; then
+          echo "freeze riservato alla credenziale umana" >&2
+          exit 1
+        fi
+      done ;;
+    *) echo "credenziale rifiutata per $ref" >&2; exit 1 ;;
+  esac
+done
+GATE
+chmod +x "$GR/hooks/pre-receive"
+nt "freeze agentico richiede la persona configurata" env TASKFLOW_ME=orchestratore@fixture TASKFLOW_TEST_CREDENTIAL=orchestratore bash tools/task.sh freeze SPEC-000
+nt "la policy remota respinge il freeze con credenziale agentica anche con etichetta umana" env TASKFLOW_ME=persona@fixture TASKFLOW_TEST_CREDENTIAL=orchestratore bash tools/task.sh freeze SPEC-000
+t "la persona esegue esplicitamente il freeze" env TASKFLOW_ME=persona@fixture TASKFLOW_TEST_CREDENTIAL=persona bash tools/task.sh freeze SPEC-000
+t "prenotazione registrata dal checkout di controllo" env TASKFLOW_ME=worker@fixture TASKFLOW_TEST_CREDENTIAL=orchestratore bash tools/task.sh claim T-000-01
+t "checkout di controllo crea la worktree e registra il preflight" env TASKFLOW_ME=worker@fixture TASKFLOW_TEST_CREDENTIAL=orchestratore bash tools/task.sh worktree T-000-01 "$GW"
+cd "$GW"
+printf 'lavoro del worker\n' > feature.txt
+git add feature.txt; git commit -qm lavoro
+GATE_SHA="$(git rev-parse HEAD)"
+nt "il remoto rifiuta al worker un push diretto su develop anche con etichetta orchestratore" env TASKFLOW_ME=orchestratore@fixture TASKFLOW_TEST_CREDENTIAL=worker git push origin HEAD:develop
+t "la credenziale del worker pubblica sul suo ramo" env TASKFLOW_ME=worker@fixture TASKFLOW_TEST_CREDENTIAL=worker bash tools/task.sh submit T-000-01
+
+mkdir "$T/gates-review-src" "$T/gates-review-tmp"
+git archive "$GATE_SHA" | tar -xf - -C "$T/gates-review-src"
+chmod -R a-w "$T/gates-review-src"
+if [ "$(id -u)" != 0 ]; then
+  nt "il revisore non scrive nel sorgente reso di sola lettura" touch "$T/gates-review-src/nuovo"
+else
+  t "il sorgente di revisione è privo dei permessi di scrittura" bash -c 'test -z "$(find "$1" -perm -200 -print -quit)"' _ "$T/gates-review-src"
+fi
+t "il revisore scrive le evidenze nell’area temporanea" touch "$T/gates-review-tmp/evidenza"
+chmod -R u+w "$T/gates-review-src"
+
+cd "$GC"
+t "l’orchestratore registra la consegna" env TASKFLOW_ME=orchestratore@fixture TASKFLOW_TEST_CREDENTIAL=orchestratore bash tools/task.sh deliver T-000-01 "$GATE_SHA" worker@fixture "Prova del worker"
+write_review_report "$REPORT" T-000-01 1 "$GATE_SHA" reviewer@fixture passato
+nt "il revisore restituisce il referto senza registrarlo" env TASKFLOW_ME=reviewer@fixture TASKFLOW_TEST_CREDENTIAL=reviewer bash tools/task.sh review T-000-01 --report "$REPORT"
+t "l’orchestratore registra il referto indipendente" env TASKFLOW_ME=orchestratore@fixture TASKFLOW_TEST_CREDENTIAL=orchestratore bash tools/task.sh review T-000-01 --report "$REPORT"
+nt "il worker non può eseguire finish" env TASKFLOW_ME=worker@fixture TASKFLOW_TEST_CREDENTIAL=worker bash tools/task.sh finish T-000-01
+nt "il revisore non può eseguire finish" env TASKFLOW_ME=reviewer@fixture TASKFLOW_TEST_CREDENTIAL=reviewer bash tools/task.sh finish T-000-01
+
+GATE_REPORT=reviews/T-000-01/round-1.json
+write_review_report "$GATE_REPORT" T-000-01 1 "$GATE_SHA" reviewer@fixture fallito
+git add "$GATE_REPORT"; git commit -qm "fixture: referto incompatibile"
+TASKFLOW_TEST_CREDENTIAL=persona git push -q origin develop
+nt "finish rivalida il referto versionato anche se lo SHA è approvato nei metadati" env TASKFLOW_ME=orchestratore@fixture TASKFLOW_TEST_CREDENTIAL=orchestratore bash tools/task.sh finish T-000-01
+cp "$REPORT" "$GATE_REPORT"
+printf 'base cambiata\n' > base.txt
+git add "$GATE_REPORT" base.txt; git commit -qm "ripristina referto e aggiorna la base"
+TASKFLOW_TEST_CREDENTIAL=persona git push -q origin develop
+nt "una base applicativa cambiata richiede prove mirate" env TASKFLOW_ME=orchestratore@fixture TASKFLOW_TEST_CREDENTIAL=orchestratore bash tools/task.sh finish T-000-01
+GATE_BEFORE="$(git rev-parse HEAD)"
+nt "fallimento delle prove mirate annulla il merge" env TASKFLOW_ME=orchestratore@fixture TASKFLOW_TEST_CREDENTIAL=orchestratore bash tools/task.sh finish T-000-01 --verify false
+t "nessun codice o done entra dopo un fallimento" bash -c '
+  [ "$(git rev-parse HEAD)" = "$1" ] && [ -z "$(git status --porcelain)" ] &&
+  [ ! -e feature.txt ] && grep -qx "status: in-review" tasks/SPEC-000/T-000-01-*.md
+' _ "$GATE_BEFORE"
+
+git clone -q "$GR" "$GP"
+g "$GP" config user.name concorrente; g "$GP" config user.email concorrente@x.it
+printf 'base concorrente\n' > "$GP/race.txt"
+g "$GP" add race.txt; g "$GP" commit -qm concorrenza
+GATE_BIN="$T/gates-bin"; mkdir "$GATE_BIN"
+export TASKFLOW_GATE_GIT="$(command -v git)" TASKFLOW_GATE_DIR="$T" TASKFLOW_GATE_PEER="$GP"
+cat > "$GATE_BIN/git" <<'RACE'
+#!/usr/bin/env bash
+set -eu
+if [ "$1" = push ] && [ ! -e "$TASKFLOW_GATE_DIR/race-started" ]; then
+  touch "$TASKFLOW_GATE_DIR/race-started"
+  TASKFLOW_TEST_CREDENTIAL=persona "$TASKFLOW_GATE_GIT" -C "$TASKFLOW_GATE_PEER" push -q origin develop
+fi
+exec "$TASKFLOW_GATE_GIT" "$@"
+RACE
+chmod +x "$GATE_BIN/git"
+t "finish autorizzato ripete il merge e la prova dopo una corsa sul push" env PATH="$GATE_BIN:$PATH" TASKFLOW_ME=orchestratore@fixture TASKFLOW_TEST_CREDENTIAL=orchestratore bash tools/task.sh finish T-000-01 --verify bash -c '
+  grep -qx "base cambiata" base.txt && grep -qx "lavoro del worker" feature.txt || exit 1
+  if [ -e race.txt ]; then echo combinazione-concorrente; else echo combinazione-iniziale; fi >> "$1"
+' _ "$T/gates-evidence"
+t "le prove mirate vedono entrambe le combinazioni effettive" bash -c '
+  printf "combinazione-iniziale\ncombinazione-concorrente\n" | cmp - "$1"
+' _ "$T/gates-evidence"
+t "il remoto riceve stato done e codice nello stesso merge" bash -c '
+  [ "$(git -C "$1" rev-parse develop^2)" = "$2" ] &&
+  git -C "$1" show develop:feature.txt | grep -qx "lavoro del worker" &&
+  git -C "$1" show develop:tasks/SPEC-000/T-000-01-lavoro-protetto.md | grep -qx "status: done"
+' _ "$GR" "$GATE_SHA"
+for actor in worker reviewer orchestratore; do
+  nt "la credenziale $actor non può pubblicare su main" env TASKFLOW_TEST_CREDENTIAL="$actor" git push origin HEAD:main
+done
+t "solo la persona pubblica su main nella fixture" env TASKFLOW_TEST_CREDENTIAL=persona git push origin HEAD:main
+
 echo "Risultato: $PASS ok, $FAILN falliti"; [ "$FAILN" = 0 ]

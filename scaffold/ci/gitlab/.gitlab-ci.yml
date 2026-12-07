@@ -1,3 +1,6 @@
+# Configura i rami protetti in GitLab. Limita develop a orchestratore e persona,
+# riserva main alla persona e disabilita i push con CI_JOB_TOKEN.
+# La pipeline esegue controlli Git in lettura.
 # I commit di soli metadati hanno [skip ci]: la pipeline resta lanciabile a mano da CI/CD › Pipelines › Run pipeline.
 taskflow:
   image:

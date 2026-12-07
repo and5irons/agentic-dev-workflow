@@ -1130,6 +1130,41 @@ cmd_submit() {
     ok "$id disponibile nel Git locale: $(git rev-parse HEAD)"
   fi
 }
+# Il modello registrato è quello comunicato dal client.
+parse_actor_metadata() {
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --member|--model)
+        [ -n "${2:-}" ] && [[ "$2" != --* ]] || die "Manca il valore per $1."
+        case "$2" in *$'\r'*|*$'\n'*|*$'\t'*) die "Il valore di $1 deve stare su una riga." ;; esac
+        if [ "$1" = --member ]; then
+          [ -z "$ACTOR_MEMBER" ] || die "Specifica un solo membro."
+          ACTOR_MEMBER="$2"
+        else
+          [ -z "$ACTOR_MODEL" ] || die "Specifica un solo modello."
+          ACTOR_MODEL="$2"
+        fi
+        shift 2 ;;
+      *) die "Opzione sconosciuta: $1." ;;
+    esac
+  done
+}
+actor_log_context() {
+  local identity="$1" person="$1" member="$ACTOR_MEMBER" suffix machine
+  case "$identity" in
+    */*@*)
+      person="${identity%%/*}"
+      if [ -z "$member" ] && team_confirmed; then
+        suffix="${identity#*/}"; machine="${suffix##*@}"
+        member="$(team_rows | TASKFLOW_ACTOR="$person@$machine" TASKFLOW_MEMBER="${suffix%@*}" awk -F '\t' '
+          $1 != "ERR" && $7 == ENVIRON["TASKFLOW_ACTOR"] && $1 == ENVIRON["TASKFLOW_MEMBER"] { print $1 }
+        ')"
+      fi
+      ;;
+    *@*) person="${identity%@*}" ;;
+  esac
+  printf 'persona=%s — membro=%s — modello=%s' "${person:-n/d}" "${member:-n/d}" "${ACTOR_MODEL:-n/d}"
+}
 # L'orchestratore registra lo SHA già pubblicato da submit. Nessun aggiornamento
 # ai metadati avviene prima della convalida sullo stato corrente.
 _deliver_apply() {
@@ -1167,15 +1202,18 @@ _deliver_apply() {
   fm_set "$tf" delivered_commit "$DELIVER_SHA"
   fm_set "$tf" delivery_base "$base"
   fm_set "$tf" approved_commit ""
-  log_line "$tf" "deliver $DELIVER_SHA — owner $DELIVER_OWNER — $DELIVER_NOTE"
+  log_line "$tf" "deliver $DELIVER_SHA — owner $DELIVER_OWNER — $DELIVER_NOTE — $(actor_log_context "$DELIVER_OWNER")"
   echo "$tf"
 }
 cmd_deliver() {
   require_agentic
   local ID="${1:-}" DELIVER_SHA="${2:-}" DELIVER_OWNER="${3:-}" DELIVER_NOTE="${4:-}"
-  [ "$#" = 4 ] && [ -n "$ID" ] && is_commit_id "$DELIVER_SHA" &&
+  local ACTOR_MEMBER="" ACTOR_MODEL=""
+  [ "$#" -ge 4 ] && [ -n "$ID" ] && is_commit_id "$DELIVER_SHA" &&
     [ -n "$DELIVER_OWNER" ] && [ -n "$DELIVER_NOTE" ] ||
-    die 'Uso: task.sh deliver T-NNN-NN <SHA completo> <owner> "nota della consegna"'
+    die 'Uso: task.sh deliver T-NNN-NN <SHA completo> <owner> "nota" [--member <membro>] [--model <modello>]'
+  shift 4
+  parse_actor_metadata "$@"
   case "$DELIVER_OWNER$DELIVER_NOTE" in *$'\n'*|*$'\r'*) die "Owner e nota devono stare su una riga." ;; esac
   lock; require_base; require_clean
   transact "task($ID): deliver $DELIVER_SHA" _deliver_apply
@@ -1274,7 +1312,7 @@ _review_apply() {
       { echo "✗ Per questo task usa review T-NNN-NN --report <file JSON> dopo deliver." >&2; return 1; }
     owner_is_me "$owner" &&
       { echo "✗ Serve un revisore con identità diversa dal responsabile del task." >&2; return 1; }
-    sha="$CANDIDATE"; verdict="$VERDICT"
+    sha="$CANDIDATE"; verdict="$VERDICT"; reviewer="$(me)"
   else
     [ "$state" = in-review ] || { echo "✗ $ID non è in-review." >&2; return 1; }
     review_budget_allows "$tf" || { echo "✗ $ID: budget esaurito, serve authorize-review." >&2; return 1; }
@@ -1304,32 +1342,39 @@ _review_apply() {
     fm_set "$tf" review_report "$report"
     if [ -n "$(fm_get "$tf" authorized_review_round)" ]; then fm_set "$tf" authorized_review_round ""; fi
     if [ "$verdict" = changes ]; then fm_set "$tf" status changes-requested; fi
-    log_line "$tf" "review $verdict $sha — giro $round — revisore $reviewer — $report"
+    log_line "$tf" "review $verdict $sha — giro $round — revisore $reviewer — $report — $(actor_log_context "$reviewer")"
     if [ "$verdict" = changes ] && [ "$round" -ge 2 ]; then
       log_line "$tf" "escalation: serve una decisione umana per un nuovo giro"
     fi
     echo "$report"
   else
-    log_line "$tf" "review $verdict $sha — $REASON"
+    log_line "$tf" "review $verdict $sha — $REASON — $(actor_log_context "$reviewer")"
   fi
   fm_set "$tf" approved_commit ""
-  if [ "$verdict" = approve ]; then fm_set "$tf" approved_commit "$sha"; fi
+  if [ "$verdict" = approve ]; then
+    fm_set "$tf" approved_commit "$sha"
+  elif [ "$(fm_get "$tf" level)" = base ]; then
+    fm_set "$tf" level forte
+    log_line "$tf" "risalita livello: base → forte dopo review changes dello SHA $sha"
+  fi
   echo "$tf"
 }
 cmd_review() {
   require_agentic
-  local ID="${1:-}" CANDIDATE="" VERDICT="" REASON="" REPORT_JSON=""
+  local ID="${1:-}" CANDIDATE="" VERDICT="" REASON="" REPORT_JSON="" ACTOR_MEMBER="" ACTOR_MODEL=""
   [[ "$ID" =~ ^T-[0-9]+-[0-9]+$ ]] || die "Indica un task valido."
   if [ "${2:-}" = --report ]; then
-    [ "$#" = 3 ] && [ -f "$3" ] || die "Uso: task.sh review T-NNN-NN --report <file JSON>"
+    [ "$#" -ge 3 ] && [ -f "$3" ] || die "Uso: task.sh review T-NNN-NN --report <file JSON> [--member <membro>] [--model <modello>]"
     REPORT_JSON="$(cat -- "$3")" && [ -n "$REPORT_JSON" ] || die "Referto mancante o vuoto."
+    shift 3
   else
-    [ "$#" = 4 ] && is_commit_id "$2" && [ -n "$4" ] ||
+    [ "$#" -ge 4 ] && is_commit_id "$2" && [ -n "$4" ] ||
       die 'Uso: task.sh review T-NNN-NN <SHA completo> approve|changes "prove"'
-    CANDIDATE="$2"; VERDICT="$3"; REASON="$4"
+    CANDIDATE="$2"; VERDICT="$3"; REASON="$4"; shift 4
     case "$VERDICT" in approve|changes) ;; *) die "Verdetto: approve oppure changes." ;; esac
     case "$REASON" in *$'\n'*|*$'\r'*) die "Riassumi le verifiche o i rilievi su una riga." ;; esac
   fi
+  parse_actor_metadata "$@"
   lock; require_base; require_clean
   transact "task($ID): review ${VERDICT:-report}" _review_apply
   ok "$ID: revisione ${VERDICT:+$VERDICT }registrata."
@@ -1597,6 +1642,7 @@ Modalità agentica (AGENTIC=1):
   deliver T-NNN-NN <SHA> <owner> "nota"  registra il commit per la revisione dal ramo base
   review T-NNN-NN --report <file JSON>  registra referto e verdetto dal ramo base
   review T-NNN-NN <SHA> approve|changes "prove"   compatibilità prima di deliver
+  deliver e review accettano --member <membro> e --model <modello effettivo>
   authorize-review T-NNN-NN "decisione"          registra la decisione umana per un giro ulteriore
   pause T-NNN-NN "motivo"               dal ramo base, dopo submit
   finish T-NNN-NN [--verify comando argomenti...]  integra lo SHA approvato sul ramo base; ripete le prove mirate sul merge

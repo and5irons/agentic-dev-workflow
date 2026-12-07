@@ -67,6 +67,15 @@ del ruolo indica il modello effettivo quando il client lo comunica. Per il
 worker va nella nota di consegna, per il revisore in `evidence` di un criterio
 del referto. Quando il dato manca, scrivi «modello effettivo non disponibile».
 
+## Eseguire una verifica condivisa
+
+Lo specialista assegna un task di verifica con `block_profile:` e le dipendenze
+del blocco. Quando `task.sh available` lo mostra come lavorabile, l’orchestratore
+esegue `task.sh block-check T-NNN-NN --env <ambiente> -- <comando>` dal ramo base.
+Il comando registra l’esito sul task e può riusare una prova valida con gli
+stessi input. Prima del merge umano verso `main`, esegui lo stesso comando
+con `--status` per ogni verifica di blocco obbligatoria.
+
 ## Un task dall’apertura alla revisione
 
 1. Dal checkout pulito del ramo base, l’orchestratore usa l’identità del writer

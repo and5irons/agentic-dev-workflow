@@ -1134,7 +1134,7 @@ cmd_submit() {
 # ai metadati avviene prima della convalida sullo stato corrente.
 _deliver_apply() {
   require_operator orchestratore || return 1
-  local tf owner state branch published
+  local tf owner state branch published base
   tf="$(task_file "$ID")" || return 1
   owner="$(fm_get "$tf" owner)"
   [ -n "$owner" ] && [ "$owner" = "$DELIVER_OWNER" ] ||
@@ -1156,10 +1156,16 @@ _deliver_apply() {
   # Un retry non modifica nota, approvazione o contatore del giro.
   [ "$state" != in-review ] || return 0
   review_budget_allows "$tf" || { echo "✗ $ID: budget esaurito, serve authorize-review." >&2; return 1; }
+  # Il checkout di controllo può avere soltanto il ramo base e una base più recente.
+  if [ "$PUSH" = 1 ] && ! git cat-file -e "$DELIVER_SHA^{commit}" 2>/dev/null; then
+    git fetch -q "$REMOTE" "refs/heads/$branch" || return 1
+  fi
+  base="$(git merge-base "$DELIVER_SHA" HEAD)" ||
+    { echo "✗ $ID: nessuna base comune tra la consegna e $BASE_BRANCH." >&2; return 1; }
   fm_set "$tf" review_mode report
   fm_set "$tf" status in-review
   fm_set "$tf" delivered_commit "$DELIVER_SHA"
-  fm_set "$tf" delivery_base "$(git rev-parse HEAD)"
+  fm_set "$tf" delivery_base "$base"
   fm_set "$tf" approved_commit ""
   log_line "$tf" "deliver $DELIVER_SHA — owner $DELIVER_OWNER — $DELIVER_NOTE"
   echo "$tf"
@@ -1437,7 +1443,11 @@ _finish_agentic() {
       tree="$(git write-tree)"
       if ! "$@" || [ "$tree" != "$(git write-tree)" ] ||
           ! git diff --quiet || [ -n "$(git ls-files --others --exclude-standard)" ]; then
-        git merge --abort
+        # Il merge è partito da un checkout pulito. Annulla eventuali modifiche
+        # del verificatore ai file tracciati prima di ripristinare il ramo base.
+        git restore --source="$tree" --staged --worktree -- . ||
+          die "$ID: ripristino dei file tracciati dopo la verifica non riuscito."
+        if git rev-parse -q --verify MERGE_HEAD >/dev/null; then git merge --abort; fi
         die "$ID: prove mirate fallite o checkout modificato durante la verifica."
       fi
     fi

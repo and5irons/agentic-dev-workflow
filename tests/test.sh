@@ -1316,4 +1316,124 @@ for actor in worker reviewer orchestratore; do
 done
 t "solo la persona pubblica su main nella fixture" env TASKFLOW_TEST_CREDENTIAL=persona git push origin HEAD:main
 
+echo "Corsie: integrazione agentica su ramo futuro"
+cat > "$T/corsia-futura.sh" <<'LANE_TEST'
+#!/usr/bin/env bash
+set -euo pipefail
+here="$1"; sandbox="$2"; mode="$3"
+repo="$sandbox/repo"; bare="$sandbox/remote"
+mkdir "$sandbox"
+if [ "$mode" = remoto ]; then
+  git init -q --bare "$bare"
+  git -C "$bare" symbolic-ref HEAD refs/heads/develop
+  git clone -q "$bare" "$repo" 2>/dev/null
+  install_args=(--agentic --ci none)
+else
+  git init -q "$repo"
+  git -C "$repo" symbolic-ref HEAD refs/heads/develop
+  install_args=(--local --agentic --ci none)
+fi
+cd "$repo"
+git config user.name "Collaudo corsia"
+git config user.email corsia@example.invalid
+bash "$here/install.sh" "${install_args[@]}" "$repo" >/dev/null
+printf '\nORCHESTRATOR_ID=org@fixture\n' >> .taskflow
+printf 'base\n' > app.txt
+git add .
+git commit -qm init
+if [ "$mode" = remoto ]; then git push -qu origin develop; fi
+worker() { TASKFLOW_ME=worker@fixture bash tools/task.sh "$@"; }
+control() { TASKFLOW_ME=org@fixture bash tools/task.sh "$@"; }
+rejects() { if "$@" >"$sandbox/rejected" 2>&1; then echo "Doveva essere rifiutato: $*" >&2; exit 1; fi; }
+worker new-spec "Evolutiva" >/dev/null
+worker new-task SPEC-000 "Prima parte" >/dev/null
+worker new-task SPEC-000 "Seconda parte" --depends T-000-01 >/dev/null
+git add specs tasks
+git commit -qm spec
+if [ "$mode" = remoto ]; then git push -q; fi
+control freeze SPEC-000 --target futura >/dev/null
+lane=lane/SPEC-000-evolutiva
+lane_ref="refs/heads/$lane"
+if [ "$mode" = remoto ]; then
+  git fetch -q origin "$lane"
+  lane_ref="refs/remotes/origin/$lane"
+fi
+lane_edit() {
+  local scratch="$sandbox/edit" ref
+  git worktree add --detach -q "$scratch" "$lane_ref"
+  printf '%s\n' "$2" > "$scratch/$1"
+  git -C "$scratch" add -- "$1"
+  git -C "$scratch" commit -qm "Modifica della corsia"
+  ref="$(git -C "$scratch" rev-parse HEAD)"
+  git worktree remove "$scratch"
+  if [ "$mode" = remoto ]; then git push -q origin "$ref:refs/heads/$lane"
+  else git update-ref "$lane_ref" "$ref"; fi
+}
+lane_edit base-di-corsia.txt "solo corsia"
+printf 'corrente\n' > develop-only.txt
+git add develop-only.txt; git commit -qm "Evoluzione corrente"
+if [ "$mode" = remoto ]; then git push -q; fi
+develop_before="$(git rev-parse HEAD)"
+lane_before="$(git rev-parse "$lane_ref")"
+worker claim T-000-01 >/dev/null
+worker worktree T-000-01 "$sandbox/prima" >/dev/null
+[ "$(git -C "$sandbox/prima" rev-parse HEAD)" = "$lane_before" ]
+test -f "$sandbox/prima/base-di-corsia.txt"
+test ! -e "$sandbox/prima/develop-only.txt"
+
+ship() {
+  local id="$1" alt="$2" filename="$3" sha
+  (
+    cd "$alt"
+    printf 'evolutiva\n' > "$filename"
+    git add -- "$filename"
+    git commit -qm "$id: modifica in corsia"
+    worker submit "$id" >/dev/null
+  )
+  sha="$(git -C "$alt" rev-parse HEAD)"
+  control deliver "$id" "$sha" worker@fixture "Verifica mirata" >/dev/null
+  printf '{"task":"%s","round":1,"sha":"%s","reviewer":"reviewer@fixture","verdict":"approve","criteria":[{"id":"AC-1","outcome":"passato","evidence":"codice corretto"},{"id":"AC-2","outcome":"passato","evidence":"prova eseguita"}]}\n' "$id" "$sha" > "$sandbox/report.json"
+  control review "$id" --report "$sandbox/report.json" >/dev/null
+}
+ship T-000-01 "$sandbox/prima" futuro.txt
+grep -Fxq "delivery_base: $lane_before" tasks/SPEC-000/T-000-01-prima-parte.md
+lane_edit allineamento.txt "nuovi input"
+rejects control finish T-000-01
+grep -Fq 'base applicativa è cambiata' "$sandbox/rejected"
+if [ "$mode" = remoto ]; then
+  lane_now="$(git -C "$bare" rev-parse "refs/heads/$lane")"
+  base_now="$(git -C "$bare" rev-parse develop)"
+  cat > "$bare/hooks/pre-receive" <<'REJECT'
+#!/usr/bin/env bash
+while read -r old new ref; do
+  if [ "${REJECT_CONTROL:-0}:$ref" = "1:refs/heads/develop" ]; then exit 1; fi
+done
+REJECT
+  chmod +x "$bare/hooks/pre-receive"
+  REJECT_CONTROL=1 rejects control finish T-000-01 --verify true
+  [ "$(git -C "$bare" rev-parse "refs/heads/$lane")" = "$lane_now" ]
+  [ "$(git -C "$bare" rev-parse develop)" = "$base_now" ]
+fi
+control finish T-000-01 --verify bash -c 'test -f futuro.txt && test -f allineamento.txt && test ! -e develop-only.txt' >/dev/null
+grep -Fxq 'status: done' tasks/SPEC-000/T-000-01-prima-parte.md
+git show "$lane_ref:futuro.txt" | grep -Fxq evolutiva
+test ! -e futuro.txt
+worker claim T-000-02 >/dev/null
+worker worktree T-000-02 "$sandbox/seconda" >/dev/null
+[ "$(git -C "$sandbox/seconda" rev-parse HEAD)" = "$(git rev-parse "$lane_ref")" ]
+test -f "$sandbox/seconda/futuro.txt"
+ship T-000-02 "$sandbox/seconda" altro.txt
+control finish T-000-02 >/dev/null
+grep -Fxq 'status: done' tasks/SPEC-000/T-000-02-seconda-parte.md
+grep -Fxq 'status: ready' specs/SPEC-000-evolutiva.md
+git diff --quiet "$develop_before" HEAD -- app.txt develop-only.txt futuro.txt altro.txt allineamento.txt base-di-corsia.txt
+git show "$lane_ref:altro.txt" | grep -Fxq evolutiva
+! git merge-base --is-ancestor "$(git -C "$sandbox/seconda" rev-parse HEAD)" HEAD
+[ -z "$(git status --porcelain)" ]
+LANE_TEST
+t "corsia futura remota: base dedicata, verifica sul merge, pubblicazione atomica e spec ready" \
+  bash "$T/corsia-futura.sh" "$HERE" "$T/corsia-remota" remoto
+t "corsia futura locale: entrambi i riferimenti aggiornati e develop senza codice della corsia" \
+  bash "$T/corsia-futura.sh" "$HERE" "$T/corsia-locale" locale
+
 echo "Risultato: $PASS ok, $FAILN falliti"; [ "$FAILN" = 0 ]

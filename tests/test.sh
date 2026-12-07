@@ -811,6 +811,59 @@ t "Herdr apre il checkout con l'identità scelta" grep -Fq "[--cwd][$(cd "$BW" &
 t "Herdr avvia Codex nel pane restituito" grep -Fxq "[agent][start][reviewer][--kind][codex][--pane][w1:p1]" "$T/herdr.log"
 t "Herdr consegna il prompt all'agente" grep -Fxq "[agent][prompt][reviewer][Verifica commit $SECOND]" "$T/herdr.log"
 
+echo "Launcher: membro assegnato e modello per ruolo"
+TEAM_LAUNCH="$T/launcher-team"; git init -q "$TEAM_LAUNCH"
+TEAM_LAUNCHER="$HERE/scaffold/common/tools/task-herdr.sh"
+printf '# confermato: prova\nmodello\tmembro\tclient\r\nsonnet\tworker-android\tclaude\r\ndefault\trevisore\tcodex\r\n' > "$TEAM_LAUNCH/team.tsv"
+printf 'Verifica i criteri del task.\n' > "$T/launcher-brief"
+cat > "$H/claude" <<'CLIENT'
+#!/usr/bin/env bash
+printf 'cwd=%s\nclient=%s\n' "$PWD" "$(basename "$0")" > "$CLIENT_TEST_LOG"
+printf '[%s]' "$@" >> "$CLIENT_TEST_LOG"
+CLIENT
+cp "$H/claude" "$H/codex"
+chmod +x "$H/claude" "$H/codex"
+t "Herdr prende client e modello dalla riga del membro" \
+  env "PATH=$H:$PATH" HERDR_ENV=1 "HERDR_TEST_LOG=$T/herdr-member.log" \
+  bash "$TEAM_LAUNCHER" "$TEAM_LAUNCH" worker-team --member worker-android --brief "$T/launcher-brief"
+t "Herdr passa il modello scelto come argomento del client" \
+  grep -Fxq "[agent][start][worker-team][--kind][claude][--pane][w1:p1][--][--model][sonnet]" "$T/herdr-member.log"
+t "Herdr invia il brief con membro, client e modello richiesto" bash -c '
+  grep -Fq "Membro assegnato: worker-android" "$1" &&
+  grep -Fxq "Client scelto: claude" "$1" &&
+  grep -Fxq "Modello richiesto: sonnet" "$1" &&
+  grep -Fxq "Verifica i criteri del task." "$1"
+' _ "$T/herdr-member.log"
+t "avvio diretto usa lo stesso modello e checkout" \
+  env "PATH=$H:$PATH" HERDR_ENV=0 "CLIENT_TEST_LOG=$T/direct-member.log" \
+  bash "$TEAM_LAUNCHER" "$TEAM_LAUNCH" worker-team --member worker-android --brief "$T/launcher-brief" --direct
+t "client diretto riceve modello e brief come argomenti distinti" bash -c '
+  grep -Fxq "cwd=$(cd "$1" && pwd -P)" "$2" &&
+  grep -Fxq "client=claude" "$2" &&
+  grep -Fq "[--model][sonnet][--][Membro assegnato: worker-android" "$2" &&
+  grep -Fxq "Modello richiesto: sonnet" "$2"
+' _ "$TEAM_LAUNCH" "$T/direct-member.log"
+t "il revisore conserva il default scelto in team.tsv" \
+  env "PATH=$H:$PATH" "CLIENT_TEST_LOG=$T/direct-default.log" \
+  bash "$TEAM_LAUNCHER" "$TEAM_LAUNCH" reviewer-default --member revisore --brief "$T/launcher-brief" --direct
+t "default non viene inviato come modello esplicito" bash -c '
+  grep -Fxq "client=codex" "$1" && grep -Fxq "Modello richiesto: default" "$1" && ! grep -Fq -- "[--model]" "$1"
+' _ "$T/direct-default.log"
+t "resta valido scegliere esplicitamente client e modello" \
+  env "PATH=$H:$PATH" "CLIENT_TEST_LOG=$T/direct-legacy.log" \
+  bash "$TEAM_LAUNCHER" "$TEAM_LAUNCH" worker-legacy claude --model opus --direct
+t "la scelta manuale passa il modello richiesto" grep -Fxq '[--model][opus]' "$T/direct-legacy.log"
+nt "il membro del team non si può combinare con un modello manuale" \
+  bash "$TEAM_LAUNCHER" "$TEAM_LAUNCH" worker-team --member worker-android --model opus --direct
+nt "il launcher rifiuta un membro sconosciuto" \
+  bash "$TEAM_LAUNCHER" "$TEAM_LAUNCH" worker-team --member assente --direct
+printf 'opus\tworker-android\tclaude\n' >> "$TEAM_LAUNCH/team.tsv"
+nt "il launcher rifiuta un membro ambiguo" \
+  bash "$TEAM_LAUNCHER" "$TEAM_LAUNCH" worker-team --member worker-android --direct
+sed -i.bak 's/^# confermato: prova/# confermato:/' "$TEAM_LAUNCH/team.tsv"
+nt "il launcher rifiuta la squadra da confermare" \
+  bash "$TEAM_LAUNCHER" "$TEAM_LAUNCH" reviewer-team --member revisore --direct
+
 echo "Disponibilità, metadati di revisione e ID dei criteri"
 V="$T/review-metadata"
 git init -q "$V"; g "$V" config user.name validator; g "$V" config user.email validator@x.it

@@ -2,7 +2,7 @@
 id: T-000-05
 spec: SPEC-000
 title: Integrazione, identità operative e gate umani
-status: in-review
+status: done
 owner: andrea/codex@mac
 claimed_at: 2026-12-07T00:26Z
 branch: task/T-000-05-integrazione-e-gate-umani
@@ -44,3 +44,4 @@ RF-4, RF-6. Dichiarare nelle prove quali vincoli dipendono da Git, dall’isolam
 - 2026-12-07T00:26Z — andrea/codex@mac — claim (era changes-requested)
 - 2026-12-07T00:31Z — andrea/codex@mac — deliver 5f779ee7acd2a13c122284092fe1ab23f3af816b — owner andrea/codex@mac — Correzione AC-3: deliver registra git merge-base dello SHA consegnato con HEAD e recupera il commit se il clone di controllo non lo possiede. Regressione con develop avanzato prima di deliver: finish senza --verify rifiuta, con prova mirata verde integra. Verificato anche ripristino dei file tracciati dopo una prova che sporca il merge. bash tests/test.sh su macOS: 454 passati, 0 falliti; tools/task.sh identico allo scaffold.
 - 2026-12-07T00:35Z — andrea/revisore@cloud — review approve 5f779ee7acd2a13c122284092fe1ab23f3af816b — giro 2 — revisore andrea/revisore@cloud — reviews/T-000-05/round-2.json
+- 2026-12-07T00:39Z — andrea/codex@mac — done

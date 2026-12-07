@@ -15,7 +15,9 @@ ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || { echo "✗ Non sei in un
 cd "$ROOT"
 
 BASE_BRANCH=develop; REMOTE=origin; BRANCH_PREFIX=task/; PUSH=1; BRANCHES=1; AGENTIC=0; MAX_WORKERS=2
+ORCHESTRATOR_ID=""; HUMAN_ID=""
 [ -f .taskflow ] && . ./.taskflow
+FINISH_AS_ORCHESTRATOR=0
 SPECS_DIR=specs; TASKS_DIR=tasks
 SPEC_STATUSES="draft frozen done"
 TASK_STATUSES="todo in-progress in-review changes-requested suspended done"
@@ -203,7 +205,24 @@ valid_target() { case "$1" in ""|corrente|futura) return 0 ;; esac; printf '%s' 
 is_lane_target() { [ -n "$1" ] && [ "$1" != corrente ]; }
 spec_target() { local t; t="$(fm_get "$1" target)"; echo "${t:-corrente}"; }
 
+# La policy Git e il sandbox applicano i permessi reali, oltre al controllo operativo.
+operator_identity() (
+  if [ -f .taskflow ]; then . ./.taskflow; fi
+  [ "$AGENTIC" = 1 ] || return 0
+  case "$1" in
+    orchestratore) printf '%s\n' "$ORCHESTRATOR_ID" ;;
+    persona) printf '%s\n' "$HUMAN_ID" ;;
+  esac
+)
+require_operator() {
+  local expected
+  expected="$(operator_identity "$1")" || return 1
+  [ -z "$expected" ] || [ "$(me)" = "$expected" ] ||
+    die "Operazione riservata al ruolo $1 ($expected)."
+}
+
 _freeze_apply() {
+  require_operator persona || return 1
   local sf tg; sf="$(spec_file "$ID")" || return 1
   [ "$(fm_get "$sf" status)" = "draft" ] || { echo "✗ $ID non è in draft (stato: $(fm_get "$sf" status))" >&2; return 1; }
   [ -n "$(find "$TASKS_DIR/$ID" -name 'T-*.md' 2>/dev/null)" ] || { echo "✗ $ID non ha task: scomponila prima di congelarla" >&2; return 1; }
@@ -351,7 +370,10 @@ _release_apply() {
     echo "✗ $ID non può essere rilasciato dallo stato $state." >&2
     return 1
   fi
-  owner_is_me "$owner" || [ "${FORCE:-0}" = 1 ] || { echo "✗ $ID è di $owner. Usa --force solo se concordato." >&2; return 1; }
+  if [ "$FINISH_AS_ORCHESTRATOR:$AGENTIC:$MODE" != 1:1:done ]; then
+    owner_is_me "$owner" || [ "${FORCE:-0}" = 1 ] ||
+      { echo "✗ $ID è di $owner. Usa --force solo se concordato." >&2; return 1; }
+  fi
   if [ "$MODE" = done ]; then
     fm_set "$tf" status done; log_line "$tf" "done"
   else
@@ -1111,7 +1133,8 @@ cmd_submit() {
 # L'orchestratore registra lo SHA già pubblicato da submit. Nessun aggiornamento
 # ai metadati avviene prima della convalida sullo stato corrente.
 _deliver_apply() {
-  local tf owner state branch published
+  require_operator orchestratore || return 1
+  local tf owner state branch published base
   tf="$(task_file "$ID")" || return 1
   owner="$(fm_get "$tf" owner)"
   [ -n "$owner" ] && [ "$owner" = "$DELIVER_OWNER" ] ||
@@ -1133,9 +1156,16 @@ _deliver_apply() {
   # Un retry non modifica nota, approvazione o contatore del giro.
   [ "$state" != in-review ] || return 0
   review_budget_allows "$tf" || { echo "✗ $ID: budget esaurito, serve authorize-review." >&2; return 1; }
+  # Il checkout di controllo può avere soltanto il ramo base e una base più recente.
+  if [ "$PUSH" = 1 ] && ! git cat-file -e "$DELIVER_SHA^{commit}" 2>/dev/null; then
+    git fetch -q "$REMOTE" "refs/heads/$branch" || return 1
+  fi
+  base="$(git merge-base "$DELIVER_SHA" HEAD)" ||
+    { echo "✗ $ID: nessuna base comune tra la consegna e $BASE_BRANCH." >&2; return 1; }
   fm_set "$tf" review_mode report
   fm_set "$tf" status in-review
   fm_set "$tf" delivered_commit "$DELIVER_SHA"
+  fm_set "$tf" delivery_base "$base"
   fm_set "$tf" approved_commit ""
   log_line "$tf" "deliver $DELIVER_SHA — owner $DELIVER_OWNER — $DELIVER_NOTE"
   echo "$tf"
@@ -1230,12 +1260,14 @@ except (ValueError, OSError) as exc:
 }
 
 _review_apply() {
+  require_operator orchestratore || return 1
   local tf br published state owner round sha verdict reviewer details directory report
   tf="$(task_file "$ID")" || return 1
   state="$(fm_get "$tf" status)"
   owner="$(fm_get "$tf" owner)"
 
   if [ -z "$REPORT_JSON" ]; then
+    [ -z "$(operator_identity orchestratore)" ] || { echo "✗ Serve un referto registrato dopo deliver." >&2; return 1; }
     # Compatibilità per task mai consegnati con deliver.
     [ "$state" = in-progress ] && [ -z "$(fm_get "$tf" review_mode)" ] &&
       [ -z "$(fm_get "$tf" delivered_commit)" ] && [ "$(review_round_count "$tf")" = 0 ] ||
@@ -1304,6 +1336,7 @@ cmd_review() {
 }
 
 _authorize_review_apply() {
+  require_operator persona || return 1
   local tf state round
   tf="$(task_file "$ID")" || return 1
   round="$(review_round_count "$tf")" || return 1
@@ -1333,18 +1366,54 @@ cmd_authorize_review() {
   transact "task($ID): authorize-review" _authorize_review_apply
   ok "$ID: autorizzazione al prossimo giro registrata."
 }
+verify_approved_report() {
+  local tf="$1" id="$2" approved="$3" round report details sha verdict REPORT_JSON
+  round="$(review_round_count "$tf")" || return 1
+  report="$(fm_get "$tf" review_report)"
+  [ "$round" -gt 0 ] && [ "$report" = "reviews/$id/round-$round.json" ] ||
+    die "$id: riferimento al referto approvato non valido."
+  REPORT_JSON="$(git show "HEAD:$report")" || die "$id: referto approvato assente su Git."
+  details="$(validate_review_report "$tf" "$id" "$round" "$(fm_get "$tf" owner)" "$(fm_get "$tf" criteria_format)")" || return 1
+  IFS=$'\t' read -r sha verdict _ <<< "$details"
+  [ "$sha:$verdict" = "$approved:approve" ] || die "$id: il referto non approva lo SHA consegnato."
+}
+
 _finish_agentic() {
-  local tf sf br approved start tip paths try
-  ID="${1:-}"; [ -n "$ID" ] && [ "$#" = 1 ] || die "Uso: task.sh finish T-NNN-NN (dal ramo base)"
+  local tf sf br approved start tip paths try state delivery_base tree
+  local FINISH_AS_ORCHESTRATOR=0 ID="${1:-}"
+  [[ "$ID" =~ ^T-[0-9]+-[0-9]+$ ]] ||
+    die "Uso: task.sh finish T-NNN-NN [--verify comando argomenti...]"
+  shift
+  if [ "$#" -gt 0 ]; then
+    [ "$1" = --verify ] && [ "$#" -gt 1 ] ||
+      die "Uso: task.sh finish T-NNN-NN [--verify comando argomenti...]"
+    shift
+  fi
+  [ "$BASE_BRANCH" != main ] || die "L'integrazione verso main spetta a una persona tramite il gate del remoto."
+  require_operator orchestratore
   lock; require_base; require_clean
   for try in 1 2 3; do
     sync_base
-    tf="$(task_file "$ID")"; _assert_mine "$tf" "$ID" "" 1
+    require_operator orchestratore
+    tf="$(task_file "$ID")"
+    state="$(fm_get "$tf" status)"
+    start="$(git rev-parse HEAD)"
+    if [ -n "$(operator_identity orchestratore)" ]; then
+      [ "$state" = in-review ] || die "$ID non è in-review."
+      FINISH_AS_ORCHESTRATOR=1
+      if [ "$PUSH" = 1 ]; then
+        [ "$start" = "$(git rev-parse "$REMOTE/$BASE_BRANCH")" ] ||
+          die "Il ramo base contiene commit non pubblicati."
+      fi
+    else
+      _assert_mine "$tf" "$ID" "" 1
+    fi
     approved="$(fm_get "$tf" approved_commit)"
     [ -n "$approved" ] || die "$ID è in attesa di revisione positiva."
     if [ "$(fm_get "$tf" status)" = in-review ]; then
       [ "$approved" = "$(fm_get "$tf" delivered_commit)" ] ||
         die "$ID: lo SHA approvato non coincide con la consegna registrata."
+      verify_approved_report "$tf" "$ID" "$approved" || exit 1
     fi
     br="$(fm_get "$tf" branch)"
     if [ "$PUSH" = 0 ]; then
@@ -1354,12 +1423,37 @@ _finish_agentic() {
       tip="$(git rev-parse "refs/remotes/$REMOTE/$br")"
     fi
     [ "$tip" = "$approved" ] || die "$ID: il commit pubblicato è cambiato. Serve una nuova revisione."
-    git diff --quiet "HEAD...${approved}" -- "$SPECS_DIR" "$TASKS_DIR" .taskflow ||
-      die "Il ramo modifica spec, task o configurazione: gestisci questi file dal ramo base."
-    start="$(git rev-parse HEAD)"
+    git diff --quiet "HEAD...${approved}" -- "$SPECS_DIR" "$TASKS_DIR" reviews .taskflow ||
+      die "Il ramo modifica spec, task, referti o configurazione: gestisci questi file dal ramo base."
+    delivery_base="$(fm_get "$tf" delivery_base)"
+    if [ -n "$delivery_base" ]; then
+      is_commit_id "$delivery_base" && git merge-base --is-ancestor "$delivery_base" "$start" ||
+        die "$ID: base registrata della consegna non valida."
+      if ! git diff --quiet "$delivery_base" "$start" -- . ":(exclude)$SPECS_DIR" ":(exclude)$TASKS_DIR" ':(exclude)reviews'; then
+        [ "$#" -gt 0 ] || die "$ID: la base applicativa è cambiata. Usa finish $ID --verify con le prove mirate."
+      fi
+    elif [ "$FINISH_AS_ORCHESTRATOR" = 1 ]; then
+      [ "$#" -gt 0 ] || die "$ID: base della consegna assente. Usa finish $ID --verify con le prove mirate."
+    fi
     if ! git merge -q --no-ff --no-commit "$approved"; then
       git merge --abort
       die "Conflitto: aggiorna il ramo del task e fai rivedere il nuovo commit."
+    fi
+    if [ "$#" -gt 0 ]; then
+      tree="$(git write-tree)"
+      if ! "$@" || [ "$tree" != "$(git write-tree)" ] ||
+          ! git diff --quiet || [ -n "$(git ls-files --others --exclude-standard)" ]; then
+        # Il merge è partito da un checkout pulito. Annulla eventuali modifiche
+        # del verificatore ai file tracciati prima di ripristinare il ramo base.
+        git restore --source="$tree" --staged --worktree -- . ||
+          die "$ID: ripristino dei file tracciati dopo la verifica non riuscito."
+        if git rev-parse -q --verify MERGE_HEAD >/dev/null; then git merge --abort; fi
+        die "$ID: prove mirate fallite o checkout modificato durante la verifica."
+      fi
+    fi
+    if ! tip="$(published_commit "$br")" || [ "$tip" != "$approved" ]; then
+      git merge --abort
+      die "$ID: il ramo della consegna è cambiato durante l'integrazione."
     fi
     sf="$(spec_file "$(fm_get "$tf" spec)")"
     MODE=done; REASON=""
@@ -1505,7 +1599,7 @@ Modalità agentica (AGENTIC=1):
   review T-NNN-NN <SHA> approve|changes "prove"   compatibilità prima di deliver
   authorize-review T-NNN-NN "decisione"          registra la decisione umana per un giro ulteriore
   pause T-NNN-NN "motivo"               dal ramo base, dopo submit
-  finish T-NNN-NN                       dal ramo base, integra il commit approvato
+  finish T-NNN-NN [--verify comando argomenti...]  integra lo SHA approvato sul ramo base; ripete le prove mirate sul merge
 
 Modalità (.taskflow): PUSH=$PUSH BRANCHES=$BRANCHES AGENTIC=$AGENTIC MAX_WORKERS=$MAX_WORKERS
 Owner: \$TASKFLOW_ME oppure persona/agente@macchina (TASKFLOW_PERSON, TASKFLOW_AGENT, TASKFLOW_MACHINE)

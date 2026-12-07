@@ -2,12 +2,12 @@
 id: T-006-03
 spec: SPEC-006
 title: Risalita del livello al giro respinto e log di membro e modello
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/codex@mac
+claimed_at: 2026-12-07T00:51Z
+branch: task/T-006-03-risalita
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-006-01,T-000-04
@@ -32,3 +32,4 @@ Un task base respinto passa a forte, e il log dice chi e con quale modello ha co
 ## Note
 
 ## Log
+- 2026-12-07T00:51Z — andrea/codex@mac — claim (era todo)

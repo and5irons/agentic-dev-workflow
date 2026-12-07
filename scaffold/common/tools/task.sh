@@ -259,19 +259,58 @@ require_worker_slot() (
     die "Nessuno slot worker libero ($active/$MAX_WORKERS)."
 )
 
+review_round_count() {
+  local round
+  round="$(fm_get "$1" review_round)"
+  [[ "${round:-0}" =~ ^[0-9]{1,9}$ ]] || die "Contatore di revisione non valido."
+  printf '%s\n' "$((10#${round:-0}))"
+}
+
+review_budget_allows() {
+  local round
+  round="$(review_round_count "$1")" || return 1
+  [ "$round" -lt 2 ] || [ "$(fm_get "$1" authorized_review_round)" = "$((round + 1))" ]
+}
+
+review_delivery_is_stale() {
+  local branch tip
+  branch="$(fm_get "$1" branch)"
+  [ -n "$branch" ] || return 1
+  tip="$(published_commit "$branch")" || return 1
+  [ -n "$tip" ] && [ "$tip" != "$(fm_get "$1" delivered_commit)" ]
+}
+
 _claim_apply() {
   local tf sf st owner dep; tf="$(task_file "$ID")" || return 1; sf="$(spec_file "$(fm_get "$tf" spec)")" || return 1
   [ "$(fm_get "$sf" status)" = "frozen" ] || { echo "✗ La spec $(fm_get "$tf" spec) non è congelata: niente sviluppo." >&2; return 1; }
   st="$(fm_get "$tf" status)"; owner="$(fm_get "$tf" owner)"
   case "$st" in
     todo|suspended) ;;
+    changes-requested)
+      [ "$AGENTIC" = 1 ] || return 1
+      ;;
+    in-review)
+      if [ "$AGENTIC" != 1 ] || ! review_delivery_is_stale "$tf"; then
+        echo "✗ $ID ha una consegna in revisione ancora corrente." >&2; return 1
+      fi
+      if ! review_budget_allows "$tf"; then
+        fm_set "$tf" status changes-requested
+        fm_set "$tf" approved_commit ""
+        log_line "$tf" "escalation: consegna superata e budget di revisione esaurito"
+        echo "$tf"
+        return 0
+      fi
+      ;;
     in-progress) echo "✗ $ID è già prenotato da: $owner (dal $(fm_get "$tf" claimed_at))" >&2; return 1 ;;
     *) echo "✗ $ID è in stato '$st'" >&2; return 1 ;;
   esac
   for dep in $(fm_get "$tf" depends_on | tr ',' ' '); do
     [ "$(fm_get "$(task_file "$dep")" status)" = "done" ] || { echo "✗ Dipendenza $dep non completata" >&2; return 1; }
   done
-  if [ "$AGENTIC" = 1 ]; then require_worker_slot || return 1; fi
+  if [ "$AGENTIC" = 1 ]; then
+    review_budget_allows "$tf" || { echo "✗ $ID: budget esaurito, serve authorize-review." >&2; return 1; }
+    require_worker_slot || return 1
+  fi
   fm_set "$tf" status in-progress; fm_set "$tf" owner "$(me)"; fm_set "$tf" claimed_at "$(now)"
   # Un ramo collegato con adopt resta quello del task.
   [ -n "$(fm_get "$tf" branch)" ] || fm_set "$tf" branch "$BRANCH_PREFIX$(basename "$tf" .md)"
@@ -286,8 +325,14 @@ cmd_claim() {
   ID="${1:-}"; [ -n "$ID" ] || die "Uso: task.sh claim T-NNN-NN [--no-branch]"
   # Anche il controllo dell'indice va serializzato con il commit del collega.
   lock
+  # La modalità agentica non assegna task finché la squadra proposta non è confermata da una persona.
+  if [ "$AGENTIC" = 1 ] && [ -f team.tsv ] && ! team_confirmed; then
+    die "team.tsv non è confermato: rivedi la squadra e scrivi chi e quando dopo '# confermato:'. Fino ad allora niente assegnazioni."
+  fi
   require_base; transact "task($ID): claim by $(me)" _claim_apply
   local tf br; tf="$(task_file "$ID")"; br="$(fm_get "$tf" branch)"
+  [ "$(fm_get "$tf" status)" = in-progress ] ||
+    die "$ID: escalation registrata, serve authorize-review prima di prenotare."
   ok "$ID prenotato da $(me)."
   if [ "$BRANCHES" = 1 ] && [ "$AGENTIC" != 1 ] && [ "${2:-}" != "--no-branch" ]; then
     if git ls-remote --exit-code --heads "$REMOTE" "$br" >/dev/null 2>&1; then
@@ -333,11 +378,11 @@ cmd_release() {
 }
 
 cmd_list() {
-  local filter="${1:-}" f st delivered approval round sp lane
+  local filter="${1:-}" f st delivered approval round sp lane lvl
   printf '%-10s %-8s %-10s %s\n' SPEC STATO CORSIA TITOLO
   for f in $(all_specs); do printf '%-10s %-8s %-10s %s\n' "$(fm_get "$f" id)" "$(fm_get "$f" status)" "$(spec_target "$f")" "$(fm_get "$f" title)"; done
   echo
-  printf '%-10s %-12s %-18s %-10s %s\n' TASK STATO OWNER CORSIA TITOLO
+  printf '%-10s %-12s %-18s %-10s %-8s %s\n' TASK STATO OWNER CORSIA LIVELLO TITOLO
   for f in $(all_tasks); do
     st="$(fm_get "$f" status)"
     [ -z "$filter" ] || [ "$filter" = "$st" ] || continue
@@ -346,7 +391,8 @@ cmd_list() {
     round="$(fm_get "$f" review_round)"
     sp="$(find "$SPECS_DIR" -maxdepth 1 -name "$(fm_get "$f" spec)-*.md" 2>/dev/null | head -1)"
     if [ -n "$sp" ]; then lane="$(spec_target "$sp")"; else lane="?"; fi
-    printf '%-10s %-12s %-18s %-10s %s' "$(fm_get "$f" id)" "$st" "$(fm_get "$f" owner)" "$lane" "$(fm_get "$f" title)"
+    lvl="$(fm_get "$f" level)"
+    printf '%-10s %-12s %-18s %-10s %-8s %s' "$(fm_get "$f" id)" "$st" "$(fm_get "$f" owner)" "$lane" "${lvl:-forte}" "$(fm_get "$f" title)"
     if [ -n "$delivered" ]; then printf ' [consegna=%s]' "$delivered"; fi
     if [ -n "$approval" ]; then printf ' [approvazione=%s]' "$approval"; fi
     if [ -n "$round" ]; then printf ' [giro=%s]' "$round"; fi
@@ -363,7 +409,11 @@ cmd_available() {
   esac
   for f in $(all_tasks); do
     st="$(fm_get "$f" status)"
-    in_list "$st" "todo suspended" || continue
+    if [ "$AGENTIC" = 1 ] && [ "$st" = changes-requested ]; then
+      review_budget_allows "$f" || continue
+    else
+      in_list "$st" "todo suspended" || continue
+    fi
     spec="$(fm_get "$f" spec)"
     spec_path="$(spec_file "$spec")" || return 1
     [ "$(fm_get "$spec_path" status)" = frozen ] || continue
@@ -483,6 +533,8 @@ cmd_check() {
     local spf; spf="$(find "$SPECS_DIR" -maxdepth 1 -name "$sp-*.md" | head -1)"
     [ -n "$spf" ] || { e "$f: spec '$sp' inesistente"; continue; }
     [ "$st" = todo ] || [ "$(fm_get "$spf" status)" != draft ] || e "$id è '$st' ma $sp è ancora draft"
+    # Livello del modello (SPEC-006): base o forte; senza level: vale forte.
+    case "$(fm_get "$f" level)" in ""|base|forte) ;; *) e "$id: level '$(fm_get "$f" level)' non valido (base o forte)" ;; esac
     # Ambiente richiesto: ogni capacità deve avere una sonda. Senza requires: solo git e shell.
     local cap
     for cap in $(fm_get "$f" requires | tr ',' ' '); do
@@ -518,6 +570,33 @@ cmd_check() {
         || e "$f è congelata ($oldst): non si modifica. Crea una nuova spec con 'amends: $(basename "$f" .md | cut -c1-8)'."
     done
   fi
+  # Squadra: se c'è team.tsv deve essere confermato da una persona e coerente con il catalogo delle sonde.
+  if [ -f team.tsv ]; then
+    team_confirmed || e "team.tsv non confermato: rivedilo e scrivi chi e quando dopo '# confermato:' (es. # confermato: andrea 2026-12-06)"
+    local trow tcap tlv
+    set -f
+    while IFS= read -r trow; do
+      case "$trow" in
+        ERR"	"*) e "team.tsv: ${trow#ERR	}" ;;
+        *) for tcap in $(printf '%s' "$trow" | cut -f6); do
+             known_capability "$tcap" || e "team.tsv: ${trow%%	*} dichiara una capacità sconosciuta '$tcap'"
+           done
+           printf '%s' "$trow" | cut -f7 | grep -Eq '^[A-Za-z0-9._-]+@[A-Za-z0-9._-]+$' ||
+             e "team.tsv: ${trow%%	*} ha persona@macchina non valido '$(printf '%s' "$trow" | cut -f7)' (es. andrea@mac)"
+           tlv="$(printf '%s' "$trow" | cut -f8)"
+           [ -n "$tlv" ] || e "team.tsv: ${trow%%	*} non dichiara i livelli (base, forte o entrambi)"
+           for tcap in $tlv; do case "$tcap" in base|forte) ;; *) e "team.tsv: ${trow%%	*} ha un livello sconosciuto '$tcap' (base o forte)" ;; esac; done
+           # Analisi e revisione richiedono sempre un membro forte (SPEC-006 RF-2).
+           case "$(printf '%s' "$trow" | cut -f2)" in
+             specialista|revisore|orchestratore)
+               case " $tlv " in *" forte "*) ;; *) e "team.tsv: ${trow%%	*} è $(printf '%s' "$trow" | cut -f2) ma solo base: analisi e revisione richiedono forte" ;; esac ;;
+           esac ;;
+      esac
+    done <<EOF
+$(team_rows)
+EOF
+    set +f
+  fi
   [ $err = 0 ] && ok "Controlli superati." || exit 1
 }
 
@@ -534,17 +613,18 @@ n >= 2 && /^##[[:space:]]/ { infiles = ($0 ~ /^##[[:space:]]+File toccati/); nex
 n >= 2 && infiles && /^- `/ { s = $0; sub(/^- `/, "", s); sub(/`.*$/, "", s); files = files (files == "" ? "" : ",") s }
 END { printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s", kind, f["id"], f["spec"], f["title"], f["status"],
       f["owner"], f["branch"], f["claimed_at"], f["depends_on"], f["delivered_commit"], f["approved_commit"],
-      f["review_round"], f["target"], files }'
+      f["review_round"], f["target"], files "\t" f["level"] }'
 
 # Una riga per spec (S) e per task (T); i task hanno in coda sha, ora e pubblicazione del ramo
 # e i commit propri del ramo rispetto al ramo di integrazione. Poi una riga per corsia (L).
 _board_rows() {
-  local ref="$1" path row br head pub own lref
+  local ref="$1" path row br head pub own lref level
   git ls-tree -r --name-only "$ref" -- "$SPECS_DIR" "$TASKS_DIR" 2>/dev/null | while IFS= read -r path; do
     case "$path" in
       "$SPECS_DIR"/SPEC-*.md) git show "$ref:$path" | awk -v kind=S "$_BOARD_FM_AWK"; printf '\t\t\t\t\n' ;;
       "$TASKS_DIR"/SPEC-*/T-*.md)
         row="$(git show "$ref:$path" | awk -v kind=T "$_BOARD_FM_AWK")"
+        level="${row##*	}"; row="${row%	*}"
         br="$(printf '%s' "$row" | cut -f7)"; head=""; pub=""; own=""; lref=""
         if [ -n "$br" ]; then
           if git rev-parse -q --verify "refs/remotes/$REMOTE/$br" >/dev/null; then lref="refs/remotes/$REMOTE/$br"; pub=1
@@ -556,7 +636,7 @@ _board_rows() {
           own="$(git rev-list --count "$ref..$lref" 2>/dev/null || true)"
         fi
         [ -n "$head" ] || head="$(printf '\t')"
-        printf '%s\t%s\t%s\t%s\n' "$row" "$head" "$pub" "$own" ;;
+        printf '%s\t%s\t%s\t%s\t%s\n' "$row" "$head" "$pub" "$own" "$level" ;;
     esac
   done
   _board_lanes "$ref"
@@ -619,7 +699,7 @@ function list(csv,   a, n, i, o) { o = ""; n = split(csv, a, /[ ,]+/)
   for (i = 1; i <= n; i++) if (a[i] != "") o = o (o == "" ? "" : ",") esc(a[i]); return "[" o "]" }
 $1 == "S" { ns++; S_id[ns] = $2; S_title[ns] = $4; S_st[ns] = $5; S_tg[ns] = ($13 == "" ? "corrente" : $13)
             spec_st[$2] = $5; spec_tg[$2] = S_tg[ns]; next }
-$1 == "T" { nt++; for (i = 2; i <= 18; i++) T[nt, i] = $i; task_st[$2] = $5; next }
+$1 == "T" { nt++; for (i = 2; i <= 19; i++) T[nt, i] = $i; task_st[$2] = $5; next }
 $1 == "B" { nb++; B_name[nb] = $2; B_sha[nb] = $3; B_time[nb] = $4; next }
 $1 == "L" { nlb++; L_spec[nlb] = $2; L_br[nlb] = $3; L_behind[nlb] = $4 + 0; L_conf[nlb] = $5 + 0; next }
 END {
@@ -724,8 +804,8 @@ END {
     printf "%s{\"id\":%s,\"spec\":%s,\"title\":%s,\"status\":%s,\"section\":%s,\"lane\":%s,\"owner\":%s,\"branch\":%s,\"claimed_at\":%s,",
       (k > 1 ? "," : ""), esc(T[k, 2]), esc(T[k, 3]), esc(T[k, 4]), esc(T[k, 5]), esc(T_sec[k]),
       esc(spec_tg[T[k, 3]] == "" ? "corrente" : spec_tg[T[k, 3]]), esc(T[k, 6]), esc(T[k, 7]), esc(T[k, 8])
-    printf "\"depends_on\":%s,\"blocked_by\":%s,\"delivered_commit\":%s,\"approved_commit\":%s,\"review_round\":%s,\"files\":%s,",
-      list(T[k, 9]), list(T_why[k]), esc(T[k, 10]), esc(T[k, 11]), esc(T[k, 12]), list(T[k, 14])
+    printf "\"depends_on\":%s,\"blocked_by\":%s,\"delivered_commit\":%s,\"approved_commit\":%s,\"review_round\":%s,\"files\":%s,\"level\":%s,",
+      list(T[k, 9]), list(T_why[k]), esc(T[k, 10]), esc(T[k, 11]), esc(T[k, 12]), list(T[k, 14]), esc((T[k, 19] == "" ? "forte" : T[k, 19]))
     if (T[k, 15] == "") printf "\"branch_head\":null}"
     else printf "\"branch_head\":{\"sha\":%s,\"time\":%s,\"published\":%s}}", esc(T[k, 15]), esc(T[k, 16]), (T[k, 17] == "1" ? "true" : "false")
   }
@@ -887,19 +967,69 @@ _preflight_run() {
   PF_OK="${PF_OK# }"; PF_MISSING="${PF_MISSING# }"
   [ -z "$PF_MISSING" ]
 }
-# Membri di team.tsv che dichiarano le capacità mancanti: colonne "membro" e "capacità" (lette dall'intestazione).
+# ---------- squadra (SPEC-003 RF-4): team.tsv ----------
+# Colonne lette per intestazione (TAB): membro, ruolo, profilo, client, modello, effort, skill, capacità.
+TEAM_COLUMNS="membro persona@macchina ruolo profilo client modello effort skill capacità livelli"
+team_confirmed() { [ -f team.tsv ] && grep -Eq '^#[[:space:]]*confermato:[[:space:]]*[^[:space:]]' team.tsv; }
+# Una riga per membro: membro, ruolo, profilo, client, modello, capacità, persona@macchina, livelli
+# (capacità e livelli separati da spazi).
+# Righe "ERR\t<messaggio>" per intestazione o righe malformate.
+team_rows() {
+  [ -f team.tsv ] || return 0
+  awk -F'\t' -v want="$TEAM_COLUMNS" '
+    { sub(/\r$/, "") }
+    /^#/ || /^[[:space:]]*$/ { next }
+    !h { h = 1; nh = NF
+      for (i = 1; i <= NF; i++) { c = tolower($i); gsub(/^[[:space:]]+|[[:space:]]+$/, "", c); if (c == "capacita") c = "capacità"; col[c] = i }
+      nw = split(want, w, " ")
+      for (i = 1; i <= nw; i++) if (!(w[i] in col)) printf "ERR\tmanca la colonna %s nell'"'"'intestazione\n", w[i]
+      next }
+    { if (NF != nh) { printf "ERR\triga %d: %d campi invece di %d (separatore TAB)\n", NR, NF, nh; next }
+      m = $(col["membro"]); if (m == "") { printf "ERR\triga %d: membro vuoto\n", NR; next }
+      if (m in seen) printf "ERR\tmembro ripetuto: %s\n", m; seen[m] = 1
+      caps = $(col["capacità"]); gsub(/[ ,]+/, " ", caps); gsub(/^ | $/, "", caps)
+      lv = $(col["livelli"]); gsub(/[ ,]+/, " ", lv); gsub(/^ | $/, "", lv)
+      printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", m, $(col["ruolo"]), $(col["profilo"]), $(col["client"]), $(col["modello"]), caps, $(col["persona@macchina"]), lv }
+  ' team.tsv
+}
+# Membri le cui capacità coprono tutte quelle indicate (argomenti).
+# TEAM_LEVEL=forte esclude i membri senza il livello forte; TEAM_PERSON=<persona> tiene solo la sua squadra.
+team_cover() {
+  team_rows | awk -F'\t' -v need="$*" -v level="${TEAM_LEVEL:-}" -v person="${TEAM_PERSON:-}" '
+    $1 == "ERR" { next }
+    { n = split($6, have, " "); delete got; for (i = 1; i <= n; i++) got[have[i]] = 1
+      k = split(need, nd, " "); ok = 1; for (i = 1; i <= k; i++) if (!(nd[i] in got)) ok = 0
+      if (level == "forte" && (" " $8 " ") !~ / forte /) ok = 0
+      p = $7; sub(/@.*/, "", p); if (person != "" && tolower(p) != tolower(person)) ok = 0
+      if (ok) print }'
+}
+# Membri di team.tsv che dichiarano le capacità mancanti.
 _preflight_who() {
   local cap who
   [ -f team.tsv ] || { echo "  Nessun team.tsv: nessun membro dichiara capacità."; return 0; }
   for cap in $PF_MISSING; do
-    who="$(awk -F'\t' -v cap="$cap" '
-      /^#/ || /^[[:space:]]*$/ { next }
-      !h { for (i = 1; i <= NF; i++) { c = tolower($i); if (c == "membro") m = i; if (c == "capacità" || c == "capacita") k = i }; h = 1; next }
-      m && k { n = split($k, a, /[ ,]+/); for (i = 1; i <= n; i++) if (a[i] == cap) { o = o (o == "" ? "" : ", ") $m; break } }
-      END { print o }' team.tsv)"
+    who="$(team_cover "$cap" | cut -f1 | paste -sd, - | sed 's/,/, /g')"
     if [ -n "$who" ]; then echo "  $cap: $who"; else echo "  $cap: nessun membro di team.tsv la dichiara"; fi
   done
 }
+cmd_who_can() {
+  local id="${1:-}" tf reqs lvl mine=""
+  [ -n "$id" ] || die "Uso: task.sh who-can T-NNN-NN [--mine]"
+  case "${2:-}" in "") ;; --mine) mine="$(me_person)"; mine="${mine%%[/@]*}" ;; *) die "Uso: task.sh who-can T-NNN-NN [--mine]" ;; esac
+  tf="$(task_file "$id")"; lvl="$(fm_get "$tf" level)"; lvl="${lvl:-forte}"
+  [ -f team.tsv ] || die "Nessun team.tsv: la squadra si sceglie con install.sh --team kmp|godot|web|generic."
+  team_confirmed || info "team.tsv non è ancora confermato: è una proposta."
+  set -f; reqs="$(fm_get "$tf" requires | tr ',' ' ')"; set +f
+  # shellcheck disable=SC2086
+  reqs="$(echo $reqs)"
+  echo "Chi può fare $id (level: $lvl; requires: ${reqs:-nessuno, bastano git e shell}${mine:+; squadra di $mine}):"
+  # Un task forte non va a un membro solo base (SPEC-006 RF-2).
+  # shellcheck disable=SC2086
+  TEAM_LEVEL="$lvl" TEAM_PERSON="$mine" team_cover $reqs | awk -F'\t' '{ printf "  %-18s %-16s %-12s %-12s %s/%s  [%s]\n", $1, $7, $2, ($3 == "" ? "-" : $3), $4, $5, $8; n++ }
+    END { if (!n) print "  nessun membro dichiara tutte le capacità richieste" }'
+  echo "La dichiarazione è un'indicazione: la prova è task.sh preflight $id sulla macchina di chi lavora."
+}
+
 _preflight_log_apply() { local tf; tf="$(task_file "$ID")" || return 1; log_line "$tf" "$PF_LOG"; echo "$tf"; }
 # Registra l'esito nel log del task (con chi e dove: me() è persona/agente@macchina).
 _preflight_record() { ID="$1"; PF_LOG="$2"; transact "task($1): $3" _preflight_log_apply; }
@@ -1002,6 +1132,8 @@ _deliver_apply() {
     { echo "✗ Lo SHA della consegna non coincide con la punta disponibile di $branch." >&2; return 1; }
   # Un retry non modifica nota, approvazione o contatore del giro.
   [ "$state" != in-review ] || return 0
+  review_budget_allows "$tf" || { echo "✗ $ID: budget esaurito, serve authorize-review." >&2; return 1; }
+  fm_set "$tf" review_mode report
   fm_set "$tf" status in-review
   fm_set "$tf" delivered_commit "$DELIVER_SHA"
   fm_set "$tf" approved_commit ""
@@ -1023,43 +1155,183 @@ cmd_deliver() {
     ok "$ID: nessuna modifica, consegna $DELIVER_SHA già registrata."
   fi
 }
+# Il referto viene letto una volta. Si rivalidano contenuto, giro e punta a ogni retry.
+validate_review_report() {
+  python3 -c '
+import json
+import re
+import sys
+from pathlib import Path
+
+task_path, task_id, expected_round, owner, criteria_format = sys.argv[1:]
+
+def unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"chiave duplicata: {key}")
+        result[key] = value
+    return result
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+try:
+    report = json.load(sys.stdin, object_pairs_hook=unique_object)
+    require(isinstance(report, dict) and set(report) == {
+        "task", "round", "sha", "reviewer", "criteria", "verdict"
+    }, "campi del referto non validi")
+    require(report["task"] == task_id, "referto di un altro task")
+    require(type(report["round"]) is int and report["round"] == int(expected_round),
+            f"giro non valido: atteso {expected_round}")
+    sha, reviewer = report["sha"], report["reviewer"]
+    require(isinstance(sha, str) and re.fullmatch(r"[a-f0-9]{40}|[a-f0-9]{64}", sha),
+            "serve uno SHA completo")
+    require(isinstance(reviewer, str) and reviewer.strip() == reviewer and reviewer and
+            not any(ord(ch) < 32 or ord(ch) == 127 for ch in reviewer), "revisore non valido")
+    require(reviewer != owner and ("/" in owner or "@" in owner or
+            re.split(r"[/@]", reviewer, maxsplit=1)[0] != owner),
+            "serve un revisore con identità diversa dall\x27owner")
+
+    expected = []
+    in_criteria = False
+    for line in Path(task_path).read_text(encoding="utf-8").splitlines():
+        if re.match(r"^##\s", line):
+            in_criteria = line.strip() == "## Criteri di accettazione"
+        match = re.match(r"^\s*[-*+]\s+\[[ xX]\]\s*(.*)", line) if in_criteria else None
+        if match:
+            criterion_id = re.match(r"^(AC-[0-9]+)(?=[:\s]|$)", match[1])
+            require(criterion_id or criteria_format != "ids", "criterio senza ID")
+            # Per task storici congelati senza ID si usa l\x27ordine delle spunte.
+            expected.append(criterion_id[1] if criterion_id else f"AC-{len(expected) + 1}")
+    require(expected and len(set(expected)) == len(expected), "criteri assenti o ambigui")
+
+    criteria = report["criteria"]
+    require(isinstance(criteria, list), "criteri del referto non validi")
+    seen, passed = set(), True
+    for item in criteria:
+        require(isinstance(item, dict) and set(item) == {"id", "outcome", "evidence"},
+                "un criterio richiede ID, esito ed evidenza")
+        criterion_id = item["id"]
+        require(isinstance(criterion_id, str) and criterion_id in expected and criterion_id not in seen,
+                "criterio estraneo o duplicato")
+        require(item["outcome"] in ("passato", "fallito", "non verificabile"), "esito non valido")
+        require(isinstance(item["evidence"], str) and item["evidence"].strip(), "evidenza mancante")
+        seen.add(criterion_id)
+        passed = passed and item["outcome"] == "passato"
+    require(seen == set(expected), "referto incompleto")
+    verdict = "approve" if passed else "changes"
+    require(report["verdict"] == verdict, "verdetto incoerente con gli esiti")
+    print(f"{sha}\t{verdict}\t{reviewer}")
+except (ValueError, OSError) as exc:
+    sys.exit(f"✗ Referto: {exc}")
+' "$@" <<< "$REPORT_JSON"
+}
+
 _review_apply() {
-  local tf br published state round
+  local tf br published state owner round sha verdict reviewer details directory report
   tf="$(task_file "$ID")" || return 1
   state="$(fm_get "$tf" status)"
-  case "$state" in
-    in-progress) ;;
-    in-review)
-      [ "$(fm_get "$tf" delivered_commit)" = "$CANDIDATE" ] ||
-        { echo "✗ Lo SHA della revisione non coincide con la consegna registrata." >&2; return 1; }
-      ;;
-    *) echo "✗ $ID non è in-progress o in-review." >&2; return 1 ;;
-  esac
-  [ "$(fm_get "$tf" owner)" != "$(me)" ] || { echo "✗ Serve un revisore con identità diversa dal responsabile del task." >&2; return 1; }
+  owner="$(fm_get "$tf" owner)"
+
+  if [ -z "$REPORT_JSON" ]; then
+    # Compatibilità per task mai consegnati con deliver.
+    [ "$state" = in-progress ] && [ -z "$(fm_get "$tf" review_mode)" ] &&
+      [ -z "$(fm_get "$tf" delivered_commit)" ] && [ "$(review_round_count "$tf")" = 0 ] ||
+      { echo "✗ Per questo task usa review T-NNN-NN --report <file JSON> dopo deliver." >&2; return 1; }
+    owner_is_me "$owner" &&
+      { echo "✗ Serve un revisore con identità diversa dal responsabile del task." >&2; return 1; }
+    sha="$CANDIDATE"; verdict="$VERDICT"
+  else
+    [ "$state" = in-review ] || { echo "✗ $ID non è in-review." >&2; return 1; }
+    review_budget_allows "$tf" || { echo "✗ $ID: budget esaurito, serve authorize-review." >&2; return 1; }
+    round="$(review_round_count "$tf")" || return 1
+    round=$((round + 1))
+    details="$(validate_review_report "$tf" "$ID" "$round" "$owner" "$(fm_get "$tf" criteria_format)")" || return 1
+    IFS=$'\t' read -r sha verdict reviewer <<< "$details"
+    [ "$(fm_get "$tf" delivered_commit)" = "$sha" ] ||
+      { echo "✗ Lo SHA della revisione non coincide con la consegna registrata." >&2; return 1; }
+    [ -z "$(fm_get "$tf" approved_commit)" ] ||
+      { echo "✗ La consegna ha già un referto favorevole." >&2; return 1; }
+  fi
+
   br="$(fm_get "$tf" branch)"
   published="$(published_commit "$br")" || return 1
-  [ -n "$published" ] && [ "$published" = "$CANDIDATE" ] || { echo "✗ Lo SHA non corrisponde al ramo pubblicato." >&2; return 1; }
-  if [ "$state" = in-review ]; then
-    round="$(fm_get "$tf" review_round)"
-    [[ "${round:-0}" =~ ^[0-9]+$ ]] ||
-      { echo "✗ Contatore di revisione non valido per $ID." >&2; return 1; }
-    fm_set "$tf" review_round "$((10#${round:-0} + 1))"
+  [ -n "$published" ] && [ "$published" = "$sha" ] ||
+    { echo "✗ Lo SHA non corrisponde al ramo pubblicato." >&2; return 1; }
+  if [ -n "$REPORT_JSON" ]; then
+    directory="reviews/$ID"
+    report="$directory/round-$round.json"
+    if [ -L reviews ] || [ -L "$directory" ] || [ -e "$report" ] || [ -L "$report" ]; then
+      echo "✗ Percorso del referto non disponibile: $report." >&2; return 1
+    fi
+    mkdir -p -- "$directory" && printf '%s\n' "$REPORT_JSON" > "$report" || return 1
+    fm_set "$tf" review_mode report
+    fm_set "$tf" review_round "$round"
+    fm_set "$tf" review_report "$report"
+    if [ -n "$(fm_get "$tf" authorized_review_round)" ]; then fm_set "$tf" authorized_review_round ""; fi
+    if [ "$verdict" = changes ]; then fm_set "$tf" status changes-requested; fi
+    log_line "$tf" "review $verdict $sha — giro $round — revisore $reviewer — $report"
+    if [ "$verdict" = changes ] && [ "$round" -ge 2 ]; then
+      log_line "$tf" "escalation: serve una decisione umana per un nuovo giro"
+    fi
+    echo "$report"
+  else
+    log_line "$tf" "review $verdict $sha — $REASON"
   fi
   fm_set "$tf" approved_commit ""
-  if [ "$VERDICT" = approve ]; then fm_set "$tf" approved_commit "$CANDIDATE"; fi
-  log_line "$tf" "review $VERDICT $CANDIDATE — $REASON"
+  if [ "$verdict" = approve ]; then fm_set "$tf" approved_commit "$sha"; fi
   echo "$tf"
 }
 cmd_review() {
   require_agentic
-  ID="${1:-}"; CANDIDATE="${2:-}"; VERDICT="${3:-}"; REASON="${4:-}"
-  [ "$#" = 4 ] && [ -n "$ID" ] && [ -n "$CANDIDATE" ] && [ -n "$REASON" ] ||
-    die "Uso: task.sh review T-NNN-NN <SHA completo> approve|changes \"verifiche o rilievi\""
-  case "$VERDICT" in approve|changes) ;; *) die "Verdetto: approve oppure changes." ;; esac
-  case "$REASON" in *$'\n'*|*$'\r'*) die "Riassumi le verifiche o i rilievi su una riga." ;; esac
+  local ID="${1:-}" CANDIDATE="" VERDICT="" REASON="" REPORT_JSON=""
+  [[ "$ID" =~ ^T-[0-9]+-[0-9]+$ ]] || die "Indica un task valido."
+  if [ "${2:-}" = --report ]; then
+    [ "$#" = 3 ] && [ -f "$3" ] || die "Uso: task.sh review T-NNN-NN --report <file JSON>"
+    REPORT_JSON="$(cat -- "$3")" && [ -n "$REPORT_JSON" ] || die "Referto mancante o vuoto."
+  else
+    [ "$#" = 4 ] && is_commit_id "$2" && [ -n "$4" ] ||
+      die 'Uso: task.sh review T-NNN-NN <SHA completo> approve|changes "prove"'
+    CANDIDATE="$2"; VERDICT="$3"; REASON="$4"
+    case "$VERDICT" in approve|changes) ;; *) die "Verdetto: approve oppure changes." ;; esac
+    case "$REASON" in *$'\n'*|*$'\r'*) die "Riassumi le verifiche o i rilievi su una riga." ;; esac
+  fi
   lock; require_base; require_clean
-  transact "task($ID): review $VERDICT" _review_apply
-  ok "$ID: revisione $VERDICT registrata."
+  transact "task($ID): review ${VERDICT:-report}" _review_apply
+  ok "$ID: revisione ${VERDICT:+$VERDICT }registrata."
+}
+
+_authorize_review_apply() {
+  local tf state round
+  tf="$(task_file "$ID")" || return 1
+  round="$(review_round_count "$tf")" || return 1
+  [ "$round" -ge 2 ] || { echo "✗ Il budget automatico non è esaurito." >&2; return 1; }
+  [ "$(fm_get "$tf" authorized_review_round)" != "$((round + 1))" ] || return 0
+  state="$(fm_get "$tf" status)"
+  case "$state" in
+    changes-requested|suspended) ;;
+    in-review)
+      review_delivery_is_stale "$tf" || { echo "✗ La consegna in-review è ancora corrente." >&2; return 1; }
+      fm_set "$tf" status changes-requested
+      fm_set "$tf" approved_commit ""
+      ;;
+    *) echo "✗ Impossibile autorizzare un nuovo giro dallo stato $state." >&2; return 1 ;;
+  esac
+  fm_set "$tf" authorized_review_round "$((round + 1))"
+  log_line "$tf" "decisione umana: autorizzato giro $((round + 1)) — $REASON"
+  echo "$tf"
+}
+cmd_authorize_review() {
+  require_agentic
+  local ID="${1:-}" REASON="${2:-}"
+  [ "$#" = 2 ] && [[ "$ID" =~ ^T-[0-9]+-[0-9]+$ ]] && [ -n "$REASON" ] ||
+    die 'Uso: task.sh authorize-review T-NNN-NN "decisione umana"'
+  case "$REASON" in *$'\n'*|*$'\r'*) die "La decisione deve stare su una riga." ;; esac
+  lock; require_base; require_clean
+  transact "task($ID): authorize-review" _authorize_review_apply
+  ok "$ID: autorizzazione al prossimo giro registrata."
 }
 _finish_agentic() {
   local tf sf br approved start tip paths try
@@ -1225,10 +1497,13 @@ Uso: tools/task.sh <comando>
 Modalità agentica (AGENTIC=1):
   worktree T-NNN-NN <percorso>          apre il task prenotato in un checkout separato (prima esegue il preflight;
                                         --skip-preflight "motivo" lo salta e registra il motivo)
+  who-can T-NNN-NN [--mine]             membri di team.tsv che coprono requires: e level: del task (--mine: la tua squadra)
   preflight T-NNN-NN                    verifica che l'ambiente offra le capacità di requires: (esito nel log)
   submit [T-NNN-NN]                     pubblica il commit dalla worktree (push se PUSH=1)
   deliver T-NNN-NN <SHA> <owner> "nota"  registra il commit per la revisione dal ramo base
-  review T-NNN-NN <SHA> approve|changes "verifiche o rilievi"   registra il verdetto dal ramo base
+  review T-NNN-NN --report <file JSON>  registra referto e verdetto dal ramo base
+  review T-NNN-NN <SHA> approve|changes "prove"   compatibilità prima di deliver
+  authorize-review T-NNN-NN "decisione"          registra la decisione umana per un giro ulteriore
   pause T-NNN-NN "motivo"               dal ramo base, dopo submit
   finish T-NNN-NN                       dal ramo base, integra il commit approvato
 
@@ -1246,6 +1521,6 @@ fi
 case "$cmd" in
   new-spec) cmd_new_spec "$@";; new-task) cmd_new_task "$@";; freeze) cmd_freeze "$@";;
   claim) cmd_claim "$@";; finish) cmd_finish "$@";; pause) cmd_pause "$@";; release) cmd_release "$@";; list) cmd_list "$@";; available) cmd_available "$@";;
-  worktree) cmd_worktree "$@";; preflight) cmd_preflight "$@";; submit) cmd_submit "$@";; deliver) cmd_deliver "$@";; review) cmd_review "$@";;
-  board) cmd_board "$@";; adopt) cmd_adopt "$@";; mine) cmd_mine;; check) cmd_check "$@";; install-hooks) cmd_install_hooks;; *) usage;;
+  worktree) cmd_worktree "$@";; preflight) cmd_preflight "$@";; submit) cmd_submit "$@";; deliver) cmd_deliver "$@";; review) cmd_review "$@";; authorize-review) cmd_authorize_review "$@";;
+  board) cmd_board "$@";; who-can) cmd_who_can "$@";; adopt) cmd_adopt "$@";; mine) cmd_mine;; check) cmd_check "$@";; install-hooks) cmd_install_hooks;; *) usage;;
 esac

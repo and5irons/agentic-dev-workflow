@@ -1,0 +1,29 @@
+{
+ "task": "T-000-05",
+ "round": 1,
+ "sha": "f25acd1f91f2beba2d862056c9c57b033f51f8b5",
+ "reviewer": "andrea/revisore@cloud",
+ "criteria": [
+  {
+   "id": "AC-1",
+   "outcome": "passato",
+   "evidence": "finish/deliver/review richiedono ORCHESTRATOR_ID (require_operator); fixture con pre-receive basato su credenziale simulata, indipendente da TASKFLOW_ME: push worker su develop rifiutato, worker e revisore non fanno finish. Prova a mano: finish con etichetta orchestratore e credenziale revisore respinto al push dopo 3 tentativi, checkout pulito e task in-review. Sorgente di revisione git archive in sola lettura e area temporanea scrivibile verificati nei test."
+  },
+  {
+   "id": "AC-2",
+   "outcome": "passato",
+   "evidence": "verify_approved_report rilegge reviews/<task>/round-N.json da HEAD e rivalida SHA e verdict (test: referto versionato incompatibile blocca finish). Prova a mano: ramo spostato dopo approvazione -> 'commit pubblicato cambiato'. Codice e done nello stesso merge (develop^2 = SHA, status done); corsa simulata sul push: merge e prove ripetuti sulla nuova base; --verify false annulla senza codice ne done."
+  },
+  {
+   "id": "AC-3",
+   "outcome": "fallito",
+   "evidence": "delivery_base registra HEAD del checkout di controllo al momento del deliver, non la base dello SHA revisionato. Prova a mano (install --agentic, ORCHESTRATOR_ID/HUMAN_ID): worker dirama, un commit applicativo other.txt entra in develop PRIMA del deliver, poi deliver+review+finish SENZA --verify: integrato (merge con f.txt+other.txt) senza alcuna prova sulla combinazione effettiva. merge-base(SHA,HEAD)=23408a0 vs delivery_base=95337c3. Correzione: usare git merge-base DELIVER_SHA HEAD (o confrontare merge-base(approved,start) con start in finish) e aggiungere il test. Il resto passa: base cambiata dopo deliver richiede --verify, nuovo SHA richiede nuova revisione, suite ampie invariate."
+  },
+  {
+   "id": "AC-4",
+   "outcome": "passato",
+   "evidence": "freeze e authorize-review richiedono HUMAN_ID (prova a mano: orchestratore rifiutato su entrambi); finish rifiuta BASE_BRANCH=main; nella fixture la policy remota rifiuta il freeze con credenziale agentica anche con etichetta umana e i push su main delle credenziali worker/reviewer/orchestratore, accetta solo la persona. Vincoli dichiarati come dipendenti da policy del remoto nei commenti di .taskflow e delle CI."
+  }
+ ],
+ "verdict": "changes"
+}

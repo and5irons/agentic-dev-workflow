@@ -700,6 +700,14 @@ _board_lanes() {
   done
 }
 
+# Il nucleo della postazione continua a funzionare anche senza Python o CLI facoltative.
+_board_layers() {
+  local view="$ROOT/tools/board-view.py" remote=""
+  [ -f "$view" ] && command -v python3 >/dev/null 2>&1 || return 0
+  if [ "$PUSH:$1" = 1:false ]; then remote="$(git config --get "remote.$REMOTE.url" || true)"; fi
+  python3 "$view" --layer-rows "$remote" 2>/dev/null || true
+}
+
 _BOARD_OUT_AWK='
 BEGIN { FS = "\t" }
 function esc(s) { gsub(/\\/, "\\\\", s); gsub(/"/, "\\\"", s); return "\"" s "\"" }
@@ -724,6 +732,15 @@ $1 == "S" { ns++; S_id[ns] = $2; S_title[ns] = $4; S_st[ns] = $5; S_tg[ns] = ($1
 $1 == "T" { nt++; for (i = 2; i <= 19; i++) T[nt, i] = $i; task_st[$2] = $5; next }
 $1 == "B" { nb++; B_name[nb] = $2; B_sha[nb] = $3; B_time[nb] = $4; next }
 $1 == "L" { nlb++; L_spec[nlb] = $2; L_br[nlb] = $3; L_behind[nlb] = $4 + 0; L_conf[nlb] = $5 + 0; next }
+$1 == "X" { layer[$2] = $3; next }
+$1 == "P" {
+  pr_count[$2,$3]++; p = pr_count[$2,$3]
+  pr_num[$2,$3,p] = $4 + 0; pr_state[$2,$3,p] = $5; pr_ci[$2,$3,p] = $6; next
+}
+$1 == "H" {
+  agent_count[$2]++; a = agent_count[$2]
+  agent_name[$2,a] = $3; agent_state[$2,a] = $4; next
+}
 END {
   split("lavorabili in_corso in_revisione da_correggere bloccati fatti altro", SEC, " ")
   active = 0; for (k = 1; k <= nt; k++) if (T[k, 5] == "in-progress") active++
@@ -791,6 +808,8 @@ END {
   if (mode == "text") {
     printf "Postazione — %s (%s)%s\n", ref, kind, (offline == "true" ? ", OFFLINE: ultima ref nota" : "")
     printf "Aggiornato: %s\n", (fetched == "" ? "mai" : fetched)
+    printf "Strati: PR/CI %s · Herdr locale %s\n", (layer["prs"] == "" ? "non disponibile" : layer["prs"]),
+      (layer["herdr"] == "" ? "non disponibile" : "disponibile")
     if (agentic == 1) printf "Worker attivi: %d su %d%s\n", active, maxw, (full ? " (nessuno slot libero)" : "")
     for (i = 1; i <= ns; i++) if (S_st[i] == "draft") printf "  decisione: congelare %s — %s\n", S_id[i], S_title[i]
     for (i = 1; i <= ns; i++) if (S_st[i] == "ready") printf "  decisione: promuovere %s — %s\n", S_id[i], S_title[i]
@@ -804,6 +823,12 @@ END {
       for (k = 1; k <= nt; k++) if (T_sec[k] == name) {
         printf "  %-10s %-18s %s", T[k, 2], T[k, 6], T[k, 4]
         if (T_why[k] != "") printf "  (aspetta %s)", T_why[k]
+        br = T[k, 7]; sha = T[k, 15]
+        for (i = 1; i <= pr_count[br,sha]; i++)
+          printf " · %s #%d %s · CI %s", (layer["prs"] == "gitlab" ? "MR" : "PR"),
+            pr_num[br,sha,i], pr_state[br,sha,i], pr_ci[br,sha,i]
+        for (i = 1; i <= agent_count[br]; i++)
+          printf " · Herdr locale %s %s", agent_name[br,i], agent_state[br,i]
         printf "\n"
       }
     }
@@ -811,6 +836,9 @@ END {
   }
   printf "{\"schema\":%d,\"source\":{\"ref\":%s,\"kind\":%s,\"commit\":%s,\"commit_time\":%s},", schema, esc(ref), esc(kind), esc(commit), esc(ctime)
   printf "\"fetched_at\":%s,\"offline\":%s,", (fetched == "" ? "null" : esc(fetched)), offline
+  printf "\"layers\":{\"prs\":{\"available\":%s,\"provider\":%s},\"herdr\":{\"available\":%s,\"scope\":\"locale\"}},",
+    (layer["prs"] == "" ? "false" : "true"), (layer["prs"] == "" ? "null" : esc(layer["prs"])),
+    (layer["herdr"] == "" ? "false" : "true")
   printf "\"workers\":{\"agentic\":%s,\"active\":%d,\"max\":%d,\"full\":%s},", (agentic == 1 ? "true" : "false"), active, maxw, (full ? "true" : "false")
   # corsie: una per target (SPEC-002); senza target tutte nella corrente
   printf "\"lanes\":["; nl = 0
@@ -828,8 +856,23 @@ END {
       esc(spec_tg[T[k, 3]] == "" ? "corrente" : spec_tg[T[k, 3]]), esc(T[k, 6]), esc(T[k, 7]), esc(T[k, 8])
     printf "\"depends_on\":%s,\"blocked_by\":%s,\"delivered_commit\":%s,\"approved_commit\":%s,\"review_round\":%s,\"files\":%s,\"level\":%s,",
       list(T[k, 9]), list(T_why[k]), esc(T[k, 10]), esc(T[k, 11]), esc(T[k, 12]), list(T[k, 14]), esc((T[k, 19] == "" ? "forte" : T[k, 19]))
-    if (T[k, 15] == "") printf "\"branch_head\":null}"
-    else printf "\"branch_head\":{\"sha\":%s,\"time\":%s,\"published\":%s}}", esc(T[k, 15]), esc(T[k, 16]), (T[k, 17] == "1" ? "true" : "false")
+    if (T[k, 15] == "") printf "\"branch_head\":null"
+    else printf "\"branch_head\":{\"sha\":%s,\"time\":%s,\"published\":%s}", esc(T[k, 15]), esc(T[k, 16]), (T[k, 17] == "1" ? "true" : "false")
+    br = T[k, 7]; sha = T[k, 15]
+    if (pr_count[br,sha] > 0) {
+      printf ",\"prs\":["
+      for (i = 1; i <= pr_count[br,sha]; i++)
+        printf "%s{\"provider\":%s,\"number\":%d,\"state\":%s,\"ci\":%s}", (i > 1 ? "," : ""), esc(layer["prs"]),
+          pr_num[br,sha,i], esc(pr_state[br,sha,i]), esc(pr_ci[br,sha,i])
+      printf "]"
+    }
+    if (agent_count[br] > 0) {
+      printf ",\"herdr_agents\":["
+      for (i = 1; i <= agent_count[br]; i++)
+        printf "%s{\"agent\":%s,\"state\":%s}", (i > 1 ? "," : ""), esc(agent_name[br,i]), esc(agent_state[br,i])
+      printf "]"
+    }
+    printf "}"
   }
   printf "],\"sections\":{"
   for (s = 1; s <= 7; s++) printf "%s%s:%s", (s > 1 ? "," : ""), esc(SEC[s]), list(ids[SEC[s]])
@@ -881,7 +924,7 @@ cmd_board() {
   if [ "$BASE_BRANCH" != main ] && git rev-parse -q --verify "$main" >/dev/null; then
     ahead="$(git rev-list --count "$main..$ref" 2>/dev/null || echo 0)"
   fi
-  _board_rows "$ref" | awk -v mode="$mode" -v schema="$BOARD_SCHEMA" -v ref="$ref" -v kind="$kind" \
+  { _board_rows "$ref"; _board_layers "$offline"; } | awk -v mode="$mode" -v schema="$BOARD_SCHEMA" -v ref="$ref" -v kind="$kind" \
     -v commit="$(git rev-parse "$ref")" -v ctime="$(git log -1 --format=%cI "$ref")" \
     -v fetched="$fetched" -v offline="$offline" -v agentic="$agentic" -v maxw="$maxw" \
     -v ahead="$ahead" -v budget=2 -v claimh="$claimh" -v pubh="$pubh" -v idleh="$idleh" \

@@ -34,3 +34,4 @@ Il worker e il revisore partono con il client e il modello del membro assegnato.
 
 ## Log
 - 2026-12-07T14:42Z — andrea/codex@mac — claim (era todo)
+- 2026-12-07T14:42Z — andrea/codex@mac — preflight ok

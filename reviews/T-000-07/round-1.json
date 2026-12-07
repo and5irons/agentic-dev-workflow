@@ -1,0 +1,29 @@
+{
+ "task": "T-000-07",
+ "round": 1,
+ "sha": "f0c87dc168b73fdcb0f23a1f38d675288cc6c83e",
+ "reviewer": "andrea/revisore@cloud",
+ "criteria": [
+  {
+   "id": "AC-1",
+   "outcome": "passato",
+   "evidence": "Worktree separata a f0c87dc (Linux, bash 5.2). tests/test-herdr.sh (rc 0) confronta byte per byte gli argomenti per codex/claude/cursor/grok: Herdr riceve 'workspace create --cwd <checkout con spazio> --label reviewer --no-focus --env TASKFLOW_ME=...', 'agent start --kind K --pane w1:p1 -- <flag> <modello>' e 'agent prompt reviewer <brief>' con il brief identico (righe finali incluse); con --direct il client parte con cwd = checkout, stesso TASKFLOW_ME e argomenti '<flag> <modello> -- <brief>'. Prova mia: con --direct e PATH senza jq ne herdr il client parte (rc 0); in modalita Herdr senza jq il launcher si ferma prima di creare il workspace. AGENTIC.md descrive shell, Herdr e IDE con lo stesso checkout e brief. Sintassi Herdr coerente con https://herdr.dev/tui/docs/cli-reference/ (workspace create --cwd/--label/--no-focus/--env, .result.root_pane.pane_id, agent start ... [-- <agent-args>]). Rischio non verificabile qui: nessun client reale avviato in modalita diretta; la prova reale del worker con Herdr 0.9.5 si e fermata a agent_not_ready, quindi l'instradamento del brief su Herdr reale resta da confermare nel pilota (come da Note)."
+  },
+  {
+   "id": "AC-2",
+   "outcome": "passato",
+   "evidence": "Il launcher non esegue comandi Git di scrittura ne task.sh: legge solo rev-parse --is-inside-work-tree. Test: per badge blocked e done HEAD del checkout invariato e status --porcelain vuoto. Un avvio fallito (FAIL_START) termina con errore, non invia il brief e indica 'herdr pane read <pane>'; il retry riusa lo stesso checkout. La prenotazione vive solo su Git, quindi nessuna duplicazione possibile dal launcher. AGENTIC.md rimanda a task.sh list e al file del task sul ramo d'integrazione per ricostruire lo stato. Nota: un retry in Herdr crea un nuovo workspace con la stessa etichetta e un agente ancora vivo con lo stesso nome fara fallire agent start (gestito dal messaggio, non bloccante)."
+  },
+  {
+   "id": "AC-3",
+   "outcome": "passato",
+   "evidence": "tests/test-herdr.sh simula herdr e i quattro client e verifica i parametri: eseguito qui, rc 0. bash -n ok su task-herdr.sh e test-herdr.sh. tests/test.sh: 425 ok, 0 falliti. La prova con Herdr reale e registrata nel log di consegna (Herdr 0.9.5, Codex e Claude rilevati con 2 voci in agent list, entrambi agent_not_ready all'avvio, Cursor e Grok assenti): non riproducibile qui, accettata come registrazione richiesta dal criterio. Non bloccante: test-herdr.sh non e richiamato da tests/test.sh e il repo non ha CI propria, quindi va lanciato a parte (AGENTIC.md lo indica)."
+  },
+  {
+   "id": "AC-4",
+   "outcome": "passato",
+   "evidence": "Flag del modello per client: codex/claude/cursor --model, grok -m; in Herdr passati dopo '--' ad agent start (documentato), in diretto prima di '-- <brief>'. Modello omesso: nessun flag (default del client, test con prompt posizionale). --model vuoto o seguito da opzione e doppio --model rifiutati (provato). Errore su modello esplicito: in Herdr messaggio con nome del modello e comando 'herdr pane read', brief non inviato; in diretto exec del client, stderr visibile e codice d'uscita propagato (rc 9 nel test). Nessun fallback silenzioso, coerente con RF-7. Rischio non verificabile: con un client reale un modello errato puo far fallire solo il primo turno nel pane invece di agent start; AGENTIC.md indica di leggere il pane."
+  }
+ ],
+ "verdict": "approve"
+}

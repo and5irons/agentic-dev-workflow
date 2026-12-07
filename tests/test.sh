@@ -12,6 +12,24 @@ t() { local name="$1"; shift; if $TO "$@" >"$T/out" 2>&1; then PASS=$((PASS+1));
 nt() { local name="$1"; shift; if $TO "$@" >"$T/out" 2>&1; then FAILN=$((FAILN+1)); echo "  FAIL $name (doveva fallire)"; else PASS=$((PASS+1)); echo "  ok   $name"; fi; }
 g() { git -C "$1" "${@:2}"; }
 
+write_review_report() {
+  local file="$1"; shift
+  python3 - "$@" > "$file" <<'PYREPORT'
+import json
+import sys
+
+task, round_number, sha, reviewer, result, *options = sys.argv[1:]
+criteria = [
+    {"id": "AC-1", "outcome": result, "evidence": "Verifica eseguita sullo SHA consegnato"},
+    {"id": "AC-2", "outcome": "passato", "evidence": "Suite eseguita"},
+]
+if "incomplete" in options:
+    criteria.pop()
+json.dump({"task": task, "round": int(round_number), "sha": sha, "reviewer": reviewer,
+           "criteria": criteria, "verdict": "approve" if result == "passato" else "changes"}, sys.stdout)
+PYREPORT
+}
+
 git init -q --bare "$T/remote.git"
 git clone -q "$T/remote.git" "$T/alice" 2>/dev/null; git clone -q "$T/remote.git" "$T/bob" 2>/dev/null
 for p in alice bob; do g "$T/$p" config user.name "$p"; g "$T/$p" config user.email "$p@x.it"; g "$T/$p" config init.defaultBranch develop; done
@@ -22,6 +40,7 @@ echo "Installazione"
 t "install generic"        bash "$HERE/install.sh" "$A"
 t "install idempotente"    bash "$HERE/install.sh" "$A"
 t "task.sh eseguibile"     test -x "$A/tools/task.sh"
+t "installer copia lo schema del referto" cmp "$HERE/scaffold/common/review-report.schema.json" "$A/review-report.schema.json"
 t "hook attivi"            test "$(g $A config core.hooksPath)" = tools/hooks
 g $A add -A; g $A commit -qm "chore: taskflow"; g $A push -q
 g $L pull -q origin develop; g $L switch -q develop 2>/dev/null; g $L branch -q --set-upstream-to=origin/develop develop 2>/dev/null
@@ -166,6 +185,22 @@ rq_set "../../etc/passwd"
 nt "nome di capacità con percorso rifiutato" bash tools/task.sh check
 rq_set ""
 t "requires vuoto è valido" bash tools/task.sh check
+cd "$HERE"
+
+echo "Livello del modello: level: base | forte"
+t "template con level: forte e il motivo" bash -c "grep -q '^level: forte$' '$L2/tasks/_TEMPLATE.md' && grep -q '^## Livello del modello' '$L2/tasks/_TEMPLATE.md' && grep -q '^level: forte$' '$G/tasks/_TEMPLATE.md'"
+cd "$L2"
+lv_set() { awk -v v="$1" '/^level:/ { next } { print } /^depends_on:/ { if (v != "-") print "level: " v }' "$RQ" > "$RQ.new" && mv "$RQ.new" "$RQ"
+  git -C "$L2" add -A >/dev/null; git -C "$L2" commit -qm "livello $1" --no-verify >/dev/null 2>&1 || true; }
+git -C "$L2" switch -q -c develop 2>/dev/null || git -C "$L2" switch -q develop
+lv_set -
+t "senza level: il task è valido e vale forte" bash -c "bash tools/task.sh check >/dev/null && bash tools/task.sh list | grep -Eq '^T-000-01 +[a-z-]+ +.* forte +Con emulatore' && bash tools/task.sh board --json | python3 -c 'import json,sys; d=json.load(sys.stdin); assert {x[\"id\"]:x for x in d[\"tasks\"]}[\"T-000-01\"][\"level\"]==\"forte\"'"
+lv_set base
+t "level: base accettato, in list e nella postazione" bash -c "bash tools/task.sh check >/dev/null && bash tools/task.sh list | grep -Eq '^TASK +STATO +OWNER +CORSIA +LIVELLO ' && bash tools/task.sh list | grep -Eq '^T-000-01 .* base +Con emulatore' && bash tools/task.sh board --json | python3 -c 'import json,sys; d=json.load(sys.stdin); assert {x[\"id\"]:x for x in d[\"tasks\"]}[\"T-000-01\"][\"level\"]==\"base\"'"
+lv_set medio
+nt "check rifiuta un livello diverso da base e forte" bash tools/task.sh check
+t "il messaggio indica task e valori ammessi" bash -c "bash tools/task.sh check 2>&1 | grep -q \"T-000-01: level 'medio' non valido (base o forte)\""
+lv_set forte
 cd "$HERE"
 
 echo "Sonde dell'ambiente: catalogo di base e sonde di progetto"
@@ -363,11 +398,36 @@ t "dopo deliver un altro worker acquisisce lo slot liberato" bash tools/task.sh 
 cd "$AA"
 nt "finish remoto in-review richiede un'approvazione" bash tools/task.sh finish T-000-02
 cd "$AB"
+REPORT="$T/review.json"
+write_review_report "$REPORT" T-000-02 1 "$FIRST" reviewer passato
 t "review remoto rifiuta uno SHA diverso dalla consegna" bash -c '
-  output="$(bash tools/task.sh review T-000-02 "$1" approve "SHA errato" 2>&1)" && exit 1
+  output="$(bash tools/task.sh review T-000-02 --report "$1" 2>&1)" && exit 1
   grep -Fq "non coincide con la consegna registrata" <<<"$output"
-' _ "$FIRST"
-t "il revisore remoto approva lo SHA registrato in-review" bash tools/task.sh review T-000-02 "$DELIVERY_SHA" approve "Verificato"
+' _ "$REPORT"
+write_review_report "$REPORT" T-000-02 1 "$DELIVERY_SHA" reviewer passato incomplete
+nt "il referto incompleto non è accettato" bash tools/task.sh review T-000-02 --report "$REPORT"
+write_review_report "$REPORT" T-000-02 1 "$DELIVERY_SHA" "$DELIVERY_OWNER" passato
+nt "un referto dell'owner viene rifiutato" bash tools/task.sh review T-000-02 --report "$REPORT"
+nt "il verdetto inline non aggira il referto per criterio" bash tools/task.sh review T-000-02 "$DELIVERY_SHA" approve "Verificato"
+write_review_report "$REPORT" T-000-02 1 "$DELIVERY_SHA" reviewer passato
+REVIEW_BEFORE="$(git -C "$R" rev-parse develop)"
+printf '#!/bin/sh\nexit 1\n' > "$R/hooks/pre-receive"
+chmod +x "$R/hooks/pre-receive"
+nt "push rifiutato: referto e metadati non vengono pubblicati" bash tools/task.sh review T-000-02 --report "$REPORT"
+rm "$R/hooks/pre-receive"
+t "registrazione interrotta lascia giro e referto recuperabili" bash -c '
+  [ "$(git rev-parse HEAD)" = "$1" ] && [ -z "$(git status --porcelain)" ] &&
+  [ ! -e reviews/T-000-02/round-1.json ]
+' _ "$REVIEW_BEFORE"
+t "il revisore remoto approva lo SHA registrato in-review" bash tools/task.sh review T-000-02 --report "$REPORT"
+t "referto e task sono nello stesso commit remoto" bash -c '
+  files="$(git -C "$1" diff-tree --no-commit-id --name-only -r develop)" &&
+  grep -Fxq "$2" <<<"$files" && grep -Fxq "reviews/T-000-02/round-1.json" <<<"$files" &&
+  git -C "$1" show develop:reviews/T-000-02/round-1.json | python3 -m json.tool >/dev/null
+' _ "$R" "$DELIVERY_TASK"
+REVIEW_APPROVED="$(git rev-parse HEAD)"
+nt "un giro già registrato non è ripetibile" bash tools/task.sh review T-000-02 --report "$REPORT"
+t "i rifiuti non cambiano l’approvazione" test "$(git -C "$R" rev-parse develop)" = "$REVIEW_APPROVED"
 cd "$AA"
 t "finish remoto integra lo SHA approvato dopo deliver" bash tools/task.sh finish T-000-02
 t "il remoto conserva lo SHA integrato e il task in done" bash -c '
@@ -544,7 +604,56 @@ cd "$DELIVERY_LOCAL_WT"
 t "il worker riconsegna il commit locale dopo la ripresa" env TASKFLOW_ME=tre bash tools/task.sh submit T-000-03
 cd "$LC"
 t "deliver locale registra la nuova consegna" env TASKFLOW_ME=orchestrator bash tools/task.sh deliver T-000-03 "$DELIVERY_LOCAL_SHA" tre "Verificato dopo la ripresa"
-t "il revisore locale approva lo SHA consegnato" env TASKFLOW_ME=reviewer bash tools/task.sh review T-000-03 "$DELIVERY_LOCAL_SHA" approve "Verificato"
+write_review_report "$REPORT" T-000-03 1 "$DELIVERY_LOCAL_SHA" reviewer fallito
+t "primo rifiuto apre changes-requested" env TASKFLOW_ME=orchestrator bash tools/task.sh review T-000-03 --report "$REPORT"
+t "la correzione è prenotabile senza pause" bash -c 'bash tools/task.sh available | grep -q "^T-000-03 "'
+t "il worker prenota una correzione" env TASKFLOW_ME=tre bash tools/task.sh claim T-000-03
+cd "$DELIVERY_LOCAL_WT"
+echo correzione >> local-deliver.txt
+git add local-deliver.txt; git commit -qm "prima correzione"
+DELIVERY_LOCAL_SHA="$(git rev-parse HEAD)"
+t "il worker consegna il nuovo SHA dopo changes-requested" env TASKFLOW_ME=tre bash tools/task.sh submit T-000-03
+cd "$LC"
+t "la correzione passa di nuovo in-review" env TASKFLOW_ME=orchestrator bash tools/task.sh deliver T-000-03 "$DELIVERY_LOCAL_SHA" tre "Prima correzione"
+write_review_report "$REPORT" T-000-03 2 "$DELIVERY_LOCAL_SHA" reviewer "non verificabile"
+t "secondo referto negativo esaurisce il budget" env TASKFLOW_ME=orchestrator bash tools/task.sh review T-000-03 --report "$REPORT"
+t "escalation nel log e contatore a due" bash -c '
+  grep -qx "status: changes-requested" tasks/SPEC-000/T-000-03-*.md &&
+  grep -qx "review_round: 2" tasks/SPEC-000/T-000-03-*.md &&
+  grep -Fq "escalation: serve una decisione umana" tasks/SPEC-000/T-000-03-*.md
+'
+nt "il cap di revisione blocca un nuovo claim" env TASKFLOW_ME=tre bash tools/task.sh claim T-000-03
+t "una decisione umana autorizza il terzo giro" env TASKFLOW_ME=andrea bash tools/task.sh authorize-review T-000-03 "Verifica manuale autorizzata"
+t "il worker riprende dopo l’autorizzazione" env TASKFLOW_ME=tre bash tools/task.sh claim T-000-03
+cd "$DELIVERY_LOCAL_WT"
+echo verificato >> local-deliver.txt
+git add local-deliver.txt; git commit -qm "seconda correzione"
+DELIVERY_LOCAL_SHA="$(git rev-parse HEAD)"
+t "submit della seconda correzione" env TASKFLOW_ME=tre bash tools/task.sh submit T-000-03
+cd "$LC"
+t "deliver del giro autorizzato" env TASKFLOW_ME=orchestrator bash tools/task.sh deliver T-000-03 "$DELIVERY_LOCAL_SHA" tre "Seconda correzione"
+write_review_report "$REPORT" T-000-03 3 "$DELIVERY_LOCAL_SHA" reviewer passato
+t "il revisore locale approva lo SHA consegnato al terzo giro" env TASKFLOW_ME=orchestrator bash tools/task.sh review T-000-03 --report "$REPORT"
+cd "$DELIVERY_LOCAL_WT"
+echo sopravvenuto >> local-deliver.txt
+git add local-deliver.txt; git commit -qm "SHA aggiornato dopo approvazione"
+DELIVERY_LOCAL_SHA="$(git rev-parse HEAD)"
+cd "$LC"
+nt "l’approvazione superata non consente finish" env TASKFLOW_ME=tre bash tools/task.sh finish T-000-03
+nt "una nuova prenotazione scala anche se lo SHA superato era approvato" env TASKFLOW_ME=tre bash tools/task.sh claim T-000-03
+t "l’escalation dello SHA superato conserva il giro e revoca l’approvazione" bash -c '
+  grep -qx "status: changes-requested" tasks/SPEC-000/T-000-03-*.md &&
+  grep -qx "review_round: 3" tasks/SPEC-000/T-000-03-*.md &&
+  grep -qxE "approved_commit: *" tasks/SPEC-000/T-000-03-*.md
+'
+t "l’autorizzazione precedente era valida per un solo giro" env TASKFLOW_ME=andrea bash tools/task.sh authorize-review T-000-03 "Autorizzato il quarto giro"
+t "nuovo claim dopo escalation" env TASKFLOW_ME=tre bash tools/task.sh claim T-000-03
+cd "$DELIVERY_LOCAL_WT"
+t "submit dello SHA aggiornato" env TASKFLOW_ME=tre bash tools/task.sh submit T-000-03
+cd "$LC"
+t "deliver conserva tre giri consumati" env TASKFLOW_ME=orchestrator bash tools/task.sh deliver T-000-03 "$DELIVERY_LOCAL_SHA" tre "SHA aggiornato"
+write_review_report "$REPORT" T-000-03 4 "$DELIVERY_LOCAL_SHA" reviewer passato
+t "review dello SHA aggiornato autorizzato" env TASKFLOW_ME=orchestrator bash tools/task.sh review T-000-03 --report "$REPORT"
 DELIVERY_LOCAL_TASK="$(find tasks/SPEC-000 -name 'T-000-03-*.md')"
 WRONG_DELIVERY_SHA="$(git rev-parse HEAD)"
 sed -i.bak "s/^delivered_commit:.*/delivered_commit: $WRONG_DELIVERY_SHA/" "$DELIVERY_LOCAL_TASK" && rm -f "$DELIVERY_LOCAL_TASK.bak"
@@ -574,7 +683,7 @@ bash "$HERE/install.sh" --agentic --ci none "$PX" >/dev/null
 cd "$PX"; export TASKFLOW_ME=alice/claude@mac
 mkdir -p tools/probes.local
 printf '#!/usr/bin/env bash\n[ "${PF_FAKE:-}" = ok ] && { echo "ok: emulatore finto"; exit 0; }\necho "manca: nessun AVD finto — avdmanager create avd -n test"; exit 1\n' > tools/probes.local/android-emulator.sh
-printf '# confermato: alice 2026-12-06\nmembro\truolo\tcapacità\nbob@mac\tsviluppatore\tjdk17, android-sdk, android-emulator\ncarla@pc\trevisore\tandroid-emulator\ndario@pc\tsviluppatore\tnode\n' > team.tsv
+printf '# confermato: alice 2026-12-06\nmembro\tpersona@macchina\truolo\tprofilo\tclient\tmodello\teffort\tskill\tcapacità\tlivelli\nbob@mac\tbob@mac\tsviluppatore\t-\tclaude\tsonnet\tmedium\t-\tjdk17, android-sdk, android-emulator\tbase, forte\ncarla@pc\tcarla@pc\trevisore\t-\tcodex\tdefault\thigh\t-\tandroid-emulator\tforte\ndario@pc\tdario@pc\tsviluppatore\t-\tclaude\tsonnet\tmedium\t-\tnode\tbase\n' > team.tsv
 g "$PX" add -A; g "$PX" commit -qm setup; g "$PX" push -q -u origin develop
 bash tools/task.sh new-spec "App" >/dev/null
 bash tools/task.sh new-task SPEC-000 "Test strumentali" >/dev/null
@@ -603,6 +712,80 @@ t "preflight ok da solo" env PF_FAKE=ok bash tools/task.sh preflight T-000-01
 t "task senza requires: bastano git e shell" bash -c "bash tools/task.sh preflight T-000-02 | grep -q 'nessun requires: bastano git e shell'"
 rm -f team.tsv; g "$PX" commit -qam "senza squadra"; g "$PX" push -q
 t "senza team.tsv il preflight ko lo dice" bash -c "bash tools/task.sh preflight T-000-01 2>&1 | grep -q 'Nessun team.tsv'"
+unset TASKFLOW_ME; cd "$HERE"
+
+echo "Squadra per tecnologia: team.tsv da confermare e who-can"
+QR="$T/team.git"; QX="$T/team-x"
+git init -q --bare "$QR"; git -C "$QR" symbolic-ref HEAD refs/heads/develop
+git clone -q "$QR" "$QX" 2>/dev/null
+g "$QX" config user.name alice; g "$QX" config user.email alice@x.it
+t "install agentico con la squadra kmp" bash "$HERE/install.sh" --agentic --team kmp --ci none "$QX"
+cd "$QX"; export TASKFLOW_ME=alice/claude@mac
+t "team.tsv ha ruolo, profilo, client, modello, effort, skill e capacità" bash -c "grep -q \"\$(printf 'ruolo\tprofilo\tclient\tmodello\teffort\tskill\tcapacità')\" team.tsv"
+t "team.tsv è scritto da confermare" grep -qx '# confermato:' team.tsv
+t "lo stack kmp include mobile-dev per Claude Code e Codex" bash -c "test -f .claude/agents/mobile-dev.md && test -f .codex/agents/mobile-dev.toml && grep -q 'mobile-dev' team.tsv"
+t "mobile-dev: Koin, design system atomico con preview, showcase, Kover" bash -c "for k in Koin Preview showcase Kover atoms molecules; do grep -qi \"\$k\" .claude/agents/mobile-dev.md || exit 1; done"
+nt "check fallisce finché team.tsv non è confermato" bash tools/task.sh check
+t "check dice cosa fare" bash -c "bash tools/task.sh check 2>&1 | grep -q 'team.tsv non confermato'"
+g "$QX" add -A; g "$QX" commit -qm setup --no-verify; g "$QX" push -q -u origin develop
+bash tools/task.sh new-spec "App" >/dev/null
+bash tools/task.sh new-task SPEC-000 "Schermata" >/dev/null; bash tools/task.sh new-task SPEC-000 "Solo shell" >/dev/null; bash tools/task.sh new-task SPEC-000 "iOS" >/dev/null
+QT1="$(ls tasks/SPEC-000/T-000-01-*.md)"; QT3="$(ls tasks/SPEC-000/T-000-03-*.md)"
+awk '/^requires:/ { print "requires: jdk17, android-emulator"; next } { print }' "$QT1" > "$QT1.new" && mv "$QT1.new" "$QT1"
+awk '/^requires:/ { print "requires: xcode"; next } { print }' "$QT3" > "$QT3.new" && mv "$QT3.new" "$QT3"
+g "$QX" add specs tasks; g "$QX" commit -qm spec --no-verify; g "$QX" push -q
+sed -i.bak 's/^status: draft/status: frozen/; s/^frozen_at:.*/frozen_at: 2026-12-06T09:00Z/' specs/SPEC-000-*.md && rm -f specs/*.bak
+g "$QX" commit -qam freeze --no-verify; g "$QX" push -q
+nt "la modalità agentica non assegna task con la squadra da confermare" bash tools/task.sh claim T-000-01
+t "il rifiuto spiega la conferma" bash -c "bash tools/task.sh claim T-000-01 2>&1 | grep -q 'team.tsv non è confermato'"
+t "who-can elenca chi copre requires" bash -c "o=\"\$(bash tools/task.sh who-can T-000-01)\"; printf '%s\n' \"\$o\" | grep -q '^  sviluppatore ' && ! printf '%s\n' \"\$o\" | grep -q 'sviluppatore-ios\|revisore'"
+t "who-can con requires vuoto elenca tutta la squadra" bash -c "test \"\$(bash tools/task.sh who-can T-000-02 | grep -c '^  [a-z]')\" = 4"
+t "who-can per un task iOS" bash -c "bash tools/task.sh who-can T-000-03 | grep -q '^  sviluppatore-ios .*mobile-dev'"
+sed -i.bak 's/^# confermato:$/# confermato: alice 2026-12-06/' team.tsv && rm -f team.tsv.bak
+t "confermata la squadra, check passa" bash tools/task.sh check
+g "$QX" commit -qam "squadra confermata"; g "$QX" push -q
+t "confermata la squadra, la modalità agentica assegna" bash tools/task.sh claim T-000-02
+t "team.tsv ha persona@macchina e livelli" bash -c "head -12 team.tsv | grep -q \"\$(printf 'membro\tpersona@macchina\truolo')\" && grep -q \"\$(printf 'capacità\tlivelli')\" team.tsv"
+cp team.tsv team.ok
+awk -F'\t' -v OFS='\t' '$1 == "revisore" { $10 = "base" } { print }' team.ok > team.tsv
+t "analisi e revisione non vanno a un membro solo base" bash -c "bash tools/task.sh check 2>&1 | grep -q 'revisore è revisore ma solo base'"
+awk -F'\t' -v OFS='\t' '$1 == "specialista" { $10 = "base" } { print }' team.ok > team.tsv
+nt "check rifiuta uno specialista solo base" bash tools/task.sh check
+awk -F'\t' -v OFS='\t' '$1 == "sviluppatore" { $10 = "medio" } { print }' team.ok > team.tsv
+t "check rifiuta un livello sconosciuto" bash -c "bash tools/task.sh check 2>&1 | grep -q \"sviluppatore ha un livello sconosciuto 'medio'\""
+awk -F'\t' -v OFS='\t' '$1 == "sviluppatore" { $10 = "" } { print }' team.ok > team.tsv
+t "check rifiuta un membro senza livelli" bash -c "bash tools/task.sh check 2>&1 | grep -q 'sviluppatore non dichiara i livelli'"
+awk -F'\t' -v OFS='\t' '$1 == "sviluppatore" { $2 = "senza chiocciola" } { print }' team.ok > team.tsv
+t "check rifiuta persona@macchina non valido" bash -c "bash tools/task.sh check 2>&1 | grep -q \"sviluppatore ha persona@macchina non valido 'senza chiocciola'\""
+{ cat team.ok; printf 'junior\talice@mac\tworker\t-\tclaude\thaiku\tlow\t-\tgit, jdk17, android-emulator\tbase\n'; } > team.tsv
+t "who-can esclude i membri solo base da un task forte" bash -c "bash tools/task.sh check >/dev/null && ! bash tools/task.sh who-can T-000-01 | grep -q '^  junior '"
+awk '/^level:/ { print "level: base"; next } { print }' "$QT1" > "$QT1.new" && mv "$QT1.new" "$QT1"
+t "who-can include i membri base per un task base" bash -c "bash tools/task.sh who-can T-000-01 | grep -q '^  junior .*alice@mac' && bash tools/task.sh who-can T-000-01 | grep -q '^  sviluppatore '"
+git checkout -q -- "$QT1"
+awk -F'\t' -v OFS='\t' '$1 == "sviluppatore" || $1 == "junior" { $2 = "alice@mac" } $1 == "revisore" { $2 = "bob@pc" } { print }' team.tsv > team.new && mv team.new team.tsv
+t "who-can --mine limita alla squadra della persona corrente" bash -c "o=\"\$(bash tools/task.sh who-can T-000-02 --mine)\"; printf '%s\n' \"\$o\" | grep -q '^  sviluppatore ' && ! printf '%s\n' \"\$o\" | grep -q '^  revisore \|^  specialista '"
+t "who-can --mine di un'altra persona" bash -c "TASKFLOW_ME=bob/codex@pc bash tools/task.sh who-can T-000-02 --mine | grep -q '^  revisore ' && ! TASKFLOW_ME=bob/codex@pc bash tools/task.sh who-can T-000-02 --mine | grep -q '^  sviluppatore '"
+nt "who-can con un'opzione sconosciuta" bash tools/task.sh who-can T-000-02 --tutti
+printf 'tester\ttu@mac\ttester\t-\tclaude\tsonnet\tlow\t-\tgit, kubectl\tbase\n' >> team.tsv
+t "check rifiuta una capacità dichiarata senza sonda" bash -c "bash tools/task.sh check 2>&1 | grep -q \"tester dichiara una capacità sconosciuta 'kubectl'\""
+cp team.ok team.tsv; printf 'rotto\tsolo due campi\n' >> team.tsv
+t "check rifiuta una riga con i campi sbagliati" bash -c "bash tools/task.sh check 2>&1 | grep -q 'campi invece di 10'"
+cp team.ok team.tsv; sed -i.bak 's/\teffort//' team.tsv && rm -f team.tsv.bak
+t "check rifiuta un'intestazione senza una colonna" bash -c "bash tools/task.sh check 2>&1 | grep -q 'manca la colonna effort'"
+cp team.ok team.tsv; awk '{ printf "%s\r\n", $0 }' team.ok > team.tsv
+t "team.tsv con fine riga Windows funziona" bash -c "bash tools/task.sh check >/dev/null && bash tools/task.sh who-can T-000-01 | grep -q '^  sviluppatore '"
+cp team.ok team.tsv; rm -f team.ok
+for preset in generic godot web kmp; do
+  PD="$T/team-$preset"; git init -q "$PD"; g "$PD" config user.name p; g "$PD" config user.email p@x.it
+  t "preset $preset installato da confermare" bash -c "bash '$HERE/install.sh' --local --team $preset --ci none '$PD' >/dev/null 2>&1; grep -qx '# confermato:' '$PD/team.tsv' && sed 's/^# confermato:\$/# confermato: prova/' '$PD/team.tsv' > '$PD/t' && mv '$PD/t' '$PD/team.tsv' && (cd '$PD' && bash tools/task.sh check >/dev/null)"
+done
+nt "preset sconosciuto rifiutato" bash "$HERE/install.sh" --local --team boh --ci none "$T/team-generic"
+t "senza --team nessuna squadra" test ! -e "$L2/team.tsv"
+t "la squadra si aggiunge anche dopo, con --update --team" bash -c "bash '$HERE/install.sh' --update --team web '$L2' >/dev/null 2>&1; grep -q 'preset \"web\"' '$L2/team.tsv'"
+rm -f "$L2/team.tsv"
+if command -v python3 >/dev/null 2>&1; then
+  t "il profilo Codex è generato dal Markdown e allineato" bash -c "d=\$(mktemp -d); cp '$HERE/scaffold/common/agents/mobile-dev.md' '$HERE/scaffold/common/agents/build-codex.py' \"\$d/\"; python3 \"\$d/build-codex.py\" >/dev/null && cmp -s \"\$d/codex/mobile-dev.toml\" '$HERE/scaffold/common/agents/codex/mobile-dev.toml'"
+fi
 unset TASKFLOW_ME; cd "$HERE"
 
 echo "Launcher Herdr (CLI simulata)"

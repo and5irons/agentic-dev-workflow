@@ -8,6 +8,7 @@
 #   --ci    github|gitlab|none   workflow di controllo (default: github)
 #   --local                  commit locali (PUSH=0); senza --agentic usa un checkout condiviso
 #   --agentic                abilita worktree e revisione indipendente (BRANCHES=1)
+#   --team  kmp|godot|web|generic  squadra proposta per la tecnologia in team.tsv, da confermare (senza: nessuna squadra)
 #   --update                 aggiorna gli strumenti; con --local --agentic attiva le worktree locali
 #   --force                  sovrascrive anche i file già presenti
 #
@@ -15,18 +16,19 @@
 set -euo pipefail
 
 SRC="$(cd "$(dirname "$0")" && pwd)/scaffold"
-STACK=generic; BASE=develop; CI=github; UPDATE=0; FORCE=0; LOCAL=0; AGENTIC=0; TARGET=""
+TEAM=""; STACK=generic; BASE=develop; CI=github; UPDATE=0; FORCE=0; LOCAL=0; AGENTIC=0; TARGET=""
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --stack) STACK="${2:-}"; shift ;;
+    --team)  TEAM="${2:-}"; [ -n "$TEAM" ] || { echo "✗ --team: kmp, godot, web oppure generic" >&2; exit 1; }; shift ;;
     --base)  BASE="${2:-}"; shift ;;
     --ci)    CI="${2:-}"; shift ;;
     --update) UPDATE=1 ;;
     --local) LOCAL=1 ;;
     --agentic) AGENTIC=1 ;;
     --force) FORCE=1 ;;
-    -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,15p' "$0"; exit 0 ;;
     -*) echo "✗ Opzione sconosciuta: $1" >&2; exit 1 ;;
     *) TARGET="$1" ;;
   esac
@@ -39,6 +41,7 @@ info(){ echo "→ $*"; }
 
 case "$STACK" in godot|generic) ;; *) die "--stack: godot oppure generic" ;; esac
 case "$CI" in github|gitlab|none) ;; *) die "--ci: github, gitlab oppure none" ;; esac
+case "$TEAM" in ""|kmp|godot|web|generic) ;; *) die "--team: kmp, godot, web oppure generic" ;; esac
 [ -d "$SRC" ] || die "Cartella scaffold/ non trovata accanto a install.sh"
 
 TARGET="${TARGET:-$PWD}"
@@ -71,6 +74,7 @@ put() { # put <origine> <destinazione-relativa> [always]
 
 # --- 1. strumenti (sempre aggiornati: sono il motore, non contenuto del progetto)
 put "$SRC/common/tools/task.sh" tools/task.sh always
+put "$SRC/common/review-report.schema.json" review-report.schema.json always
 put "$SRC/common/tools/task-herdr.sh" tools/task-herdr.sh always
 put "$SRC/common/tools/board-view.py" tools/board-view.py always
 # Sonde dell'ambiente (SPEC-003): il catalogo di base si aggiorna sempre; tools/probes.local/ è del progetto.
@@ -100,7 +104,26 @@ enable_agentic() {
   fi
   set_taskflow_option AGENTIC 1
 }
+# Squadra proposta per la tecnologia (SPEC-003 RF-4): scritta da confermare, mai sovrascritta.
+TEAM_WRITTEN=0
+install_team() {
+  [ -n "$TEAM" ] || return 0
+  local from="$SRC/stacks/$TEAM/team.tsv"
+  [ "$TEAM" != generic ] || from="$SRC/common/team.tsv"
+  if [ -e team.tsv ] && [ "$FORCE" = 0 ]; then info "Esiste già, lo lascio: team.tsv"
+  else
+    cp -f "$from" team.tsv; chmod u+w team.tsv; TEAM_WRITTEN=1
+    ok "team.tsv: squadra proposta per $TEAM — rivedila e confermala (riga '# confermato:'), finché non lo fai check fallisce"
+  fi
+  # Profili agente dello stack: Markdown per Claude Code, TOML generato per Codex.
+  if [ "$TEAM" = kmp ]; then
+    put "$SRC/common/agents/mobile-dev.md" .claude/agents/mobile-dev.md
+    put "$SRC/common/agents/codex/mobile-dev.toml" .codex/agents/mobile-dev.toml
+  fi
+}
 if [ "$UPDATE" = 1 ]; then
+  # In aggiornamento la squadra si aggiunge solo se la chiedi con --team.
+  install_team
   enable_agentic
   bash tools/task.sh check || true
   ok "Aggiornato. Controlla con: git diff tools/ WORKFLOW.md"
@@ -117,6 +140,8 @@ else
   info "Esiste già, lo lascio: .taskflow"
 fi
 enable_agentic
+
+install_team
 
 # --- 3. template (quelli dello stack se non generico)
 if [ "$STACK" = generic ]; then
@@ -163,7 +188,12 @@ fi
 
 # --- 8. hook e verifica
 git config core.hooksPath tools/hooks; ok "Hook attivi (core.hooksPath=tools/hooks)"
-bash tools/task.sh check
+if ! bash tools/task.sh check; then
+  [ "$TEAM_WRITTEN" = 1 ] || exit 1
+  info "check fallisce finché non confermi team.tsv: è voluto, la squadra proposta va rivista da una persona."
+fi
+[ -n "$TEAM" ] || [ "$AGENTIC" != 1 ] ||
+  info "Nessuna squadra: per proporne una per la tecnologia del progetto usa install.sh --update --team kmp|godot|web|generic."
 
 echo
 if ! git rev-parse --verify -q "$BASE" >/dev/null 2>&1 && ! git rev-parse --verify -q "origin/$BASE" >/dev/null 2>&1; then

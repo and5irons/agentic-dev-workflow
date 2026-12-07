@@ -2,12 +2,13 @@
 id: T-000-11
 spec: SPEC-000
 title: Verifiche di blocco e riuso delle evidenze
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/codex@mac
+claimed_at: 2026-12-07T14:47Z
+branch: task/T-000-11-verifiche-di-blocco-e-riuso-delle-eviden
 depends_on: T-000-05,T-000-07
 created_at: 2026-12-04T15:46Z
+approved_commit: 
 ---
 
 # T-000-11 — Verifiche di blocco e riuso delle evidenze
@@ -34,3 +35,4 @@ RF-10. Lo specialista sceglie criteri, ambito e soglie del blocco. L'orchestrato
 accoda l'esecuzione, rende consultabile l'esito dalla coda e segnala il gate umano.
 
 ## Log
+- 2026-12-07T14:47Z — andrea/codex@mac — claim (era todo)

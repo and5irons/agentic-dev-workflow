@@ -36,3 +36,4 @@ accoda l'esecuzione, rende consultabile l'esito dalla coda e segnala il gate uma
 
 ## Log
 - 2026-12-07T14:47Z — andrea/codex@mac — claim (era todo)
+- 2026-12-07T14:47Z — andrea/codex@mac — preflight ok

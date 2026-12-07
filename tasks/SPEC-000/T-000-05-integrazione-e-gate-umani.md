@@ -34,3 +34,4 @@ RF-4, RF-6. Dichiarare nelle prove quali vincoli dipendono da Git, dall’isolam
 
 ## Log
 - 2026-12-07T00:09Z — andrea/codex@mac — claim (era todo)
+- 2026-12-07T00:10Z — andrea/codex@mac — preflight ok

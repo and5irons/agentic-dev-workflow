@@ -2,16 +2,18 @@
 id: T-003-05
 spec: SPEC-003
 title: Tempi del giro e tempo sprecato
-status: in-progress
+status: in-review
 owner: andrea/codex@mac
 claimed_at: 2026-12-07T14:26Z
 branch: task/T-003-05-tempi-del-giro
-delivered_commit:
+delivered_commit: d26b10ec20c4aa36b89be8cf5f6f98ba88812f7a
 approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-000-04,T-000-08
 created_at: 2026-12-06
+review_mode: report
+delivery_base: a09c6dcd1a3a96d3f5c1b9eebdf9e57fcabe2d3e
 ---
 
 # T-003-05 — Tempi del giro e tempo sprecato
@@ -37,3 +39,4 @@ RF-5. Test su log di esempio con un giro respinto, un preflight ko e una pausa.
 ## Log
 - 2026-12-07T14:26Z — andrea/codex@mac — claim (era todo)
 - 2026-12-07T14:26Z — andrea/codex@mac — preflight ok
+- 2026-12-07T14:35Z — andrea/codex@mac — deliver d26b10ec20c4aa36b89be8cf5f6f98ba88812f7a — owner andrea/codex@mac — bash tests/test.sh su Bash 3.2: 460 ok, 0 falliti. Fixture TSV verificata, esempio con cause coerenti, coordinamento separato dal tempo attivo e totale per ciclo. Il TSV originario di T-000-08 rientra nella verifica strutturale; l'esempio corretto è in tests/fixtures/retro-log/.

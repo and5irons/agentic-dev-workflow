@@ -429,7 +429,9 @@ REVIEW_APPROVED="$(git rev-parse HEAD)"
 nt "un giro già registrato non è ripetibile" bash tools/task.sh review T-000-02 --report "$REPORT"
 t "i rifiuti non cambiano l’approvazione" test "$(git -C "$R" rev-parse develop)" = "$REVIEW_APPROVED"
 cd "$AA"
-t "finish remoto integra lo SHA approvato dopo deliver" bash tools/task.sh finish T-000-02
+t "finish remoto integra lo SHA approvato dopo deliver e verifica il merge" bash tools/task.sh finish T-000-02 --verify bash -c '
+  grep -qx pronto deliver.txt && grep -qx correzione feature.txt
+'
 t "il remoto conserva lo SHA integrato e il task in done" bash -c '
   git -C "$1" merge-base --is-ancestor "$2" develop &&
   git -C "$1" show "develop:$3" | grep -qx "status: done"
@@ -664,7 +666,9 @@ t "finish locale rifiuta l'approvazione che non coincide con la consegna" bash -
 '
 sed -i.bak "s/^delivered_commit:.*/delivered_commit: $DELIVERY_LOCAL_SHA/" "$DELIVERY_LOCAL_TASK" && rm -f "$DELIVERY_LOCAL_TASK.bak"
 git add "$DELIVERY_LOCAL_TASK"; git commit -qm "fixture: ripristina la consegna coerente"
-t "finish locale integra lo SHA approvato dopo deliver" env TASKFLOW_ME=tre bash tools/task.sh finish T-000-03
+t "finish locale integra lo SHA approvato dopo deliver e verifica il merge" env TASKFLOW_ME=tre bash tools/task.sh finish T-000-03 --verify bash -c '
+  grep -qx sopravvenuto local-deliver.txt && test -f feature.txt
+'
 t "develop locale conserva lo SHA consegnato e il task in done" bash -c '
   git merge-base --is-ancestor "$1" develop &&
   git show "develop:$2" | grep -qx "status: done"
@@ -1237,7 +1241,18 @@ t "il revisore scrive le evidenze nell’area temporanea" touch "$T/gates-review
 chmod -R u+w "$T/gates-review-src"
 
 cd "$GC"
-t "l’orchestratore registra la consegna" env TASKFLOW_ME=orchestratore@fixture TASKFLOW_TEST_CREDENTIAL=orchestratore bash tools/task.sh deliver T-000-01 "$GATE_SHA" worker@fixture "Prova del worker"
+GATE_FORK="$(git merge-base "$GATE_SHA" HEAD)"
+printf 'base cambiata\n' > base.txt
+git add base.txt; git commit -qm "aggiorna la base prima di deliver"
+TASKFLOW_TEST_CREDENTIAL=persona git push -q origin develop
+GC="$T/gates-fresh"
+git clone -q --no-local --single-branch --branch develop "$GR" "$GC"
+cd "$GC"
+git config user.name controllo; git config user.email controllo@x.it
+bash tools/task.sh install-hooks >/dev/null
+nt "il clone di controllo non ha ancora il commit del worker" git cat-file -e "$GATE_SHA^{commit}"
+t "l’orchestratore recupera e registra la consegna" env TASKFLOW_ME=orchestratore@fixture TASKFLOW_TEST_CREDENTIAL=orchestratore bash tools/task.sh deliver T-000-01 "$GATE_SHA" worker@fixture "Prova del worker"
+t "deliver registra la base comune del commit del worker" grep -Fxq "delivery_base: $GATE_FORK" tasks/SPEC-000/T-000-01-lavoro-protetto.md
 write_review_report "$REPORT" T-000-01 1 "$GATE_SHA" reviewer@fixture passato
 nt "il revisore restituisce il referto senza registrarlo" env TASKFLOW_ME=reviewer@fixture TASKFLOW_TEST_CREDENTIAL=reviewer bash tools/task.sh review T-000-01 --report "$REPORT"
 t "l’orchestratore registra il referto indipendente" env TASKFLOW_ME=orchestratore@fixture TASKFLOW_TEST_CREDENTIAL=orchestratore bash tools/task.sh review T-000-01 --report "$REPORT"
@@ -1250,12 +1265,19 @@ git add "$GATE_REPORT"; git commit -qm "fixture: referto incompatibile"
 TASKFLOW_TEST_CREDENTIAL=persona git push -q origin develop
 nt "finish rivalida il referto versionato anche se lo SHA è approvato nei metadati" env TASKFLOW_ME=orchestratore@fixture TASKFLOW_TEST_CREDENTIAL=orchestratore bash tools/task.sh finish T-000-01
 cp "$REPORT" "$GATE_REPORT"
-printf 'base cambiata\n' > base.txt
-git add "$GATE_REPORT" base.txt; git commit -qm "ripristina referto e aggiorna la base"
+git add "$GATE_REPORT"; git commit -qm "ripristina referto"
 TASKFLOW_TEST_CREDENTIAL=persona git push -q origin develop
-nt "una base applicativa cambiata richiede prove mirate" env TASKFLOW_ME=orchestratore@fixture TASKFLOW_TEST_CREDENTIAL=orchestratore bash tools/task.sh finish T-000-01
+t "una base applicativa cambiata prima di deliver richiede --verify dopo approve" env TASKFLOW_ME=orchestratore@fixture TASKFLOW_TEST_CREDENTIAL=orchestratore bash -c '
+  output="$(bash tools/task.sh finish T-000-01 2>&1)" && exit 1
+  grep -Fq "la base applicativa è cambiata" <<<"$output" &&
+  grep -Fq -- "--verify" <<<"$output"
+'
 GATE_BEFORE="$(git rev-parse HEAD)"
 nt "fallimento delle prove mirate annulla il merge" env TASKFLOW_ME=orchestratore@fixture TASKFLOW_TEST_CREDENTIAL=orchestratore bash tools/task.sh finish T-000-01 --verify false
+t "una verifica che sporca un file tracciato viene rifiutata" env TASKFLOW_ME=orchestratore@fixture TASKFLOW_TEST_CREDENTIAL=orchestratore bash -c '
+  output="$(bash tools/task.sh finish T-000-01 --verify bash -c "echo alterato >> feature.txt" 2>&1)" && exit 1
+  grep -Fq "checkout modificato durante la verifica" <<<"$output"
+'
 t "nessun codice o done entra dopo un fallimento" bash -c '
   [ "$(git rev-parse HEAD)" = "$1" ] && [ -z "$(git status --porcelain)" ] &&
   [ ! -e feature.txt ] && grep -qx "status: in-review" tasks/SPEC-000/T-000-01-*.md

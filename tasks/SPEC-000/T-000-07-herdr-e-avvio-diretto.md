@@ -2,7 +2,7 @@
 id: T-000-07
 spec: SPEC-000
 title: Avvio diretto e adattatore Herdr
-status: in-review
+status: done
 owner: andrea/codex@mac
 claimed_at: 2026-12-06T23:59Z
 branch: task/T-000-07-herdr-e-avvio-diretto
@@ -39,3 +39,4 @@ RF-7. La prova reale del launcher richiede Herdr e credenziali del client scelto
 - 2026-12-06T23:59Z — andrea/codex@mac — preflight ok
 - 2026-12-07T00:03Z — andrea/codex@mac — deliver f0c87dc168b73fdcb0f23a1f38d675288cc6c83e — owner andrea/codex@mac — 425 test passati con bash tests/test.sh su macOS; tests/test-herdr.sh verifica entrambi i percorsi, brief identico, flag del modello, recupero dagli errori e ref Git invariate. Prova isolata Herdr 0.9.5: Codex e Claude installati e rilevati (2 voci in agent list), entrambi agent_not_ready all’avvio, senza invio di prompt. Cursor e Grok assenti. Follow-up da Andrea: riallineare AGENTIC.md in radice allo scaffold in un task autorizzato; gestire anche docs/decisioni.md assente nei progetti appena installati, oltre all’indice delle retrospettive.
 - 2026-12-07T00:08Z — andrea/revisore@cloud — review approve f0c87dc168b73fdcb0f23a1f38d675288cc6c83e — giro 1 — revisore andrea/revisore@cloud — reviews/T-000-07/round-1.json
+- 2026-12-07T00:09Z — andrea/codex@mac — done

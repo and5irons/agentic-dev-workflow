@@ -2,12 +2,13 @@
 id: T-000-08
 spec: SPEC-000
 title: Metriche per task e baseline a singolo agente
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/codex@mac
+claimed_at: 2026-12-07T00:39Z
+branch: task/T-000-08-misure-e-baseline
 depends_on: T-000-04
 created_at: 2026-12-04
+approved_commit: 
 ---
 
 # T-000-08 — Metriche per task e baseline a singolo agente
@@ -31,3 +32,4 @@ Raccogliere dati confrontabili su durata, token e primo giro di revisione.
 RF-8. Registrare tempi e token dove il client li rende disponibili, senza stimare valori mancanti.
 
 ## Log
+- 2026-12-07T00:39Z — andrea/codex@mac — claim (era todo)

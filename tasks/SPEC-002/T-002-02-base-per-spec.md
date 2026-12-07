@@ -31,3 +31,4 @@ RF-3. Coordinarsi con l'integrazione di SPEC-000.
 
 ## Log
 - 2026-12-07T14:54Z — andrea/codex@mac — claim (era todo)
+- 2026-12-07T14:54Z — andrea/codex@mac — preflight ok

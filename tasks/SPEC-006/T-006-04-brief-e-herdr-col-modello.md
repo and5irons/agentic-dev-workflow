@@ -2,12 +2,12 @@
 id: T-006-04
 spec: SPEC-006
 title: Brief e Herdr con il modello del membro scelto
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/codex@mac
+claimed_at: 2026-12-07T14:42Z
+branch: task/T-006-04-brief-e-herdr-col-modello
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-006-02,T-000-06,T-000-07
@@ -33,3 +33,4 @@ Il worker e il revisore partono con il client e il modello del membro assegnato.
 ## Note
 
 ## Log
+- 2026-12-07T14:42Z — andrea/codex@mac — claim (era todo)

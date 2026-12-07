@@ -2,12 +2,12 @@
 id: T-003-05
 spec: SPEC-003
 title: Tempi del giro e tempo sprecato
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/codex@mac
+claimed_at: 2026-12-07T14:26Z
+branch: task/T-003-05-tempi-del-giro
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-000-04,T-000-08
@@ -35,3 +35,4 @@ A fine giro si sa quanto tempo è stato lavoro, attesa e spreco, per task e in t
 RF-5. Test su log di esempio con un giro respinto, un preflight ko e una pausa.
 
 ## Log
+- 2026-12-07T14:26Z — andrea/codex@mac — claim (era todo)

@@ -33,3 +33,4 @@ RF-8. Registrare tempi e token dove il client li rende disponibili, senza stimar
 
 ## Log
 - 2026-12-07T00:39Z — andrea/codex@mac — claim (era todo)
+- 2026-12-07T00:39Z — andrea/codex@mac — preflight ok

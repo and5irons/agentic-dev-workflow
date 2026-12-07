@@ -2,12 +2,13 @@
 id: T-002-02
 spec: SPEC-002
 title: Claim, worktree e integrazione sulla base della spec
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/codex@mac
+claimed_at: 2026-12-07T14:54Z
+branch: task/T-002-02-base-per-spec
 depends_on: T-002-01,T-000-05
 created_at: 2026-12-06
+approved_commit: 
 ---
 
 # T-002-02 — Claim, worktree e integrazione sulla base della spec
@@ -29,3 +30,4 @@ I task di una corsia partono dal ramo di corsia e si integrano lì, mai in devel
 RF-3. Coordinarsi con l'integrazione di SPEC-000.
 
 ## Log
+- 2026-12-07T14:54Z — andrea/codex@mac — claim (era todo)

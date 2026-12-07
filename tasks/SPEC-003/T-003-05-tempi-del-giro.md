@@ -36,3 +36,4 @@ RF-5. Test su log di esempio con un giro respinto, un preflight ko e una pausa.
 
 ## Log
 - 2026-12-07T14:26Z — andrea/codex@mac — claim (era todo)
+- 2026-12-07T14:26Z — andrea/codex@mac — preflight ok

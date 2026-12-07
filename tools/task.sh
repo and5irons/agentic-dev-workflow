@@ -11,6 +11,7 @@
 # Owner nel formato persona/agente@macchina: vedi me() e TASKFLOW_ME/PERSON/AGENT/MACHINE.
 set -euo pipefail
 
+CALLER_DIR="$PWD"
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || { echo "✗ Non sei in un repository git" >&2; exit 1; }
 cd "$ROOT"
 
@@ -1057,16 +1058,17 @@ _preflight_log_apply() { local tf; tf="$(task_file "$ID")" || return 1; log_line
 _preflight_record() { ID="$1"; PF_LOG="$2"; transact "task($1): $3" _preflight_log_apply; }
 
 cmd_preflight() {
-  local id="${1:-}" tf
+  local id="${1:-}" tf started
   [ -n "$id" ] || die "Uso: task.sh preflight T-NNN-NN"
   lock; require_base; require_clean; sync_base
   tf="$(task_file "$id")"
   echo "Preflight $id su $(me):"
+  started="$SECONDS"
   if _preflight_run "$tf"; then
     _preflight_record "$id" "preflight ok${PF_OK:+: $PF_OK}" "preflight ok"
     ok "Ambiente pronto per $id."
   else
-    _preflight_record "$id" "preflight ko: manca $PF_MISSING" "preflight ko"
+    _preflight_record "$id" "preflight ko: manca $PF_MISSING — durata_s=$((SECONDS - started))" "preflight ko"
     echo "Chi dichiara le capacità mancanti:"; _preflight_who
     die "Ambiente incompleto per $id: manca $PF_MISSING."
   fi
@@ -1074,7 +1076,7 @@ cmd_preflight() {
 
 cmd_worktree() {
   require_agentic
-  local id="${1:-}" path="${2:-}" tf br published="" skip=""
+  local id="${1:-}" path="${2:-}" tf br published="" skip="" started
   [ -n "$id" ] && [ -n "$path" ] || die "Uso: task.sh worktree T-NNN-NN <percorso> [--skip-preflight \"motivo\"]"
   case "${3:-}" in
     "") ;;
@@ -1089,10 +1091,11 @@ cmd_worktree() {
     info "Preflight saltato per $id: $skip"
   else
     echo "Preflight $id su $(me):"
+    started="$SECONDS"
     if _preflight_run "$tf"; then
       _preflight_record "$id" "preflight ok${PF_OK:+: $PF_OK}" "preflight ok"
     else
-      _preflight_record "$id" "preflight ko: manca $PF_MISSING" "preflight ko"
+      _preflight_record "$id" "preflight ko: manca $PF_MISSING — durata_s=$((SECONDS - started))" "preflight ko"
       echo "Chi dichiara le capacità mancanti:"; _preflight_who
       die "Checkout non aperto: manca $PF_MISSING. Procurati le capacità, passa il task (pause) o usa --skip-preflight \"motivo\"."
     fi
@@ -1567,6 +1570,238 @@ cmd_adopt() {
   ok "$ADOPT_BR collegato a $ID (il ramo non è stato modificato)."
 }
 
+# Il report usa il ramo base locale. Il TSV facoltativo aggiunge misure
+# comunicate dal client e coordinamento, che Git non può misurare.
+cmd_retro() {
+  local id="" pilot="" snapshot
+  if [ "$#" -gt 0 ]; then id="$1"; shift; fi
+  [[ "$id" =~ ^SPEC-[0-9]+$ ]] && [ "$#" -ge 1 ] && [ "$1" = --metrics ] ||
+    die "Uso: task.sh retro SPEC-NNN --metrics [--pilot <file TSV>]"
+  shift
+  if [ "$#" -ne 0 ]; then
+    [ "$#" = 2 ] && [ "$1" = --pilot ] || die "Indica un file TSV dopo --pilot."
+    case "$2" in /*) pilot="$2" ;; *) pilot="$CALLER_DIR/$2" ;; esac
+    [ -f "$pilot" ] || die "File TSV non trovato: $pilot."
+  fi
+  snapshot="$(git rev-parse --verify "refs/heads/$BASE_BRANCH")" || die "Il ramo locale $BASE_BRANCH non esiste."
+  command -v python3 >/dev/null 2>&1 || die "retro --metrics richiede python3."
+  python3 - "$snapshot" "$id" "$pilot" "$SPECS_DIR" "$TASKS_DIR" <<'PYRETRO'
+import csv
+from collections import defaultdict
+from datetime import datetime
+import re
+import subprocess
+import sys
+
+snapshot, spec_id, pilot_path, specs_dir, tasks_dir = sys.argv[1:]
+UNKNOWN = "n/d"
+TIMES = (
+    "attivo_s", "attesa_s", "totale_s", "attesa_revisione_s", "attesa_umana_s",
+    "rilavorazione_s", "preflight_falliti_s", "sessioni_abbandonate_s",
+    "sprecato_s", "coordinamento_s",
+)
+COUNTS = ("giri_respinti", "preflight_falliti", "sessioni_abbandonate")
+FIELDS = TIMES + COUNTS
+LOG = re.compile(r"^- (\S+) — .*? — (.*)$")
+
+
+def git(*args):
+    return subprocess.check_output(["git", *args], text=True)
+
+
+def elapsed(start, end):
+    return end - start if start is not None and end is not None and end >= start else None
+
+
+def timestamp(value):
+    return int(datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp())
+
+
+def measure(value):
+    if value in ("ND", "NA", UNKNOWN):
+        return None
+    if not re.fullmatch(r"[0-9]+", value):
+        raise ValueError(f"misura non valida nel TSV o nel log: {value}")
+    return int(value)
+
+
+def total(values):
+    return None if None in values else sum(values)
+
+
+def excluding_preflight(work, preflight):
+    if work is None or total(preflight) is None:
+        return None
+    return max(0, work - sum(preflight))
+
+
+def task_metrics(path):
+    body = git("show", f"{snapshot}:{path}")
+    _, _, log = body.partition("\n## Log\n")
+    metrics = defaultdict(list)
+    first = start = delivered = delivered_work = approved = done = escalation = None
+    failed_preflight = []
+    for line in log.splitlines():
+        match = LOG.fullmatch(line)
+        if not match:
+            continue
+        stamp, event = match.groups()
+        when = timestamp(stamp)
+        words = event.split()
+        if not words:
+            continue
+        verb = words[0].rstrip(":")
+        data = dict(re.findall(r"(?:^|[ —])(token|durata_s)=([0-9]+|ND|n/d)(?=$|[ —])", event))
+        if verb == "claim":
+            if start is not None:
+                metrics["attivo_s"].append(None)
+            first = when if first is None else first
+            start, failed_preflight = when, []
+            if delivered is not None:
+                metrics["attesa_revisione_s"].append(elapsed(delivered, when))
+            delivered = delivered_work = None
+            if approved is not None:
+                metrics["attesa_umana_s"].append(elapsed(approved, when))
+            approved = None
+        elif event.startswith("preflight ko:"):
+            spent = measure(data.get("durata_s", UNKNOWN))
+            metrics["preflight_falliti"].append(1)
+            metrics["preflight_falliti_s"].append(spent)
+            metrics["sprecato_s"].append(spent)
+            if start is not None:
+                failed_preflight.append(spent)
+        elif verb in ("deliver", "review"):
+            metrics["token"].append(measure(data.get("token", UNKNOWN)))
+            if verb == "deliver":
+                if start is not None or delivered is None:
+                    delivered_work = elapsed(start, when)
+                    metrics["attivo_s"].append(delivered_work)
+                delivered, start, approved = when, None, None
+            elif len(words) >= 2 and words[1] in ("changes", "approve"):
+                metrics["attesa_revisione_s"].append(elapsed(delivered, when))
+                if words[1] == "changes":
+                    metrics["giri_respinti"].append(1)
+                    metrics["rilavorazione_s"].append(delivered_work)
+                    metrics["sprecato_s"].append(excluding_preflight(delivered_work, failed_preflight))
+                else:
+                    approved = when
+                delivered = delivered_work = None
+        elif verb in ("suspended", "done"):
+            if start is not None:
+                if verb == "suspended":
+                    work = elapsed(start, when)
+                    abandoned = excluding_preflight(work, failed_preflight)
+                    metrics["attivo_s"].append(work)
+                    metrics["sessioni_abbandonate"].append(1)
+                    metrics["sessioni_abbandonate_s"].append(abandoned)
+                    metrics["sprecato_s"].append(abandoned)
+                else:
+                    metrics["attivo_s"].append(None)
+            if delivered is not None:
+                metrics["attesa_revisione_s"].append(elapsed(delivered, when))
+            if approved is not None:
+                metrics["attesa_umana_s"].append(elapsed(approved, when))
+            if verb == "done":
+                done = when
+            start = delivered = approved = None
+        elif verb == "escalation" and escalation is None:
+            escalation = when
+        elif event.startswith("decisione umana: autorizzato giro") and escalation is not None:
+            metrics["attesa_umana_s"].append(elapsed(escalation, when))
+            escalation = None
+
+    if start is not None or first is None:
+        metrics["attivo_s"].append(None)
+    if delivered is not None:
+        metrics["attesa_revisione_s"].append(None)
+    if approved is not None or escalation is not None:
+        metrics["attesa_umana_s"].append(None)
+    wall = elapsed(first, done)
+    metrics["totale_s"].append(wall)
+    metrics["attesa_s"].append(elapsed(total(metrics["attivo_s"]), wall))
+    return metrics
+
+
+def pilot_metrics(tasks):
+    results = defaultdict(lambda: defaultdict(list))
+    if not pilot_path:
+        return results
+    with open(pilot_path, encoding="utf-8", newline="") as source:
+        rows = csv.DictReader(source, delimiter="\t")
+        required = {"misura_id", "flusso", "task", "record", "attivo_s", "token"}
+        if not required.issubset(rows.fieldnames or ()):
+            raise ValueError("intestazione TSV del pilota incompleta")
+        seen = set()
+        for row in rows:
+            key, task, record = row["misura_id"], row["task"], row["record"]
+            if not key or key in seen or None in row or None in row.values():
+                raise ValueError(f"riga TSV del pilota non valida: {key}")
+            seen.add(key)
+            if row["flusso"] != "fattoria":
+                continue
+            if task not in tasks and (task != "NA" or record != "overhead"):
+                continue
+            if record == "overhead":
+                results[task]["coordinamento_s"].append(measure(row["attivo_s"]))
+            if record in ("sessione", "overhead") and row["token"] != "NA":
+                results[task]["token"].append(measure(row["token"]))
+    return results
+
+
+def row(writer, key, values):
+    durations = [total(values[field]) for field in FIELDS]
+    tokens = values["token"]
+    observed = [value for value in tokens if value is not None]
+    writer.writerow([key, *(UNKNOWN if value is None else value for value in durations),
+                     sum(observed) if observed else UNKNOWN, len(observed), len(tokens) - len(observed)])
+
+
+def report():
+    files = git("ls-tree", "-r", "--name-only", snapshot, "--", specs_dir, tasks_dir).splitlines()
+    spec = next((path for path in files if path.startswith(f"{specs_dir}/{spec_id}-") and path.endswith(".md")), None)
+    if spec is None:
+        raise ValueError(f"spec non trovata: {spec_id}")
+    tasks = {}
+    for path in files:
+        if path.startswith(f"{tasks_dir}/{spec_id}/"):
+            match = re.fullmatch(r"(T-[0-9]+-[0-9]+)-.+\.md", path.rsplit("/", 1)[-1])
+            if match:
+                tasks[match[1]] = task_metrics(path)
+    pilot = pilot_metrics(tasks)
+    writer = csv.writer(sys.stdout, delimiter="\t", lineterminator="\n")
+    writer.writerow(["task", *FIELDS, "token", "token_misure", "token_mancanti"])
+    cycle = defaultdict(list)
+    for task, metrics in sorted(tasks.items()):
+        metrics.update(pilot[task])
+        if not metrics["coordinamento_s"]:
+            metrics["coordinamento_s"].append(None)
+        row(writer, task, metrics)
+        for field in FIELDS + ("token",):
+            if field != "coordinamento_s":
+                cycle[field].extend(metrics[field])
+    front_matter = git("show", f"{snapshot}:{spec}").split("---", 2)[1]
+    frozen = re.search(r"^frozen_at: (\S+)", front_matter, re.MULTILINE)
+    added = git("log", "--first-parent", "--diff-filter=A", "-1", "--format=%ct", snapshot, "--", spec).strip()
+    if frozen or "status: draft" in front_matter:
+        created = int(added) // 60 * 60 if added else None
+        cycle["attesa_umana_s"].append(elapsed(created, timestamp(frozen[1]) if frozen else None))
+    cycle_overhead = pilot["NA"]
+    if cycle_overhead["coordinamento_s"]:
+        shared = defaultdict(list, {field: [None] for field in TIMES})
+        shared.update(cycle_overhead)
+        row(writer, "COORDINAMENTO_CICLO", shared)
+    cycle["coordinamento_s"] = [value for values in pilot.values() for value in values["coordinamento_s"]] or [None]
+    cycle["token"].extend(cycle_overhead["token"])
+    row(writer, "TOTALE", cycle)
+
+
+try:
+    report()
+except (ValueError, OSError, subprocess.CalledProcessError) as error:
+    sys.exit(f"retro: {error}")
+PYRETRO
+}
+
 usage() { cat <<EOF
 Uso: tools/task.sh <comando>
 
@@ -1584,6 +1819,7 @@ Uso: tools/task.sh <comando>
   release T-NNN-NN --suspend "motivo"   libera il task, il ramo resta per chi riprende
   list [stato]  |  mine                 panoramica / i miei task
   board [--json]                        postazione: stato letto dal remoto (sola lettura)
+  retro SPEC-NNN --metrics [--pilot <TSV>]  tempi per task e per ciclo dal ramo base locale
   adopt <ramo> T-NNN-NN                 collega a un task un ramo nato fuori dal flusso
   check [--staged | --against <ref>]    validazioni (hook e CI)
   install-hooks                         attiva il pre-commit del repo
@@ -1616,5 +1852,6 @@ case "$cmd" in
   new-spec) cmd_new_spec "$@";; new-task) cmd_new_task "$@";; freeze) cmd_freeze "$@";;
   claim) cmd_claim "$@";; finish) cmd_finish "$@";; pause) cmd_pause "$@";; release) cmd_release "$@";; list) cmd_list "$@";; available) cmd_available "$@";;
   worktree) cmd_worktree "$@";; preflight) cmd_preflight "$@";; submit) cmd_submit "$@";; deliver) cmd_deliver "$@";; review) cmd_review "$@";; authorize-review) cmd_authorize_review "$@";;
+  retro) cmd_retro "$@";;
   board) cmd_board "$@";; who-can) cmd_who_can "$@";; adopt) cmd_adopt "$@";; mine) cmd_mine;; check) cmd_check "$@";; install-hooks) cmd_install_hooks;; *) usage;;
 esac

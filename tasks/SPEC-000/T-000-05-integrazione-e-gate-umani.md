@@ -2,12 +2,13 @@
 id: T-000-05
 spec: SPEC-000
 title: Integrazione, identità operative e gate umani
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/codex@mac
+claimed_at: 2026-12-07T00:09Z
+branch: task/T-000-05-integrazione-e-gate-umani
 depends_on: T-000-04
 created_at: 2026-12-04
+approved_commit: 
 ---
 
 # T-000-05 — Integrazione, identità operative e gate umani
@@ -32,3 +33,4 @@ Fare integrare il solo commit approvato mediante un orchestratore autorizzato.
 RF-4, RF-6. Dichiarare nelle prove quali vincoli dipendono da Git, dall’isolamento locale e dalle policy del remoto.
 
 ## Log
+- 2026-12-07T00:09Z — andrea/codex@mac — claim (era todo)

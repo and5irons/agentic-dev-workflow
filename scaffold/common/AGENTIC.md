@@ -113,24 +113,42 @@ esegue `claim` e `worktree` dal suo clone e riparte dal ramo pubblicato. Il nuov
 azzera il verdetto precedente. Lavorare contemporaneamente è previsto su task indipendenti,
 con una sola sessione che scrive per ramo.
 
-## Herdr
+## Avvio diretto e Herdr
 
-Herdr è facoltativo. Da un terminale Herdr puoi aprire una sessione nuova per il worker o il
-revisore. Il launcher richiede Herdr e `jq` e passa `TASKFLOW_ME` alla sessione, se impostato.
+Salva il brief portabile in un file di testo. Usa il checkout assegnato e la
+stessa identità operativa su entrambi i percorsi. Per esempio, da una shell
+ordinaria avvia Codex con il modello scelto per il ruolo.
 
 ```bash
-TASKFLOW_ME=andrea bash tools/task-herdr.sh /percorso/assoluto/T-000-01 worker-t00001 claude \
-  "Lavora su T-000-01. Leggi la spec e AGENTIC.md, poi consegna lo SHA con submit."
+TASKFLOW_ME=andrea/codex@mac bash tools/task-herdr.sh \
+  /percorso/assoluto/T-000-01 worker-t00001 codex --direct \
+  --brief /percorso/brief.txt --model "$MODELLO"
 ```
 
-Il revisore può lanciare `codex` con un proprio `TASKFLOW_ME`, un checkout separato e
-un prompt che includa lo SHA da verificare. Chiudi il pane dopo consegna o verdetto.
-Per vedere una worktree raggruppata sotto il clone principale puoi anche usare
-`herdr worktree open --cwd /percorso/del/clone --path /percorso/assoluto/T-000-01`
-e avviare l'agente nel pane. La [skill ufficiale](https://herdr.dev/tui/docs/agent-skill/)
-spiega come osservare e gestire le sessioni. Git conserva prenotazioni, codice e verdetti. Lo stato di un pane
-indica la disponibilità dell'agente durante il lavoro. Un collega con il solo accesso Git può
-usare la stessa procedura dal suo terminale.
+Da un terminale gestito da Herdr usa lo stesso comando senza `--direct`.
+Herdr crea un workspace nel checkout, avvia il client e inoltra lo stesso brief
+dopo il rilevamento dell’agente. Il launcher richiede Herdr e `jq` solo in questa
+modalità. In un IDE apri lo stesso checkout e fornisci al client il contenuto
+di `brief.txt`. Imposta il modello scelto per quel ruolo nei controlli dell’IDE.
+
+Il launcher accetta `codex`, `claude`, `cursor` e `grok`. Il modello è facoltativo.
+Se avvio o invio falliscono in Herdr, usa il riferimento al pane mostrato
+dall’errore per leggere l’output nativo del client. Un modello esplicito
+rifiutato richiede una nuova scelta. Controlla se il client è ancora attivo
+prima di riprovare, e riusa checkout e brief dalla prenotazione corrente.
+
+L’avvio usa un checkout esistente. `blocked` e `done` in Herdr indicano lo stato
+del client. Usa `bash tools/task.sh list` e il file del task sul ramo
+d’integrazione per ricostruire prenotazione, consegna e verdetto. Un retry
+dell’avvio continua dalla prenotazione esistente.
+
+Per verificare i parametri senza credenziali usa `bash tests/test-herdr.sh`
+dal repository della skill. Nel pilota con un terminale Herdr registra
+`herdr --version`, i client disponibili nel `PATH` e l’esito di
+`herdr agent list` e `herdr agent get <nome>` dopo ciascun avvio. Se il
+rilevamento differisce fra client, registra lo stato e l’evidenza del pane.
+La [guida ai comandi](https://herdr.dev/tui/docs/cli-reference/) descrive
+avvio, rilevamento ed errori del socket.
 
 Un progetto con ramo base protetto che accetta solo PR richiede un adattamento. Questa modalità
 scrive sul ramo di integrazione per prenotazioni, verdetti e chiusure.

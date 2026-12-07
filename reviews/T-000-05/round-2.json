@@ -1,0 +1,29 @@
+{
+ "task": "T-000-05",
+ "round": 2,
+ "sha": "5f779ee7acd2a13c122284092fe1ab23f3af816b",
+ "reviewer": "andrea/revisore@cloud",
+ "criteria": [
+  {
+   "id": "AC-1",
+   "outcome": "passato",
+   "evidence": "Delta f25acd1..5f779ee non tocca require_operator né la fixture con pre-receive a credenziale simulata: test worker/revisore che non integrano e sorgente di revisione in sola lettura con area temporanea scrivibile restano verdi (tests/test.sh 454 ok, 0 falliti)."
+  },
+  {
+   "id": "AC-2",
+   "outcome": "passato",
+   "evidence": "verify_approved_report e controllo del commit pubblicato invariati; test su referto versionato incompatibile, conflitto e corsa simulata verdi. Prova a mano: dopo finish develop^2 = SHA approvato e status done nello stesso commit pubblicato."
+  },
+  {
+   "id": "AC-3",
+   "outcome": "passato",
+   "evidence": "deliver ora registra delivery_base = git merge-base DELIVER_SHA HEAD (con fetch del ramo se il clone non ha il commit). Prova a mano (install --agentic, ORCHESTRATOR_ID/HUMAN_ID): develop avanzato con other.txt prima del deliver -> delivery_base = merge-base del worker; finish senza --verify rifiuta 'la base applicativa è cambiata. Usa finish --verify', checkout pulito e in-review; con --verify verde integra (base+f+other, done). Senza movimento: finish senza --verify integra. Base cambiata dopo deliver: rifiuto senza --verify, integrazione con --verify. Nuovi test: 'deliver registra la base comune del commit del worker' (clone fresco senza il commit) e 'base cambiata prima di deliver richiede --verify dopo approve'. Nuovo SHA richiede nuova revisione: test invariati e verdi."
+  },
+  {
+   "id": "AC-4",
+   "outcome": "passato",
+   "evidence": "freeze/authorize-review con HUMAN_ID, finish rifiutato verso main e rifiuto delle credenziali agentiche su main nella fixture invariati e verdi."
+  }
+ ],
+ "verdict": "approve"
+}

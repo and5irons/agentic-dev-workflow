@@ -105,7 +105,7 @@ lock() {
     if mkdir "$LOCKDIR" 2>/dev/null; then
       LOCK_HELD=1
       # Il mutex resta alla shell principale anche quando l'operazione usa sostituzioni di comando.
-      trap '[ "$BASH_SUBSHELL" -ne 0 ] || rmdir "$LOCKDIR" 2>/dev/null || true' EXIT
+      trap '[ "$BASH_SUBSHELL" -ne 0 ] || [ "$LOCK_HELD" != 1 ] || rmdir "$LOCKDIR" 2>/dev/null || true' EXIT
       return 0
     fi
     sleep 0.2
@@ -156,6 +156,173 @@ transact() {
     git reset -q --keep HEAD~1
   done
   die "Impossibile pushare dopo 3 tentativi."
+}
+
+# La prenotazione e l'esito sono commit di metadati. La build gira fuori dal
+# mutex e su uno snapshot immutabile, così altri task possono avanzare.
+block_check_inputs() {
+  git -c core.quotePath=true ls-tree -r --full-tree "$1" |
+    awk -F '\t' '$2 !~ /^(specs|tasks|reviews)\//' | git hash-object --stdin
+}
+
+block_check_context() {
+  local dep deps spec_state lane
+  BLOCK_TASK="$(task_file "$ID")" || return 1
+  BLOCK_SPEC="$(spec_file "$(fm_get "$BLOCK_TASK" spec)")" || return 1
+  BLOCK_PROFILE="$(fm_get "$BLOCK_TASK" block_profile)"
+  [[ "$BLOCK_PROFILE" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] ||
+    { echo "✗ $ID: manca un block_profile valido." >&2; return 1; }
+  spec_state="$(fm_get "$BLOCK_SPEC" status)"
+  in_list "$spec_state" "frozen ready done" ||
+    { echo "✗ $ID: la spec deve essere congelata." >&2; return 1; }
+  deps="$(fm_get "$BLOCK_TASK" depends_on | tr ',' ' ')"
+  [ -n "$deps" ] || { echo "✗ $ID: indica le dipendenze del blocco." >&2; return 1; }
+  for dep in $deps; do
+    [ "$(fm_get "$(task_file "$dep")" status)" = done ] ||
+      { echo "✗ $ID: dipendenza $dep non ancora integrata." >&2; return 1; }
+  done
+  lane="$(fm_get "$BLOCK_SPEC" lane_branch)"
+  if is_lane_target "$(spec_target "$BLOCK_SPEC")"; then
+    [ -n "$lane" ] && git check-ref-format --branch "$lane" >/dev/null ||
+      { echo "✗ $ID: corsia di integrazione mancante." >&2; return 1; }
+    if [ "$PUSH" = 1 ]; then lane="refs/remotes/$REMOTE/$lane"; else lane="refs/heads/$lane"; fi
+  else
+    lane=HEAD
+  fi
+  BLOCK_COMMIT="$(git rev-parse --verify "$lane^{commit}")" || return 1
+  BLOCK_INPUT="$(block_check_inputs "$BLOCK_COMMIT")" || return 1
+  BLOCK_KEY="$(printf '%s\0' "$BLOCK_PROFILE" "$BLOCK_ENV" "$BLOCK_COMMAND" "$BLOCK_INPUT" | git hash-object --stdin)" || return 1
+}
+
+block_check_ready() {
+  [ "$(fm_get "$BLOCK_TASK" block_check_status)" = passed ] &&
+    [ "$(fm_get "$BLOCK_TASK" block_check_key)" = "$BLOCK_KEY" ]
+}
+
+_block_check_reserve() {
+  require_operator orchestratore
+  local state
+  block_check_context || return 1
+  if block_check_ready || [ "$(fm_get "$BLOCK_TASK" block_check_status)" = running ]; then return 0; fi
+  state="$(fm_get "$BLOCK_TASK" status)"
+  in_list "$state" "todo done" ||
+    { echo "✗ $ID: stato incompatibile con una verifica di blocco ($state)." >&2; return 1; }
+  [ "$state" != todo ] || fm_set "$BLOCK_TASK" status in-progress
+  fm_set "$BLOCK_TASK" owner "$(me)"
+  fm_set "$BLOCK_TASK" claimed_at "$(now)"
+  fm_set "$BLOCK_TASK" block_check_status running
+  fm_set "$BLOCK_TASK" block_check_run "$BLOCK_RUN"
+  fm_set "$BLOCK_TASK" block_check_key "$BLOCK_KEY"
+  fm_set "$BLOCK_TASK" block_check_commit "$BLOCK_COMMIT"
+  fm_set "$BLOCK_TASK" block_check_input "$BLOCK_INPUT"
+  fm_set "$BLOCK_TASK" block_check_command "$BLOCK_COMMAND"
+  fm_set "$BLOCK_TASK" block_check_environment "$BLOCK_ENV"
+  fm_set "$BLOCK_TASK" block_check_exit ""
+  log_line "$BLOCK_TASK" "block-check avvio $BLOCK_RUN — $BLOCK_COMMIT — $BLOCK_PROFILE — $BLOCK_ENV — input $BLOCK_INPUT — $BLOCK_COMMAND_TEXT"
+  echo "$BLOCK_TASK"
+}
+
+_block_check_record() {
+  require_operator orchestratore
+  local tf sf all=1 sibling result=failed
+  tf="$(task_file "$ID")" || return 1
+  [ "$(fm_get "$tf" block_check_run)" = "$BLOCK_RUN" ] &&
+    [ "$(fm_get "$tf" block_check_status)" = running ] ||
+    { echo "✗ $ID: la prenotazione della prova è cambiata." >&2; return 1; }
+  if [ "$BLOCK_EXIT" = 0 ]; then
+    result=passed
+    fm_set "$tf" status done
+  elif [ "$(fm_get "$tf" status)" = in-progress ]; then
+    fm_set "$tf" status todo
+  fi
+  fm_set "$tf" block_check_status "$result"
+  fm_set "$tf" block_check_exit "$BLOCK_EXIT"
+  log_line "$tf" "block-check $result $BLOCK_RUN — $(fm_get "$tf" block_check_commit) — exit $BLOCK_EXIT"
+  echo "$tf"
+  if [ "$result" = passed ]; then
+    sf="$(spec_file "$(fm_get "$tf" spec)")" || return 1
+    for sibling in $(find "$TASKS_DIR/$(fm_get "$tf" spec)" -name 'T-*.md'); do
+      [ "$(fm_get "$sibling" status)" = done ] || all=0
+    done
+    if [ "$all" = 1 ]; then
+      if is_lane_target "$(spec_target "$sf")"; then fm_set "$sf" status ready; else fm_set "$sf" status done; fi
+      echo "$sf"
+    fi
+  fi
+  return 0
+}
+
+block_check_sync() {
+  if [ "$PUSH" = 1 ]; then
+    git fetch -q --prune "$REMOTE" "+refs/heads/*:refs/remotes/$REMOTE/*" ||
+      die "Remoto non raggiungibile: non si può confermare la prova di blocco."
+    [ "$1" != status ] || [ "$(git rev-parse HEAD)" = "$(git rev-parse "$REMOTE/$BASE_BRANCH")" ] ||
+      die "Aggiorna il checkout del ramo base prima di verificare il blocco."
+  fi
+}
+
+cmd_block_check() {
+  require_agentic
+  local ID="" mode=run BLOCK_ENV="" BLOCK_RUN BLOCK_EXIT BLOCK_COMMAND BLOCK_COMMAND_TEXT
+  local BLOCK_TASK BLOCK_SPEC BLOCK_PROFILE BLOCK_COMMIT BLOCK_INPUT BLOCK_KEY build result executed
+  if [ "$#" -gt 0 ]; then ID="$1"; shift; fi
+  [[ "$ID" =~ ^T-[0-9]+-[0-9]+$ ]] || die "Indica il task di verifica T-NNN-NN."
+  require_base; require_clean
+  case "${1:-}" in
+    --abandon)
+      [ "$#" = 2 ] && is_commit_id "$2" || die "Uso: task.sh block-check T-NNN-NN --abandon <ID esecuzione>"
+      BLOCK_RUN="$2"; BLOCK_EXIT=130
+      transact "task($ID): abbandona prova di blocco" _block_check_record
+      ok "$ID verifica interrotta. È possibile riprovare."
+      return ;;
+    --status) mode=status; shift ;;
+  esac
+  [ "$#" -ge 4 ] && [ "$1" = --env ] &&
+    [[ "$2" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] && [ "$3" = -- ] ||
+    die "Uso: task.sh block-check T-NNN-NN [--status] --env <ambiente> -- <comando> [argomenti]"
+  BLOCK_ENV="$2"; shift 3
+  BLOCK_COMMAND="$(printf '%s\0' "$@" | git hash-object --stdin)"
+  BLOCK_COMMAND_TEXT="$(printf '%q ' "$@")"
+  block_check_sync "$mode"
+  if [ "$mode" = status ]; then
+    block_check_context || return 1
+    if block_check_ready; then
+      ok "$ID prova valida: $(fm_get "$BLOCK_TASK" block_check_commit) — $BLOCK_PROFILE — $BLOCK_ENV — input $BLOCK_INPUT"
+      return 0
+    fi
+    result="$(fm_get "$BLOCK_TASK" block_check_status)"
+    if [ "$result" = passed ]; then result="superata: input, comando o ambiente cambiati"; fi
+    die "$ID blocco non pronto (${result:-prova mancante})."
+  fi
+  require_operator orchestratore
+  BLOCK_RUN="$(printf '%s\0' "$(me)" "$(date +%s)" "$$" "$RANDOM" "$RANDOM" | git hash-object --stdin)"
+  transact "task($ID): prenota verifica di blocco" _block_check_reserve
+  BLOCK_TASK="$(task_file "$ID")"
+  if [ "$TRANSACTION_CHANGED" = 0 ]; then
+    if [ "$(fm_get "$BLOCK_TASK" block_check_status)" = running ]; then
+      info "$ID verifica già in corso."
+    else
+      ok "$ID riuso prova di $(fm_get "$BLOCK_TASK" block_check_commit)."
+    fi
+    return 0
+  fi
+  executed="$(fm_get "$BLOCK_TASK" block_check_commit)"
+  LOCK_HELD=0; rmdir "$LOCKDIR" || die "Impossibile rilasciare il mutex prima della prova."
+  BLOCK_EXIT=125
+  if build="$(mktemp -d "${TMPDIR:-/tmp}/taskflow-block.XXXXXXXX")"; then
+    if git worktree add -q --detach "$build/source" "$executed"; then
+      if (cd "$build/source" && "$@"); then BLOCK_EXIT=0; else BLOCK_EXIT=$?; fi
+      git worktree remove --force "$build/source" || info "Worktree di verifica da ripulire: $build/source"
+    fi
+    rmdir "$build" 2>/dev/null || true
+  fi
+  lock; require_clean
+  transact "task($ID): registra prova di blocco" _block_check_record
+  [ "$BLOCK_EXIT" = 0 ] || die "$ID verifica fallita (exit $BLOCK_EXIT)."
+  block_check_sync status
+  block_check_context && block_check_ready ||
+    die "$ID prova passata, ma il blocco corrente richiede una nuova verifica."
+  ok "$ID prova passata sullo SHA $executed."
 }
 
 # ---------- comandi ----------
@@ -330,6 +497,9 @@ review_delivery_is_stale() {
 _claim_apply() {
   local tf sf st owner dep; tf="$(task_file "$ID")" || return 1; sf="$(spec_file "$(fm_get "$tf" spec)")" || return 1
   [ "$(fm_get "$sf" status)" = "frozen" ] || { echo "✗ La spec $(fm_get "$tf" spec) non è congelata: niente sviluppo." >&2; return 1; }
+  if [ -n "$(fm_get "$tf" block_profile)" ]; then
+    echo "✗ $ID è un task di verifica: usa block-check dal ramo base." >&2; return 1
+  fi
   st="$(fm_get "$tf" status)"; owner="$(fm_get "$tf" owner)"
   case "$st" in
     todo|suspended) ;;
@@ -437,7 +607,7 @@ cmd_release() {
 }
 
 cmd_list() {
-  local filter="${1:-}" f st delivered approval round sp lane lvl
+  local filter="${1:-}" f st delivered approval round sp lane lvl profile check_state
   printf '%-10s %-8s %-10s %s\n' SPEC STATO CORSIA TITOLO
   for f in $(all_specs); do printf '%-10s %-8s %-10s %s\n' "$(fm_get "$f" id)" "$(fm_get "$f" status)" "$(spec_target "$f")" "$(fm_get "$f" title)"; done
   echo
@@ -455,12 +625,17 @@ cmd_list() {
     if [ -n "$delivered" ]; then printf ' [consegna=%s]' "$delivered"; fi
     if [ -n "$approval" ]; then printf ' [approvazione=%s]' "$approval"; fi
     if [ -n "$round" ]; then printf ' [giro=%s]' "$round"; fi
+    profile="$(fm_get "$f" block_profile)"
+    if [ -n "$profile" ]; then
+      check_state="$(fm_get "$f" block_check_status)"
+      printf ' [verifica=%s/%s]' "$profile" "${check_state:-mancante}"
+    fi
     printf '\n'
   done
 }
 cmd_available() {
   # Di default solo la corsia corrente (RF-4 di SPEC-002): le evolutive per versioni future non intralciano la coda.
-  local f st spec spec_path dep dep_path ready lane want=corrente
+  local f st spec spec_path dep dep_path ready lane want=corrente profile
   case "${1:-}" in
     "") ;; --all) want="" ;;
     --lane) want="${2:-}"; [ -n "$want" ] || die "Uso: task.sh available [--lane corrente|futura|<versione> | --all]" ;;
@@ -485,6 +660,8 @@ cmd_available() {
     done
     [ "$ready" = 1 ] || continue
     printf '%-10s %-10s %s' "$(fm_get "$f" id)" "$st" "$(fm_get "$f" title)"
+    profile="$(fm_get "$f" block_profile)"
+    if [ -n "$profile" ]; then printf '  [verifica di blocco: %s]' "$profile"; fi
     if [ "$lane" != corrente ]; then printf '  [corsia: %s]' "$lane"; fi
     printf '\n'
   done
@@ -2042,6 +2219,8 @@ Modalità agentica (AGENTIC=1):
   deliver T-NNN-NN <SHA> <owner> "nota"  registra il commit per la revisione dal ramo base
   review T-NNN-NN --report <file JSON>  registra referto e verdetto dal ramo base
   review T-NNN-NN <SHA> approve|changes "prove"   compatibilità prima di deliver
+  block-check T-NNN-NN [--status] --env <ambiente> -- <comando>  esegue o verifica la prova condivisa
+  block-check T-NNN-NN --abandon <ID esecuzione>                 chiude una prova interrotta
   deliver e review accettano --member <membro> e --model <modello effettivo>
   authorize-review T-NNN-NN "decisione"          registra la decisione umana per un giro ulteriore
   pause T-NNN-NN "motivo"               dal ramo base, dopo submit
@@ -2059,6 +2238,7 @@ if [ "$AGENTIC" = 1 ]; then
   case "$PUSH" in 0|1) ;; *) die "AGENTIC=1 richiede PUSH=0 o PUSH=1." ;; esac
 fi
 case "$cmd" in
+  block-check) cmd_block_check "$@";;
   new-spec) cmd_new_spec "$@";; new-task) cmd_new_task "$@";; freeze) cmd_freeze "$@";;
   claim) cmd_claim "$@";; finish) cmd_finish "$@";; pause) cmd_pause "$@";; release) cmd_release "$@";; list) cmd_list "$@";; available) cmd_available "$@";;
   worktree) cmd_worktree "$@";; preflight) cmd_preflight "$@";; submit) cmd_submit "$@";; deliver) cmd_deliver "$@";; review) cmd_review "$@";; authorize-review) cmd_authorize_review "$@";;

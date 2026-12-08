@@ -1,10 +1,10 @@
 ---
 id: SPEC-010
 title: Rifiniture emerse dalle revisioni
-status: draft
+status: frozen
 author: andrea/claude@mac
 created_at: 2026-12-08T11:21Z
-frozen_at:
+frozen_at: 2026-12-08T22:40Z
 amends: SPEC-000
 target: corrente
 lane_branch:

@@ -416,6 +416,56 @@ require_operator() {
     die "Operazione riservata al ruolo $1 ($expected)."
 }
 
+# Il merge vive in una worktree temporanea. Anche un conflitto o un hook
+# fallito lascia intatti il checkout di controllo e il ramo di corsia.
+_lane_sync_merge() (
+  local lane="$1" previous="$2" source="$3"
+  stage="$(mktemp -d "${TMPDIR:-/tmp}/taskflow-sync.XXXXXXXX")" || return 1
+  trap '
+    if [ -d "$stage/lane" ]; then git worktree remove --force "$stage/lane" >&2; fi
+    rmdir "$stage" 2>/dev/null || true
+  ' EXIT
+  git worktree add -q --detach "$stage/lane" "$previous" >&2 || return 1
+  git -C "$stage/lane" merge -q --ff --no-edit -m "lane-sync: integra $BASE_BRANCH in $lane" "$source" >&2 ||
+    die "$lane: merge non riuscito. Risolvi i conflitti nella corsia e riprova."
+  git -C "$stage/lane" rev-parse HEAD
+)
+
+cmd_lane_sync() {
+  local id="${1:-}" spec lane source previous result
+  [ "$#" = 1 ] && [[ "$id" =~ ^SPEC-[0-9]+$ ]] || die "Uso: task.sh lane-sync SPEC-NNN"
+  lock; require_base; require_clean
+  require_operator orchestratore
+  source="$(git rev-parse HEAD)"
+  if [ "$PUSH" = 1 ]; then
+    git fetch -q "$REMOTE" "refs/heads/$BASE_BRANCH:refs/remotes/$REMOTE/$BASE_BRANCH" ||
+      die "Il ramo $BASE_BRANCH non è disponibile sul remoto."
+    source="$(git rev-parse "refs/remotes/$REMOTE/$BASE_BRANCH")"
+    [ "$source" = "$(git rev-parse HEAD)" ] ||
+      die "Aggiorna il checkout locale di $BASE_BRANCH prima di sincronizzare la corsia."
+  fi
+  spec="$(spec_file "$id")" || return 1
+  lane="$(spec_lane "$spec")" || return 1
+  [ -n "$lane" ] || die "$id appartiene alla corsia corrente."
+  previous="$(integration_tip "$lane")" || return 1
+  if git merge-base --is-ancestor "$source" "$previous"; then
+    ok "$lane è già allineato a $BASE_BRANCH."
+    return
+  fi
+  if [ "$PUSH" = 0 ] && git worktree list --porcelain | grep -Fxq "branch refs/heads/$lane"; then
+    die "Libera il checkout della corsia prima di aggiornare $lane."
+  fi
+  result="$(_lane_sync_merge "$lane" "$previous" "$source")" || return 1
+  if [ "$PUSH" = 1 ]; then
+    git push -q --force-with-lease="refs/heads/$lane:$previous" "$REMOTE" "$result:refs/heads/$lane" ||
+      die "$lane: pubblicazione rifiutata. Ricontrolla la corsia e riprova."
+  else
+    git update-ref "refs/heads/$lane" "$result" "$previous" ||
+      die "$lane è cambiato durante il merge. Riprova."
+  fi
+  ok "$lane sincronizzato con $BASE_BRANCH a $result."
+}
+
 _freeze_apply() {
   require_operator persona || return 1
   local sf tg; sf="$(spec_file "$ID")" || return 1
@@ -910,7 +960,7 @@ _board_lanes() {
   git for-each-ref --format='%(refname)' "$pfx" 2>/dev/null | while IFS= read -r l; do
     name="lane/${l#"$pfx"}"
     printf 'L\t%s\t%s\t%s\t%s\n' "$(printf '%s' "$name" | sed -n 's#^lane/\(SPEC-[0-9]*\).*#\1#p')" "$name" \
-      "$(git rev-list --count "$l..$ref" 2>/dev/null || echo 0)" "$(_merge_conflict "$ref" "$l")"
+      "$(git rev-list --count "$l..$ref" 2>/dev/null || echo 0)" "$(_merge_conflict "$l" "$ref")"
   done
 }
 
@@ -1059,7 +1109,18 @@ END {
   for (i = 1; i <= ns; i++) if (!(S_tg[i] in seen_lane)) { seen_lane[S_tg[i]] = 1; lanes[++nl] = S_tg[i] }
   if (nl == 0) lanes[++nl] = "corrente"
   for (l = 1; l <= nl; l++) { o = ""; for (i = 1; i <= ns; i++) if (S_tg[i] == lanes[l]) o = o (o == "" ? "" : ",") S_id[i]
-    printf "%s{\"name\":%s,\"specs\":%s}", (l > 1 ? "," : ""), esc(lanes[l]), list(o) }
+    lc = 0; lb = 0; lf = 0; rows = ""
+    for (i = 1; i <= nlb; i++) if (lanes[l] != "corrente" && spec_tg[L_spec[i]] == lanes[l]) {
+      if (L_behind[i] > lb) lb = L_behind[i]
+      if (L_conf[i]) lf = 1
+      rows = rows sprintf("%s{\"spec\":%s,\"branch\":%s,\"indietro_di\":%d,\"conflitto_previsto\":%s}",
+        (lc++ ? "," : ""), esc(L_spec[i]), esc(L_br[i]), L_behind[i], (L_conf[i] ? "true" : "false"))
+    }
+    known = (lc > 0 || lanes[l] == "corrente")
+    printf "%s{\"name\":%s,\"specs\":%s,\"indietro_di\":%s,\"conflitto_previsto\":%s,\"branches\":[%s]}",
+      (l > 1 ? "," : ""), esc(lanes[l]), list(o), (known ? lb : "null"),
+      (known ? (lf ? "true" : "false") : "null"), rows
+  }
   printf "],\"specs\":["
   for (i = 1; i <= ns; i++) printf "%s{\"id\":%s,\"title\":%s,\"status\":%s,\"lane\":%s,\"tasks_total\":%d,\"tasks_done\":%d}",
     (i > 1 ? "," : ""), esc(S_id[i]), esc(S_title[i]), esc(S_st[i]), esc(S_tg[i]), tot[S_id[i]], fatti[S_id[i]]
@@ -2364,6 +2425,7 @@ Uso: tools/task.sh <comando>
   pause [T-NNN-NN] "motivo" -- file…    (BRANCHES=0) committa quei file come WIP e libera il task
   release T-NNN-NN --done               (basso livello) chiude il task (dopo il merge su $BASE_BRANCH)
   release T-NNN-NN --suspend "motivo"   libera il task, il ramo resta per chi riprende
+  lane-sync SPEC-NNN                    integra il ramo base nella corsia della spec
   list [stato]  |  mine                 panoramica / i miei task
   board [--json]                        postazione: stato letto dal remoto (sola lettura)
   retro SPEC-NNN [--metrics] [--pilot <TSV>]  bozza di retrospettiva o metriche TSV
@@ -2402,6 +2464,7 @@ case "$cmd" in
   block-check) cmd_block_check "$@";;
   new-spec) cmd_new_spec "$@";; new-task) cmd_new_task "$@";; freeze) cmd_freeze "$@";;
   claim) cmd_claim "$@";; finish) cmd_finish "$@";; pause) cmd_pause "$@";; release) cmd_release "$@";; list) cmd_list "$@";; available) cmd_available "$@";;
+  lane-sync) cmd_lane_sync "$@";;
   worktree) cmd_worktree "$@";; preflight) cmd_preflight "$@";; submit) cmd_submit "$@";; deliver) cmd_deliver "$@";; review) cmd_review "$@";; authorize-review) cmd_authorize_review "$@";;
   retro) cmd_retro "$@";;
   board) cmd_board "$@";; who-can) cmd_who_can "$@";; adopt) cmd_adopt "$@";; mine) cmd_mine;; check) cmd_check "$@";; install-hooks) cmd_install_hooks;; *) usage;;

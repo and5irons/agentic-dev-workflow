@@ -50,6 +50,7 @@ Quello che è segnato *in arrivo* è già specificato e congelato, ma non ancora
 - **Installazione:** `bash install.sh --agentic --base develop --ci github /percorso/progetto`
 - **Comandi:** dal ramo base `claim T-000-01` e `worktree T-000-01 ../T-000-01`; nella worktree commit e `submit T-000-01`; dal ramo base `deliver T-000-01 <SHA completo> <owner> "nota"` registra la consegna; il revisore, con un'altra identità, scrive il referto in JSON e lo registra con `review T-000-01 --report referto.json`; l'owner `finish T-000-01` integra solo lo SHA approvato.
 - **Limite di worker:** `MAX_WORKERS` in `.taskflow` (da 1 a 3, default 2) conta i task in corso; con il limite pieno i task pronti restano *bloccati* con motivo `slot`. Le worktree funzionano anche senza remoto (`install.sh --local --agentic`).
+- **Verifiche:** `finish T-000-01 --verify <comando>` esegue le prove mirate sul merge quando cambia la base applicativa. Per una build condivisa, il task dipendente usa `task.sh block-check T-NNN-NN --env <ambiente> -- <comando>` e controlla la prova con `--status`.
 - **Prima di aprire il checkout** `worktree` esegue il *preflight* delle capacità richieste dal task (caso 6).
 - **Consegna:** `deliver` convalida owner e SHA, porta il task *in revisione* e libera lo slot del worker; ripeterla con lo stesso SHA non cambia nulla. `review` e `finish` accettano il task in revisione solo per lo SHA consegnato (resta possibile anche `submit` → `review` → `finish` senza `deliver`).
 - **Referto per criterio:** il file segue `review-report.schema.json` (installato nel progetto): task, giro, SHA completo consegnato, revisore e, per ogni criterio `AC-N` del task, esito (`passato`, `fallito`, `non verificabile`) con l'evidenza. `approve` vale solo se tutti i criteri sono `passato`. Un referto incompleto, firmato dall'owner, su un altro SHA o su un giro sbagliato è rifiutato senza toccare nulla; referto e metadati entrano nello stesso commit (`reviews/T-000-01/round-N.json`). Il vecchio `review T-… <SHA> approve|changes "prove"` resta solo per i task non ancora consegnati con `deliver`.
@@ -67,7 +68,8 @@ Quello che è segnato *in arrivo* è già specificato e congelato, ma non ancora
 
 - **Quando:** un'evolutiva va analizzata (ed eventualmente sviluppata) adesso, ma non deve entrare nel `develop` corrente: andrà in una versione non ancora decisa.
 - **Già disponibile:** `freeze SPEC-001 --target futura` (o un nome di versione, es. `--target 2.0`) registra il target e crea il ramo di corsia `lane/SPEC-001-…` partendo da `develop`. I suoi task non compaiono in `available`: si vedono con `available --lane futura` (o `--all`), e `list` ha la colonna *corsia*. `check` rifiuta target sconosciuti e dipendenze dalla corrente verso una corsia. La postazione segnala una corsia indietro rispetto a `develop` o in conflitto previsto.
-- ***In arrivo:*** prenotazione, worktree e integrazione sul ramo della corsia (T-002-02): **fino ad allora non chiudere con `finish` i task di una spec futura**, perché integrerebbero in `develop`. Poi `lane-sync` per riportare `develop` nella corsia (T-002-04) e `promote`, con gate umano, per integrarla quando la versione è decisa (T-002-05).
+- **Flusso agentico:** `claim` prenota il task, `worktree` parte dalla corsia e `finish` integra lo SHA approvato nel ramo `lane/…`. `develop` riceve lo stato del task. Quando tutti i task della spec futura sono chiusi, la spec passa a `ready` (T-002-02).
+- ***In arrivo:*** `lane-sync` per riportare `develop` nella corsia (T-002-04) e `promote`, con gate umano, per integrarla quando la versione è decisa (T-002-05).
 
 ### 6. Un task che richiede un ambiente particolare, la squadra e il modello — in parte *in arrivo* (SPEC-003, SPEC-006)
 
@@ -75,7 +77,9 @@ Quello che è segnato *in arrivo* è già specificato e congelato, ma non ancora
 - **Già disponibile:** lo specialista scrive nel task `requires: android-emulator, jdk17` e, nella sezione *Ambiente richiesto*, il perché; `check` rifiuta capacità che non hanno una sonda. Il catalogo in `tools/probes/` copre `git`, `network:<host>`, `python3`, `node`, `jdk<N>`, `android-sdk`, `android-emulator`, `adb-device`, `xcode`, `ios-simulator`, `godot4`, `gh`, `glab`, `herdr`; il progetto aggiunge o sostituisce le sue in `tools/probes.local/`. `task.sh preflight T-000-01` esegue le sonde e dice cosa manca e come procurarlo; in modalità agentica `worktree` lo esegue da solo e non apre il checkout se manca qualcosa (`--skip-preflight "motivo"` per saltarlo, con il motivo nel log). L'esito finisce nel log del task con chi e dove.
 - **Squadra per tecnologia:** all'installazione `--team kmp|godot|web|generic` (anche dopo, con `--update --team …`) scrive in `team.tsv` una squadra proposta: per ogni membro `persona@macchina`, ruolo, profilo, client, modello, effort, skill, capacità dichiarate e livelli (`base`, `forte` o entrambi). Senza `--team` non c'è squadra e nessun vincolo. È una proposta: finché una persona non compila la riga `# confermato:` (es. `# confermato: andrea 2026-12-06`), `check` fallisce e la modalità agentica non assegna task. `check` controlla anche colonne, capacità con sonda, livelli, e che specialista e revisore siano `forte`. Con lo stack kmp arriva il profilo `mobile-dev` per Claude Code (`.claude/agents/`) e Codex (`.codex/agents/`). Se un preflight fallisce, elenca chi nella squadra dichiara la capacità mancante.
 - **Livello del modello:** ogni task dichiara `level: base` (lavoro meccanico, criteri chiari: costa meno token) o `level: forte` (analisi, scelte di progetto; è il default). `list` ha la colonna *livello* e la postazione il campo `level`. `task.sh who-can T-000-01` elenca i membri che coprono `requires:` e il livello del task (un task `forte` esclude chi è solo `base`); `--mine` mostra solo la tua squadra.
-- ***In arrivo:*** la risalita a `forte` di un task `base` respinto in revisione (T-006-03), il brief e l'avvio di Herdr con il modello del membro scelto (T-006-04, T-000-06, T-000-07), la retrospettiva con il tempo sprecato e le proposte di riusare o creare skill e agenti (T-003-05, T-003-06) e le misure per livello e modello (T-006-05).
+- **Modello e avvio:** un task `base` respinto passa a `forte`. Il launcher dello scaffold legge client e modello da `team.tsv` con `--member` e avvia lo stesso brief da Herdr o con `--direct` (T-006-03, T-006-04).
+- **Metriche:** `task.sh retro SPEC-000 --metrics` riporta lavoro, attese e tempo sprecato. `--pilot <TSV>` aggiunge i dati misurati dal client, incluso il coordinamento (T-003-05).
+- ***In arrivo:*** la bozza di retrospettiva con candidati di miglioramento (T-003-06) e le misure per livello e modello (T-006-05).
 
 ## La postazione: dove vedere lo stato
 
@@ -85,7 +89,7 @@ bash tools/task.sh board --json   # gli stessi dati, per script e pagine
 ```
 
 `board` fa un `git fetch` e legge spec e task **dal ramo di integrazione remoto**, non dal tuo checkout: vedi anche
-le prenotazioni dei colleghi su altre macchine. Senza rete usa l'ultima versione nota e lo dichiara. Un esempio reale,
+le prenotazioni dei colleghi su altre macchine. Senza rete usa l'ultima versione nota e lo dichiara. Con `gh` o `glab` disponibili mostra PR e CI. Con un server Herdr raggiungibile mostra anche gli agenti locali. Un esempio reale,
 da questo repository (omesse le sezioni vuote, parte dei bloccati e i *fatti*):
 
 ```text

@@ -1,6 +1,6 @@
 ---
 id: SPEC-013
-title: Retrospettiva automatica e un solo abbonamento
+title: Retrospettiva automatica e opzione a un solo client
 status: draft
 author: andrea/claude@mac
 created_at: 2026-12-08T22:53Z
@@ -14,7 +14,9 @@ lane_branch:
 
 ## 1. Requisito funzionale
 
-La fattoria deve funzionare con un solo abbonamento (Claude) e imparare da sola dai propri giri: la retrospettiva
+La fattoria deve imparare da sola dai propri giri e, per chi lo sceglie, poter funzionare anche con un solo
+abbonamento. Lo standard resta la squadra multi-client dei preset; un solo client è un'opzione esplicita.
+La retrospettiva la retrospettiva
 non è un comando da ricordare ma un passaggio del flusso, documentato per chi la usa.
 
 - **RF-1 · Retrospettiva alla chiusura.** Quando una spec si chiude (ultimo task integrato: `done`, o `ready` per una
@@ -25,14 +27,16 @@ non è un comando da ricordare ma un passaggio del flusso, documentato per chi l
 - **RF-2 · Decisione visibile.** Finché la persona non conferma o scarta le proposte della bozza (registrandolo in
   `docs/decisioni.md` come già previsto da T-003-06), la postazione mostra tra le decisioni "retrospettiva da rivedere:
   SPEC-NNN". La nuova spec di quell'area (amends) parte leggendo la retrospettiva, come già dice la guida.
-- **RF-3 · Un solo abbonamento.** L'installer propone una squadra con un solo client: `install.sh --team <stack>
+- **RF-3 · Opzione a un solo client (non predefinita).** I preset e il comportamento di default non cambiano.
+  Chi lo chiede esplicitamente ottiene una squadra con un solo client: `install.sh --team <stack>
   --client claude` scrive tutti i membri con il client `claude` e il modello per ruolo: specialista e revisore su un
   modello forte (es. `opus`), worker su un modello medio (`sonnet`, livelli base e forte), un worker solo `base` su un
   modello leggero (`haiku`) per i task meccanici. L'indipendenza del revisore resta: identità diversa e sessione nuova
   per ogni giro, anche con lo stesso abbonamento.
 - **RF-4 · Documentazione.** Il README spiega il ciclo completo per l'utilizzatore: avvio, giro dei task, chiusura
   della spec con la retrospettiva automatica, revisione delle proposte, e come scegliere i modelli per spendere poco
-  (forte solo per analisi, scomposizione e revisione).
+  (forte solo per analisi, scomposizione e revisione). L'opzione a un solo client è presentata come variante, non
+  come configurazione consigliata per tutti.
 
 ## 2. Struttura
 Motore (chiusura della spec e postazione), installer e preset, guida e README.

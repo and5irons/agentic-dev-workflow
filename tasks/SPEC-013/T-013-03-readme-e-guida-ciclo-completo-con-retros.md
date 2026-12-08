@@ -22,7 +22,7 @@ Chi usa la fattoria trova nel README il ciclo completo, retrospettiva e scelta d
 
 ## Criteri di accettazione
 - [ ] AC-1: Il README descrive il ciclo: avvio, task, chiusura della spec con retrospettiva automatica, revisione delle proposte in `docs/decisioni.md`, con i comandi esatti.
-- [ ] AC-2: Il README spiega come lavorare con un solo abbonamento (`--client claude`) e come scegliere i modelli per ruolo e livello per consumare meno; la guida agentica è coerente.
+- [ ] AC-2: Il README presenta la squadra multi-client come standard e l'opzione a un solo client (`--client claude`) come variante e come scegliere i modelli per ruolo e livello per consumare meno; la guida agentica è coerente.
 
 ## Note
 

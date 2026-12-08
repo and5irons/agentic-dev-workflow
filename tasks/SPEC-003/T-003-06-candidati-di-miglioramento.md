@@ -36,3 +36,4 @@ RF-6. Si affianca alla retrospettiva di T-000-10, non la sostituisce.
 
 ## Log
 - 2026-12-08T11:36Z — andrea/codex@mac — claim (era todo)
+- 2026-12-08T11:36Z — andrea/codex@mac — preflight ok

@@ -2,7 +2,7 @@
 id: T-001-05
 spec: SPEC-001
 title: Strati facoltativi: PR/CI e Herdr
-status: in-review
+status: done
 owner: andrea/codex@mac
 claimed_at: 2026-12-08T09:14Z
 branch: task/T-001-05-strati-facoltativi
@@ -45,3 +45,4 @@ RF-7. Test con comandi finti nel PATH.
 - 2026-12-08T09:14Z — andrea/codex@mac — claim (era changes-requested)
 - 2026-12-08T09:18Z — andrea/codex@mac — deliver 75ed14410f500c2fea5f03a4c18de000aee92315 — owner andrea/codex@mac — Seconda consegna dopo changes e merge develop. Herdr done viene mostrato come fermo nel JSON, in pagina e nel terminale. Test di regressione dedicato superato. Bash 3.2 su macOS: 485 ok, 0 falliti. — persona=andrea — membro=n/d — modello=n/d
 - 2026-12-08T11:16Z — andrea/revisore@cloud — review approve 75ed14410f500c2fea5f03a4c18de000aee92315 — giro 2 — revisore andrea/revisore@cloud — reviews/T-001-05/round-2.json — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-08T11:25Z — andrea/codex@mac — done

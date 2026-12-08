@@ -23,12 +23,15 @@ import argparse
 import html
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
 import time
 import webbrowser
+from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import quote, urlsplit
 
 HOST = "127.0.0.1"
 SECTIONS = [
@@ -78,6 +81,163 @@ def e(value):
     return html.escape("" if value is None else str(value), quote=True)
 
 
+def command_output(*args):
+    try:
+        completed = subprocess.run(args, stdin=subprocess.DEVNULL, capture_output=True,
+                                   text=True, timeout=4, check=True)
+        return completed.stdout
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+
+
+def command_json(*args):
+    result = command_output(*args)
+    if result is not None:
+        try:
+            return json.loads(result)
+        except ValueError:
+            pass
+    return None
+
+
+def remote_project(remote):
+    if "://" not in remote:
+        match = re.fullmatch(r"(?:[^/@:]+@)?([A-Za-z0-9.-]+):([^:]+)", remote)
+        if not match:
+            return None, None
+        host, project = match.groups()
+    else:
+        try:
+            parts = urlsplit(remote)
+            host, project = parts.hostname or "", parts.path.lstrip("/")
+        except ValueError:
+            return None, None
+    project = project.rstrip("/").removesuffix(".git")
+    if not re.fullmatch(r"[A-Za-z0-9.-]+", host) or not re.fullmatch(r"[\w.-]+(?:/[\w.-]+)+", project):
+        return None, None
+    return host.lower(), project
+
+
+def ci_status(states):
+    states = {state.lower() for state in states if isinstance(state, str) and state}
+    if states & {"failure", "failed", "error", "cancelled", "canceled", "timed_out",
+                 "action_required", "startup_failure", "stale"}:
+        return "fallita"
+    if states & {"pending", "queued", "in_progress", "running", "requested", "waiting",
+                 "created", "preparing", "scheduled", "manual", "waiting_for_resource"}:
+        return "in attesa"
+    if "success" in states and states <= {"success", "neutral", "skipped"}:
+        return "passata"
+    if states and states <= {"neutral", "skipped"}:
+        return "saltata"
+    return "non disponibile"
+
+
+def github_prs(host, project):
+    result = command_json("gh", "pr", "list", "--repo", f"{host}/{project}", "--state", "open",
+                          "--limit", "100", "--json",
+                          "number,headRefName,headRefOid,isCrossRepository,isDraft,statusCheckRollup")
+    if not isinstance(result, list):
+        return None
+    prs = []
+    for pr in result:
+        if not isinstance(pr, dict) or pr.get("isCrossRepository"):
+            continue
+        checks = pr.get("statusCheckRollup") or []
+        states = [(check.get("conclusion") or check.get("state") or check.get("status"))
+                  for check in checks if isinstance(check, dict)]
+        prs.append((pr.get("headRefName"), pr.get("headRefOid"), pr.get("number"),
+                    "bozza" if pr.get("isDraft") else "aperta", ci_status(states)))
+    return prs
+
+
+def gitlab_prs(host, project):
+    endpoint = f"projects/{quote(project, safe='')}/merge_requests"
+    command = ("glab", "api", "--hostname", host)
+    result = command_json(*command, endpoint + "?state=opened&scope=all&per_page=100")
+    if not isinstance(result, list):
+        return None
+
+    def request(row):
+        number = row["iid"]
+        details = command_json(*command, f"{endpoint}/{number}")
+        details = details if isinstance(details, dict) else {}
+        pipeline = details.get("head_pipeline") or {}
+        state = pipeline.get("status") if isinstance(pipeline, dict) else None
+        return (row.get("source_branch"), details.get("sha") or row.get("sha"), number,
+                "bozza" if row.get("draft") or row.get("work_in_progress") else "aperta",
+                ci_status([state]))
+
+    valid = [row for row in result if isinstance(row, dict) and type(row.get("iid")) is int
+             and row.get("source_project_id") == row.get("target_project_id")]
+    with ThreadPoolExecutor(max_workers=10) as pool:
+        return list(pool.map(request, valid))
+
+
+def herdr_agents():
+    result = command_json("herdr", "agent", "list")
+    agents = result.get("result") if isinstance(result, dict) else None
+    agents = agents.get("agents") if isinstance(agents, dict) else None
+    if not isinstance(agents, list):
+        return None
+    worktrees = command_output("git", "worktree", "list", "--porcelain")
+    if worktrees is None:
+        return None
+    by_path = {}
+    for block in worktrees.strip().split("\n\n"):
+        data = dict(line.split(" ", 1) for line in block.splitlines() if " " in line)
+        if data.get("worktree") and data.get("branch", "").startswith("refs/heads/"):
+            by_path[os.path.realpath(data["worktree"])] = data["branch"][len("refs/heads/"):]
+
+    statuses = {"working": "lavora", "blocked": "bloccato", "idle": "fermo", "done": "fermo", "unknown": "sconosciuto"}
+    rows = []
+    for agent in agents:
+        if not isinstance(agent, dict):
+            continue
+        location = agent.get("foreground_cwd") or agent.get("cwd")
+        state = agent.get("agent_status")
+        label = agent.get("agent")
+        if not isinstance(location, str) or not os.path.isabs(location) or not isinstance(state, str):
+            continue
+        path = os.path.realpath(location)
+        while path not in by_path:
+            parent = os.path.dirname(path)
+            if parent == path:
+                break
+            path = parent
+        if path in by_path:
+            rows.append((by_path[path], label, statuses.get(state, "sconosciuto")))
+    return rows
+
+
+def layer_row(*fields):
+    # Le righe di trasporto non possono generare nuovi record nella board.
+    if all(isinstance(field, (str, int)) and not re.search(r"[\x00-\x1f\x7f]", str(field))
+           for field in fields):
+        print("\t".join(map(str, fields)))
+
+
+def layer_rows(remote):
+    host, project = remote_project(remote)
+    provider = None
+    if host == "github.com" or (host and host.startswith("github.")):
+        provider, collect_prs = "github", github_prs
+    elif host == "gitlab.com" or (host and host.startswith("gitlab.")):
+        provider, collect_prs = "gitlab", gitlab_prs
+    if provider:
+        prs = collect_prs(host, project)
+        if prs is not None:
+            layer_row("X", "prs", provider)
+            for branch, sha, number, state, ci in prs:
+                if type(number) is int and number > 0 and isinstance(sha, str) and re.fullmatch(r"[a-f0-9]{40,64}", sha):
+                    layer_row("P", branch, sha, number, state, ci)
+    agents = herdr_agents()
+    if agents is not None:
+        layer_row("X", "herdr", "locale")
+        for branch, label, state in sorted(set(row for row in agents if isinstance(row[1], str))):
+            layer_row("H", branch, label, state)
+
+
 def read_board(folder):
     script = os.path.join(folder, "tools", "task.sh")
     if not os.path.isfile(script):
@@ -121,6 +281,12 @@ def task_line(t):
         state = "pubblicato" if head.get("published") else "non pubblicato"
         extra.append('<span class="mono">{}</span> · {}{}'.format(
             e(t["branch"]), state, (" · " + e(head.get("time"))) if head.get("time") else ""))
+    for pr in t.get("prs", []):
+        extra.append("{} #{} {} · CI {}".format(
+            e("MR" if pr.get("provider") == "gitlab" else "PR"),
+            e(pr.get("number")), e(pr.get("state")), e(pr.get("ci"))))
+    for agent in t.get("herdr_agents", []):
+        extra.append("Herdr locale · {} {}".format(e(agent.get("agent")), e(agent.get("state"))))
     if t.get("review_round"):
         extra.append("giro {}".format(e(t["review_round"])))
     if t.get("blocked_by"):
@@ -145,6 +311,10 @@ def render_project(entry):
             "aggiornato {}".format(e(d.get("fetched_at") or "mai"))]
     meta.append('<span style="color:#F87171">● offline, ultima ref nota</span>' if d.get("offline")
                 else '<span style="color:#4ADE80">● online</span>')
+    layers = d.get("layers") or {}
+    for kind, label in (("prs", "PR/CI"), ("herdr", "Herdr locale")):
+        if kind in layers:
+            meta.append("{} {}".format(label, "disponibile" if layers[kind].get("available") else "non disponibile"))
     if workers.get("agentic"):
         meta.append("worker {} su {}{}".format(e(workers.get("active")), e(workers.get("max")),
                                                " — nessuno slot libero" if workers.get("full") else ""))
@@ -290,4 +460,7 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    if len(sys.argv) == 3 and sys.argv[1] == "--layer-rows":
+        layer_rows(sys.argv[2])
+    else:
+        sys.exit(main())

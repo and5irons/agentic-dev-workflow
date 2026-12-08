@@ -1037,6 +1037,111 @@ if command -v python3 >/dev/null; then
   export TASKFLOW_NOW_EPOCH=1796205600   # 2026-12-02T10:00Z: ultimo commit del ramo 33 ore prima
   t "attenzione: ramo fermo, con il fuso orario del commit" bash "$T/bj.sh" "a=[x for x in d['attention'] if x['rule']=='ramo_fermo']; assert a and a[0]['task']=='T-000-01' and 'fermo da 33h' in a[0]['reason']"
   t "con commit pubblicati niente prenotazione vuota né ramo non pubblicato" bash "$T/bj.sh" "assert not [x for x in d['attention'] if x['task']=='T-000-01' and x['rule'] in ('prenotazione_senza_commit','ramo_non_pubblicato')]"
+  echo "Postazione: PR, CI e agenti Herdr locali"
+  BOARD_CLIS="$T/board-clis"; BOARD_WT="$T/worktree del task"; mkdir "$BOARD_CLIS"
+  g "$BY" worktree add -q -b task/T-000-01-primo "$BOARD_WT" origin/task/T-000-01-primo
+  g "$BY" config --add "url.$BR.insteadOf" https://github.com/esempio/progetto.git
+  g "$BY" config --add "url.$BR.insteadOf" git@gitlab.com:esempio/sottogruppo/progetto.git
+  g "$BY" remote set-url origin https://github.com/esempio/progetto.git
+  LAYERS_SHA="$(g "$BY" rev-parse origin/task/T-000-01-primo)"
+  cat > "$BOARD_CLIS/gh" <<'GITHUB'
+#!/usr/bin/env bash
+[ "$BOARD_FIXTURE_SERVICES" = 1 ] || exit 127
+[ "$1 $2 $3 $4" = "pr list --repo github.com/esempio/progetto" ] || exit 22
+printf '[{"number":7,"headRefName":"task/T-000-01-primo","headRefOid":"%s","isDraft":true,"statusCheckRollup":[{"status":"COMPLETED","conclusion":"SUCCESS"}]},{"number":8,"headRefName":"task/T-000-01-primo","headRefOid":"%s","isCrossRepository":true},{"number":9,"headRefName":"task/T-000-01-primo","headRefOid":"1111111111111111111111111111111111111111"}]\n' "$LAYERS_SHA" "$LAYERS_SHA"
+GITHUB
+  cat > "$BOARD_CLIS/glab" <<'GITLAB'
+#!/usr/bin/env bash
+[ "$BOARD_FIXTURE_SERVICES" = 1 ] || exit 127
+[ "$1 $2 $3" = "api --hostname gitlab.com" ] || exit 22
+case "$4" in
+  'projects/esempio%2Fsottogruppo%2Fprogetto/merge_requests?state=opened&scope=all&per_page=100')
+    printf '[{"iid":11,"source_branch":"task/T-000-01-primo","source_project_id":3,"target_project_id":3,"sha":"%s"}]\n' "$LAYERS_SHA" ;;
+  projects/esempio%2Fsottogruppo%2Fprogetto/merge_requests/11)
+    printf '{"head_pipeline":{"status":"failed"}}\n' ;;
+  *) exit 22 ;;
+esac
+GITLAB
+  cat > "$BOARD_CLIS/herdr" <<'HERDR'
+#!/usr/bin/env bash
+[ "$BOARD_FIXTURE_SERVICES" = 1 ] || exit 127
+[ "$1 $2" = "agent list" ] || exit 22
+python3 - "$BOARD_WT" <<'PY'
+import json
+import sys
+cwd = sys.argv[1]
+print(json.dumps({"id": "cli:agent:list", "result": {"agents": [
+    {"agent": "<codex>", "agent_status": "blocked", "cwd": cwd, "foreground_cwd": cwd},
+    {"agent": "codex-completato", "agent_status": "done", "cwd": cwd, "foreground_cwd": cwd},
+    {"agent": "claude", "agent_status": "working", "cwd": "/un/altro/progetto", "foreground_cwd": None},
+]}}))
+PY
+HERDR
+  chmod +x "$BOARD_CLIS/"*
+  run_layer_board() {
+    env "PATH=$BOARD_CLIS:$PATH" "BOARD_FIXTURE_SERVICES=$1" "LAYERS_SHA=$LAYERS_SHA" "BOARD_WT=$BOARD_WT" \
+      bash tools/task.sh board "$2"
+  }
+  export BOARD_CLIS BOARD_WT LAYERS_SHA
+  export -f run_layer_board
+  t "strati indisponibili: la postazione Git continua a funzionare" bash -c 'run_layer_board 0 --json > "$1"' _ "$T/layer-base.json"
+  t "GitHub e Herdr espongono campi aggiuntivi" bash -c 'run_layer_board 1 --json > "$1"' _ "$T/layer-gh.json"
+  t "strati locali e remoti non cambiano lo stato Git e ignorano fork e SHA obsoleti" python3 - \
+    "$T/layer-base.json" "$T/layer-gh.json" "$HERE/tools/board-view.py" <<'PYLAYER'
+import json
+import runpy
+import sys
+
+with open(sys.argv[1]) as source:
+    base = json.load(source)
+with open(sys.argv[2]) as source:
+    enriched = json.load(source)
+assert not base["layers"]["prs"]["available"] and not base["layers"]["herdr"]["available"], base["layers"]
+assert enriched["layers"]["prs"] == {"available": True, "provider": "github"}
+assert enriched["layers"]["herdr"] == {"available": True, "scope": "locale"}
+task = next(t for t in enriched["tasks"] if t["id"] == "T-000-01")
+assert task["prs"] == [{"provider": "github", "number": 7, "state": "bozza", "ci": "passata"}], task
+assert task["herdr_agents"][0] == {"agent": "<codex>", "state": "bloccato"}, task
+render = runpy.run_path(sys.argv[3])["task_line"](task)
+assert "PR #7 bozza · CI passata" in render and "&lt;codex&gt; bloccato" in render
+for key in ("sections", "workers", "decisions", "attention", "non_collegati"):
+    assert enriched[key] == base[key], key
+for item in enriched["tasks"]:
+    item.pop("prs", None)
+    item.pop("herdr_agents", None)
+assert enriched["tasks"] == base["tasks"]
+PYLAYER
+  t "Herdr done compare come fermo nel JSON, in pagina e nel testo" bash -c '
+    set -e
+    python3 - "$1" "$2" <<'"'"'PYDONE'"'"'
+import json
+import runpy
+import sys
+with open(sys.argv[1]) as source:
+    board = json.load(source)
+task = next(item for item in board["tasks"] if item["id"] == "T-000-01")
+assert task["herdr_agents"][1:] == [{"agent": "codex-completato", "state": "fermo"}], task
+assert "codex-completato fermo" in runpy.run_path(sys.argv[2])["task_line"](task)
+PYDONE
+    result="$(run_layer_board 1 "")" &&
+      printf "%s\n" "$result" | grep -Fq "Herdr locale codex-completato fermo"
+  ' _ "$T/layer-gh.json" "$HERE/tools/board-view.py"
+  t "la postazione testuale mostra PR, CI e Herdr locale" bash -c 'run_layer_board 1 "" | grep -q "PR #7 bozza · CI passata · Herdr locale <codex> bloccato"'
+  g "$BY" remote set-url origin git@gitlab.com:esempio/sottogruppo/progetto.git
+  t "GitLab indica MR e pipeline per il ramo del task" bash -c '
+    set -o pipefail
+    run_layer_board 1 --json | python3 -c "
+import json, sys
+d = json.load(sys.stdin)
+assert d[\"layers\"][\"prs\"] == {\"available\": True, \"provider\": \"gitlab\"}
+t = next(t for t in d[\"tasks\"] if t[\"id\"] == \"T-000-01\")
+assert t[\"prs\"] == [{\"provider\": \"gitlab\", \"number\": 11, \"state\": \"aperta\", \"ci\": \"fallita\"}], t"
+'
+  unset -f run_layer_board
+  unset BOARD_CLIS BOARD_WT LAYERS_SHA
+  g "$BY" remote set-url origin "$BR"
+  g "$BY" worktree remove "$T/worktree del task"
+  g "$BY" branch -D task/T-000-01-primo >/dev/null
   cd "$BX"; sed -i.bak "s/^approved_commit:.*/approved_commit: $(printf '%040d' 9)/" "$f1" && rm -f "$f1.bak"
   for f in "$f1" "$f2"; do awk '{ print } /^## File toccati/ { print "- `src/comune.kt`" }' "$f" > "$f.new" && mv "$f.new" "$f"; done
   g "$BX" commit -qam "approvato su uno sha vecchio, file in comune" --no-verify; g "$BX" push -q
@@ -1194,7 +1299,7 @@ if command -v python3 >/dev/null; then
 import subprocess, sys, time, urllib.request, urllib.error, json, ast
 view, mode, folders = sys.argv[1], sys.argv[2], sys.argv[3:]
 if mode == "stdlib":
-    allowed = {"argparse","html","json","os","subprocess","sys","threading","time","webbrowser","http","http.server"}
+    allowed = {"argparse","html","json","os","subprocess","sys","threading","time","webbrowser","http","http.server","re","concurrent.futures","urllib.parse"}
     mods = set()
     for n in ast.walk(ast.parse(open(view).read())):
         if isinstance(n, ast.Import): mods |= {a.name for a in n.names}

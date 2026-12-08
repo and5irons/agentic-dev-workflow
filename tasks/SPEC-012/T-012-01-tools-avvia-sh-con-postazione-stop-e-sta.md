@@ -32,3 +32,4 @@ Un comando avvia il lavoro con la postazione già aperta.
 
 ## Log
 - 2026-12-08T23:21Z — andrea/codex@mac — claim (era todo)
+- 2026-12-08T23:21Z — andrea/codex@mac — preflight ok

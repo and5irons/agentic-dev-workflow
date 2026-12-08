@@ -2,13 +2,16 @@
 id: T-002-05
 spec: SPEC-002
 title: promote con gate umano
-status: in-progress
+status: in-review
 owner: andrea/codex@mac
 claimed_at: 2026-12-08T22:55Z
 branch: task/T-002-05-promote
 depends_on: T-002-02,T-002-04
 created_at: 2026-12-06
 approved_commit: 
+review_mode: report
+delivered_commit: 495c3985b1863cc2bd5b577fb1be81bfc541d44f
+delivery_base: c2e506a602581f50587c01f47c1a4e60f1b78055
 ---
 
 # T-002-05 — promote con gate umano
@@ -32,3 +35,4 @@ RF-6.
 ## Log
 - 2026-12-08T22:55Z — andrea/codex@mac — claim (era todo)
 - 2026-12-08T22:55Z — andrea/codex@mac — preflight ok
+- 2026-12-08T23:01Z — andrea/codex@mac — deliver 495c3985b1863cc2bd5b577fb1be81bfc541d44f — owner andrea/codex@mac — bash tests/test.sh su macOS Bash 3.2: 499 ok, 0 falliti. Collaudi locale e remoto con gate persona, spec pronta e allineata, merge su develop o release e pubblicazione atomica. Linux da verificare. — persona=andrea — membro=n/d — modello=n/d

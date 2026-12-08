@@ -2,12 +2,12 @@
 id: T-003-07
 spec: SPEC-003
 title: Collaudo su un task che richiede un emulatore
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/codex@mac
+claimed_at: 2026-12-08T23:09Z
+branch: task/T-003-07-collaudo-emulatore
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-003-03,T-003-06
@@ -33,3 +33,4 @@ Un task che richiede un emulatore non fa partire un agente che non lo ha, e il g
 
 
 ## Log
+- 2026-12-08T23:09Z — andrea/codex@mac — claim (era todo)

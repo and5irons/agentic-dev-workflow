@@ -2,12 +2,13 @@
 id: T-010-01
 spec: SPEC-010
 title: Copie in radice allineate e test di allineamento; suite unica e stabile
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/codex@mac
+claimed_at: 2026-12-08T23:18Z
+branch: task/T-010-01-copie-in-radice-allineate-e-test-di-alli
 depends_on: 
 created_at: 2026-12-08T11:21Z
+approved_commit: 
 ---
 
 # T-010-01 — Copie in radice allineate e test di allineamento; suite unica e stabile
@@ -31,3 +32,4 @@ Le copie in radice coincidono con lo scaffold e la suite unica è stabile.
 ## Note
 
 ## Log
+- 2026-12-08T23:18Z — andrea/codex@mac — claim (era todo)

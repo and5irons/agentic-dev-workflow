@@ -37,6 +37,7 @@ il brief leggendo il repository e il registro del task.
 Ruolo e profilo:
 Repository e ramo d’integrazione:
 Identità TASKFLOW_ME:
+Membro assegnato da team.tsv (se usato):
 Client scelto:
 Modello richiesto (se esplicito):
 Spec congelata e decisioni rilevanti:
@@ -66,6 +67,15 @@ Se il modello esplicito manca, chiedi una scelta prima dell’avvio. Nel report
 del ruolo indica il modello effettivo quando il client lo comunica. Per il
 worker va nella nota di consegna, per il revisore in `evidence` di un criterio
 del referto. Quando il dato manca, scrivi «modello effettivo non disponibile».
+
+## Eseguire una verifica condivisa
+
+Lo specialista assegna un task di verifica con `block_profile:` e le dipendenze
+del blocco. Quando `task.sh available` lo mostra come lavorabile, l’orchestratore
+esegue `task.sh block-check T-NNN-NN --env <ambiente> -- <comando>` dal ramo base.
+Il comando registra l’esito sul task e può riusare una prova valida con gli
+stessi input. Prima del merge umano verso `main`, esegui lo stesso comando
+con `--status` per ogni verifica di blocco obbligatoria.
 
 ## Un task dall’apertura alla revisione
 
@@ -116,22 +126,30 @@ con una sola sessione che scrive per ramo.
 ## Avvio diretto e Herdr
 
 Salva il brief portabile in un file di testo. Usa il checkout assegnato e la
-stessa identità operativa su entrambi i percorsi. Per esempio, da una shell
-ordinaria avvia Codex con il modello scelto per il ruolo.
+stessa identità operativa su entrambi i percorsi. Dal ramo base usa
+`task.sh who-can T-NNN-NN --mine` per scegliere un membro compatibile.
+Il worker o revisore usa la propria identità e indica il nome della riga
+nel `team.tsv` confermato del checkout.
 
 ```bash
 TASKFLOW_ME=andrea/codex@mac bash tools/task-herdr.sh \
-  /percorso/assoluto/T-000-01 worker-t00001 codex --direct \
-  --brief /percorso/brief.txt --model "$MODELLO"
+  /percorso/assoluto/T-000-01 worker-t00001 --member sviluppatore \
+  --brief /percorso/brief.txt --direct
 ```
 
-Da un terminale gestito da Herdr usa lo stesso comando senza `--direct`.
-Herdr crea un workspace nel checkout, avvia il client e inoltra lo stesso brief
-dopo il rilevamento dell’agente. Il launcher richiede Herdr e `jq` solo in questa
-modalità. In un IDE apri lo stesso checkout e fornisci al client il contenuto
-di `brief.txt`. Imposta il modello scelto per quel ruolo nei controlli dell’IDE.
+Nel repository che distribuisce la skill, usa il launcher in `scaffold/common/tools/task-herdr.sh`.
+Nei progetti installati è disponibile il percorso dell’esempio.
 
-Il launcher accetta `codex`, `claude`, `cursor` e `grok`. Il modello è facoltativo.
+Da un terminale gestito da Herdr usa lo stesso comando senza `--direct`.
+Il launcher legge client e modello dal membro scelto e li scrive in testa al
+brief insieme al nome del membro. Il valore `default` conserva il default del
+client. Herdr crea un workspace nel checkout e inoltra lo stesso brief dopo
+il rilevamento dell’agente. Herdr e `jq` servono solo in questa modalità.
+
+In un IDE apri lo stesso checkout, incolla il brief e imposta client e
+modello dalla stessa riga della squadra. Senza `team.tsv` puoi passare il client
+in posizione dopo il nome della sessione e usare `--model` per sceglierlo.
+Il launcher supporta `codex`, `claude`, `cursor` e `grok`.
 Se avvio o invio falliscono in Herdr, usa il riferimento al pane mostrato
 dall’errore per leggere l’output nativo del client. Un modello esplicito
 rifiutato richiede una nuova scelta. Controlla se il client è ancora attivo

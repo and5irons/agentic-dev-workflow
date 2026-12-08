@@ -16,3 +16,13 @@ SKIP_CI_META=1
 ATTN_CLAIM_HOURS=4
 ATTN_PUBLISH_HOURS=8
 ATTN_IDLE_HOURS=24
+# Identità operative del pilota. Compila entrambe per separare orchestratore e persona.
+# Vuote mantengono compatibilità con le installazioni a identità unica.
+ORCHESTRATOR_ID=""
+HUMAN_ID=""
+# Sul remoto assegna credenziali distinte e proteggi le ref: Taskflow non autentica
+# TASKFLOW_ME. Dai al worker scrittura sul proprio ramo e al revisore accesso in lettura.
+# Limita il ramo di integrazione a orchestratore e persona. Solo la persona integra main.
+# Per il freeze usa un gate umano sulla transizione draft -> frozen nel remoto o nel
+# checkout di controllo. Configura tali protezioni prima di affidarti a ruoli separati.
+# In locale usa checkout e sandbox distinti. Una worktree da sola condivide il Git comune.

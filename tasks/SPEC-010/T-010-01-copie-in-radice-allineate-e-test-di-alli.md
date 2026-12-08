@@ -1,0 +1,33 @@
+---
+id: T-010-01
+spec: SPEC-010
+title: Copie in radice allineate e test di allineamento; suite unica e stabile
+status: todo
+owner:
+claimed_at:
+branch:
+depends_on: 
+created_at: 2026-12-08T11:21Z
+---
+
+# T-010-01 — Copie in radice allineate e test di allineamento; suite unica e stabile
+
+## Obiettivo
+Le copie in radice coincidono con lo scaffold e la suite unica è stabile.
+
+## File toccati
+- `tools/task.sh`
+- `tools/task-herdr.sh`
+- `tools/board-view.py`
+- `tools/probes/`
+- `AGENTIC.md`
+- `tests/test.sh`
+
+## Criteri di accettazione
+- [ ] AC-1: Le copie di RF-1 sono identiche allo scaffold e un test di `tests/test.sh` fallisce se una diverge.
+- [ ] AC-2: `tests/test.sh` esegue `test-herdr.sh` e `test-block-checks.sh` e fallisce se uno dei due fallisce.
+- [ ] AC-3: Il test della sonda al timeout passa anche con un `sleep 37` estraneo in esecuzione (provato nel test stesso).
+
+## Note
+
+## Log

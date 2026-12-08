@@ -1,0 +1,13 @@
+{
+  "task": "T-001-05",
+  "round": 1,
+  "sha": "404559571136e56856713da6f49faea838ba5211",
+  "reviewer": "andrea/revisore@cloud",
+  "criteria": [
+    {"id": "AC-1", "outcome": "passato", "evidence": "Con gh/herdr finti che escono 127: board testo identica a develop salvo la riga 'Strati: PR/CI non disponibile · Herdr locale non disponibile'; JSON uguale a develop in ogni chiave tranne fetched_at e il nuovo layers {prs:{available:false,provider:null},herdr:{available:false,scope:locale}}. Senza python3 _board_layers non emette nulla."},
+    {"id": "AC-2", "outcome": "passato", "evidence": "gh pr list --repo --state open --json number,headRefName,headRefOid,isCrossRepository,isDraft,statusCheckRollup: campi documentati; glab api --hostname con merge_requests (iid, source_branch, sha, draft, source/target_project_id) e head_pipeline.status dal dettaglio MR: campi API GitLab reali. Test con CLI finte: PR #7 bozza CI passata, fork e SHA obsoleto ignorati, MR !11 pipeline fallita. Ogni chiamata ha timeout=4s; gh che dorme 30s: strati restituiti in 8s totali (gh+herdr) senza blocco. Tab/controlli filtrati da layer_row; HTML con html.escape (test <codex> -> &lt;codex&gt;), server sempre su 127.0.0.1."},
+    {"id": "AC-3", "outcome": "fallito", "evidence": "Difetto: herdr_agents mappa solo working/blocked/idle/unknown; lo stato documentato 'done' (CLI reference Herdr: 'idle and done both mean ready for input') finisce in 'sconosciuto' invece di 'fermo' come chiede RF-7 (lavora/bloccato/fermo). Prova: herdr finto con agent_status done su una worktree di ramo -> riga 'H<TAB>rev-tmp-t00105<TAB>codex<TAB>sconosciuto'. Correzione: aggiungere \"done\": \"fermo\" (ed eventualmente un test). Per il resto ok: righe H solo aggiungono herdr_agents; sections/attention/workers/decisions/tasks invariati rispetto alla base (test 'strati ... non cambiano lo stato Git')."},
+    {"id": "AC-4", "outcome": "passato", "evidence": "Su Linux nella worktree allo SHA: bash -n su tools/task.sh, scaffold/common/tools/task.sh, tests/test.sh ok; py_compile ok; bash tests/test.sh 459 ok, 0 falliti. macOS dichiarato dall'owner (459 ok). Perimetro: solo i 5 file in File toccati; copie tools/ e scaffold identiche (cmp)."}
+  ],
+  "verdict": "changes"
+}

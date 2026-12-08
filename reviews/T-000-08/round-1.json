@@ -1,0 +1,15 @@
+{
+  "task": "T-000-08",
+  "round": 1,
+  "sha": "9911d2df40d334c3cf44e6bba1cfd1be07a18406",
+  "reviewer": "andrea/revisore@cloud",
+  "criteria": [
+    {"id": "AC-1", "outcome": "passato", "evidence": "docs/pilota-metriche.md (Raccolta): totale_task con attivo_s/attesa_s/totale_s, ND distinto da NA e da 0 osservato, record overhead attribuito al task o a livello ciclo con task=NA. Ricalcolo fixture: attivo+attesa=totale su tutte le 4 righe totale_task (1020+480=1500, 1600+700=2300, 720+30=750, 1140+60=1200); token ND in mac-f-spec, md-f-rev-crash, md-b-agente."},
+    {"id": "AC-2", "outcome": "passato", "evidence": "Sezione Report/Primo giro definisce numeratore e denominatore e separa changes, correzioni, crash e incompleto. Ricalcolo: referti validi di giro 1 nella fattoria = T-900-01 approve, T-900-02 changes -> 1/2 come dichiarato; esiti referto: 2 approve, 1 changes, 1 crash, 1 incompleto."},
+    {"id": "AC-3", "outcome": "passato", "evidence": "Sezione Baseline punti 1-4: stesso SHA, brief, ID criteri, file, comandi; allineamento ambiente/toolchain/cache, registrazione client e modello, differenze dichiarate o casi separati. Fixture: entrambe le coppie base=5555... criteri=AC-1,AC-2; brief-check mac-fixture/fredda in entrambi i flussi, handoff-check calda vs fredda segnalato nel documento."},
+    {"id": "AC-4", "outcome": "passato", "evidence": "causa_id + giro/tentativo collegano rilavorazioni e retry: md-f-correzione (giro 2) -> md-f-verdetto1 (changes, giro 1), md-f-rev-incompleta -> md-f-crash, md-f-revisione1 -> md-f-incompleto; tutti i causa_id risolvono a misura_id esistenti (verifica script). Citazione per percorso TSV + commit + misura_id descritta nel documento."},
+    {"id": "AC-5", "outcome": "passato", "evidence": "Colonne distinte token, build_s, costo_ci/valuta; azione_prova eseguita/rieseguita/riusata con riuso a NA e causa_id sulla sorgente. Ricalcolo fattoria: 1 eseguita + 1 rieseguita + 1 riusata, build_s 120+110=230, costi 0.12 EUR + 1 ND, coerente con il log di consegna."},
+    {"id": "AC-6", "outcome": "passato", "evidence": "Colonna fase mac/mac-dell su ogni riga; ruolo, client, modello_effettivo per sessione con ND quando il client mostra solo il modello richiesto (regola nel documento). Dati marcati come sintetici (intro del documento, evidenza fixture:, modelli *-fixture), nessuna misura reale spacciata. Diff limitato ai due File toccati; bash tests/test.sh allo SHA: 454 ok, 0 falliti."}
+  ],
+  "verdict": "approve"
+}

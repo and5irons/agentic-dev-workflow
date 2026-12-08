@@ -2,12 +2,13 @@
 id: T-003-08
 spec: SPEC-003
 title: Rifiniture del collaudo e della retrospettiva
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/codex@mac
+claimed_at: 2026-12-08T22:49Z
+branch: task/T-003-08-rifiniture-del-collaudo-e-della-retrospe
 depends_on: T-001-07,T-003-06
 created_at: 2026-12-08T22:49Z
+approved_commit: 
 ---
 
 # T-003-08 — Rifiniture del collaudo e della retrospettiva
@@ -32,3 +33,4 @@ Applicare le correzioni emerse dai referti dei due task già integrati.
 ## Note
 
 ## Log
+- 2026-12-08T22:49Z — andrea/codex@mac — claim (era todo)

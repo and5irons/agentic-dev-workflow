@@ -2,7 +2,7 @@
 id: T-006-04
 spec: SPEC-006
 title: Brief e Herdr con il modello del membro scelto
-status: in-review
+status: done
 owner: andrea/codex@mac
 claimed_at: 2026-12-07T14:42Z
 branch: task/T-006-04-brief-e-herdr-col-modello
@@ -40,3 +40,4 @@ Il worker e il revisore partono con il client e il modello del membro assegnato.
 - 2026-12-07T14:42Z — andrea/codex@mac — preflight ok
 - 2026-12-07T14:47Z — andrea/codex@mac — deliver 2f1e0a6eaf0db99b6c9dea0995a9585f9625b5bd — owner andrea/codex@mac — bash tests/test.sh su macOS Bash 3.2: 467 ok, 0 falliti. Client e modello da team.tsv confermato per Herdr e avvio diretto, brief con membro e modello richiesto; default trattato come default del client. AGENTIC.md radice riallineato. In questo repo il nuovo launcher è quello dello scaffold, come precisato nella guida.
 - 2026-12-08T08:46Z — andrea/revisore@cloud — review approve 2f1e0a6eaf0db99b6c9dea0995a9585f9625b5bd — giro 1 — revisore andrea/revisore@cloud — reviews/T-006-04/round-1.json
+- 2026-12-08T08:59Z — andrea/codex@mac — done

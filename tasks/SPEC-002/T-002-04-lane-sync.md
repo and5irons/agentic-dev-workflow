@@ -2,12 +2,13 @@
 id: T-002-04
 spec: SPEC-002
 title: lane-sync e dati di divergenza
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/codex@mac
+claimed_at: 2026-12-08T11:12Z
+branch: task/T-002-04-lane-sync
 depends_on: T-002-02
 created_at: 2026-12-06
+approved_commit: 
 ---
 
 # T-002-04 — lane-sync e dati di divergenza
@@ -29,3 +30,4 @@ created_at: 2026-12-06
 RF-5. Fornisce dati a T-001-02.
 
 ## Log
+- 2026-12-08T11:12Z — andrea/codex@mac — claim (era todo)

@@ -2,7 +2,7 @@
 id: T-003-05
 spec: SPEC-003
 title: Tempi del giro e tempo sprecato
-status: in-review
+status: done
 owner: andrea/codex@mac
 claimed_at: 2026-12-08T09:00Z
 branch: task/T-003-05-tempi-del-giro
@@ -46,3 +46,4 @@ RF-5. Test su log di esempio con un giro respinto, un preflight ko e una pausa.
 - 2026-12-08T09:00Z — andrea/codex@mac — claim (era suspended)
 - 2026-12-08T09:04Z — andrea/codex@mac — deliver ced9e8860e2a60e4bb8dc2fdeb82f233e69673e0 — owner andrea/codex@mac — Seconda consegna dopo merge develop. Risolti i conflitti conservando la base per corsia, la durata del preflight e le due sezioni di test. Bash 3.2: 485 ok, 0 falliti. — persona=andrea — membro=n/d — modello=n/d
 - 2026-12-08T11:17Z — andrea/revisore@cloud — review approve ced9e8860e2a60e4bb8dc2fdeb82f233e69673e0 — giro 2 — revisore andrea/revisore@cloud — reviews/T-003-05/round-2.json — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-08T11:31Z — andrea/codex@mac — done

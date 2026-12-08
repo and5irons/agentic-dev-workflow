@@ -31,3 +31,4 @@ RF-5. Fornisce dati a T-001-02.
 
 ## Log
 - 2026-12-08T11:12Z — andrea/codex@mac — claim (era todo)
+- 2026-12-08T11:13Z — andrea/codex@mac — preflight ok

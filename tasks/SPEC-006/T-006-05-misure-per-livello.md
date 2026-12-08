@@ -2,12 +2,12 @@
 id: T-006-05
 spec: SPEC-006
 title: Misure per livello e modello nella retrospettiva
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/codex@mac
+claimed_at: 2026-12-08T23:05Z
+branch: task/T-006-05-misure-per-livello
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-006-03,T-003-05
@@ -32,3 +32,4 @@ La retrospettiva dice se i task base convengono davvero.
 ## Note
 
 ## Log
+- 2026-12-08T23:05Z — andrea/codex@mac — claim (era todo)

@@ -1,8 +1,16 @@
 # Pilota Mac e Dell
 
-Il pacchetto base è disponibile sul ramo `main` del repository GitHub privato.
-Il collaudo da un clone fresco di `2893b23` ha superato 105 verifiche e ha
-rigenerato la distribuzione senza differenze.
+Il pacchetto base è disponibile sul ramo `main` di GitHub. Gli esiti delle
+verifiche già eseguite sono nella [scheda del pilota](pilota-esiti.md).
+
+## Verifiche ripetibili
+
+Esegui `bash tests/pilot.sh` nel checkout da collaudare. Per verificare
+una copia da remoto usa `bash tests/pilot.sh --clone <remoto> <ramo-o-tag>`.
+Il comando installa in una cartella temporanea, confronta il file singolo
+con una rigenerazione e lancia in sequenza le suite del flusso, del launcher
+e delle verifiche condivise. Per confrontare i client e raccogliere misure
+del lavoro usa le due fasi operative qui sotto.
 
 ## 1. Mac, una sessione per volta
 
@@ -26,7 +34,7 @@ usati quando il client li rende disponibili.
 
 ## 2. Mac e Dell, due cloni
 
-1. Quando il Dell è disponibile, clona il repository privato su entrambe le
+1. Quando il Dell è disponibile, clona il repository su entrambe le
    macchine e apri il ramo di integrazione. I due operatori usano identità
    distinte nel flusso e verificano l'accesso Git.
 2. Prenota un task indipendente per macchina. Da entrambe le code verifica che

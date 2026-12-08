@@ -147,4 +147,20 @@ block | grep -Fq 'prova passata'
 block --status >/dev/null
 [ "$(grep -c '^full ' "$COUNTER")" = 3 ]
 rejects control block-check T-000-03 --abandon "$(printf '%040d' 1)"
-printf 'Verifiche di blocco: dipendenze, preflight mirato, riuso, concorrenza, gate e invalidazione OK.\n'
+worker new-spec "Verifiche future" >/dev/null
+worker new-task SPEC-001 "Verifica futura" --depends T-000-01 >/dev/null
+future_task=tasks/SPEC-001/T-001-01-verifica-futura.md
+sed -i.bak '/^level:/a\
+block_profile: gradle-completo
+' "$future_task"
+rm -f "$future_task.bak"
+git add -- specs "$future_task"
+git commit -qm 'Definisce la verifica della corsia futura'
+git push -q
+control freeze SPEC-001 --target futura >/dev/null
+control block-check T-001-01 --env jdk17-fixture -- bash gradlew full "$COUNTER" >/dev/null
+grep -Fxq 'status: done' "$future_task"
+grep -Fxq 'status: ready' specs/SPEC-001-verifiche-future.md
+control block-check T-001-01 --status --env jdk17-fixture -- bash gradlew full "$COUNTER" |
+  grep -Fq 'prova valida'
+printf 'Verifiche di blocco: dipendenze, preflight mirato, riuso, concorrenza, gate, invalidazione e corsia futura OK.\n'

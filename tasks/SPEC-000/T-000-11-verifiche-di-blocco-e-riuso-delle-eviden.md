@@ -2,7 +2,7 @@
 id: T-000-11
 spec: SPEC-000
 title: Verifiche di blocco e riuso delle evidenze
-status: in-progress
+status: in-review
 owner: andrea/codex@mac
 claimed_at: 2026-12-08T09:05Z
 branch: task/T-000-11-verifiche-di-blocco-e-riuso-delle-eviden
@@ -10,8 +10,8 @@ depends_on: T-000-05,T-000-07
 created_at: 2026-12-04T15:46Z
 approved_commit: 
 review_mode: report
-delivered_commit: 
-delivery_base: 4747f0f5b1faa33aa228abba01eb39c93cd2f9a4
+delivered_commit: ffc0a76b14fed1b1f2307c77cd2fd26b4a4ec267
+delivery_base: 9ce7050a17781867a3b5507690a8e2f850b1cd99
 review_round: 1
 review_report: reviews/T-000-11/round-1.json
 ---
@@ -46,3 +46,4 @@ accoda l'esecuzione, rende consultabile l'esito dalla coda e segnala il gate uma
 - 2026-12-08T08:47Z — andrea/revisore@cloud — review approve 61fcf45ed3cca9bac08753ee68d252adbde6af2b — giro 1 — revisore andrea/revisore@cloud — reviews/T-000-11/round-1.json
 - 2026-12-08T09:05Z — andrea/codex@mac — suspended: Riapertura per integrare develop e sottoporre il nuovo SHA al giro 2.
 - 2026-12-08T09:05Z — andrea/codex@mac — claim (era suspended)
+- 2026-12-08T09:13Z — andrea/codex@mac — deliver ffc0a76b14fed1b1f2307c77cd2fd26b4a4ec267 — owner andrea/codex@mac — Seconda consegna dopo merge develop. Conservati brief, comandi e compatibilità con T-003-05. Una verifica che chiude una spec futura la porta a ready e il gate resta consultabile. Bash 3.2: 479 ok, 0 falliti, più test-block-checks.sh verde. Note per manutenzione: pgrep globale fragile con suite concorrenti; aggregare test-herdr.sh e test-block-checks.sh in tests/test.sh; impedire claim forte al worker solo base; allineare tools/task-herdr.sh allo scaffold. — persona=andrea — membro=n/d — modello=n/d

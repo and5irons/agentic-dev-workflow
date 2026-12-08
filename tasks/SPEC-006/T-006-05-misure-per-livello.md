@@ -33,3 +33,4 @@ La retrospettiva dice se i task base convengono davvero.
 
 ## Log
 - 2026-12-08T23:05Z — andrea/codex@mac — claim (era todo)
+- 2026-12-08T23:05Z — andrea/codex@mac — preflight ok

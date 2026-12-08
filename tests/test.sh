@@ -429,7 +429,9 @@ REVIEW_APPROVED="$(git rev-parse HEAD)"
 nt "un giro già registrato non è ripetibile" bash tools/task.sh review T-000-02 --report "$REPORT"
 t "i rifiuti non cambiano l’approvazione" test "$(git -C "$R" rev-parse develop)" = "$REVIEW_APPROVED"
 cd "$AA"
-t "finish remoto integra lo SHA approvato dopo deliver" bash tools/task.sh finish T-000-02
+t "finish remoto integra lo SHA approvato dopo deliver e verifica il merge" bash tools/task.sh finish T-000-02 --verify bash -c '
+  grep -qx pronto deliver.txt && grep -qx correzione feature.txt
+'
 t "il remoto conserva lo SHA integrato e il task in done" bash -c '
   git -C "$1" merge-base --is-ancestor "$2" develop &&
   git -C "$1" show "develop:$3" | grep -qx "status: done"
@@ -467,7 +469,10 @@ bash tools/task.sh new-task SPEC-000 "Sviluppo" >/dev/null
 bash tools/task.sh new-task SPEC-000 "Corsa due" >/dev/null
 bash tools/task.sh new-task SPEC-000 "Corsa tre" >/dev/null
 bash tools/task.sh new-task SPEC-000 "In attesa" >/dev/null
-git add specs tasks; git commit -qm spec
+DELIVERY_LOCAL_TASK=tasks/SPEC-000/T-000-03-corsa-tre.md
+sed -i.bak 's/^level:.*/level: base/' "$DELIVERY_LOCAL_TASK" && rm -f "$DELIVERY_LOCAL_TASK.bak"
+printf '# confermato: fixture\nmembro\tpersona@macchina\truolo\tprofilo\tclient\tmodello\teffort\tskill\tcapacità\tlivelli\nrevisore\tbea@dell\trevisore\t-\tcodex\tmodello-preset\thigh\t-\tgit\tforte\n' > team.tsv
+git add specs tasks team.tsv; git commit -qm spec
 t "freeze senza remoto" bash tools/task.sh freeze SPEC-000
 REJECT_HOOKS="$T/reject-hooks"; mkdir "$REJECT_HOOKS"
 printf '#!/usr/bin/env bash\nexit 1\n' > "$REJECT_HOOKS/pre-commit"
@@ -588,7 +593,9 @@ git add local-deliver.txt; git commit -qm "consegna locale"
 DELIVERY_LOCAL_SHA="$(git rev-parse HEAD)"
 t "deliver locale: submit dal checkout pulito" env TASKFLOW_ME=tre bash tools/task.sh submit T-000-03
 cd "$LC"
-t "deliver locale registra il commit dal Git comune" env TASKFLOW_ME=orchestrator bash tools/task.sh deliver T-000-03 "$DELIVERY_LOCAL_SHA" tre "Verificato localmente"
+nt "il modello nel log deve essere su una sola riga" env TASKFLOW_ME=orchestrator bash tools/task.sh deliver T-000-03 "$DELIVERY_LOCAL_SHA" tre "Verificato localmente" --model $'prima\nseconda'
+t "deliver locale registra il commit dal Git comune" env TASKFLOW_ME=orchestrator bash tools/task.sh deliver T-000-03 "$DELIVERY_LOCAL_SHA" tre "Verificato localmente" --member worker-fixture --model "modello worker osservato"
+t "deliver attribuisce persona, membro e modello al worker" grep -Fq "persona=tre — membro=worker-fixture — modello=modello worker osservato" "$DELIVERY_LOCAL_TASK"
 t "lo SHA locale è leggibile e in-review sul ramo base" bash -c '
   bash tools/task.sh list in-review | grep -F "T-000-03" | grep -Fq "[consegna=$1]" &&
   test "$(git show "$1:local-deliver.txt")" = pronto
@@ -604,10 +611,16 @@ cd "$DELIVERY_LOCAL_WT"
 t "il worker riconsegna il commit locale dopo la ripresa" env TASKFLOW_ME=tre bash tools/task.sh submit T-000-03
 cd "$LC"
 t "deliver locale registra la nuova consegna" env TASKFLOW_ME=orchestrator bash tools/task.sh deliver T-000-03 "$DELIVERY_LOCAL_SHA" tre "Verificato dopo la ripresa"
-write_review_report "$REPORT" T-000-03 1 "$DELIVERY_LOCAL_SHA" reviewer fallito
-t "primo rifiuto apre changes-requested" env TASKFLOW_ME=orchestrator bash tools/task.sh review T-000-03 --report "$REPORT"
+write_review_report "$REPORT" T-000-03 1 "$DELIVERY_LOCAL_SHA" bea/revisore@dell fallito
+t "il task è ancora base prima del verdetto" grep -Fxq 'level: base' "$DELIVERY_LOCAL_TASK"
+t "primo rifiuto apre changes-requested" env TASKFLOW_ME=orchestrator bash tools/task.sh review T-000-03 --report "$REPORT" --model "modello revisore osservato"
+t "il primo rifiuto alza il livello a forte e registra la risalita" bash -c '
+  grep -Fxq "level: forte" "$1" && grep -Fq "risalita livello: base → forte" "$1"
+' _ "$DELIVERY_LOCAL_TASK"
+t "il log usa il revisore del referto e il membro confermato" grep -Fq "persona=bea — membro=revisore — modello=modello revisore osservato" "$DELIVERY_LOCAL_TASK"
 t "la correzione è prenotabile senza pause" bash -c 'bash tools/task.sh available | grep -q "^T-000-03 "'
 t "il worker prenota una correzione" env TASKFLOW_ME=tre bash tools/task.sh claim T-000-03
+t "il claim della correzione conserva il livello forte" grep -Fxq 'level: forte' "$DELIVERY_LOCAL_TASK"
 cd "$DELIVERY_LOCAL_WT"
 echo correzione >> local-deliver.txt
 git add local-deliver.txt; git commit -qm "prima correzione"
@@ -617,6 +630,11 @@ cd "$LC"
 t "la correzione passa di nuovo in-review" env TASKFLOW_ME=orchestrator bash tools/task.sh deliver T-000-03 "$DELIVERY_LOCAL_SHA" tre "Prima correzione"
 write_review_report "$REPORT" T-000-03 2 "$DELIVERY_LOCAL_SHA" reviewer "non verificabile"
 t "secondo referto negativo esaurisce il budget" env TASKFLOW_ME=orchestrator bash tools/task.sh review T-000-03 --report "$REPORT"
+t "il log del verdetto separa i valori sconosciuti" grep -Fq "persona=reviewer — membro=n/d — modello=n/d" "$DELIVERY_LOCAL_TASK"
+t "il log della consegna indica n/d in assenza dei dati" grep -Fq "Prima correzione — persona=tre — membro=n/d — modello=n/d" "$DELIVERY_LOCAL_TASK"
+t "un secondo rifiuto a livello forte non ripete la risalita" bash -c '
+  grep -Fxq "level: forte" "$1" && test "$(grep -cF "risalita livello: base → forte" "$1")" = 1
+' _ "$DELIVERY_LOCAL_TASK"
 t "escalation nel log e contatore a due" bash -c '
   grep -qx "status: changes-requested" tasks/SPEC-000/T-000-03-*.md &&
   grep -qx "review_round: 2" tasks/SPEC-000/T-000-03-*.md &&
@@ -654,7 +672,7 @@ cd "$LC"
 t "deliver conserva tre giri consumati" env TASKFLOW_ME=orchestrator bash tools/task.sh deliver T-000-03 "$DELIVERY_LOCAL_SHA" tre "SHA aggiornato"
 write_review_report "$REPORT" T-000-03 4 "$DELIVERY_LOCAL_SHA" reviewer passato
 t "review dello SHA aggiornato autorizzato" env TASKFLOW_ME=orchestrator bash tools/task.sh review T-000-03 --report "$REPORT"
-DELIVERY_LOCAL_TASK="$(find tasks/SPEC-000 -name 'T-000-03-*.md')"
+t "l’approvazione conserva il livello forte" grep -Fxq 'level: forte' "$DELIVERY_LOCAL_TASK"
 WRONG_DELIVERY_SHA="$(git rev-parse HEAD)"
 sed -i.bak "s/^delivered_commit:.*/delivered_commit: $WRONG_DELIVERY_SHA/" "$DELIVERY_LOCAL_TASK" && rm -f "$DELIVERY_LOCAL_TASK.bak"
 git add "$DELIVERY_LOCAL_TASK"; git commit --no-verify -qm "fixture: approvazione incoerente con la consegna"
@@ -664,7 +682,9 @@ t "finish locale rifiuta l'approvazione che non coincide con la consegna" bash -
 '
 sed -i.bak "s/^delivered_commit:.*/delivered_commit: $DELIVERY_LOCAL_SHA/" "$DELIVERY_LOCAL_TASK" && rm -f "$DELIVERY_LOCAL_TASK.bak"
 git add "$DELIVERY_LOCAL_TASK"; git commit -qm "fixture: ripristina la consegna coerente"
-t "finish locale integra lo SHA approvato dopo deliver" env TASKFLOW_ME=tre bash tools/task.sh finish T-000-03
+t "finish locale integra lo SHA approvato dopo deliver e verifica il merge" env TASKFLOW_ME=tre bash tools/task.sh finish T-000-03 --verify bash -c '
+  grep -qx sopravvenuto local-deliver.txt && test -f feature.txt
+'
 t "develop locale conserva lo SHA consegnato e il task in done" bash -c '
   git merge-base --is-ancestor "$1" develop &&
   git show "develop:$2" | grep -qx "status: done"
@@ -696,7 +716,7 @@ nt "preflight ko quando manca una capacità" bash tools/task.sh preflight T-000-
 t "preflight elenca cosa manca con il suggerimento" bash -c "bash tools/task.sh preflight T-000-01 2>&1 | grep -q 'manca  android-emulator .*nessun AVD finto — avdmanager create avd'"
 t "preflight mostra anche le capacità presenti" bash -c "bash tools/task.sh preflight T-000-01 2>&1 | grep -q 'ok     git '"
 t "preflight ko elenca i membri di team.tsv che dichiarano la capacità" bash -c "bash tools/task.sh preflight T-000-01 2>&1 | grep -qx '  android-emulator: bob@mac, carla@pc'"
-t "esito ko nel log del task con owner e macchina, pubblicato" bash -c "git fetch -q origin && git show origin/develop:'$PT' | grep -q '— alice/claude@mac — preflight ko: manca android-emulator$'"
+t "esito ko nel log del task con owner e macchina, pubblicato" bash -c "git fetch -q origin && git show origin/develop:'$PT' | grep -Eq '— alice/claude@mac — preflight ko: manca android-emulator — durata_s=[0-9]+$'"
 nt "worktree non apre il checkout se manca una capacità" bash tools/task.sh worktree T-000-01 "$PW"
 t "nessun checkout aperto dopo un preflight ko" bash -c "test ! -e '$PW' && ! git worktree list | grep -q 'preflight worktree'"
 t "worktree con preflight ko indica chi ha la capacità" bash -c "bash tools/task.sh worktree T-000-01 '$PW' 2>&1 | grep -q 'android-emulator: bob@mac, carla@pc'"
@@ -806,6 +826,59 @@ t "launcher apre una sessione nuova con identità e prompt espliciti" env "PATH=
 t "Herdr apre il checkout con l'identità scelta" grep -Fq "[--cwd][$(cd "$BW" && pwd -P)][--label][reviewer][--no-focus][--env][TASKFLOW_ME=reviewer]" "$T/herdr.log"
 t "Herdr avvia Codex nel pane restituito" grep -Fxq "[agent][start][reviewer][--kind][codex][--pane][w1:p1]" "$T/herdr.log"
 t "Herdr consegna il prompt all'agente" grep -Fxq "[agent][prompt][reviewer][Verifica commit $SECOND]" "$T/herdr.log"
+
+echo "Launcher: membro assegnato e modello per ruolo"
+TEAM_LAUNCH="$T/launcher-team"; git init -q "$TEAM_LAUNCH"
+TEAM_LAUNCHER="$HERE/scaffold/common/tools/task-herdr.sh"
+printf '# confermato: prova\nmodello\tmembro\tclient\r\nsonnet\tworker-android\tclaude\r\ndefault\trevisore\tcodex\r\n' > "$TEAM_LAUNCH/team.tsv"
+printf 'Verifica i criteri del task.\n' > "$T/launcher-brief"
+cat > "$H/claude" <<'CLIENT'
+#!/usr/bin/env bash
+printf 'cwd=%s\nclient=%s\n' "$PWD" "$(basename "$0")" > "$CLIENT_TEST_LOG"
+printf '[%s]' "$@" >> "$CLIENT_TEST_LOG"
+CLIENT
+cp "$H/claude" "$H/codex"
+chmod +x "$H/claude" "$H/codex"
+t "Herdr prende client e modello dalla riga del membro" \
+  env "PATH=$H:$PATH" HERDR_ENV=1 "HERDR_TEST_LOG=$T/herdr-member.log" \
+  bash "$TEAM_LAUNCHER" "$TEAM_LAUNCH" worker-team --member worker-android --brief "$T/launcher-brief"
+t "Herdr passa il modello scelto come argomento del client" \
+  grep -Fxq "[agent][start][worker-team][--kind][claude][--pane][w1:p1][--][--model][sonnet]" "$T/herdr-member.log"
+t "Herdr invia il brief con membro, client e modello richiesto" bash -c '
+  grep -Fq "Membro assegnato: worker-android" "$1" &&
+  grep -Fxq "Client scelto: claude" "$1" &&
+  grep -Fxq "Modello richiesto: sonnet" "$1" &&
+  grep -Fxq "Verifica i criteri del task." "$1"
+' _ "$T/herdr-member.log"
+t "avvio diretto usa lo stesso modello e checkout" \
+  env "PATH=$H:$PATH" HERDR_ENV=0 "CLIENT_TEST_LOG=$T/direct-member.log" \
+  bash "$TEAM_LAUNCHER" "$TEAM_LAUNCH" worker-team --member worker-android --brief "$T/launcher-brief" --direct
+t "client diretto riceve modello e brief come argomenti distinti" bash -c '
+  grep -Fxq "cwd=$(cd "$1" && pwd -P)" "$2" &&
+  grep -Fxq "client=claude" "$2" &&
+  grep -Fq "[--model][sonnet][--][Membro assegnato: worker-android" "$2" &&
+  grep -Fxq "Modello richiesto: sonnet" "$2"
+' _ "$TEAM_LAUNCH" "$T/direct-member.log"
+t "il revisore conserva il default scelto in team.tsv" \
+  env "PATH=$H:$PATH" "CLIENT_TEST_LOG=$T/direct-default.log" \
+  bash "$TEAM_LAUNCHER" "$TEAM_LAUNCH" reviewer-default --member revisore --brief "$T/launcher-brief" --direct
+t "default non viene inviato come modello esplicito" bash -c '
+  grep -Fxq "client=codex" "$1" && grep -Fxq "Modello richiesto: default" "$1" && ! grep -Fq -- "[--model]" "$1"
+' _ "$T/direct-default.log"
+t "resta valido scegliere esplicitamente client e modello" \
+  env "PATH=$H:$PATH" "CLIENT_TEST_LOG=$T/direct-legacy.log" \
+  bash "$TEAM_LAUNCHER" "$TEAM_LAUNCH" worker-legacy claude --model opus --direct
+t "la scelta manuale passa il modello richiesto" grep -Fxq '[--model][opus]' "$T/direct-legacy.log"
+nt "il membro del team non si può combinare con un modello manuale" \
+  bash "$TEAM_LAUNCHER" "$TEAM_LAUNCH" worker-team --member worker-android --model opus --direct
+nt "il launcher rifiuta un membro sconosciuto" \
+  bash "$TEAM_LAUNCHER" "$TEAM_LAUNCH" worker-team --member assente --direct
+printf 'opus\tworker-android\tclaude\n' >> "$TEAM_LAUNCH/team.tsv"
+nt "il launcher rifiuta un membro ambiguo" \
+  bash "$TEAM_LAUNCHER" "$TEAM_LAUNCH" worker-team --member worker-android --direct
+sed -i.bak 's/^# confermato: prova/# confermato:/' "$TEAM_LAUNCH/team.tsv"
+nt "il launcher rifiuta la squadra da confermare" \
+  bash "$TEAM_LAUNCHER" "$TEAM_LAUNCH" reviewer-team --member revisore --direct
 
 echo "Disponibilità, metadati di revisione e ID dei criteri"
 V="$T/review-metadata"
@@ -964,6 +1037,111 @@ if command -v python3 >/dev/null; then
   export TASKFLOW_NOW_EPOCH=1796205600   # 2026-12-02T10:00Z: ultimo commit del ramo 33 ore prima
   t "attenzione: ramo fermo, con il fuso orario del commit" bash "$T/bj.sh" "a=[x for x in d['attention'] if x['rule']=='ramo_fermo']; assert a and a[0]['task']=='T-000-01' and 'fermo da 33h' in a[0]['reason']"
   t "con commit pubblicati niente prenotazione vuota né ramo non pubblicato" bash "$T/bj.sh" "assert not [x for x in d['attention'] if x['task']=='T-000-01' and x['rule'] in ('prenotazione_senza_commit','ramo_non_pubblicato')]"
+  echo "Postazione: PR, CI e agenti Herdr locali"
+  BOARD_CLIS="$T/board-clis"; BOARD_WT="$T/worktree del task"; mkdir "$BOARD_CLIS"
+  g "$BY" worktree add -q -b task/T-000-01-primo "$BOARD_WT" origin/task/T-000-01-primo
+  g "$BY" config --add "url.$BR.insteadOf" https://github.com/esempio/progetto.git
+  g "$BY" config --add "url.$BR.insteadOf" git@gitlab.com:esempio/sottogruppo/progetto.git
+  g "$BY" remote set-url origin https://github.com/esempio/progetto.git
+  LAYERS_SHA="$(g "$BY" rev-parse origin/task/T-000-01-primo)"
+  cat > "$BOARD_CLIS/gh" <<'GITHUB'
+#!/usr/bin/env bash
+[ "$BOARD_FIXTURE_SERVICES" = 1 ] || exit 127
+[ "$1 $2 $3 $4" = "pr list --repo github.com/esempio/progetto" ] || exit 22
+printf '[{"number":7,"headRefName":"task/T-000-01-primo","headRefOid":"%s","isDraft":true,"statusCheckRollup":[{"status":"COMPLETED","conclusion":"SUCCESS"}]},{"number":8,"headRefName":"task/T-000-01-primo","headRefOid":"%s","isCrossRepository":true},{"number":9,"headRefName":"task/T-000-01-primo","headRefOid":"1111111111111111111111111111111111111111"}]\n' "$LAYERS_SHA" "$LAYERS_SHA"
+GITHUB
+  cat > "$BOARD_CLIS/glab" <<'GITLAB'
+#!/usr/bin/env bash
+[ "$BOARD_FIXTURE_SERVICES" = 1 ] || exit 127
+[ "$1 $2 $3" = "api --hostname gitlab.com" ] || exit 22
+case "$4" in
+  'projects/esempio%2Fsottogruppo%2Fprogetto/merge_requests?state=opened&scope=all&per_page=100')
+    printf '[{"iid":11,"source_branch":"task/T-000-01-primo","source_project_id":3,"target_project_id":3,"sha":"%s"}]\n' "$LAYERS_SHA" ;;
+  projects/esempio%2Fsottogruppo%2Fprogetto/merge_requests/11)
+    printf '{"head_pipeline":{"status":"failed"}}\n' ;;
+  *) exit 22 ;;
+esac
+GITLAB
+  cat > "$BOARD_CLIS/herdr" <<'HERDR'
+#!/usr/bin/env bash
+[ "$BOARD_FIXTURE_SERVICES" = 1 ] || exit 127
+[ "$1 $2" = "agent list" ] || exit 22
+python3 - "$BOARD_WT" <<'PY'
+import json
+import sys
+cwd = sys.argv[1]
+print(json.dumps({"id": "cli:agent:list", "result": {"agents": [
+    {"agent": "<codex>", "agent_status": "blocked", "cwd": cwd, "foreground_cwd": cwd},
+    {"agent": "codex-completato", "agent_status": "done", "cwd": cwd, "foreground_cwd": cwd},
+    {"agent": "claude", "agent_status": "working", "cwd": "/un/altro/progetto", "foreground_cwd": None},
+]}}))
+PY
+HERDR
+  chmod +x "$BOARD_CLIS/"*
+  run_layer_board() {
+    env "PATH=$BOARD_CLIS:$PATH" "BOARD_FIXTURE_SERVICES=$1" "LAYERS_SHA=$LAYERS_SHA" "BOARD_WT=$BOARD_WT" \
+      bash tools/task.sh board "$2"
+  }
+  export BOARD_CLIS BOARD_WT LAYERS_SHA
+  export -f run_layer_board
+  t "strati indisponibili: la postazione Git continua a funzionare" bash -c 'run_layer_board 0 --json > "$1"' _ "$T/layer-base.json"
+  t "GitHub e Herdr espongono campi aggiuntivi" bash -c 'run_layer_board 1 --json > "$1"' _ "$T/layer-gh.json"
+  t "strati locali e remoti non cambiano lo stato Git e ignorano fork e SHA obsoleti" python3 - \
+    "$T/layer-base.json" "$T/layer-gh.json" "$HERE/tools/board-view.py" <<'PYLAYER'
+import json
+import runpy
+import sys
+
+with open(sys.argv[1]) as source:
+    base = json.load(source)
+with open(sys.argv[2]) as source:
+    enriched = json.load(source)
+assert not base["layers"]["prs"]["available"] and not base["layers"]["herdr"]["available"], base["layers"]
+assert enriched["layers"]["prs"] == {"available": True, "provider": "github"}
+assert enriched["layers"]["herdr"] == {"available": True, "scope": "locale"}
+task = next(t for t in enriched["tasks"] if t["id"] == "T-000-01")
+assert task["prs"] == [{"provider": "github", "number": 7, "state": "bozza", "ci": "passata"}], task
+assert task["herdr_agents"][0] == {"agent": "<codex>", "state": "bloccato"}, task
+render = runpy.run_path(sys.argv[3])["task_line"](task)
+assert "PR #7 bozza · CI passata" in render and "&lt;codex&gt; bloccato" in render
+for key in ("sections", "workers", "decisions", "attention", "non_collegati"):
+    assert enriched[key] == base[key], key
+for item in enriched["tasks"]:
+    item.pop("prs", None)
+    item.pop("herdr_agents", None)
+assert enriched["tasks"] == base["tasks"]
+PYLAYER
+  t "Herdr done compare come fermo nel JSON, in pagina e nel testo" bash -c '
+    set -e
+    python3 - "$1" "$2" <<'"'"'PYDONE'"'"'
+import json
+import runpy
+import sys
+with open(sys.argv[1]) as source:
+    board = json.load(source)
+task = next(item for item in board["tasks"] if item["id"] == "T-000-01")
+assert task["herdr_agents"][1:] == [{"agent": "codex-completato", "state": "fermo"}], task
+assert "codex-completato fermo" in runpy.run_path(sys.argv[2])["task_line"](task)
+PYDONE
+    result="$(run_layer_board 1 "")" &&
+      printf "%s\n" "$result" | grep -Fq "Herdr locale codex-completato fermo"
+  ' _ "$T/layer-gh.json" "$HERE/tools/board-view.py"
+  t "la postazione testuale mostra PR, CI e Herdr locale" bash -c 'run_layer_board 1 "" | grep -q "PR #7 bozza · CI passata · Herdr locale <codex> bloccato"'
+  g "$BY" remote set-url origin git@gitlab.com:esempio/sottogruppo/progetto.git
+  t "GitLab indica MR e pipeline per il ramo del task" bash -c '
+    set -o pipefail
+    run_layer_board 1 --json | python3 -c "
+import json, sys
+d = json.load(sys.stdin)
+assert d[\"layers\"][\"prs\"] == {\"available\": True, \"provider\": \"gitlab\"}
+t = next(t for t in d[\"tasks\"] if t[\"id\"] == \"T-000-01\")
+assert t[\"prs\"] == [{\"provider\": \"gitlab\", \"number\": 11, \"state\": \"aperta\", \"ci\": \"fallita\"}], t"
+'
+  unset -f run_layer_board
+  unset BOARD_CLIS BOARD_WT LAYERS_SHA
+  g "$BY" remote set-url origin "$BR"
+  g "$BY" worktree remove "$T/worktree del task"
+  g "$BY" branch -D task/T-000-01-primo >/dev/null
   cd "$BX"; sed -i.bak "s/^approved_commit:.*/approved_commit: $(printf '%040d' 9)/" "$f1" && rm -f "$f1.bak"
   for f in "$f1" "$f2"; do awk '{ print } /^## File toccati/ { print "- `src/comune.kt`" }' "$f" > "$f.new" && mv "$f.new" "$f"; done
   g "$BX" commit -qam "approvato su uno sha vecchio, file in comune" --no-verify; g "$BX" push -q
@@ -1121,7 +1299,7 @@ if command -v python3 >/dev/null; then
 import subprocess, sys, time, urllib.request, urllib.error, json, ast
 view, mode, folders = sys.argv[1], sys.argv[2], sys.argv[3:]
 if mode == "stdlib":
-    allowed = {"argparse","html","json","os","subprocess","sys","threading","time","webbrowser","http","http.server"}
+    allowed = {"argparse","html","json","os","subprocess","sys","threading","time","webbrowser","http","http.server","re","concurrent.futures","urllib.parse"}
     mods = set()
     for n in ast.walk(ast.parse(open(view).read())):
         if isinstance(n, ast.Import): mods |= {a.name for a in n.names}
@@ -1176,4 +1354,329 @@ else
 fi
 
 echo
+echo "Gate di integrazione: credenziali di prova e referto sul merge effettivo"
+GR="$T/gates.git"; GC="$T/gates-control"; GW="$T/gates-worker"; GP="$T/gates-peer"
+git init -q --bare "$GR"
+git -C "$GR" symbolic-ref HEAD refs/heads/develop
+git clone -q "$GR" "$GC" 2>/dev/null
+g "$GC" config user.name controllo; g "$GC" config user.email controllo@x.it
+cd "$GC"
+t "installazione per i gate agentici" bash "$HERE/install.sh" --agentic --ci none "$GC"
+printf '\nORCHESTRATOR_ID=orchestratore@fixture\nHUMAN_ID=persona@fixture\n' >> .taskflow
+printf 'base iniziale\n' > base.txt
+bash tools/task.sh new-spec "Gate integrazione" >/dev/null
+bash tools/task.sh new-task SPEC-000 "Lavoro protetto" >/dev/null
+git add -A; git commit -qm setup
+git push -qu origin develop
+
+# Il banco di prova inietta il ruolo che sul remoto reale deriva dalla credenziale
+# autenticata. L'hook ignora TASKFLOW_ME e autore del commit.
+cat > "$GR/hooks/pre-receive" <<'GATE'
+#!/usr/bin/env bash
+while read -r old new ref; do
+  case "$ref:${TASKFLOW_TEST_CREDENTIAL:-}" in
+    refs/heads/main:persona|refs/heads/develop:persona|refs/heads/task/T-000-01-lavoro-protetto:worker) ;;
+    refs/heads/develop:orchestratore)
+      # La policy della fixture riconosce il freeze dai contenuti, anche via git push.
+      for path in $(git diff --name-only "$old" "$new" -- specs); do
+        before="$(git show "$old:$path" 2>/dev/null | sed -n 's/^status: //p' | head -1)"
+        after="$(git show "$new:$path" 2>/dev/null | sed -n 's/^status: //p' | head -1)"
+        if [ "$before" != frozen ] && [ "$after" = frozen ]; then
+          echo "freeze riservato alla credenziale umana" >&2
+          exit 1
+        fi
+      done ;;
+    *) echo "credenziale rifiutata per $ref" >&2; exit 1 ;;
+  esac
+done
+GATE
+chmod +x "$GR/hooks/pre-receive"
+nt "freeze agentico richiede la persona configurata" env TASKFLOW_ME=orchestratore@fixture TASKFLOW_TEST_CREDENTIAL=orchestratore bash tools/task.sh freeze SPEC-000
+nt "la policy remota respinge il freeze con credenziale agentica anche con etichetta umana" env TASKFLOW_ME=persona@fixture TASKFLOW_TEST_CREDENTIAL=orchestratore bash tools/task.sh freeze SPEC-000
+t "la persona esegue esplicitamente il freeze" env TASKFLOW_ME=persona@fixture TASKFLOW_TEST_CREDENTIAL=persona bash tools/task.sh freeze SPEC-000
+t "prenotazione registrata dal checkout di controllo" env TASKFLOW_ME=worker@fixture TASKFLOW_TEST_CREDENTIAL=orchestratore bash tools/task.sh claim T-000-01
+t "checkout di controllo crea la worktree e registra il preflight" env TASKFLOW_ME=worker@fixture TASKFLOW_TEST_CREDENTIAL=orchestratore bash tools/task.sh worktree T-000-01 "$GW"
+cd "$GW"
+printf 'lavoro del worker\n' > feature.txt
+git add feature.txt; git commit -qm lavoro
+GATE_SHA="$(git rev-parse HEAD)"
+nt "il remoto rifiuta al worker un push diretto su develop anche con etichetta orchestratore" env TASKFLOW_ME=orchestratore@fixture TASKFLOW_TEST_CREDENTIAL=worker git push origin HEAD:develop
+t "la credenziale del worker pubblica sul suo ramo" env TASKFLOW_ME=worker@fixture TASKFLOW_TEST_CREDENTIAL=worker bash tools/task.sh submit T-000-01
+
+mkdir "$T/gates-review-src" "$T/gates-review-tmp"
+git archive "$GATE_SHA" | tar -xf - -C "$T/gates-review-src"
+chmod -R a-w "$T/gates-review-src"
+if [ "$(id -u)" != 0 ]; then
+  nt "il revisore non scrive nel sorgente reso di sola lettura" touch "$T/gates-review-src/nuovo"
+else
+  t "il sorgente di revisione è privo dei permessi di scrittura" bash -c 'test -z "$(find "$1" -perm -200 -print -quit)"' _ "$T/gates-review-src"
+fi
+t "il revisore scrive le evidenze nell’area temporanea" touch "$T/gates-review-tmp/evidenza"
+chmod -R u+w "$T/gates-review-src"
+
+cd "$GC"
+GATE_FORK="$(git merge-base "$GATE_SHA" HEAD)"
+printf 'base cambiata\n' > base.txt
+git add base.txt; git commit -qm "aggiorna la base prima di deliver"
+TASKFLOW_TEST_CREDENTIAL=persona git push -q origin develop
+GC="$T/gates-fresh"
+git clone -q --no-local --single-branch --branch develop "$GR" "$GC"
+cd "$GC"
+git config user.name controllo; git config user.email controllo@x.it
+bash tools/task.sh install-hooks >/dev/null
+nt "il clone di controllo non ha ancora il commit del worker" git cat-file -e "$GATE_SHA^{commit}"
+t "l’orchestratore recupera e registra la consegna" env TASKFLOW_ME=orchestratore@fixture TASKFLOW_TEST_CREDENTIAL=orchestratore bash tools/task.sh deliver T-000-01 "$GATE_SHA" worker@fixture "Prova del worker"
+t "deliver registra la base comune del commit del worker" grep -Fxq "delivery_base: $GATE_FORK" tasks/SPEC-000/T-000-01-lavoro-protetto.md
+write_review_report "$REPORT" T-000-01 1 "$GATE_SHA" reviewer@fixture passato
+nt "il revisore restituisce il referto senza registrarlo" env TASKFLOW_ME=reviewer@fixture TASKFLOW_TEST_CREDENTIAL=reviewer bash tools/task.sh review T-000-01 --report "$REPORT"
+t "l’orchestratore registra il referto indipendente" env TASKFLOW_ME=orchestratore@fixture TASKFLOW_TEST_CREDENTIAL=orchestratore bash tools/task.sh review T-000-01 --report "$REPORT"
+nt "il worker non può eseguire finish" env TASKFLOW_ME=worker@fixture TASKFLOW_TEST_CREDENTIAL=worker bash tools/task.sh finish T-000-01
+nt "il revisore non può eseguire finish" env TASKFLOW_ME=reviewer@fixture TASKFLOW_TEST_CREDENTIAL=reviewer bash tools/task.sh finish T-000-01
+
+GATE_REPORT=reviews/T-000-01/round-1.json
+write_review_report "$GATE_REPORT" T-000-01 1 "$GATE_SHA" reviewer@fixture fallito
+git add "$GATE_REPORT"; git commit -qm "fixture: referto incompatibile"
+TASKFLOW_TEST_CREDENTIAL=persona git push -q origin develop
+nt "finish rivalida il referto versionato anche se lo SHA è approvato nei metadati" env TASKFLOW_ME=orchestratore@fixture TASKFLOW_TEST_CREDENTIAL=orchestratore bash tools/task.sh finish T-000-01
+cp "$REPORT" "$GATE_REPORT"
+git add "$GATE_REPORT"; git commit -qm "ripristina referto"
+TASKFLOW_TEST_CREDENTIAL=persona git push -q origin develop
+t "una base applicativa cambiata prima di deliver richiede --verify dopo approve" env TASKFLOW_ME=orchestratore@fixture TASKFLOW_TEST_CREDENTIAL=orchestratore bash -c '
+  output="$(bash tools/task.sh finish T-000-01 2>&1)" && exit 1
+  grep -Fq "la base applicativa è cambiata" <<<"$output" &&
+  grep -Fq -- "--verify" <<<"$output"
+'
+GATE_BEFORE="$(git rev-parse HEAD)"
+nt "fallimento delle prove mirate annulla il merge" env TASKFLOW_ME=orchestratore@fixture TASKFLOW_TEST_CREDENTIAL=orchestratore bash tools/task.sh finish T-000-01 --verify false
+t "una verifica che sporca un file tracciato viene rifiutata" env TASKFLOW_ME=orchestratore@fixture TASKFLOW_TEST_CREDENTIAL=orchestratore bash -c '
+  output="$(bash tools/task.sh finish T-000-01 --verify bash -c "echo alterato >> feature.txt" 2>&1)" && exit 1
+  grep -Fq "checkout modificato durante la verifica" <<<"$output"
+'
+t "nessun codice o done entra dopo un fallimento" bash -c '
+  [ "$(git rev-parse HEAD)" = "$1" ] && [ -z "$(git status --porcelain)" ] &&
+  [ ! -e feature.txt ] && grep -qx "status: in-review" tasks/SPEC-000/T-000-01-*.md
+' _ "$GATE_BEFORE"
+
+git clone -q "$GR" "$GP"
+g "$GP" config user.name concorrente; g "$GP" config user.email concorrente@x.it
+printf 'base concorrente\n' > "$GP/race.txt"
+g "$GP" add race.txt; g "$GP" commit -qm concorrenza
+GATE_BIN="$T/gates-bin"; mkdir "$GATE_BIN"
+export TASKFLOW_GATE_GIT="$(command -v git)" TASKFLOW_GATE_DIR="$T" TASKFLOW_GATE_PEER="$GP"
+cat > "$GATE_BIN/git" <<'RACE'
+#!/usr/bin/env bash
+set -eu
+if [ "$1" = push ] && [ ! -e "$TASKFLOW_GATE_DIR/race-started" ]; then
+  touch "$TASKFLOW_GATE_DIR/race-started"
+  TASKFLOW_TEST_CREDENTIAL=persona "$TASKFLOW_GATE_GIT" -C "$TASKFLOW_GATE_PEER" push -q origin develop
+fi
+exec "$TASKFLOW_GATE_GIT" "$@"
+RACE
+chmod +x "$GATE_BIN/git"
+t "finish autorizzato ripete il merge e la prova dopo una corsa sul push" env PATH="$GATE_BIN:$PATH" TASKFLOW_ME=orchestratore@fixture TASKFLOW_TEST_CREDENTIAL=orchestratore bash tools/task.sh finish T-000-01 --verify bash -c '
+  grep -qx "base cambiata" base.txt && grep -qx "lavoro del worker" feature.txt || exit 1
+  if [ -e race.txt ]; then echo combinazione-concorrente; else echo combinazione-iniziale; fi >> "$1"
+' _ "$T/gates-evidence"
+t "le prove mirate vedono entrambe le combinazioni effettive" bash -c '
+  printf "combinazione-iniziale\ncombinazione-concorrente\n" | cmp - "$1"
+' _ "$T/gates-evidence"
+t "il remoto riceve stato done e codice nello stesso merge" bash -c '
+  [ "$(git -C "$1" rev-parse develop^2)" = "$2" ] &&
+  git -C "$1" show develop:feature.txt | grep -qx "lavoro del worker" &&
+  git -C "$1" show develop:tasks/SPEC-000/T-000-01-lavoro-protetto.md | grep -qx "status: done"
+' _ "$GR" "$GATE_SHA"
+for actor in worker reviewer orchestratore; do
+  nt "la credenziale $actor non può pubblicare su main" env TASKFLOW_TEST_CREDENTIAL="$actor" git push origin HEAD:main
+done
+t "solo la persona pubblica su main nella fixture" env TASKFLOW_TEST_CREDENTIAL=persona git push origin HEAD:main
+
+echo "Corsie: integrazione agentica su ramo futuro"
+cat > "$T/corsia-futura.sh" <<'LANE_TEST'
+#!/usr/bin/env bash
+set -euo pipefail
+here="$1"; sandbox="$2"; mode="$3"
+repo="$sandbox/repo"; bare="$sandbox/remote"
+mkdir "$sandbox"
+if [ "$mode" = remoto ]; then
+  git init -q --bare "$bare"
+  git -C "$bare" symbolic-ref HEAD refs/heads/develop
+  git clone -q "$bare" "$repo" 2>/dev/null
+  install_args=(--agentic --ci none)
+else
+  git init -q "$repo"
+  git -C "$repo" symbolic-ref HEAD refs/heads/develop
+  install_args=(--local --agentic --ci none)
+fi
+cd "$repo"
+git config user.name "Collaudo corsia"
+git config user.email corsia@example.invalid
+bash "$here/install.sh" "${install_args[@]}" "$repo" >/dev/null
+printf '\nORCHESTRATOR_ID=org@fixture\n' >> .taskflow
+printf 'base\n' > app.txt
+git add .
+git commit -qm init
+if [ "$mode" = remoto ]; then git push -qu origin develop; fi
+worker() { TASKFLOW_ME=worker@fixture bash tools/task.sh "$@"; }
+control() { TASKFLOW_ME=org@fixture bash tools/task.sh "$@"; }
+rejects() { if "$@" >"$sandbox/rejected" 2>&1; then echo "Doveva essere rifiutato: $*" >&2; exit 1; fi; }
+worker new-spec "Evolutiva" >/dev/null
+worker new-task SPEC-000 "Prima parte" >/dev/null
+worker new-task SPEC-000 "Seconda parte" --depends T-000-01 >/dev/null
+git add specs tasks
+git commit -qm spec
+if [ "$mode" = remoto ]; then git push -q; fi
+control freeze SPEC-000 --target futura >/dev/null
+lane=lane/SPEC-000-evolutiva
+lane_ref="refs/heads/$lane"
+if [ "$mode" = remoto ]; then
+  git fetch -q origin "$lane"
+  lane_ref="refs/remotes/origin/$lane"
+fi
+lane_edit() {
+  local scratch="$sandbox/edit" ref
+  git worktree add --detach -q "$scratch" "$lane_ref"
+  printf '%s\n' "$2" > "$scratch/$1"
+  git -C "$scratch" add -- "$1"
+  git -C "$scratch" commit -qm "Modifica della corsia"
+  ref="$(git -C "$scratch" rev-parse HEAD)"
+  git worktree remove "$scratch"
+  if [ "$mode" = remoto ]; then git push -q origin "$ref:refs/heads/$lane"
+  else git update-ref "$lane_ref" "$ref"; fi
+}
+lane_edit base-di-corsia.txt "solo corsia"
+printf 'corrente\n' > develop-only.txt
+git add develop-only.txt; git commit -qm "Evoluzione corrente"
+if [ "$mode" = remoto ]; then git push -q; fi
+develop_before="$(git rev-parse HEAD)"
+lane_before="$(git rev-parse "$lane_ref")"
+worker claim T-000-01 >/dev/null
+worker worktree T-000-01 "$sandbox/prima" >/dev/null
+[ "$(git -C "$sandbox/prima" rev-parse HEAD)" = "$lane_before" ]
+test -f "$sandbox/prima/base-di-corsia.txt"
+test ! -e "$sandbox/prima/develop-only.txt"
+
+ship() {
+  local id="$1" alt="$2" filename="$3" sha
+  (
+    cd "$alt"
+    printf 'evolutiva\n' > "$filename"
+    git add -- "$filename"
+    git commit -qm "$id: modifica in corsia"
+    worker submit "$id" >/dev/null
+  )
+  sha="$(git -C "$alt" rev-parse HEAD)"
+  control deliver "$id" "$sha" worker@fixture "Verifica mirata" >/dev/null
+  printf '{"task":"%s","round":1,"sha":"%s","reviewer":"reviewer@fixture","verdict":"approve","criteria":[{"id":"AC-1","outcome":"passato","evidence":"codice corretto"},{"id":"AC-2","outcome":"passato","evidence":"prova eseguita"}]}\n' "$id" "$sha" > "$sandbox/report.json"
+  control review "$id" --report "$sandbox/report.json" >/dev/null
+}
+ship T-000-01 "$sandbox/prima" futuro.txt
+grep -Fxq "delivery_base: $lane_before" tasks/SPEC-000/T-000-01-prima-parte.md
+lane_edit allineamento.txt "nuovi input"
+rejects control finish T-000-01
+grep -Fq 'base applicativa è cambiata' "$sandbox/rejected"
+if [ "$mode" = remoto ]; then
+  lane_now="$(git -C "$bare" rev-parse "refs/heads/$lane")"
+  base_now="$(git -C "$bare" rev-parse develop)"
+  cat > "$bare/hooks/pre-receive" <<'REJECT'
+#!/usr/bin/env bash
+while read -r old new ref; do
+  if [ "${REJECT_CONTROL:-0}:$ref" = "1:refs/heads/develop" ]; then exit 1; fi
+done
+REJECT
+  chmod +x "$bare/hooks/pre-receive"
+  REJECT_CONTROL=1 rejects control finish T-000-01 --verify true
+  [ "$(git -C "$bare" rev-parse "refs/heads/$lane")" = "$lane_now" ]
+  [ "$(git -C "$bare" rev-parse develop)" = "$base_now" ]
+fi
+control finish T-000-01 --verify bash -c 'test -f futuro.txt && test -f allineamento.txt && test ! -e develop-only.txt' >/dev/null
+grep -Fxq 'status: done' tasks/SPEC-000/T-000-01-prima-parte.md
+git show "$lane_ref:futuro.txt" | grep -Fxq evolutiva
+test ! -e futuro.txt
+worker claim T-000-02 >/dev/null
+worker worktree T-000-02 "$sandbox/seconda" >/dev/null
+[ "$(git -C "$sandbox/seconda" rev-parse HEAD)" = "$(git rev-parse "$lane_ref")" ]
+test -f "$sandbox/seconda/futuro.txt"
+ship T-000-02 "$sandbox/seconda" altro.txt
+control finish T-000-02 >/dev/null
+grep -Fxq 'status: done' tasks/SPEC-000/T-000-02-seconda-parte.md
+grep -Fxq 'status: ready' specs/SPEC-000-evolutiva.md
+git diff --quiet "$develop_before" HEAD -- app.txt develop-only.txt futuro.txt altro.txt allineamento.txt base-di-corsia.txt
+git show "$lane_ref:altro.txt" | grep -Fxq evolutiva
+! git merge-base --is-ancestor "$(git -C "$sandbox/seconda" rev-parse HEAD)" HEAD
+[ -z "$(git status --porcelain)" ]
+LANE_TEST
+t "corsia futura remota: base dedicata, verifica sul merge, pubblicazione atomica e spec ready" \
+  bash "$T/corsia-futura.sh" "$HERE" "$T/corsia-remota" remoto
+t "corsia futura locale: entrambi i riferimenti aggiornati e develop senza codice della corsia" \
+  bash "$T/corsia-futura.sh" "$HERE" "$T/corsia-locale" locale
+
+echo "Metriche della retrospettiva"
+RETRO="$T/retro"
+RETRO_FIXTURE="$HERE/tests/fixtures/retro-log"
+mkdir "$RETRO"
+git -C "$RETRO" init -q
+git -C "$RETRO" symbolic-ref HEAD refs/heads/develop
+git -C "$RETRO" config user.name Fixture
+git -C "$RETRO" config user.email fixture@example.invalid
+cp -R "$RETRO_FIXTURE/specs" "$RETRO_FIXTURE/tasks" "$RETRO/"
+git -C "$RETRO" add -- specs tasks
+GIT_COMMITTER_DATE=2026-01-02T00:00:00Z git -C "$RETRO" commit -qm fixture
+cd "$RETRO"
+printf '\n- 2026-01-02T00:21Z — qualcuno — deliver non-committato — token=7000\n' >> tasks/SPEC-900/T-900-01-ripresa.md
+t "retro legge dal ramo base, senza modificare il checkout" bash -c '
+  before="$(git status --porcelain)"
+  bash "$1" retro SPEC-900 --metrics > "$2" && test "$before" = "$(git status --porcelain)"
+' _ "$HERE/tools/task.sh" "$T/retro.git.tsv"
+t "retro separa lavoro, attese e spreco senza ricontare il preflight" python3 - "$T/retro.git.tsv" <<'PYRETROTEST'
+import csv
+import sys
+with open(sys.argv[1]) as source:
+    rows = {r["task"]: r for r in csv.DictReader(source, delimiter="\t")}
+first = rows["T-900-01"]
+expected = {
+    "attivo_s": 540, "attesa_s": 540, "totale_s": 1080,
+    "attesa_revisione_s": 180, "attesa_umana_s": 240, "rilavorazione_s": 300,
+    "preflight_falliti_s": 20, "sessioni_abbandonate_s": 100, "sprecato_s": 420,
+    "giri_respinti": 1, "preflight_falliti": 1, "sessioni_abbandonate": 1,
+    "token": 40, "token_misure": 3, "token_mancanti": 1,
+}
+assert {key: int(first[key]) for key in expected} == expected, first
+assert rows["T-900-02"]["token"] == "n/d", rows["T-900-02"]
+assert rows["TOTALE"]["attesa_umana_s"] == "420", rows["TOTALE"]
+assert rows["TOTALE"]["coordinamento_s"] == "n/d", rows["TOTALE"]
+PYRETROTEST
+t "retro accetta il TSV del pilota" bash -c '
+  bash "$1" retro SPEC-900 --metrics --pilot "$2" > "$3"
+' _ "$HERE/tools/task.sh" "$RETRO_FIXTURE/pilota.tsv" "$T/retro.pilota.tsv"
+t "fixture TSV leggibili, con cause del nuovo esempio legate alle misure corrette" python3 - \
+  "$HERE/tests/fixtures/pilota-metriche.tsv" "$RETRO_FIXTURE/pilota.tsv" "$T/retro.pilota.tsv" <<'PYRETROTEST'
+import csv
+import sys
+
+def read(path, key):
+    with open(path) as source:
+        reader = csv.DictReader(source, delimiter="\t")
+        rows = list(reader)
+        assert all(None not in row and None not in row.values() for row in rows), path
+        indexed = {row[key]: row for row in rows}
+        assert len(rows) == len(indexed) and all(indexed), path
+        return reader.fieldnames, indexed
+
+header, old = read(sys.argv[1], "misura_id")
+new_header, new = read(sys.argv[2], "misura_id")
+assert header == new_header
+for fixture in (old, new):
+    assert all(r["causa_id"] == "NA" or r["causa_id"] in fixture for r in fixture.values())
+for identifier, cause in (("verdetto", "revisore"), ("correzione", "verdetto"), ("riuso", "prova")):
+    assert new[identifier]["causa_id"] == cause
+    assert new[identifier]["task"] == new[cause]["task"]
+assert new["riuso"]["sha"] == new["prova"]["sha"]
+_, report = read(sys.argv[3], "task")
+first, shared, cycle = (report[key] for key in ("T-900-01", "COORDINAMENTO_CICLO", "TOTALE"))
+assert (first["attivo_s"], first["coordinamento_s"], first["token"], first["token_mancanti"]) == ("540", "45", "10", "1")
+assert (shared["coordinamento_s"], cycle["coordinamento_s"], cycle["token"]) == ("30", "75", "12")
+PYRETROTEST
+nt "retro rifiuta una spec inesistente" bash "$HERE/tools/task.sh" retro SPEC-999 --metrics
+nt "retro rifiuta un TSV senza le colonne richieste" bash "$HERE/tools/task.sh" retro SPEC-900 --metrics --pilot "$RETRO_FIXTURE/README.md"
+
 echo "Risultato: $PASS ok, $FAILN falliti"; [ "$FAILN" = 0 ]

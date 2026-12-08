@@ -4,26 +4,51 @@ set -euo pipefail
 
 die() { printf '✗ %s\n' "$*" >&2; exit 1; }
 usage() {
-  printf '%s\n' 'Uso: task-herdr.sh <checkout> <nome-sessione> codex|claude|cursor|grok [prompt | --brief <file>] [--model <modello>] [--direct]'
+  printf '%s\n' 'Uso: task-herdr.sh <checkout> <nome-sessione> {codex|claude|cursor|grok [--model <modello>] | --member <membro>} [prompt | --brief <file>] [--direct]'
 }
 if [ "${1:-}" = --help ]; then usage; exit 0; fi
 if [ "$#" -lt 3 ]; then usage >&2; exit 1; fi
 
 CHECKOUT="$(cd -- "$1" && pwd -P)" || die "Checkout non disponibile: $1"
-NAME="$2"; KIND="$3"; shift 3
-case "$KIND" in
-  codex|claude) CLIENT="$KIND"; MODEL_FLAG=--model ;;
-  cursor) CLIENT=cursor-agent; MODEL_FLAG=--model ;;
-  grok) CLIENT=grok; MODEL_FLAG=-m ;;
-  *) die "Agente sconosciuto: $KIND" ;;
-esac
+NAME="$2"; KIND=""; shift 2
+if [[ "$1" != --* ]]; then KIND="$1"; shift; fi
 [[ "$NAME" =~ ^[a-z][a-z0-9_-]{0,31}$ ]] || die 'Usa un nome minuscolo di 1–32 caratteri, iniziando con una lettera.'
 [ "$(git -C "$CHECKOUT" rev-parse --is-inside-work-tree 2>/dev/null)" = true ] || die "Serve un checkout Git: $CHECKOUT"
 
-MODE=herdr; MODEL=""; PROMPT=""; PROMPT_SET=0
+member_settings() {
+  local team="$1"
+  [ -r "$team" ] || return 1
+  TASKFLOW_MEMBER="$MEMBER" awk -F'\t' '
+    { sub(/\r$/, "") }
+    /^#[[:space:]]*confermato:[[:space:]]*[^[:space:]]/ { confirmed = 1 }
+    /^#/ || /^[[:space:]]*$/ { next }
+    !header {
+      header = NF
+      for (i = 1; i <= NF; i++) {
+        key = tolower($i); gsub(/^[[:space:]]+|[[:space:]]+$/, "", key)
+        col[key] = i
+      }
+      if (!col["membro"] || !col["client"] || !col["modello"]) exit 1
+      next
+    }
+    NF == header && $(col["membro"]) == ENVIRON["TASKFLOW_MEMBER"] {
+      client = $(col["client"]); model = $(col["modello"]); matches++
+    }
+    END {
+      if (!confirmed || matches != 1 || client == "" || model !~ /^[^[:space:]-][^[:cntrl:]]*$/) exit 1
+      printf "%s\t%s\n", client, model
+    }
+  ' "$team"
+}
+
+MODE=herdr; MODEL=""; MEMBER=""; PROMPT=""; PROMPT_SET=0
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --direct) MODE=direct; shift ;;
+    --member)
+      [ "$#" -ge 2 ] && [ -n "$2" ] && [[ "$2" != --* ]] || die 'Indica un membro dopo --member.'
+      [ -z "$MEMBER" ] || die 'Indica un solo membro.'
+      MEMBER="$2"; shift 2 ;;
     --model)
       [ -n "${2:-}" ] && [[ "$2" != --* ]] || die 'Indica un modello dopo --model.'
       [ -z "$MODEL" ] || die 'Indica un solo modello.'
@@ -40,6 +65,25 @@ while [ "$#" -gt 0 ]; do
       PROMPT="$1"; PROMPT_SET=1; shift ;;
   esac
 done
+
+if [ -n "$MEMBER" ]; then
+  [ -z "$KIND$MODEL" ] || die 'Con --member, client e modello vengono da team.tsv.'
+  TEAM_ROOT="$(git -C "$CHECKOUT" rev-parse --show-toplevel)"
+  SETTINGS="$(member_settings "$TEAM_ROOT/team.tsv")" ||
+    die "Membro '$MEMBER' assente o ambiguo, team.tsv da confermare oppure client o modello non valido."
+  IFS=$'\t' read -r KIND MODEL <<< "$SETTINGS"
+  if [ "$PROMPT_SET" = 1 ]; then
+    HEADER="$(printf 'Membro assegnato: %s\nClient scelto: %s\nModello richiesto: %s\n\n.' "$MEMBER" "$KIND" "$MODEL")"
+    PROMPT="${HEADER%.}$PROMPT"
+  fi
+  if [ "$MODEL" = default ]; then MODEL=""; fi
+fi
+case "$KIND" in
+  codex|claude) CLIENT="$KIND"; MODEL_FLAG=--model ;;
+  cursor) CLIENT=cursor-agent; MODEL_FLAG=--model ;;
+  grok) CLIENT=grok; MODEL_FLAG=-m ;;
+  *) die "Agente sconosciuto o mancante: $KIND" ;;
+esac
 
 MODEL_ARGS=()
 if [ -n "$MODEL" ]; then MODEL_ARGS=("$MODEL_FLAG" "$MODEL"); fi

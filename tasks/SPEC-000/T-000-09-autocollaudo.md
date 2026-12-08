@@ -34,3 +34,4 @@ RF-1–RF-8, RF-10. Durante il bootstrap, i primi task usano le operazioni dispo
 
 ## Log
 - 2026-12-08T11:52Z — andrea/codex@mac — claim (era todo)
+- 2026-12-08T11:52Z — andrea/codex@mac — preflight ok

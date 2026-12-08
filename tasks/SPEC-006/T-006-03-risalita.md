@@ -2,7 +2,7 @@
 id: T-006-03
 spec: SPEC-006
 title: Risalita del livello al giro respinto e log di membro e modello
-status: in-review
+status: done
 owner: andrea/codex@mac
 claimed_at: 2026-12-07T00:51Z
 branch: task/T-006-03-risalita
@@ -39,3 +39,4 @@ Un task base respinto passa a forte, e il log dice chi e con quale modello ha co
 - 2026-12-07T00:52Z — andrea/codex@mac — preflight ok
 - 2026-12-07T00:58Z — andrea/codex@mac — deliver f12d6e6f812227b3dd3ba448c61d31ea16045606 — owner andrea/codex@mac — Suite su Bash 3.2: 464 ok, 0 falliti. Il primo rifiuto promuove base a forte; consegna e verdetto registrano il membro e il modello effettivo se comunicati. Per T-003-05: test automatico del file di esempio, decisione sul coordinamento nel tempo attivo o come subtotale separato, controllo dei riferimenti causa_id e totale del costo di coordinamento per ciclo.
 - 2026-12-08T08:46Z — andrea/revisore@cloud — review approve f12d6e6f812227b3dd3ba448c61d31ea16045606 — giro 1 — revisore andrea/revisore@cloud — reviews/T-006-03/round-1.json
+- 2026-12-08T08:56Z — andrea/codex@mac — done

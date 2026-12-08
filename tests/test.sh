@@ -469,7 +469,10 @@ bash tools/task.sh new-task SPEC-000 "Sviluppo" >/dev/null
 bash tools/task.sh new-task SPEC-000 "Corsa due" >/dev/null
 bash tools/task.sh new-task SPEC-000 "Corsa tre" >/dev/null
 bash tools/task.sh new-task SPEC-000 "In attesa" >/dev/null
-git add specs tasks; git commit -qm spec
+DELIVERY_LOCAL_TASK=tasks/SPEC-000/T-000-03-corsa-tre.md
+sed -i.bak 's/^level:.*/level: base/' "$DELIVERY_LOCAL_TASK" && rm -f "$DELIVERY_LOCAL_TASK.bak"
+printf '# confermato: fixture\nmembro\tpersona@macchina\truolo\tprofilo\tclient\tmodello\teffort\tskill\tcapacità\tlivelli\nrevisore\tbea@dell\trevisore\t-\tcodex\tmodello-preset\thigh\t-\tgit\tforte\n' > team.tsv
+git add specs tasks team.tsv; git commit -qm spec
 t "freeze senza remoto" bash tools/task.sh freeze SPEC-000
 REJECT_HOOKS="$T/reject-hooks"; mkdir "$REJECT_HOOKS"
 printf '#!/usr/bin/env bash\nexit 1\n' > "$REJECT_HOOKS/pre-commit"
@@ -590,7 +593,9 @@ git add local-deliver.txt; git commit -qm "consegna locale"
 DELIVERY_LOCAL_SHA="$(git rev-parse HEAD)"
 t "deliver locale: submit dal checkout pulito" env TASKFLOW_ME=tre bash tools/task.sh submit T-000-03
 cd "$LC"
-t "deliver locale registra il commit dal Git comune" env TASKFLOW_ME=orchestrator bash tools/task.sh deliver T-000-03 "$DELIVERY_LOCAL_SHA" tre "Verificato localmente"
+nt "il modello nel log deve essere su una sola riga" env TASKFLOW_ME=orchestrator bash tools/task.sh deliver T-000-03 "$DELIVERY_LOCAL_SHA" tre "Verificato localmente" --model $'prima\nseconda'
+t "deliver locale registra il commit dal Git comune" env TASKFLOW_ME=orchestrator bash tools/task.sh deliver T-000-03 "$DELIVERY_LOCAL_SHA" tre "Verificato localmente" --member worker-fixture --model "modello worker osservato"
+t "deliver attribuisce persona, membro e modello al worker" grep -Fq "persona=tre — membro=worker-fixture — modello=modello worker osservato" "$DELIVERY_LOCAL_TASK"
 t "lo SHA locale è leggibile e in-review sul ramo base" bash -c '
   bash tools/task.sh list in-review | grep -F "T-000-03" | grep -Fq "[consegna=$1]" &&
   test "$(git show "$1:local-deliver.txt")" = pronto
@@ -606,10 +611,16 @@ cd "$DELIVERY_LOCAL_WT"
 t "il worker riconsegna il commit locale dopo la ripresa" env TASKFLOW_ME=tre bash tools/task.sh submit T-000-03
 cd "$LC"
 t "deliver locale registra la nuova consegna" env TASKFLOW_ME=orchestrator bash tools/task.sh deliver T-000-03 "$DELIVERY_LOCAL_SHA" tre "Verificato dopo la ripresa"
-write_review_report "$REPORT" T-000-03 1 "$DELIVERY_LOCAL_SHA" reviewer fallito
-t "primo rifiuto apre changes-requested" env TASKFLOW_ME=orchestrator bash tools/task.sh review T-000-03 --report "$REPORT"
+write_review_report "$REPORT" T-000-03 1 "$DELIVERY_LOCAL_SHA" bea/revisore@dell fallito
+t "il task è ancora base prima del verdetto" grep -Fxq 'level: base' "$DELIVERY_LOCAL_TASK"
+t "primo rifiuto apre changes-requested" env TASKFLOW_ME=orchestrator bash tools/task.sh review T-000-03 --report "$REPORT" --model "modello revisore osservato"
+t "il primo rifiuto alza il livello a forte e registra la risalita" bash -c '
+  grep -Fxq "level: forte" "$1" && grep -Fq "risalita livello: base → forte" "$1"
+' _ "$DELIVERY_LOCAL_TASK"
+t "il log usa il revisore del referto e il membro confermato" grep -Fq "persona=bea — membro=revisore — modello=modello revisore osservato" "$DELIVERY_LOCAL_TASK"
 t "la correzione è prenotabile senza pause" bash -c 'bash tools/task.sh available | grep -q "^T-000-03 "'
 t "il worker prenota una correzione" env TASKFLOW_ME=tre bash tools/task.sh claim T-000-03
+t "il claim della correzione conserva il livello forte" grep -Fxq 'level: forte' "$DELIVERY_LOCAL_TASK"
 cd "$DELIVERY_LOCAL_WT"
 echo correzione >> local-deliver.txt
 git add local-deliver.txt; git commit -qm "prima correzione"
@@ -619,6 +630,11 @@ cd "$LC"
 t "la correzione passa di nuovo in-review" env TASKFLOW_ME=orchestrator bash tools/task.sh deliver T-000-03 "$DELIVERY_LOCAL_SHA" tre "Prima correzione"
 write_review_report "$REPORT" T-000-03 2 "$DELIVERY_LOCAL_SHA" reviewer "non verificabile"
 t "secondo referto negativo esaurisce il budget" env TASKFLOW_ME=orchestrator bash tools/task.sh review T-000-03 --report "$REPORT"
+t "il log del verdetto separa i valori sconosciuti" grep -Fq "persona=reviewer — membro=n/d — modello=n/d" "$DELIVERY_LOCAL_TASK"
+t "il log della consegna indica n/d in assenza dei dati" grep -Fq "Prima correzione — persona=tre — membro=n/d — modello=n/d" "$DELIVERY_LOCAL_TASK"
+t "un secondo rifiuto a livello forte non ripete la risalita" bash -c '
+  grep -Fxq "level: forte" "$1" && test "$(grep -cF "risalita livello: base → forte" "$1")" = 1
+' _ "$DELIVERY_LOCAL_TASK"
 t "escalation nel log e contatore a due" bash -c '
   grep -qx "status: changes-requested" tasks/SPEC-000/T-000-03-*.md &&
   grep -qx "review_round: 2" tasks/SPEC-000/T-000-03-*.md &&
@@ -656,7 +672,7 @@ cd "$LC"
 t "deliver conserva tre giri consumati" env TASKFLOW_ME=orchestrator bash tools/task.sh deliver T-000-03 "$DELIVERY_LOCAL_SHA" tre "SHA aggiornato"
 write_review_report "$REPORT" T-000-03 4 "$DELIVERY_LOCAL_SHA" reviewer passato
 t "review dello SHA aggiornato autorizzato" env TASKFLOW_ME=orchestrator bash tools/task.sh review T-000-03 --report "$REPORT"
-DELIVERY_LOCAL_TASK="$(find tasks/SPEC-000 -name 'T-000-03-*.md')"
+t "l’approvazione conserva il livello forte" grep -Fxq 'level: forte' "$DELIVERY_LOCAL_TASK"
 WRONG_DELIVERY_SHA="$(git rev-parse HEAD)"
 sed -i.bak "s/^delivered_commit:.*/delivered_commit: $WRONG_DELIVERY_SHA/" "$DELIVERY_LOCAL_TASK" && rm -f "$DELIVERY_LOCAL_TASK.bak"
 git add "$DELIVERY_LOCAL_TASK"; git commit --no-verify -qm "fixture: approvazione incoerente con la consegna"

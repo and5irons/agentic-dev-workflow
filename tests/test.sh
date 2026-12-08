@@ -703,7 +703,7 @@ bash "$HERE/install.sh" --agentic --ci none "$PX" >/dev/null
 cd "$PX"; export TASKFLOW_ME=alice/claude@mac
 mkdir -p tools/probes.local
 printf '#!/usr/bin/env bash\n[ "${PF_FAKE:-}" = ok ] && { echo "ok: emulatore finto"; exit 0; }\necho "manca: nessun AVD finto — avdmanager create avd -n test"; exit 1\n' > tools/probes.local/android-emulator.sh
-printf '# confermato: alice 2026-12-06\nmembro\tpersona@macchina\truolo\tprofilo\tclient\tmodello\teffort\tskill\tcapacità\tlivelli\nbob@mac\tbob@mac\tsviluppatore\t-\tclaude\tsonnet\tmedium\t-\tjdk17, android-sdk, android-emulator\tbase, forte\ncarla@pc\tcarla@pc\trevisore\t-\tcodex\tdefault\thigh\t-\tandroid-emulator\tforte\ndario@pc\tdario@pc\tsviluppatore\t-\tclaude\tsonnet\tmedium\t-\tnode\tbase\n' > team.tsv
+printf '# confermato: alice 2026-12-06\nmembro\tpersona@macchina\truolo\tprofilo\tclient\tmodello\teffort\tskill\tcapacità\tlivelli\nbob@mac\tbob@mac\tsviluppatore\t-\tclaude\tsonnet\tmedium\t-\tgit, jdk17, android-sdk, android-emulator\tbase, forte\ncarla@pc\tcarla@pc\trevisore\t-\tcodex\tdefault\thigh\t-\tandroid-emulator\tforte\ndario@pc\tdario@pc\tsviluppatore\t-\tclaude\tsonnet\tmedium\t-\tnode\tbase\n' > team.tsv
 g "$PX" add -A; g "$PX" commit -qm setup; g "$PX" push -q -u origin develop
 bash tools/task.sh new-spec "App" >/dev/null
 bash tools/task.sh new-task SPEC-000 "Test strumentali" >/dev/null
@@ -730,8 +730,27 @@ t "esito ok nel log con le capacità verificate" bash -c "test -d '$PW' && grep 
 git worktree remove "$PW"
 t "preflight ok da solo" env PF_FAKE=ok bash tools/task.sh preflight T-000-01
 t "task senza requires: bastano git e shell" bash -c "bash tools/task.sh preflight T-000-02 | grep -q 'nessun requires: bastano git e shell'"
+t "who-can propone un membro con emulatore e git" bash -c '
+  bash tools/task.sh who-can T-000-01 | grep -Eq "^  bob@mac "
+'
+t "le metriche registrano i KO senza stimare il lavoro evitato" bash -c '
+  set -o pipefail
+  bash tools/task.sh retro SPEC-000 --metrics | python3 -c "
+import csv, sys
+rows = csv.DictReader(sys.stdin, delimiter=\"\t\")
+work = next(r for r in rows if r[\"task\"] == \"T-000-01\")
+assert int(work[\"preflight_falliti\"]) >= 2
+assert work[\"preflight_falliti_s\"].isdecimal()
+assert work[\"attivo_s\"] == \"n/d\"
+"
+'
 rm -f team.tsv; g "$PX" commit -qam "senza squadra"; g "$PX" push -q
 t "senza team.tsv il preflight ko lo dice" bash -c "bash tools/task.sh preflight T-000-01 2>&1 | grep -q 'Nessun team.tsv'"
+t "retro riprende i preflight Android falliti e propone una decisione aperta" bash -c '
+  bash tools/task.sh retro SPEC-000 >/dev/null &&
+    grep -Fq "Sonda · android-emulator" docs/retrospettive/SPEC-000.md &&
+    grep -Fq "Stato: aperta." docs/retrospettive/SPEC-000.md
+'
 unset TASKFLOW_ME; cd "$HERE"
 
 echo "Squadra per tecnologia: team.tsv da confermare e who-can"

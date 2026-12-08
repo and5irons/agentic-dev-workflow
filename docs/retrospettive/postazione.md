@@ -10,7 +10,7 @@ remoto temporaneo.
 | Passo | Misura osservata |
 |---|---|
 | Il clone A prenota T-001-07 con `collaudo/codex@clone-a` | Il clone B, con `HEAD` ancora allo SHA iniziale, mostra T-001-07 `in-progress` con il suo owner. |
-| Il clone B riprende e prenota T-002-04 con `collaudo/terminale@clone-b` | Con `bash tools/task.sh board --json`, entrambi mostrano gli stessi due stati e owner. |
+| L’owner `andrea/codex@mac` sospende T-002-04 dal ramo base con `bash tools/task.sh pause T-002-04 "Ripresa sul secondo clone"`. Il clone B prenota con `collaudo/terminale@clone-b` e `bash tools/task.sh claim T-002-04` | Con `bash tools/task.sh board --json`, entrambi mostrano gli stessi due stati e owner. |
 | Il clone B pubblica `feature/postazione-prova` | Il ramo compare in `non_collegati` dopo il fetch della postazione. |
 | Il clone B esegue `adopt feature/postazione-prova T-006-05` | Il clone A, dopo il fetch, mostra il ramo in T-006-05 e lo toglie da `non_collegati`. |
 | Il remoto del clone A diventa irraggiungibile | `offline` vale `true` e la postazione conserva la vista precedente, in cui il ramo figura ancora tra i non collegati. Ripristinato il remoto, compare l’adozione. |

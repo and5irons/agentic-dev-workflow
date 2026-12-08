@@ -2,7 +2,7 @@
 id: T-003-08
 spec: SPEC-003
 title: Rifiniture del collaudo e della retrospettiva
-status: in-review
+status: done
 owner: andrea/codex@mac
 claimed_at: 2026-12-08T22:49Z
 branch: task/T-003-08-rifiniture-del-collaudo-e-della-retrospe
@@ -42,3 +42,4 @@ Applicare le correzioni emerse dai referti dei due task già integrati.
 - 2026-12-08T22:49Z — andrea/codex@mac — preflight ok
 - 2026-12-08T22:53Z — andrea/codex@mac — deliver 136f0b649516da6ca15650993cdb1d2b9f675535 — owner andrea/codex@mac — Corrette le tre note: pausa con owner per il secondo clone, categoria stabile in evidence e referto mancante silenzioso. Bash 3.2 macOS: 498 ok, 0 falliti. — persona=andrea — membro=n/d — modello=n/d
 - 2026-12-08T23:01Z — andrea/revisore@cloud — review approve 136f0b649516da6ca15650993cdb1d2b9f675535 — giro 1 — revisore andrea/revisore@cloud — reviews/T-003-08/round-1.json — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-08T23:05Z — andrea/codex@mac — done

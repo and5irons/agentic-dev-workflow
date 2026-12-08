@@ -19,7 +19,7 @@ ORCHESTRATOR_ID=""; HUMAN_ID=""
 [ -f .taskflow ] && . ./.taskflow
 FINISH_AS_ORCHESTRATOR=0
 SPECS_DIR=specs; TASKS_DIR=tasks
-SPEC_STATUSES="draft frozen done"
+SPEC_STATUSES="draft frozen ready done"
 TASK_STATUSES="todo in-progress in-review changes-requested suspended done"
 
 # ---------- utilità ----------
@@ -205,6 +205,33 @@ valid_target() { case "$1" in ""|corrente|futura) return 0 ;; esac; printf '%s' 
 is_lane_target() { [ -n "$1" ] && [ "$1" != corrente ]; }
 spec_target() { local t; t="$(fm_get "$1" target)"; echo "${t:-corrente}"; }
 
+spec_lane() {
+  local lane
+  if ! is_lane_target "$(spec_target "$1")"; then return 0; fi
+  lane="$(fm_get "$1" lane_branch)"
+  case "$lane" in lane/?*) ;; *) die "$(fm_get "$1" id): ramo di corsia non valido." ;; esac
+  git check-ref-format --branch "$lane" >/dev/null || die "Ramo di corsia non valido: $lane"
+  printf '%s\n' "$lane"
+}
+
+task_lane() {
+  local spec
+  spec="$(spec_file "$(fm_get "$1" spec)")" || return 1
+  spec_lane "$spec"
+}
+
+integration_tip() {
+  local lane="$1"
+  if [ -z "$lane" ]; then git rev-parse HEAD; return; fi
+  if [ "$PUSH" = 1 ]; then
+    git fetch -q "$REMOTE" "refs/heads/$lane:refs/remotes/$REMOTE/$lane" ||
+      die "Il ramo di corsia non è disponibile sul remoto: $lane"
+    git rev-parse --verify "refs/remotes/$REMOTE/$lane^{commit}"
+  else
+    git rev-parse --verify "refs/heads/$lane^{commit}"
+  fi
+}
+
 # La policy Git e il sandbox applicano i permessi reali, oltre al controllo operativo.
 operator_identity() (
   if [ -f .taskflow ]; then . ./.taskflow; fi
@@ -323,6 +350,12 @@ _claim_apply() {
     in-progress) echo "✗ $ID è già prenotato da: $owner (dal $(fm_get "$tf" claimed_at))" >&2; return 1 ;;
     *) echo "✗ $ID è in stato '$st'" >&2; return 1 ;;
   esac
+  local lane
+  lane="$(spec_lane "$sf")" || return 1
+  if [ -n "$lane" ]; then
+    [ "$AGENTIC" = 1 ] || { echo "✗ Le corsie future richiedono la modalità agentica." >&2; return 1; }
+    integration_tip "$lane" >/dev/null || return 1
+  fi
   for dep in $(fm_get "$tf" depends_on | tr ',' ' '); do
     [ "$(fm_get "$(task_file "$dep")" status)" = "done" ] || { echo "✗ Dipendenza $dep non completata" >&2; return 1; }
   done
@@ -382,7 +415,10 @@ _release_apply() {
   echo "$tf"
   sf="$(spec_file "$(fm_get "$tf" spec)")" || return 1; all=1
   for t in $(find "$TASKS_DIR/$(fm_get "$tf" spec)" -name 'T-*.md'); do [ "$(fm_get "$t" status)" = done ] || all=0; done
-  if [ "$all" = 1 ]; then fm_set "$sf" status done; echo "$sf"; fi
+  if [ "$all" = 1 ]; then
+    if is_lane_target "$(spec_target "$sf")"; then fm_set "$sf" status ready; else fm_set "$sf" status done; fi
+    echo "$sf"
+  fi
 }
 cmd_release() {
   ID="${1:-}"; MODE=""; REASON=""; FORCE=0; shift || true
@@ -1074,7 +1110,7 @@ cmd_preflight() {
 
 cmd_worktree() {
   require_agentic
-  local id="${1:-}" path="${2:-}" tf br published="" skip=""
+  local id="${1:-}" path="${2:-}" tf br published="" skip="" lane base
   [ -n "$id" ] && [ -n "$path" ] || die "Uso: task.sh worktree T-NNN-NN <percorso> [--skip-preflight \"motivo\"]"
   case "${3:-}" in
     "") ;;
@@ -1083,6 +1119,7 @@ cmd_worktree() {
   esac
   lock; require_base; require_clean; sync_base
   tf="$(task_file "$id")"; _assert_mine "$tf" "$id"
+  lane="$(task_lane "$tf")" || return 1
   # Prima di aprire il checkout: l'ambiente deve offrire ciò che il task richiede.
   if [ -n "$skip" ]; then
     _preflight_record "$id" "preflight saltato: $skip" "preflight saltato"
@@ -1113,7 +1150,8 @@ cmd_worktree() {
   elif [ -n "$published" ]; then
     git worktree add --track -b "$br" "$path" "$REMOTE/$br"
   else
-    git worktree add -b "$br" "$path" HEAD
+    base="$(integration_tip "$lane")" || return 1
+    git worktree add -b "$br" "$path" "$base"
   fi
 }
 cmd_submit() {
@@ -1134,7 +1172,7 @@ cmd_submit() {
 # ai metadati avviene prima della convalida sullo stato corrente.
 _deliver_apply() {
   require_operator orchestratore || return 1
-  local tf owner state branch published base
+  local tf owner state branch published base lane tip
   tf="$(task_file "$ID")" || return 1
   owner="$(fm_get "$tf" owner)"
   [ -n "$owner" ] && [ "$owner" = "$DELIVER_OWNER" ] ||
@@ -1160,8 +1198,10 @@ _deliver_apply() {
   if [ "$PUSH" = 1 ] && ! git cat-file -e "$DELIVER_SHA^{commit}" 2>/dev/null; then
     git fetch -q "$REMOTE" "refs/heads/$branch" || return 1
   fi
-  base="$(git merge-base "$DELIVER_SHA" HEAD)" ||
-    { echo "✗ $ID: nessuna base comune tra la consegna e $BASE_BRANCH." >&2; return 1; }
+  lane="$(task_lane "$tf")" || return 1
+  tip="$(integration_tip "$lane")" || return 1
+  base="$(git merge-base "$DELIVER_SHA" "$tip")" ||
+    { echo "✗ $ID: nessuna base comune tra la consegna e il ramo di integrazione." >&2; return 1; }
   fm_set "$tf" review_mode report
   fm_set "$tf" status in-review
   fm_set "$tf" delivered_commit "$DELIVER_SHA"
@@ -1378,7 +1418,89 @@ verify_approved_report() {
   [ "$sha:$verdict" = "$approved:approve" ] || die "$id: il referto non approva lo SHA consegnato."
 }
 
+# Prepara il merge sul checkout d’integrazione effettivo e ripete le prove richieste.
+_finish_prepare_merge() {
+  local approved="$1" tree
+  shift
+  if ! git merge -q --no-ff --no-commit "$approved"; then
+    git merge --abort
+    echo "✗ Conflitto: aggiorna il ramo del task e fai rivedere il nuovo commit." >&2
+    return 1
+  fi
+  if [ "$#" -gt 0 ]; then
+    tree="$(git write-tree)" || return 1
+    if ! "$@" || [ "$tree" != "$(git write-tree)" ] ||
+        ! git diff --quiet || [ -n "$(git ls-files --others --exclude-standard)" ]; then
+      # Il merge è partito da un checkout pulito. Annulla eventuali modifiche
+      # del verificatore ai file tracciati prima di ripristinare il ramo base.
+      git restore --source="$tree" --staged --worktree -- . ||
+        { echo "✗ $ID: ripristino dei file tracciati dopo la verifica non riuscito." >&2; return 1; }
+      if git rev-parse -q --verify MERGE_HEAD >/dev/null; then git merge --abort; fi
+      echo "✗ $ID: prove mirate fallite o checkout modificato durante la verifica." >&2
+      return 1
+    fi
+  fi
+  return 0
+}
+
+# Prepara due commit separati e pubblica entrambi i riferimenti in un solo
+# aggiornamento. Il checkout di develop si sposta solo dopo la pubblicazione.
+_finish_lane() {
+  local lane="$1" lane_start="$2" base_start="$3" approved="$4" branch="$5"
+  shift 5
+  local stage lane_commit base_commit tip
+  if [ "$PUSH" = 0 ] && git worktree list --porcelain | grep -Fxq "branch refs/heads/$lane"; then
+    echo "✗ Libera il checkout della corsia prima di aggiornare $lane." >&2
+    return 1
+  fi
+  stage="$(mktemp -d "${TMPDIR:-/tmp}/taskflow-lane.XXXXXXXX")" || return 1
+  if git worktree add -q --detach "$stage/code" "$lane_start" &&
+     (
+       cd "$stage/code" &&
+         _finish_prepare_merge "$approved" "$@" &&
+         { ! git rev-parse -q --verify MERGE_HEAD >/dev/null ||
+           git commit -qm "task($ID): integra $approved in $lane"; }
+     ); then
+    lane_commit="$(git -C "$stage/code" rev-parse HEAD)"
+  fi
+  if [ -d "$stage/code" ]; then git worktree remove --force "$stage/code" || return 1; fi
+  if [ -z "${lane_commit:-}" ]; then rmdir "$stage"; return 1; fi
+
+  if git worktree add -q --detach "$stage/control" "$base_start" &&
+     (
+       cd "$stage/control" || exit 1
+       MODE=done; REASON=""
+       local paths
+       paths="$(_release_apply)" &&
+         git add -- $paths &&
+         git commit -qm "task($ID): done su $lane a $lane_commit"
+     ); then
+    base_commit="$(git -C "$stage/control" rev-parse HEAD)"
+  fi
+  if [ -d "$stage/control" ]; then git worktree remove --force "$stage/control" || return 1; fi
+  rmdir "$stage" || return 1
+  [ -n "${base_commit:-}" ] || return 1
+
+  if ! tip="$(published_commit "$branch")" || [ "$tip" != "$approved" ]; then
+    echo "✗ $ID: il ramo della consegna è cambiato durante l’integrazione." >&2
+    return 1
+  fi
+  if [ "$PUSH" = 1 ]; then
+    git push -q --atomic "$REMOTE" "$lane_commit:refs/heads/$lane" "$base_commit:refs/heads/$BASE_BRANCH" || return 2
+    git merge -q --ff-only "$base_commit" ||
+      die "Il remoto è aggiornato. Riallinea il checkout locale di $BASE_BRANCH."
+  else
+    printf 'update refs/heads/%s %s %s\nupdate refs/heads/%s %s %s\n' \
+      "$lane" "$lane_commit" "$lane_start" "$BASE_BRANCH" "$base_commit" "$base_start" |
+      git update-ref --stdin || return 2
+    git read-tree -u -m "$base_start" "$base_commit" ||
+      die "I riferimenti locali sono aggiornati. Riallinea indice e checkout di $BASE_BRANCH."
+  fi
+  ok "$ID chiuso: integrato il commit approvato $approved in $lane."
+}
+
 _finish_agentic() {
+  local lane integration rc
   local tf sf br approved start tip paths try state delivery_base tree
   local FINISH_AS_ORCHESTRATOR=0 ID="${1:-}"
   [[ "$ID" =~ ^T-[0-9]+-[0-9]+$ ]] ||
@@ -1423,34 +1545,30 @@ _finish_agentic() {
       tip="$(git rev-parse "refs/remotes/$REMOTE/$br")"
     fi
     [ "$tip" = "$approved" ] || die "$ID: il commit pubblicato è cambiato. Serve una nuova revisione."
-    git diff --quiet "HEAD...${approved}" -- "$SPECS_DIR" "$TASKS_DIR" reviews .taskflow ||
+    lane="$(task_lane "$tf")" || return 1
+    integration="$(integration_tip "$lane")" || return 1
+    git diff --quiet "$integration...$approved" -- "$SPECS_DIR" "$TASKS_DIR" reviews .taskflow ||
       die "Il ramo modifica spec, task, referti o configurazione: gestisci questi file dal ramo base."
     delivery_base="$(fm_get "$tf" delivery_base)"
     if [ -n "$delivery_base" ]; then
-      is_commit_id "$delivery_base" && git merge-base --is-ancestor "$delivery_base" "$start" ||
+      is_commit_id "$delivery_base" && git merge-base --is-ancestor "$delivery_base" "$integration" ||
         die "$ID: base registrata della consegna non valida."
-      if ! git diff --quiet "$delivery_base" "$start" -- . ":(exclude)$SPECS_DIR" ":(exclude)$TASKS_DIR" ':(exclude)reviews'; then
+      if ! git diff --quiet "$delivery_base" "$integration" -- . ":(exclude)$SPECS_DIR" ":(exclude)$TASKS_DIR" ':(exclude)reviews'; then
         [ "$#" -gt 0 ] || die "$ID: la base applicativa è cambiata. Usa finish $ID --verify con le prove mirate."
       fi
     elif [ "$FINISH_AS_ORCHESTRATOR" = 1 ]; then
       [ "$#" -gt 0 ] || die "$ID: base della consegna assente. Usa finish $ID --verify con le prove mirate."
     fi
-    if ! git merge -q --no-ff --no-commit "$approved"; then
-      git merge --abort
-      die "Conflitto: aggiorna il ramo del task e fai rivedere il nuovo commit."
+    if [ -n "$lane" ]; then
+      rc=0
+      _finish_lane "$lane" "$integration" "$start" "$approved" "$br" "$@" || rc=$?
+      case "$rc" in
+        0) return 0 ;;
+        2) info "Pubblicazione atomica rifiutata, ricontrollo la corsia ($try/3)."; continue ;;
+        *) die "$ID: integrazione di corsia interrotta." ;;
+      esac
     fi
-    if [ "$#" -gt 0 ]; then
-      tree="$(git write-tree)"
-      if ! "$@" || [ "$tree" != "$(git write-tree)" ] ||
-          ! git diff --quiet || [ -n "$(git ls-files --others --exclude-standard)" ]; then
-        # Il merge è partito da un checkout pulito. Annulla eventuali modifiche
-        # del verificatore ai file tracciati prima di ripristinare il ramo base.
-        git restore --source="$tree" --staged --worktree -- . ||
-          die "$ID: ripristino dei file tracciati dopo la verifica non riuscito."
-        if git rev-parse -q --verify MERGE_HEAD >/dev/null; then git merge --abort; fi
-        die "$ID: prove mirate fallite o checkout modificato durante la verifica."
-      fi
-    fi
+    _finish_prepare_merge "$approved" "$@" || exit 1
     if ! tip="$(published_commit "$br")" || [ "$tip" != "$approved" ]; then
       git merge --abort
       die "$ID: il ramo della consegna è cambiato durante l'integrazione."
@@ -1501,6 +1619,9 @@ cmd_finish() {
   done
   if [ "$BRANCHES" = 0 ]; then id="$(_cur_task_id "$id")"; _finish_local "$id" ${files[@]+"${files[@]}"}; return; fi
   id="$(_cur_task_id "$id")"; tf="$(task_file "$id")"; br="$(fm_get "$tf" branch)"
+  local lane
+  lane="$(task_lane "$tf")" || return 1
+  [ -z "$lane" ] || die "Le corsie future richiedono la modalità agentica."
   _assert_mine "$tf" "$id"
   [ -n "$br" ] || die "$id non ha un ramo registrato."
   title="$(fm_get "$tf" title)"

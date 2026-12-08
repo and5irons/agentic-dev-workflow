@@ -2,7 +2,7 @@
 id: T-000-11
 spec: SPEC-000
 title: Verifiche di blocco e riuso delle evidenze
-status: in-review
+status: suspended
 owner: andrea/codex@mac
 claimed_at: 2026-12-07T14:47Z
 branch: task/T-000-11-verifiche-di-blocco-e-riuso-delle-eviden
@@ -44,3 +44,4 @@ accoda l'esecuzione, rende consultabile l'esito dalla coda e segnala il gate uma
 - 2026-12-07T14:47Z — andrea/codex@mac — preflight ok
 - 2026-12-07T14:54Z — andrea/codex@mac — deliver 61fcf45ed3cca9bac08753ee68d252adbde6af2b — owner andrea/codex@mac — bash tests/test.sh su macOS Bash 3.2: 454 ok, 0 falliti; bash tests/test-block-checks.sh verde. Collaudo con due task, verifica Gradle mirata simulata, due cloni concorrenti, riuso, invalidazione dell’input e gate umano.
 - 2026-12-08T08:47Z — andrea/revisore@cloud — review approve 61fcf45ed3cca9bac08753ee68d252adbde6af2b — giro 1 — revisore andrea/revisore@cloud — reviews/T-000-11/round-1.json
+- 2026-12-08T09:05Z — andrea/codex@mac — suspended: Riapertura per integrare develop e sottoporre il nuovo SHA al giro 2.

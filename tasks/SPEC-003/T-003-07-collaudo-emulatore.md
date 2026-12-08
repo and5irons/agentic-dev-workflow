@@ -34,3 +34,4 @@ Un task che richiede un emulatore non fa partire un agente che non lo ha, e il g
 
 ## Log
 - 2026-12-08T23:09Z — andrea/codex@mac — claim (era todo)
+- 2026-12-08T23:09Z — andrea/codex@mac — preflight ok

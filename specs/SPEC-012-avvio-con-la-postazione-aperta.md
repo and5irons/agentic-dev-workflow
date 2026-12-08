@@ -1,10 +1,10 @@
 ---
 id: SPEC-012
 title: Avvio con la postazione aperta
-status: draft
+status: frozen
 author: andrea/claude@mac
 created_at: 2026-12-08T11:25Z
-frozen_at:
+frozen_at: 2026-12-08T22:40Z
 amends: SPEC-001
 target: corrente
 lane_branch:

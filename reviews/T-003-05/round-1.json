@@ -1,0 +1,14 @@
+{
+  "task": "T-003-05",
+  "round": 1,
+  "sha": "d26b10ec20c4aa36b89be8cf5f6f98ba88812f7a",
+  "reviewer": "andrea/revisore@cloud",
+  "criteria": [
+    {"id": "AC-1", "outcome": "passato", "evidence": "retro SPEC-NNN --metrics legge i log dei task dal ramo base locale (git show) e la data di aggiunta della spec da git log; righe per task e TOTALE con lavoro attivo, attese revisione/umana (freeze, escalation, approvazione->done), rilavorazione, preflight ko, sessioni abbandonate. Conti rifatti a mano su T-900-01: attivo 120+300+120=540, totale 1080, attesa rev 120+60=180, umana 120+120=240, TOTALE umana 240+60+120(freeze)=420: coincidono."},
+    {"id": "AC-2", "outcome": "passato", "evidence": "sprecato = preflight ko (20, durata_s registrata) + sessione abbandonata al netto del preflight (120-20=100) + lavoro del giro respinto (300) = 420, senza doppio conteggio; attese in colonne separate. Log incompleti (claim senza chiusura, preflight ko senza durata_s, log vuoto) danno n/d e non stime; righe malformate ignorate."},
+    {"id": "AC-3", "outcome": "passato", "evidence": "token solo da token=N nel log o dal TSV del pilota; T-900-02 senza misure -> n/d con token_mancanti=2; token=0 osservato resta 0; colonne token_misure/token_mancanti."},
+    {"id": "AC-4", "outcome": "passato", "evidence": "TSV con attivo_s/attesa_s/totale_s come docs/pilota-metriche.md, attesa = totale - attivo, coordinamento come subtotale separato (COORDINAMENTO_CICLO), conteggio misure mancanti accanto alle somme; --pilot accetta tests/fixtures/pilota-metriche.tsv di T-000-08 (provato) e la nuova fixture con le stesse colonne."},
+    {"id": "AC-5", "outcome": "passato", "evidence": "Worktree a d26b10e: bash -n ok, cmp tools/task.sh = scaffold/common/tools/task.sh, bash tests/test.sh 460 ok 0 falliti; unica modifica a test esistente: log preflight ko ora con suffisso durata_s, nessun altro consumatore della riga. Perimetro rispettato (task.sh, test.sh, tests/fixtures/retro-log/)."}
+  ],
+  "verdict": "approve"
+}

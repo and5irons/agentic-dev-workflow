@@ -1499,10 +1499,61 @@ git diff --quiet "$develop_before" HEAD -- app.txt develop-only.txt futuro.txt a
 git show "$lane_ref:altro.txt" | grep -Fxq evolutiva
 ! git merge-base --is-ancestor "$(git -C "$sandbox/seconda" rev-parse HEAD)" HEAD
 [ -z "$(git status --porcelain)" ]
+
+board_branch() {
+  bash tools/task.sh board --json | python3 -c '
+import json, sys
+doc = json.load(sys.stdin)
+lane = next(item for item in doc["lanes"] if item["name"] == "futura")
+behind, conflict = int(sys.argv[1]), sys.argv[2] == "true"
+assert lane["indietro_di"] == behind and lane["conflitto_previsto"] is conflict, lane
+assert lane["branches"] == [{
+    "spec": "SPEC-000", "branch": "lane/SPEC-000-evolutiva",
+    "indietro_di": behind, "conflitto_previsto": conflict,
+}], lane
+' "$1" "$2"
+}
+rejects control lane-sync SPEC-999
+previous_lane="$(git rev-parse "$lane_ref")"
+source="$(git rev-parse HEAD)"
+checkouts="$(git worktree list --porcelain)"
+board_branch "$(git rev-list --count "$previous_lane..$source")" false
+control lane-sync SPEC-000 >/dev/null
+synced="$(git rev-parse "$lane_ref")"
+[ "$(git rev-parse "$synced^1")" = "$previous_lane" ]
+[ "$(git rev-parse "$synced^2")" = "$source" ]
+git show "$synced:develop-only.txt" | grep -Fxq corrente
+git show "$synced:altro.txt" | grep -Fxq evolutiva
+[ "$(git rev-parse HEAD)" = "$source" ]
+[ "$(git worktree list --porcelain)" = "$checkouts" ]
+board_branch 0 false
+control lane-sync SPEC-000 | grep -Fq 'già allineato'
+[ "$(git rev-parse "$lane_ref")" = "$synced" ]
+
+lane_edit app.txt "modifica in corsia"
+printf 'modifica corrente\n' > app.txt
+git add -- app.txt
+git commit -qm "Modifica corrente sovrapposta"
+if [ "$mode" = remoto ]; then git push -q; fi
+previous_lane="$(git rev-parse "$lane_ref")"
+source="$(git rev-parse HEAD)"
+checkouts="$(git worktree list --porcelain)"
+board_branch 1 true
+rejects control lane-sync SPEC-000
+grep -Fq 'merge non riuscito' "$sandbox/rejected"
+[ "$(git rev-parse "$lane_ref")" = "$previous_lane" ]
+[ "$(git rev-parse HEAD)" = "$source" ]
+[ "$(git worktree list --porcelain)" = "$checkouts" ]
+[ -z "$(git status --porcelain)" ]
+if [ "$mode" = remoto ]; then
+  [ "$(git -C "$bare" rev-parse "refs/heads/$lane")" = "$previous_lane" ]
+  [ "$(git -C "$bare" rev-parse refs/heads/develop)" = "$source" ]
+fi
+
 LANE_TEST
-t "corsia futura remota: base dedicata, verifica sul merge, pubblicazione atomica e spec ready" \
+t "corsia futura remota: integrazione atomica, lane-sync, conflitto e divergenza" \
   bash "$T/corsia-futura.sh" "$HERE" "$T/corsia-remota" remoto
-t "corsia futura locale: entrambi i riferimenti aggiornati e develop senza codice della corsia" \
+t "corsia futura locale: integrazione dedicata, lane-sync, conflitto e divergenza" \
   bash "$T/corsia-futura.sh" "$HERE" "$T/corsia-locale" locale
 
 echo "Risultato: $PASS ok, $FAILN falliti"; [ "$FAILN" = 0 ]

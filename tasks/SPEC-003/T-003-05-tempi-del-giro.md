@@ -4,16 +4,17 @@ spec: SPEC-003
 title: Tempi del giro e tempo sprecato
 status: in-review
 owner: andrea/codex@mac
-claimed_at: 2026-12-07T14:26Z
+claimed_at: 2026-12-08T09:00Z
 branch: task/T-003-05-tempi-del-giro
-delivered_commit: d26b10ec20c4aa36b89be8cf5f6f98ba88812f7a
+delivered_commit: ced9e8860e2a60e4bb8dc2fdeb82f233e69673e0
 approved_commit: 
-review_round:
+review_round: 1
 criteria_format: ids
 depends_on: T-000-04,T-000-08
 created_at: 2026-12-06
 review_mode: report
-delivery_base: a09c6dcd1a3a96d3f5c1b9eebdf9e57fcabe2d3e
+delivery_base: cf129edd6d20e9f5114d44eb48196c0fc2c83ea3
+review_report: reviews/T-003-05/round-1.json
 ---
 
 # T-003-05 — Tempi del giro e tempo sprecato
@@ -40,3 +41,7 @@ RF-5. Test su log di esempio con un giro respinto, un preflight ko e una pausa.
 - 2026-12-07T14:26Z — andrea/codex@mac — claim (era todo)
 - 2026-12-07T14:26Z — andrea/codex@mac — preflight ok
 - 2026-12-07T14:35Z — andrea/codex@mac — deliver d26b10ec20c4aa36b89be8cf5f6f98ba88812f7a — owner andrea/codex@mac — bash tests/test.sh su Bash 3.2: 460 ok, 0 falliti. Fixture TSV verificata, esempio con cause coerenti, coordinamento separato dal tempo attivo e totale per ciclo. Il TSV originario di T-000-08 rientra nella verifica strutturale; l'esempio corretto è in tests/fixtures/retro-log/.
+- 2026-12-08T08:46Z — andrea/revisore@cloud — review approve d26b10ec20c4aa36b89be8cf5f6f98ba88812f7a — giro 1 — revisore andrea/revisore@cloud — reviews/T-003-05/round-1.json
+- 2026-12-08T09:00Z — andrea/codex@mac — suspended: Riapertura per integrare develop e sottoporre il nuovo SHA al giro 2.
+- 2026-12-08T09:00Z — andrea/codex@mac — claim (era suspended)
+- 2026-12-08T09:04Z — andrea/codex@mac — deliver ced9e8860e2a60e4bb8dc2fdeb82f233e69673e0 — owner andrea/codex@mac — Seconda consegna dopo merge develop. Risolti i conflitti conservando la base per corsia, la durata del preflight e le due sezioni di test. Bash 3.2: 485 ok, 0 falliti. — persona=andrea — membro=n/d — modello=n/d

@@ -1,0 +1,13 @@
+{
+  "task": "T-006-04",
+  "round": 1,
+  "sha": "2f1e0a6eaf0db99b6c9dea0995a9585f9625b5bd",
+  "reviewer": "andrea/revisore@cloud",
+  "criteria": [
+    {"id": "AC-1", "outcome": "passato", "evidence": "scaffold/common/AGENTIC.md: campo 'Membro assegnato da team.tsv' nel brief; task-herdr.sh --member antepone al brief Membro assegnato/Client scelto/Modello richiesto letti dalla riga di team.tsv (verificato col brief inviato a Herdr e al client diretto)."},
+    {"id": "AC-2", "outcome": "passato", "evidence": "Herdr: agent start --kind claude ... -- --model sonnet; --direct: exec claude --model sonnet -- brief nel checkout; AGENTIC.md documenta lo stesso comando con e senza --direct. Valori presi come argv: prove con modello '$(touch)', '; touch', backtick, spazi nessuna esecuzione; client fuori elenco rifiutato; modello vuoto o con '-' iniziale rifiutato; 'default' non passa --model; membro assente, ambiguo, team.tsv mancante o non confermato -> errore (regex di conferma identica a task.sh). Avvio manuale client --model resta valido; --member e --model insieme rifiutati."},
+    {"id": "AC-3", "outcome": "passato", "evidence": "tests/test.sh 'Launcher: membro assegnato e modello per ruolo': CLI claude/codex/herdr simulate verificano modello del membro (sonnet), default non inviato, membro sconosciuto/ambiguo e squadra non confermata rifiutati."},
+    {"id": "AC-4", "outcome": "passato", "evidence": "Worktree a 2f1e0a6: bash tests/test.sh 467 ok, 0 falliti; bash tests/test-herdr.sh verde; bash -n task-herdr.sh ok; perimetro: AGENTIC.md radice identico allo scaffold (cmp). Note non bloccanti: il launcher non verifica che il membro appartenga alla persona di TASKFLOW_ME né che copra il level del task (affidato a who-can --mine, come documentato); tools/task-herdr.sh in radice resta indietro rispetto allo scaffold."}
+  ],
+  "verdict": "approve"
+}

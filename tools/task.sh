@@ -2057,8 +2057,8 @@ FIELDS = TIMES + COUNTS
 LOG = re.compile(r"^- (\S+) — .*? — (.*)$")
 
 
-def git(*args):
-    return subprocess.check_output(["git", *args], text=True)
+def git(*args, stderr=None):
+    return subprocess.check_output(["git", *args], text=True, stderr=stderr)
 
 
 def elapsed(start, end):
@@ -2234,7 +2234,7 @@ def recurring_problems(tasks):
                     round_number = int(round_match[1])
                     review = f"reviews/{task}/round-{round_number}.json"
                     try:
-                        data = json.loads(git("show", f"{snapshot}:{review}"))
+                        data = json.loads(git("show", f"{snapshot}:{review}", stderr=subprocess.DEVNULL))
                     except (ValueError, subprocess.CalledProcessError):
                         continue
                     evidences = [item["evidence"] for item in data.get("criteria", [])

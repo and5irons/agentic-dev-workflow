@@ -1751,10 +1751,17 @@ printf '%s\n' '{"criteria":[{"outcome":"fallito","evidence":"categoria=cache-man
   > reviews/T-900-02/round-2.json
 git add -- tasks agents .codex/skills team.tsv reviews
 git commit -qm "Evidenze ricorrenti"
+printf '%s\n' '- 2026-01-03T00:06Z — revisore — review changes 3333333333333333333333333333333333333333 — giro 3 — revisore bea — reviews/T-900-02/round-3.json' \
+  >> tasks/SPEC-900/T-900-02-approvato.md
+git add -- tasks/SPEC-900/T-900-02-approvato.md
+git commit -qm "Riferimento storico a un referto assente"
 printf '# Indice\n\n- Una scheda precedente.\n' > docs/retrospettive/README.md
 printf '# Decisioni\n\n- Un tema precedente.\n' > docs/decisioni.md
 draft=docs/retrospettive/SPEC-900.md
 t "retro produce bozza e aggiorna l'indice" bash "$HERE/tools/task.sh" retro SPEC-900 --pilot "$RETRO_FIXTURE/pilota.tsv"
+t "retro ignora in silenzio un referto citato ma assente" bash -c '
+  bash "$1" retro SPEC-900 >/dev/null 2>"$2" && test ! -s "$2"
+' _ "$HERE/tools/task.sh" "$T/retro-missing-report.stderr"
 t "bozza con metriche e tre ricorrenze, citazioni e riuso prima della creazione" python3 - "$draft" <<'PYDRAFT'
 from pathlib import Path
 import sys

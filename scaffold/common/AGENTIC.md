@@ -74,9 +74,10 @@ Esegui `bash tools/task.sh retro SPEC-NNN` per aggiornare la bozza e
 l’indice in `docs/retrospettive/`. Usa `--metrics` per leggere i tempi
 in TSV e `--pilot <file TSV>` per aggiungere le misure del client.
 La bozza cita i preflight falliti, le categorie di revisione e i passi
-manuali ripetuti. Per raggruppare evidenze con formulazioni diverse
-usa `categoria=nome` nel referto e `manuale=nome` nel log o nelle note
-del task. I candidati propongono prima il riuso di risorse pertinenti.
+manuali ripetuti. In ogni rilievo del referto, il revisore aggiunge
+`categoria=nome` al campo `evidence`. La stessa categoria aiuta a
+raggruppare descrizioni diverse dello stesso problema. Registra i passi
+manuali con `manuale=nome` nel log o nelle note del task. I candidati propongono prima il riuso di risorse pertinenti.
 Registra una decisione in `docs/decisioni.md` citando il riferimento
 riportato nella bozza. Per conservare una scheda curata a mano rimuovi il
 commento iniziale che la identifica come bozza generata.

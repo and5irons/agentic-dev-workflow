@@ -34,3 +34,4 @@ Applicare le correzioni emerse dai referti dei due task già integrati.
 
 ## Log
 - 2026-12-08T22:49Z — andrea/codex@mac — claim (era todo)
+- 2026-12-08T22:49Z — andrea/codex@mac — preflight ok

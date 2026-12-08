@@ -1793,4 +1793,67 @@ printf '# Scheda curata a mano\n' > "$draft"
 nt "retro conserva una scheda curata a mano" bash "$HERE/tools/task.sh" retro SPEC-900
 t "la scheda curata a mano conserva il contenuto" grep -Fxq '# Scheda curata a mano' "$draft"
 
+echo "Retrospettiva: misure per livello e modello"
+mkdir -p tasks/SPEC-901
+cat > specs/SPEC-901-modelli.md <<'MODEL_SPEC'
+---
+id: SPEC-901
+status: done
+---
+MODEL_SPEC
+cat > tasks/SPEC-901/T-901-01-cache.md <<'MODEL_TASK'
+---
+id: T-901-01
+spec: SPEC-901
+status: done
+level: forte
+---
+
+## Log
+- 2026-01-03T00:00Z — ada — claim (era todo)
+- 2026-01-03T00:02Z — ada — deliver 1111111111111111111111111111111111111111 — token=100 — modello=mini
+- 2026-01-03T00:03Z — bea — review changes 1111111111111111111111111111111111111111 — token=10 — modello=revisore
+- 2026-01-03T00:03Z — bea — risalita livello: base → forte dopo review changes dello SHA 1111111111111111111111111111111111111111
+- 2026-01-03T00:04Z — ada — claim (era changes-requested)
+- 2026-01-03T00:05Z — ada — deliver 2222222222222222222222222222222222222222 — token=50 — modello=max
+- 2026-01-03T00:06Z — bea — review approve 2222222222222222222222222222222222222222 — prove verdi
+- 2026-01-03T00:07Z — ada — done
+MODEL_TASK
+git add -- specs/SPEC-901-modelli.md tasks/SPEC-901
+git commit -qm "Fixture misure per modello"
+t "retro separa le misure anche dopo la promozione da base a forte" bash -c '
+  bash "$1" retro SPEC-901 --metrics > "$2"
+' _ "$HERE/tools/task.sh" "$T/model.tsv"
+t "token, tempo e rifiuto sono attribuiti ai modelli osservati" python3 - "$T/model.tsv" <<'PYMODEL'
+import csv
+import sys
+with open(sys.argv[1]) as source:
+    groups = {(r["livello"], r["modello"]): r for r in csv.DictReader(source, delimiter="\t")
+              if r["task"] == "LIVELLO_MODELLO"}
+def fields(level, model):
+    row = groups[level, model]
+    return tuple(row[key] for key in ("attivo_s", "token", "giri_respinti"))
+assert fields("base", "mini") == ("120", "100", "1")
+assert fields("base", "revisore") == ("n/d", "10", "0")
+assert fields("forte", "max") == ("60", "50", "0")
+assert fields("forte", "n/d") == ("n/d", "n/d", "0")
+PYMODEL
+t "il TSV del pilota aggiorna i token osservati per il modello" bash -c '
+  bash "$1" retro SPEC-901 --metrics --pilot "$2" |
+    awk -F "\t" '"'"'NR==1 {for(i=1;i<=NF;i++) n[$i]=i}
+      $1=="LIVELLO_MODELLO" && $n["livello"]=="base" && $n["modello"]=="mini" {
+        ok=($n["token"]==101 && $n["giri_respinti"]==1)
+      } END{exit !ok}'"'"'
+' _ "$HERE/tools/task.sh" "$RETRO_FIXTURE/modelli.tsv"
+t "retro propone una decisione sulla soglia solo da una baseline comparabile" bash -c '
+  set -e
+  doc=docs/retrospettive/SPEC-901.md
+  bash "$1" retro SPEC-901 >/dev/null
+  if grep -Fq "Soglia del livello base" "$doc"; then exit 1; fi
+  bash "$1" retro SPEC-901 --pilot "$2" >/dev/null
+  grep -Fq "300 s attivi contro 180 s della baseline in 1 confronti comparabili" "$doc"
+  grep -Fq "Decisione aperta. Valutare una soglia più selettiva" "$doc"
+  test "$(git show HEAD:tasks/SPEC-901/T-901-01-cache.md | grep "^level:")" = "level: forte"
+' _ "$HERE/tools/task.sh" "$RETRO_FIXTURE/modelli.tsv"
+
 echo "Risultato: $PASS ok, $FAILN falliti"; [ "$FAILN" = 0 ]

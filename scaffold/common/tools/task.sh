@@ -2087,9 +2087,31 @@ def excluding_preflight(work, preflight):
     return max(0, work - sum(preflight))
 
 
+def initial_level(body):
+    header = body.partition("---")[2].partition("---")[0]
+    declared = re.search(r"^level:\s*(base|forte)\s*$", header, re.MULTILINE)
+    if "\n## Log\n" in body and re.search(r"^.* — risalita livello: base → forte ", body, re.MULTILINE):
+        return "base"
+    return declared[1] if declared else "forte"
+
+
+def actual_model(value):
+    return value.strip() if value is not None and value.strip() not in ("", "NA", "ND", UNKNOWN) else UNKNOWN
+
+
+def event_model(event):
+    match = re.search(r"(?:^| — )modello=(.+)$", event)
+    return actual_model(match[1] if match else None)
+
+
 def task_metrics(body):
     _, _, log = body.partition("\n## Log\n")
     metrics = defaultdict(list)
+    model_rows = defaultdict(lambda: defaultdict(list))
+    level = initial_level(body)
+    delivered_group = None
+    review_number = 1
+    round_levels = {}
     first = start = delivered = delivered_work = approved = done = escalation = None
     failed_preflight = []
     for line in log.splitlines():
@@ -2110,7 +2132,7 @@ def task_metrics(body):
             start, failed_preflight = when, []
             if delivered is not None:
                 metrics["attesa_revisione_s"].append(elapsed(delivered, when))
-            delivered = delivered_work = None
+            delivered = delivered_work = delivered_group = None
             if approved is not None:
                 metrics["attesa_umana_s"].append(elapsed(approved, when))
             approved = None
@@ -2122,27 +2144,39 @@ def task_metrics(body):
             if start is not None:
                 failed_preflight.append(spent)
         elif verb in ("deliver", "review"):
-            metrics["token"].append(measure(data.get("token", UNKNOWN)))
+            token = measure(data.get("token", UNKNOWN))
+            metrics["token"].append(token)
+            group = level, event_model(event)
+            model_rows[group]["token"].append(token)
             if verb == "deliver":
+                round_levels.setdefault(str(review_number), level)
+                delivered_group = group
                 if start is not None or delivered is None:
                     delivered_work = elapsed(start, when)
                     metrics["attivo_s"].append(delivered_work)
+                    model_rows[group]["attivo_s"].append(delivered_work)
                 delivered, start, approved = when, None, None
             elif len(words) >= 2 and words[1] in ("changes", "approve"):
+                round_levels.setdefault(str(review_number), level)
+                review_number += 1
                 metrics["attesa_revisione_s"].append(elapsed(delivered, when))
                 if words[1] == "changes":
                     metrics["giri_respinti"].append(1)
+                    model_rows[delivered_group or (level, UNKNOWN)]["giri_respinti"].append(1)
                     metrics["rilavorazione_s"].append(delivered_work)
                     metrics["sprecato_s"].append(excluding_preflight(delivered_work, failed_preflight))
                 else:
                     approved = when
-                delivered = delivered_work = None
+                delivered = delivered_work = delivered_group = None
+        elif event.startswith("risalita livello: base → forte "):
+            level = "forte"
         elif verb in ("suspended", "done"):
             if start is not None:
                 if verb == "suspended":
                     work = elapsed(start, when)
                     abandoned = excluding_preflight(work, failed_preflight)
                     metrics["attivo_s"].append(work)
+                    model_rows[level, UNKNOWN]["attivo_s"].append(work)
                     metrics["sessioni_abbandonate"].append(1)
                     metrics["sessioni_abbandonate_s"].append(abandoned)
                     metrics["sprecato_s"].append(abandoned)
@@ -2154,7 +2188,7 @@ def task_metrics(body):
                 metrics["attesa_umana_s"].append(elapsed(approved, when))
             if verb == "done":
                 done = when
-            start = delivered = approved = None
+            start = delivered = approved = delivered_group = None
         elif verb == "escalation" and escalation is None:
             escalation = when
         elif event.startswith("decisione umana: autorizzato giro") and escalation is not None:
@@ -2170,7 +2204,7 @@ def task_metrics(body):
     wall = elapsed(first, done)
     metrics["totale_s"].append(wall)
     metrics["attesa_s"].append(elapsed(total(metrics["attivo_s"]), wall))
-    return metrics
+    return metrics, model_rows, round_levels, level
 
 
 def pilot_metrics(tasks):
@@ -2188,23 +2222,63 @@ def pilot_metrics(tasks):
             if not key or key in seen or None in row or None in row.values():
                 raise ValueError(f"riga TSV del pilota non valida: {key}")
             seen.add(key)
+            if task in tasks and record == "totale_task" and row["flusso"] in ("fattoria", "baseline"):
+                results[task]["confronti"].append(row)
             if row["flusso"] != "fattoria":
                 continue
             if task not in tasks and (task != "NA" or record != "overhead"):
                 continue
             if record == "overhead":
                 results[task]["coordinamento_s"].append(measure(row["attivo_s"]))
+            if task in tasks and record in ("sessione", "overhead"):
+                results[task]["sessioni"].append(row)
             if record in ("sessione", "overhead") and row["token"] != "NA":
                 results[task]["token"].append(measure(row["token"]))
     return results
 
 
-def row(writer, key, values):
+def collect_model_rows(summary, groups, pilot_sessions, round_levels, first_level, last_level):
+    # Le sessioni del TSV costituiscono la fonte delle misure del client per il task.
+    # I verdetti restano quelli registrati nel log Git.
+    if pilot_sessions:
+        for key, values in groups.items():
+            summary[key]["giri_respinti"].extend(values["giri_respinti"])
+        for session in pilot_sessions:
+            fallback = first_level if first_level == last_level else UNKNOWN
+            level = round_levels.get(session.get("giro"), fallback)
+            values = summary[level, actual_model(session.get("modello_effettivo"))]
+            values["attivo_s"].append(measure(session["attivo_s"]))
+            if session["token"] != "NA":
+                values["token"].append(measure(session["token"]))
+    else:
+        for key, values in groups.items():
+            for field in ("attivo_s", "token", "giri_respinti"):
+                summary[key][field].extend(values[field])
+
+
+def comparable_times(rows):
+    runs = defaultdict(lambda: defaultdict(list))
+    for sample in rows:
+        evidence = sample.get("evidenza", "")
+        base = re.search(r"(?:^|\|)base=([a-fA-F0-9]{40}|[a-fA-F0-9]{64})(?:\||$)", evidence)
+        criteria = re.search(r"(?:^|\|)criteri=([^|]+)", evidence)
+        context = tuple(sample.get(field) for field in ("fase", "caso", "ambiente", "cache"))
+        if not base or not criteria or any(v in (None, "", "NA", "ND", UNKNOWN) for v in context):
+            continue
+        time = measure(sample["attivo_s"])
+        if time is not None:
+            runs[(*context, base[1].lower(), tuple(sorted(criteria[1].split(","))))][sample["flusso"]].append(time)
+    for flow in runs.values():
+        if len(flow["fattoria"]) == len(flow["baseline"]) == 1:
+            yield flow["fattoria"][0], flow["baseline"][0]
+
+
+def row(writer, key, values, level='', model=''):
     durations = [total(values[field]) for field in FIELDS]
     tokens = values["token"]
     observed = [value for value in tokens if value is not None]
     writer.writerow([key, *(UNKNOWN if value is None else value for value in durations),
-                     sum(observed) if observed else UNKNOWN, len(observed), len(tokens) - len(observed)])
+                     sum(observed) if observed else UNKNOWN, len(observed), len(tokens) - len(observed), level, model])
 
 
 def label(value):
@@ -2320,13 +2394,13 @@ def atomic_text(path, value):
         if temporary is not None and temporary.exists():
             temporary.unlink()
 
-def draft_report(content, tasks):
+def draft_report(content, tasks, comparisons):
     root = Path("docs/retrospettive")
     draft = root / f"{spec_id}.md"
     if draft.exists() and not draft.read_text(encoding="utf-8").startswith(DRAFT_MARKER):
         raise ValueError(f"{draft} contiene una retrospettiva redatta a mano")
     rows = list(csv.reader(io.StringIO(content), delimiter="\t"))
-    metrics = ["| " + " | ".join(row) + " |" for row in rows]
+    metrics = ["| " + " | ".join(cell.replace("|", r"\|") for cell in row) + " |" for row in rows]
     metrics.insert(1, "| " + " | ".join("---" for _ in rows[0]) + " |")
     output = [DRAFT_MARKER, f"# Retrospettiva di {spec_id} (bozza)", "",
               f"Misure dallo snapshot Git {snapshot}. Tempi in secondi.", "", *metrics, "",
@@ -2351,6 +2425,14 @@ def draft_report(content, tasks):
         else:
             output.append("Nessuna corrispondenza tra profili, skill installate e squadra. Valuta una nuova skill o un nuovo profilo.")
         output.append("")
+    if comparisons:
+        factory = sum(pair[0] for pair in comparisons)
+        baseline = sum(pair[1] for pair in comparisons)
+        if factory > baseline:
+            output.extend(["## Soglia del livello base", "",
+                           f"Il lavoro iniziato a livello base ha richiesto {factory} s attivi "
+                           f"contro {baseline} s della baseline in {len(comparisons)} confronti comparabili.",
+                           "Decisione aperta. Valutare una soglia più selettiva per assegnare il livello base.", ""])
     root.mkdir(parents=True, exist_ok=True)
     atomic_text(draft, "\n".join(output).rstrip() + "\n")
     index = root / "README.md"
@@ -2374,10 +2456,16 @@ def report():
     pilot = pilot_metrics(tasks)
     buffer = io.StringIO() if mode == "draft" else sys.stdout
     writer = csv.writer(buffer, delimiter="\t", lineterminator="\n")
-    writer.writerow(["task", *FIELDS, "token", "token_misure", "token_mancanti"])
+    writer.writerow(["task", *FIELDS, "token", "token_misure", "token_mancanti", "livello", "modello"])
     cycle = defaultdict(list)
+    models = defaultdict(lambda: defaultdict(list))
+    comparisons = []
     for task, (_, body) in sorted(tasks.items()):
-        metrics = task_metrics(body)
+        metrics, groups, round_levels, last_level = task_metrics(body)
+        first_level = initial_level(body)
+        collect_model_rows(models, groups, pilot[task]["sessioni"], round_levels, first_level, last_level)
+        if first_level == "base":
+            comparisons.extend(comparable_times(pilot[task]["confronti"]))
         metrics.update(pilot[task])
         if not metrics["coordinamento_s"]:
             metrics["coordinamento_s"].append(None)
@@ -2399,8 +2487,17 @@ def report():
     cycle["coordinamento_s"] = [value for values in pilot.values() for value in values["coordinamento_s"]] or [None]
     cycle["token"].extend(cycle_overhead["token"])
     row(writer, "TOTALE", cycle)
+    for (level, model), values in sorted(models.items()):
+        if not any(values.values()):
+            continue
+        if not values["attivo_s"]:
+            values["attivo_s"].append(None)
+        for field in TIMES:
+            if field != "attivo_s":
+                values[field].append(None)
+        row(writer, "LIVELLO_MODELLO", values, level, model)
     if mode == "draft":
-        draft_report(buffer.getvalue(), tasks)
+        draft_report(buffer.getvalue(), tasks, comparisons)
 
 
 try:

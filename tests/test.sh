@@ -1679,4 +1679,60 @@ PYRETROTEST
 nt "retro rifiuta una spec inesistente" bash "$HERE/tools/task.sh" retro SPEC-999 --metrics
 nt "retro rifiuta un TSV senza le colonne richieste" bash "$HERE/tools/task.sh" retro SPEC-900 --metrics --pilot "$RETRO_FIXTURE/README.md"
 
+echo "Bozza di retrospettiva e problemi ricorrenti"
+git restore --source=HEAD -- tasks/SPEC-900/T-900-01-ripresa.md
+mkdir -p agents .codex/skills/diagnosi-git docs/retrospettive reviews/T-900-02
+printf '# Supporto Git\nSonda git.\n' > agents/git-support.md
+printf '# Diagnosi Git\nDiagnosi git ricorrente.\n' > .codex/skills/diagnosi-git/SKILL.md
+printf 'membro\truolo\tcapacità\noperatore-git\tworker\tgit\n' > team.tsv
+for file in tasks/SPEC-900/T-900-*.md; do
+  cat >> "$file" <<'RETRO_DRAFT'
+- 2026-01-03T00:02Z — worker — preflight ko: manca git — durata_s=2
+- 2026-01-03T00:03Z — worker — nota manuale=conferma-ambiente
+RETRO_DRAFT
+done
+printf '%s\n' '- 2026-01-03T00:04Z — worker — preflight ko: manca node — durata_s=2' \
+  '- 2026-01-03T00:05Z — revisore — review changes 1111111111111111111111111111111111111111 — categoria=cache-mancante' \
+  >> tasks/SPEC-900/T-900-01-ripresa.md
+printf '%s\n' '- 2026-01-03T00:05Z — revisore — review changes 2222222222222222222222222222222222222222 — giro 2 — revisore bea — reviews/T-900-02/round-2.json' \
+  >> tasks/SPEC-900/T-900-02-approvato.md
+printf '%s\n' '{"criteria":[{"outcome":"fallito","evidence":"categoria=cache-mancante Intervallo non riproducibile"}]}' \
+  > reviews/T-900-02/round-2.json
+git add -- tasks agents .codex/skills team.tsv reviews
+git commit -qm "Evidenze ricorrenti"
+printf '# Indice\n\n- Una scheda precedente.\n' > docs/retrospettive/README.md
+printf '# Decisioni\n\n- Un tema precedente.\n' > docs/decisioni.md
+draft=docs/retrospettive/SPEC-900.md
+t "retro produce bozza e aggiorna l'indice" bash "$HERE/tools/task.sh" retro SPEC-900 --pilot "$RETRO_FIXTURE/pilota.tsv"
+t "bozza con metriche e tre ricorrenze, citazioni e riuso prima della creazione" python3 - "$draft" <<'PYDRAFT'
+from pathlib import Path
+import sys
+doc = Path(sys.argv[1]).read_text()
+assert "# Retrospettiva di SPEC-900 (bozza)" in doc and "| TOTALE |" in doc
+assert "### Passo manuale · conferma-ambiente" in doc
+assert "### Revisione · cache-mancante" in doc
+assert "### Sonda · git" in doc and "### Sonda · node" not in doc
+assert "T-900-01, riga" in doc and "T-900-02, giro 2" in doc
+assert doc.count("Stato: aperta.") == 3
+section = doc.split("### Sonda · git")[1]
+assert "agents/git-support.md" in section and "diagnosi-git (skill Codex, progetto)" in section
+assert "operatore-git (team.tsv)" in section
+assert section.index("Riuso da verificare") < section.index("valuta una nuova skill")
+PYDRAFT
+t "retro conserva la decisione esistente e aggiunge un solo collegamento all'indice" bash -c '
+  bash "$1" retro SPEC-900 >/dev/null &&
+  test "$(grep -cF "[SPEC-900](SPEC-900.md)" docs/retrospettive/README.md)" = 1 &&
+  grep -Fq "Una scheda precedente" docs/retrospettive/README.md &&
+  test "$(cat docs/decisioni.md)" = "$(printf "# Decisioni\n\n- Un tema precedente.")"
+' _ "$HERE/tools/task.sh"
+printf '\n- Accolta retro:SPEC-900:sonda-git.\n' >> docs/decisioni.md
+t "una decisione esplicita compare nella scheda senza essere applicata" bash -c '
+  before="$(git rev-parse HEAD)"
+  bash "$1" retro SPEC-900 >/dev/null && grep -Fq "Stato: decisione registrata." "$2" &&
+    test "$(git rev-parse HEAD)" = "$before"
+' _ "$HERE/tools/task.sh" "$draft"
+printf '# Scheda curata a mano\n' > "$draft"
+nt "retro conserva una scheda curata a mano" bash "$HERE/tools/task.sh" retro SPEC-900
+t "la scheda curata a mano conserva il contenuto" grep -Fxq '# Scheda curata a mano' "$draft"
+
 echo "Risultato: $PASS ok, $FAILN falliti"; [ "$FAILN" = 0 ]

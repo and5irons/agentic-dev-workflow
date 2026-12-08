@@ -716,7 +716,7 @@ nt "preflight ko quando manca una capacità" bash tools/task.sh preflight T-000-
 t "preflight elenca cosa manca con il suggerimento" bash -c "bash tools/task.sh preflight T-000-01 2>&1 | grep -q 'manca  android-emulator .*nessun AVD finto — avdmanager create avd'"
 t "preflight mostra anche le capacità presenti" bash -c "bash tools/task.sh preflight T-000-01 2>&1 | grep -q 'ok     git '"
 t "preflight ko elenca i membri di team.tsv che dichiarano la capacità" bash -c "bash tools/task.sh preflight T-000-01 2>&1 | grep -qx '  android-emulator: bob@mac, carla@pc'"
-t "esito ko nel log del task con owner e macchina, pubblicato" bash -c "git fetch -q origin && git show origin/develop:'$PT' | grep -q '— alice/claude@mac — preflight ko: manca android-emulator$'"
+t "esito ko nel log del task con owner e macchina, pubblicato" bash -c "git fetch -q origin && git show origin/develop:'$PT' | grep -Eq '— alice/claude@mac — preflight ko: manca android-emulator — durata_s=[0-9]+$'"
 nt "worktree non apre il checkout se manca una capacità" bash tools/task.sh worktree T-000-01 "$PW"
 t "nessun checkout aperto dopo un preflight ko" bash -c "test ! -e '$PW' && ! git worktree list | grep -q 'preflight worktree'"
 t "worktree con preflight ko indica chi ha la capacità" bash -c "bash tools/task.sh worktree T-000-01 '$PW' 2>&1 | grep -q 'android-emulator: bob@mac, carla@pc'"
@@ -1609,5 +1609,74 @@ t "corsia futura remota: base dedicata, verifica sul merge, pubblicazione atomic
   bash "$T/corsia-futura.sh" "$HERE" "$T/corsia-remota" remoto
 t "corsia futura locale: entrambi i riferimenti aggiornati e develop senza codice della corsia" \
   bash "$T/corsia-futura.sh" "$HERE" "$T/corsia-locale" locale
+
+echo "Metriche della retrospettiva"
+RETRO="$T/retro"
+RETRO_FIXTURE="$HERE/tests/fixtures/retro-log"
+mkdir "$RETRO"
+git -C "$RETRO" init -q
+git -C "$RETRO" symbolic-ref HEAD refs/heads/develop
+git -C "$RETRO" config user.name Fixture
+git -C "$RETRO" config user.email fixture@example.invalid
+cp -R "$RETRO_FIXTURE/specs" "$RETRO_FIXTURE/tasks" "$RETRO/"
+git -C "$RETRO" add -- specs tasks
+GIT_COMMITTER_DATE=2026-01-02T00:00:00Z git -C "$RETRO" commit -qm fixture
+cd "$RETRO"
+printf '\n- 2026-01-02T00:21Z — qualcuno — deliver non-committato — token=7000\n' >> tasks/SPEC-900/T-900-01-ripresa.md
+t "retro legge dal ramo base, senza modificare il checkout" bash -c '
+  before="$(git status --porcelain)"
+  bash "$1" retro SPEC-900 --metrics > "$2" && test "$before" = "$(git status --porcelain)"
+' _ "$HERE/tools/task.sh" "$T/retro.git.tsv"
+t "retro separa lavoro, attese e spreco senza ricontare il preflight" python3 - "$T/retro.git.tsv" <<'PYRETROTEST'
+import csv
+import sys
+with open(sys.argv[1]) as source:
+    rows = {r["task"]: r for r in csv.DictReader(source, delimiter="\t")}
+first = rows["T-900-01"]
+expected = {
+    "attivo_s": 540, "attesa_s": 540, "totale_s": 1080,
+    "attesa_revisione_s": 180, "attesa_umana_s": 240, "rilavorazione_s": 300,
+    "preflight_falliti_s": 20, "sessioni_abbandonate_s": 100, "sprecato_s": 420,
+    "giri_respinti": 1, "preflight_falliti": 1, "sessioni_abbandonate": 1,
+    "token": 40, "token_misure": 3, "token_mancanti": 1,
+}
+assert {key: int(first[key]) for key in expected} == expected, first
+assert rows["T-900-02"]["token"] == "n/d", rows["T-900-02"]
+assert rows["TOTALE"]["attesa_umana_s"] == "420", rows["TOTALE"]
+assert rows["TOTALE"]["coordinamento_s"] == "n/d", rows["TOTALE"]
+PYRETROTEST
+t "retro accetta il TSV del pilota" bash -c '
+  bash "$1" retro SPEC-900 --metrics --pilot "$2" > "$3"
+' _ "$HERE/tools/task.sh" "$RETRO_FIXTURE/pilota.tsv" "$T/retro.pilota.tsv"
+t "fixture TSV leggibili, con cause del nuovo esempio legate alle misure corrette" python3 - \
+  "$HERE/tests/fixtures/pilota-metriche.tsv" "$RETRO_FIXTURE/pilota.tsv" "$T/retro.pilota.tsv" <<'PYRETROTEST'
+import csv
+import sys
+
+def read(path, key):
+    with open(path) as source:
+        reader = csv.DictReader(source, delimiter="\t")
+        rows = list(reader)
+        assert all(None not in row and None not in row.values() for row in rows), path
+        indexed = {row[key]: row for row in rows}
+        assert len(rows) == len(indexed) and all(indexed), path
+        return reader.fieldnames, indexed
+
+header, old = read(sys.argv[1], "misura_id")
+new_header, new = read(sys.argv[2], "misura_id")
+assert header == new_header
+for fixture in (old, new):
+    assert all(r["causa_id"] == "NA" or r["causa_id"] in fixture for r in fixture.values())
+for identifier, cause in (("verdetto", "revisore"), ("correzione", "verdetto"), ("riuso", "prova")):
+    assert new[identifier]["causa_id"] == cause
+    assert new[identifier]["task"] == new[cause]["task"]
+assert new["riuso"]["sha"] == new["prova"]["sha"]
+_, report = read(sys.argv[3], "task")
+first, shared, cycle = (report[key] for key in ("T-900-01", "COORDINAMENTO_CICLO", "TOTALE"))
+assert (first["attivo_s"], first["coordinamento_s"], first["token"], first["token_mancanti"]) == ("540", "45", "10", "1")
+assert (shared["coordinamento_s"], cycle["coordinamento_s"], cycle["token"]) == ("30", "75", "12")
+PYRETROTEST
+nt "retro rifiuta una spec inesistente" bash "$HERE/tools/task.sh" retro SPEC-999 --metrics
+nt "retro rifiuta un TSV senza le colonne richieste" bash "$HERE/tools/task.sh" retro SPEC-900 --metrics --pilot "$RETRO_FIXTURE/README.md"
 
 echo "Risultato: $PASS ok, $FAILN falliti"; [ "$FAILN" = 0 ]

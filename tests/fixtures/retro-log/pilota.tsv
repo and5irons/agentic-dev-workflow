@@ -1,0 +1,10 @@
+misura_id	fase	flusso	caso	task	record	ruolo	client	modello_effettivo	giro	tentativo	esito	causa_id	attivo_s	attesa_s	totale_s	token	livello_prova	azione_prova	build_s	costo_ci	valuta	task_blocco	sha	evidenza	ambiente	cache
+worker	mac-dell	fattoria	ripresa	T-900-01	sessione	worker	NA	NA	1	1	NA	NA	NA	NA	NA	10	NA	NA	NA	NA	NA	NA	1111111111111111111111111111111111111111	fixture:worker	fixture	fredda
+revisore	mac-dell	fattoria	ripresa	T-900-01	sessione	revisore	NA	NA	1	1	NA	NA	NA	NA	NA	ND	NA	NA	NA	NA	NA	NA	1111111111111111111111111111111111111111	fixture:revisore	fixture	fredda
+verdetto	mac-dell	fattoria	ripresa	T-900-01	referto	revisore	NA	NA	1	1	changes	revisore	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	1111111111111111111111111111111111111111	fixture:verdetto	fixture	fredda
+correzione	mac-dell	fattoria	ripresa	T-900-01	sessione	worker	NA	NA	2	1	correzione	verdetto	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	2222222222222222222222222222222222222222	fixture:correzione	fixture	fredda
+prova	mac-dell	fattoria	ripresa	T-900-01	prova	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	ampia	eseguita	NA	NA	NA	T-900-11	2222222222222222222222222222222222222222	fixture:prova	fixture	fredda
+riuso	mac-dell	fattoria	ripresa	T-900-01	prova	NA	NA	NA	NA	NA	NA	prova	NA	NA	NA	NA	ampia	riusata	NA	NA	NA	T-900-11	2222222222222222222222222222222222222222	fixture:riuso	fixture	fredda
+coord-task	mac-dell	fattoria	ripresa	T-900-01	overhead	orchestratore	NA	NA	NA	NA	NA	NA	45	0	45	NA	NA	NA	NA	NA	NA	NA	NA	fixture:coord-task	fixture	fredda
+coord-ciclo	mac-dell	fattoria	ripresa	NA	overhead	orchestratore	NA	NA	NA	NA	NA	NA	30	0	30	2	NA	NA	NA	NA	NA	NA	NA	fixture:coord-ciclo	fixture	fredda
+baseline-worker	mac-dell	baseline	ripresa	T-900-01	sessione	worker	NA	NA	1	1	NA	NA	NA	NA	NA	999	NA	NA	NA	NA	NA	NA	1111111111111111111111111111111111111111	fixture:baseline-worker	fixture	fredda

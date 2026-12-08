@@ -2,12 +2,13 @@
 id: T-002-05
 spec: SPEC-002
 title: promote con gate umano
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/codex@mac
+claimed_at: 2026-12-08T22:55Z
+branch: task/T-002-05-promote
 depends_on: T-002-02,T-002-04
 created_at: 2026-12-06
+approved_commit: 
 ---
 
 # T-002-05 — promote con gate umano
@@ -29,3 +30,4 @@ created_at: 2026-12-06
 RF-6.
 
 ## Log
+- 2026-12-08T22:55Z — andrea/codex@mac — claim (era todo)

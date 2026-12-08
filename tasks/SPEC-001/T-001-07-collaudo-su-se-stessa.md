@@ -30,3 +30,4 @@ Il collaudo usa SPEC-001 e SPEC-002 stesse come lavoro da seguire.
 
 ## Log
 - 2026-12-08T11:46Z — andrea/codex@mac — claim (era todo)
+- 2026-12-08T11:47Z — andrea/codex@mac — preflight ok

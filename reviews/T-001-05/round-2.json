@@ -1,0 +1,13 @@
+{
+  "task": "T-001-05",
+  "round": 2,
+  "sha": "75ed14410f500c2fea5f03a4c18de000aee92315",
+  "reviewer": "andrea/revisore@cloud",
+  "criteria": [
+    {"id": "AC-1", "outcome": "passato", "evidence": "Passato al giro 1 (404559571136e56856713da6f49faea838ba5211); il delta del giro 2 (b70fe07) tocca solo la mappa statuses e un test, quindi senza strati la postazione resta invariata. Suite completa verde allo SHA: 485 ok, 0 falliti."},
+    {"id": "AC-2", "outcome": "passato", "evidence": "Passato al giro 1; nessuna modifica al codice PR/CI nel delta 404559..b70fe07 (2 righe board-view.py + test). Test GitHub/GitLab con CLI finte verdi nella suite allo SHA."},
+    {"id": "AC-3", "outcome": "passato", "evidence": "Corretto: statuses ora mappa working->lavora, blocked->bloccato, idle->fermo, done->fermo, unknown->sconosciuto; copre tutti e 5 gli stati della CLI reference Herdr (idle e done = ready for input, blocked = UI di approvazione, unknown = non classificabile), coerente con RF-7. Nuovo test 'Herdr done compare come fermo nel JSON, in pagina e nel testo'. Prova del contrario in worktree temporanea (poi rimossa): tolto \"done\": \"fermo\" dai due board-view.py -> 484 ok, 1 fallito (proprio quel test). Le righe H continuano ad aggiungere solo herdr_agents (test di invarianza dello stato Git verde)."},
+    {"id": "AC-4", "outcome": "passato", "evidence": "Linux, worktree allo SHA: bash -n su tools/task.sh e scaffold/common/tools/task.sh ok; py_compile sui due board-view.py ok; bash tests/test.sh 485 ok, 0 falliti. Delta oltre il merge: solo board-view.py (x2) e tests/test.sh. Merge 75ed144 (genitori b70fe07, 92fcaad): diff 92fcaad..75ed144 identico al delta del task dalla merge-base salvo offset di riga, remerge-diff vuoto, quindi nulla di develop perso. cmp: tools/board-view.py e tools/task.sh identici alle copie scaffold. git merge-tree --write-tree origin/develop 75ed144 pulito (rc 0). Modello effettivo non disponibile."}
+  ],
+  "verdict": "approve"
+}

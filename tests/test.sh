@@ -1003,6 +1003,7 @@ import sys
 cwd = sys.argv[1]
 print(json.dumps({"id": "cli:agent:list", "result": {"agents": [
     {"agent": "<codex>", "agent_status": "blocked", "cwd": cwd, "foreground_cwd": cwd},
+    {"agent": "codex-completato", "agent_status": "done", "cwd": cwd, "foreground_cwd": cwd},
     {"agent": "claude", "agent_status": "working", "cwd": "/un/altro/progetto", "foreground_cwd": None},
 ]}}))
 PY
@@ -1031,7 +1032,7 @@ assert enriched["layers"]["prs"] == {"available": True, "provider": "github"}
 assert enriched["layers"]["herdr"] == {"available": True, "scope": "locale"}
 task = next(t for t in enriched["tasks"] if t["id"] == "T-000-01")
 assert task["prs"] == [{"provider": "github", "number": 7, "state": "bozza", "ci": "passata"}], task
-assert task["herdr_agents"] == [{"agent": "<codex>", "state": "bloccato"}], task
+assert task["herdr_agents"][0] == {"agent": "<codex>", "state": "bloccato"}, task
 render = runpy.run_path(sys.argv[3])["task_line"](task)
 assert "PR #7 bozza · CI passata" in render and "&lt;codex&gt; bloccato" in render
 for key in ("sections", "workers", "decisions", "attention", "non_collegati"):
@@ -1041,6 +1042,21 @@ for item in enriched["tasks"]:
     item.pop("herdr_agents", None)
 assert enriched["tasks"] == base["tasks"]
 PYLAYER
+  t "Herdr done compare come fermo nel JSON, in pagina e nel testo" bash -c '
+    set -e
+    python3 - "$1" "$2" <<'"'"'PYDONE'"'"'
+import json
+import runpy
+import sys
+with open(sys.argv[1]) as source:
+    board = json.load(source)
+task = next(item for item in board["tasks"] if item["id"] == "T-000-01")
+assert task["herdr_agents"][1:] == [{"agent": "codex-completato", "state": "fermo"}], task
+assert "codex-completato fermo" in runpy.run_path(sys.argv[2])["task_line"](task)
+PYDONE
+    result="$(run_layer_board 1 "")" &&
+      printf "%s\n" "$result" | grep -Fq "Herdr locale codex-completato fermo"
+  ' _ "$T/layer-gh.json" "$HERE/tools/board-view.py"
   t "la postazione testuale mostra PR, CI e Herdr locale" bash -c 'run_layer_board 1 "" | grep -q "PR #7 bozza · CI passata · Herdr locale <codex> bloccato"'
   g "$BY" remote set-url origin git@gitlab.com:esempio/sottogruppo/progetto.git
   t "GitLab indica MR e pipeline per il ramo del task" bash -c '

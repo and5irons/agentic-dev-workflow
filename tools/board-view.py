@@ -189,7 +189,7 @@ def herdr_agents():
         if data.get("worktree") and data.get("branch", "").startswith("refs/heads/"):
             by_path[os.path.realpath(data["worktree"])] = data["branch"][len("refs/heads/"):]
 
-    statuses = {"working": "lavora", "blocked": "bloccato", "idle": "fermo", "unknown": "sconosciuto"}
+    statuses = {"working": "lavora", "blocked": "bloccato", "idle": "fermo", "done": "fermo", "unknown": "sconosciuto"}
     rows = []
     for agent in agents:
         if not isinstance(agent, dict):

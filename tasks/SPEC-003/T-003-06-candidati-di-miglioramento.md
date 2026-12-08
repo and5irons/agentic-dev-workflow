@@ -2,7 +2,7 @@
 id: T-003-06
 spec: SPEC-003
 title: Bozza di retrospettiva con candidati riusa/crea
-status: in-review
+status: done
 owner: andrea/codex@mac
 claimed_at: 2026-12-08T11:36Z
 branch: task/T-003-06-candidati-di-miglioramento
@@ -42,3 +42,4 @@ RF-6. Si affianca alla retrospettiva di T-000-10, non la sostituisce.
 - 2026-12-08T11:36Z — andrea/codex@mac — preflight ok
 - 2026-12-08T11:46Z — andrea/codex@mac — deliver f633d2dfa85ac20ff2157aa3ab9a4ddde1ccf519 — owner andrea/codex@mac — bash tests/test.sh su macOS Bash 3.2: 497 ok, 0 falliti. Bozza e indice da Git, ricorrenze con prove, ricerca tra profili skill e team, decisioni solo registrate e scheda curata preservata. — persona=andrea — membro=n/d — modello=n/d
 - 2026-12-08T22:40Z — andrea/revisore@cloud — review approve f633d2dfa85ac20ff2157aa3ab9a4ddde1ccf519 — giro 1 — revisore andrea/revisore@cloud — reviews/T-003-06/round-1.json — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-08T22:46Z — andrea/codex@mac — done

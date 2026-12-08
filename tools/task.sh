@@ -1959,27 +1959,32 @@ cmd_adopt() {
 # Il report usa il ramo base locale. Il TSV facoltativo aggiunge misure
 # comunicate dal client e coordinamento, che Git non può misurare.
 cmd_retro() {
-  local id="" pilot="" snapshot
+  local id="" pilot="" snapshot mode=draft
   if [ "$#" -gt 0 ]; then id="$1"; shift; fi
-  [[ "$id" =~ ^SPEC-[0-9]+$ ]] && [ "$#" -ge 1 ] && [ "$1" = --metrics ] ||
-    die "Uso: task.sh retro SPEC-NNN --metrics [--pilot <file TSV>]"
-  shift
+  [[ "$id" =~ ^SPEC-[0-9]+$ ]] ||
+    die "Uso: task.sh retro SPEC-NNN [--metrics] [--pilot <file TSV>]"
+  if [ "${1:-}" = --metrics ]; then mode=metrics; shift; fi
   if [ "$#" -ne 0 ]; then
     [ "$#" = 2 ] && [ "$1" = --pilot ] || die "Indica un file TSV dopo --pilot."
     case "$2" in /*) pilot="$2" ;; *) pilot="$CALLER_DIR/$2" ;; esac
     [ -f "$pilot" ] || die "File TSV non trovato: $pilot."
   fi
   snapshot="$(git rev-parse --verify "refs/heads/$BASE_BRANCH")" || die "Il ramo locale $BASE_BRANCH non esiste."
-  command -v python3 >/dev/null 2>&1 || die "retro --metrics richiede python3."
-  python3 - "$snapshot" "$id" "$pilot" "$SPECS_DIR" "$TASKS_DIR" <<'PYRETRO'
+  command -v python3 >/dev/null 2>&1 || die "retro richiede python3."
+  python3 - "$mode" "$snapshot" "$id" "$pilot" "$SPECS_DIR" "$TASKS_DIR" <<'PYRETRO'
 import csv
 from collections import defaultdict
 from datetime import datetime
+import io
+import json
+import os
+from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
 
-snapshot, spec_id, pilot_path, specs_dir, tasks_dir = sys.argv[1:]
+mode, snapshot, spec_id, pilot_path, specs_dir, tasks_dir = sys.argv[1:]
 UNKNOWN = "n/d"
 TIMES = (
     "attivo_s", "attesa_s", "totale_s", "attesa_revisione_s", "attesa_umana_s",
@@ -2021,8 +2026,7 @@ def excluding_preflight(work, preflight):
     return max(0, work - sum(preflight))
 
 
-def task_metrics(path):
-    body = git("show", f"{snapshot}:{path}")
+def task_metrics(body):
     _, _, log = body.partition("\n## Log\n")
     metrics = defaultdict(list)
     first = start = delivered = delivered_work = approved = done = escalation = None
@@ -2142,6 +2146,159 @@ def row(writer, key, values):
                      sum(observed) if observed else UNKNOWN, len(observed), len(tokens) - len(observed)])
 
 
+def label(value):
+    return "-".join(re.findall(r"[\w]+", value.casefold()))[:96].rstrip("-")
+
+
+def recurring_problems(tasks):
+    problems = defaultdict(set)
+    for task, (path, body) in tasks.items():
+        section = ""
+        for line_num, line in enumerate(body.splitlines(), 1):
+            if line.startswith("## "):
+                section = line[3:].strip()
+            where = f"[{task}, riga {line_num}](../../{path}#L{line_num})"
+            match = LOG.fullmatch(line) if section == "Log" else None
+            event = match[2] if match else ""
+            missing = re.match(r"preflight ko: manca (.+?)(?: — |$)", event)
+            if missing:
+                for probe in re.split(r"[\s,]+", missing[1]):
+                    if probe:
+                        problems["sonda", label(probe)].add(where)
+            negative = re.match(r"review changes [a-fA-F0-9]+ — (.+)", event)
+            if negative:
+                round_match = re.match(r"giro ([0-9]+) —", negative[1])
+                evidences = [negative[1]]
+                if round_match:
+                    round_number = int(round_match[1])
+                    review = f"reviews/{task}/round-{round_number}.json"
+                    try:
+                        data = json.loads(git("show", f"{snapshot}:{review}"))
+                    except (ValueError, subprocess.CalledProcessError):
+                        continue
+                    evidences = [item["evidence"] for item in data.get("criteria", [])
+                                 if isinstance(item, dict) and item.get("outcome") != "passato"
+                                 and isinstance(item.get("evidence"), str)] if isinstance(data, dict) else []
+                    where = f"[{task}, giro {round_number}](../../{review})"
+                for evidence in evidences:
+                    category = re.search(r"\bcategoria=([\w.-]+)", evidence)
+                    key = label(category[1] if category else evidence)
+                    if key:
+                        problems["revisione", key].add(where)
+            manual = re.search(r"(?:\bmanuale=([\w.-]+)|passo manuale:\s*(.+))",
+                               line if section == "Note" else event)
+            if manual:
+                key = label(manual[1] or manual[2])
+                if key:
+                    problems["passo manuale", key].add(where)
+    return {name: sorted(evidence) for name, evidence in problems.items() if len(evidence) >= 2}
+
+
+def reuse_catalog():
+    catalog = []
+    project = Path.cwd()
+    codex = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
+    agent_dirs = ("agents", ".codex/agents", ".claude/agents", "scaffold/common/agents")
+    for folder in agent_dirs:
+        for path in sorted((project / folder).rglob("*")):
+            if path.is_file() and path.suffix in (".md", ".toml"):
+                name = str(path.relative_to(project))
+                if not path.stem.lower().startswith("readme"):
+                    catalog.append((name, path.stem, path, 0))
+    skill_dirs = ((project / ".codex/skills", "Codex, progetto", 0),
+                  (project / ".claude/skills", "Claude, progetto", 0),
+                  (codex / "skills", "Codex", 1),
+                  (Path.home() / ".claude/skills", "Claude", 1))
+    for folder, origin, priority in skill_dirs:
+        for path in sorted(folder.glob("*/SKILL.md")):
+            name = path.parent.name
+            catalog.append((f"{name} (skill {origin})", name, path, priority))
+    items = {}
+    for display, name, file, priority in catalog:
+        try:
+            with file.open(encoding="utf-8", errors="replace") as source:
+                items[display] = (priority, label(name) + " " + source.read(4096).casefold())
+        except OSError:
+            continue
+    team = project / "team.tsv"
+    if team.is_file():
+        with team.open(encoding="utf-8", newline="") as source:
+            rows = csv.DictReader((line for line in source if line.strip() and not line.startswith("#")), delimiter="\t")
+            for item in rows:
+                name = item.get("membro")
+                if name:
+                    text = " ".join(str(item.get(key) or "")
+                                    for key in ("membro", "ruolo", "profilo", "skill", "capacità"))
+                    items[f"{name} (team.tsv)"] = (0, text.casefold())
+    return items
+
+
+def reuse_matches(key, catalog):
+    words = {word for word in key.split("-") if len(word) >= 3}
+    ranked = []
+    for display, (priority, text) in catalog.items():
+        tokens = set(re.findall(r"[\w]+", text.casefold()))
+        score = len(words & tokens)
+        if score:
+            ranked.append((-score, priority, display))
+    return [display for _, _, display in sorted(ranked)[:3]]
+
+
+DRAFT_MARKER = "<!-- taskflow: retrospettiva in bozza -->"
+
+
+def atomic_text(path, value):
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as output:
+            temporary = Path(output.name)
+            output.write(value)
+        temporary.chmod(path.stat().st_mode & 0o777 if path.exists() else 0o644)
+        temporary.replace(path)
+    finally:
+        if temporary is not None and temporary.exists():
+            temporary.unlink()
+
+def draft_report(content, tasks):
+    root = Path("docs/retrospettive")
+    draft = root / f"{spec_id}.md"
+    if draft.exists() and not draft.read_text(encoding="utf-8").startswith(DRAFT_MARKER):
+        raise ValueError(f"{draft} contiene una retrospettiva redatta a mano")
+    rows = list(csv.reader(io.StringIO(content), delimiter="\t"))
+    metrics = ["| " + " | ".join(row) + " |" for row in rows]
+    metrics.insert(1, "| " + " | ".join("---" for _ in rows[0]) + " |")
+    output = [DRAFT_MARKER, f"# Retrospettiva di {spec_id} (bozza)", "",
+              f"Misure dallo snapshot Git {snapshot}. Tempi in secondi.", "", *metrics, "",
+              "## Candidati di miglioramento", ""]
+    problems = recurring_problems(tasks)
+    catalog = reuse_catalog() if problems else {}
+    decisions = Path("docs/decisioni.md")
+    recorded = set(re.findall(r"\bretro:SPEC-[0-9]+:[\w-]+",
+                   decisions.read_text(encoding="utf-8"))) if decisions.is_file() else set()
+    if not problems:
+        output.append("I log letti non contengono problemi ricorrenti.")
+    for (kind, key), evidence in sorted(problems.items()):
+        identifier = f"retro:{spec_id}:{label(kind)}-{key}"
+        matches = reuse_matches(key, catalog)
+        output.extend([f"### {kind.capitalize()} · {key}", "",
+                       f"Riferimento per la decisione: {identifier}.",
+                       "Stato: decisione registrata." if identifier in recorded else "Stato: aperta.",
+                       "", *[f"- {item}" for item in evidence], ""])
+        if matches:
+            output.append("Riuso da verificare: " + ", ".join(matches) + ".")
+            output.append("Se il riuso non copre il problema, valuta una nuova skill o un nuovo profilo.")
+        else:
+            output.append("Nessuna corrispondenza tra profili, skill installate e squadra. Valuta una nuova skill o un nuovo profilo.")
+        output.append("")
+    root.mkdir(parents=True, exist_ok=True)
+    atomic_text(draft, "\n".join(output).rstrip() + "\n")
+    index = root / "README.md"
+    content = index.read_text(encoding="utf-8") if index.exists() else "# Retrospettive\n"
+    if f"]({draft.name})" not in content:
+        atomic_text(index, content.rstrip() + f"\n\n- [{spec_id}]({draft.name}) · bozza\n")
+    print(f"Bozza aggiornata: {draft}")
+
+
 def report():
     files = git("ls-tree", "-r", "--name-only", snapshot, "--", specs_dir, tasks_dir).splitlines()
     spec = next((path for path in files if path.startswith(f"{specs_dir}/{spec_id}-") and path.endswith(".md")), None)
@@ -2152,12 +2309,14 @@ def report():
         if path.startswith(f"{tasks_dir}/{spec_id}/"):
             match = re.fullmatch(r"(T-[0-9]+-[0-9]+)-.+\.md", path.rsplit("/", 1)[-1])
             if match:
-                tasks[match[1]] = task_metrics(path)
+                tasks[match[1]] = (path, git("show", f"{snapshot}:{path}"))
     pilot = pilot_metrics(tasks)
-    writer = csv.writer(sys.stdout, delimiter="\t", lineterminator="\n")
+    buffer = io.StringIO() if mode == "draft" else sys.stdout
+    writer = csv.writer(buffer, delimiter="\t", lineterminator="\n")
     writer.writerow(["task", *FIELDS, "token", "token_misure", "token_mancanti"])
     cycle = defaultdict(list)
-    for task, metrics in sorted(tasks.items()):
+    for task, (_, body) in sorted(tasks.items()):
+        metrics = task_metrics(body)
         metrics.update(pilot[task])
         if not metrics["coordinamento_s"]:
             metrics["coordinamento_s"].append(None)
@@ -2179,6 +2338,8 @@ def report():
     cycle["coordinamento_s"] = [value for values in pilot.values() for value in values["coordinamento_s"]] or [None]
     cycle["token"].extend(cycle_overhead["token"])
     row(writer, "TOTALE", cycle)
+    if mode == "draft":
+        draft_report(buffer.getvalue(), tasks)
 
 
 try:
@@ -2205,7 +2366,7 @@ Uso: tools/task.sh <comando>
   release T-NNN-NN --suspend "motivo"   libera il task, il ramo resta per chi riprende
   list [stato]  |  mine                 panoramica / i miei task
   board [--json]                        postazione: stato letto dal remoto (sola lettura)
-  retro SPEC-NNN --metrics [--pilot <TSV>]  tempi per task e per ciclo dal ramo base locale
+  retro SPEC-NNN [--metrics] [--pilot <TSV>]  bozza di retrospettiva o metriche TSV
   adopt <ramo> T-NNN-NN                 collega a un task un ramo nato fuori dal flusso
   check [--staged | --against <ref>]    validazioni (hook e CI)
   install-hooks                         attiva il pre-commit del repo

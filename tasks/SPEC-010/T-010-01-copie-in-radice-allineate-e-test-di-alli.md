@@ -33,3 +33,4 @@ Le copie in radice coincidono con lo scaffold e la suite unica è stabile.
 
 ## Log
 - 2026-12-08T23:18Z — andrea/codex@mac — claim (era todo)
+- 2026-12-08T23:18Z — andrea/codex@mac — preflight ok

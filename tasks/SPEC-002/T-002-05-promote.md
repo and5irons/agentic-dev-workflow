@@ -31,3 +31,4 @@ RF-6.
 
 ## Log
 - 2026-12-08T22:55Z — andrea/codex@mac — claim (era todo)
+- 2026-12-08T22:55Z — andrea/codex@mac — preflight ok

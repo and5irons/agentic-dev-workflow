@@ -2,12 +2,13 @@
 id: T-013-01
 spec: SPEC-013
 title: Retrospettiva generata alla chiusura della spec e decisione in postazione
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: luca/claude@mac
+claimed_at: 2026-12-09T14:38Z
+branch: task/T-013-01-retrospettiva-generata-alla-chiusura-del
 depends_on: 
 created_at: 2026-12-08T22:53Z
+approved_commit: 
 ---
 
 # T-013-01 — Retrospettiva generata alla chiusura della spec e decisione in postazione
@@ -28,3 +29,4 @@ Chiudere una spec produce da solo la bozza di retrospettiva e la postazione chie
 ## Note
 
 ## Log
+- 2026-12-09T14:38Z — luca/claude@mac — claim (era todo)

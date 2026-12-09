@@ -2,15 +2,15 @@
 id: T-012-01
 spec: SPEC-012
 title: tools/avvia.sh con postazione, stop e stato
-status: suspended
+status: in-progress
 owner: andrea/codex@mac
-claimed_at: 2026-12-09T06:00Z
+claimed_at: 2026-12-09T06:17Z
 branch: task/T-012-01-tools-avvia-sh-con-postazione-stop-e-sta
 depends_on: 
 created_at: 2026-12-08T11:25Z
 approved_commit: 
 review_mode: report
-delivered_commit: 153878c14bab2275606fa6282fe5430caf6448fb
+delivered_commit: 
 delivery_base: 60db77f92b2aa1291b7672055dd6dd46770fceb2
 review_round: 1
 review_report: reviews/T-012-01/round-1.json
@@ -44,3 +44,4 @@ Un comando avvia il lavoro con la postazione già aperta.
 - 2026-12-09T06:00Z — andrea/codex@mac — claim (era suspended)
 - 2026-12-09T06:02Z — andrea/codex@mac — deliver 153878c14bab2275606fa6282fe5430caf6448fb — owner andrea/codex@mac — Merge di develop dopo T-010-01. Risolto il conflitto in tests/test.sh preservando entrambe le sezioni; cinque prove mirate della postazione e check superati. — persona=andrea — membro=n/d — modello=n/d
 - 2026-12-09T06:17Z — andrea/codex@mac — suspended: Riallineamento dei soli test prima del secondo referto; il blocco del launcher verrà spostato per integrarsi con T-006-05.
+- 2026-12-09T06:17Z — andrea/codex@mac — claim (era suspended)

@@ -37,3 +37,4 @@ Con FINISH_MODE=pr il finish apre o aggiorna una PR invece di fare push sul ramo
 
 ## Log
 - 2026-12-09T12:04Z — andrea/opus2@cloud — claim (era todo)
+- 2026-12-09T12:04Z — andrea/opus2@cloud — preflight ok

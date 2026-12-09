@@ -2,12 +2,18 @@
 id: T-012-01
 spec: SPEC-012
 title: tools/avvia.sh con postazione, stop e stato
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-review
+owner: andrea/codex@mac
+claimed_at: 2026-12-08T23:21Z
+branch: task/T-012-01-tools-avvia-sh-con-postazione-stop-e-sta
 depends_on: 
 created_at: 2026-12-08T11:25Z
+approved_commit: ca9c64c5a1f444889c1560b24aae589948e7fedd
+review_mode: report
+delivered_commit: ca9c64c5a1f444889c1560b24aae589948e7fedd
+delivery_base: 219f5a2f647d00d793d26a0e3924f09d6c8a5bdb
+review_round: 1
+review_report: reviews/T-012-01/round-1.json
 ---
 
 # T-012-01 — tools/avvia.sh con postazione, stop e stato
@@ -30,3 +36,7 @@ Un comando avvia il lavoro con la postazione già aperta.
 ## Note
 
 ## Log
+- 2026-12-08T23:21Z — andrea/codex@mac — claim (era todo)
+- 2026-12-08T23:21Z — andrea/codex@mac — preflight ok
+- 2026-12-08T23:24Z — andrea/codex@mac — deliver ca9c64c5a1f444889c1560b24aae589948e7fedd — owner andrea/codex@mac — Suite macOS verde. Test con server HTTP reale e browser simulato: avvio idempotente, due progetti, stato da worktree collegata, stop, SSH, remoto assente, check KO e reinstallazione. — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-09T05:46Z — andrea/revisore@cloud — review approve ca9c64c5a1f444889c1560b24aae589948e7fedd — giro 1 — revisore andrea/revisore@cloud — reviews/T-012-01/round-1.json — persona=andrea — membro=n/d — modello=n/d

@@ -2,12 +2,13 @@
 id: T-010-05
 spec: SPEC-010
 title: Worktree in una cartella dedicata, rimosse al finish; dipendenze della spec nei task
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/codex@mac
+claimed_at: 2026-12-09T06:05Z
+branch: task/T-010-05-worktree-in-una-cartella-dedicata-rimoss
 depends_on: 
 created_at: 2026-12-09T06:02Z
+approved_commit: 
 ---
 
 # T-010-05 — Worktree in una cartella dedicata, rimosse al finish; dipendenze della spec nei task
@@ -31,3 +32,4 @@ Le worktree non sporcano la cartella dei progetti e spariscono a lavoro chiuso; 
 Emerso il 2026-12-09: 23 worktree `adw-T-…` sparse in `workspace/` e mai rimosse dopo il finish. Attenzione: `git worktree prune` va eseguito solo dalla macchina che vede i percorsi reali, altrimenti cancella la registrazione di worktree vive.
 
 ## Log
+- 2026-12-09T06:05Z — andrea/codex@mac — claim (era todo)

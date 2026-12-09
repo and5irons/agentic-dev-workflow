@@ -30,3 +30,4 @@ Il testo libero non può spezzare i file dei task e i controlli di team.tsv e re
 
 ## Log
 - 2026-12-09T13:58Z — luca/claude@mac — claim (era todo)
+- 2026-12-09T13:58Z — luca/claude@mac — preflight ok

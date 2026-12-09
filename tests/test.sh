@@ -2432,6 +2432,285 @@ t "classica: finish senza id risolve il task dal campo branch" bash tools/task.s
 t "classica: task done e codice integrato" bash -c 'grep -qx "status: done" tasks/SPEC-000/T-000-01-*.md && test -f liberi.txt && test "$(git branch --show-current)" = develop'
 cd "$HERE"
 
+echo "Ramo di stato separato (STATE_BRANCH)"
+state_timeout="$TO"
+if [ -n "$TO" ]; then TO="${TO% *} 90"; fi
+# Libreria condivisa dai passi: due cloni dello stesso remoto, stato su taskflow/state, codice su develop.
+cat > "$T/stato-lib.sh" <<'STATE_LIB'
+set -euo pipefail
+SB="$STATE_SANDBOX"; R="$SB/remote.git"; C1="$SB/uno"; C2="$SB/due"; ST=taskflow/state
+worker() { TASKFLOW_ME=worker@fixture bash tools/task.sh "$@"; }
+worker2() { TASKFLOW_ME=altro@fixture bash tools/task.sh "$@"; }
+control() { TASKFLOW_ME=org@fixture bash tools/task.sh "$@"; }
+human() { TASKFLOW_ME=andrea@fixture bash tools/task.sh "$@"; }
+rejects() { if "$@" >"$SB/rejected" 2>&1; then echo "Doveva essere rifiutato: $*" >&2; exit 1; fi; }
+# Nessun commit di develop dopo la nascita del ramo di stato tocca spec, task, referti o .taskflow.
+develop_clean() {
+  local mb; mb="$(git -C "$R" merge-base develop "$ST")"
+  [ -z "$(git -C "$R" log --format=%H "$mb..develop" -- specs tasks reviews .taskflow)" ]
+}
+state_has() { git -C "$R" show "$ST:$1" | grep -Fxq "$2"; }
+report() {
+  printf '{"task":"%s","round":1,"sha":"%s","reviewer":"reviewer@fixture","verdict":"approve","criteria":[{"id":"AC-1","outcome":"passato","evidence":"codice corretto"},{"id":"AC-2","outcome":"passato","evidence":"prova eseguita"}]}\n' "$1" "$2" > "$SB/report.json"
+}
+STATE_LIB
+export STATE_SANDBOX="$T/stato"
+t "stato: installazione con --state-branch e progetto di prova" bash -c '
+  set -euo pipefail
+  mkdir "$STATE_SANDBOX"; . "$1"
+  git init -q --bare "$R"; git -C "$R" symbolic-ref HEAD refs/heads/develop
+  git clone -q "$R" "$C1" 2>/dev/null; cd "$C1"
+  git config user.name uno; git config user.email uno@x.it
+  git switch -q -c develop
+  bash "$2/install.sh" --agentic --ci none --state-branch "$ST" "$C1" >/dev/null
+  grep -qx "STATE_BRANCH=$ST" .taskflow
+  printf "\nORCHESTRATOR_ID=org@fixture\nHUMAN_ID=andrea@fixture\n" >> .taskflow
+  printf "base\n" > app.txt
+  git add -A; git commit -qm init; git push -qu origin develop
+  worker new-spec "Stato separato" >/dev/null
+  worker new-task SPEC-000 "Primo" >/dev/null
+  worker new-task SPEC-000 "Secondo" >/dev/null
+  worker new-task SPEC-000 "Terzo" >/dev/null
+  git add specs tasks; git commit -qm spec; git push -q
+' _ "$T/stato-lib.sh" "$HERE"
+t "stato: check segnala il ramo di stato mancante" bash -c '
+  . "$1"; cd "$C1"
+  out="$(bash tools/task.sh check 2>&1)" && exit 1
+  grep -Fq "Ramo di stato $ST mancante" <<<"$out"
+' _ "$T/stato-lib.sh"
+t "stato: available e board leggono develop finché il ramo di stato non esiste" bash -c '
+  . "$1"; cd "$C1"
+  bash tools/task.sh board --json | python3 -c "import json,sys; d=json.load(sys.stdin); assert d[\"source\"][\"ref\"]==\"origin/develop\", d[\"source\"]"
+' _ "$T/stato-lib.sh"
+t "stato: il primo uso crea il ramo di stato dal base e ci porta il checkout" bash -c '
+  . "$1"; cd "$C1"
+  develop_before="$(git -C "$R" rev-parse develop)"
+  out="$(human freeze SPEC-000 2>&1)"
+  grep -Fq "Creato il ramo di stato $ST" <<<"$out"
+  test "$(git branch --show-current)" = "$ST"
+  test "$(git -C "$R" rev-parse develop)" = "$develop_before"
+  test "$(git -C "$R" rev-parse "$ST~1")" = "$develop_before"
+  state_has specs/SPEC-000-stato-separato.md "status: frozen"
+  bash tools/task.sh check
+' _ "$T/stato-lib.sh"
+t "stato: claim committa solo sul ramo di stato" bash -c '
+  . "$1"; cd "$C1"
+  develop_before="$(git -C "$R" rev-parse develop)"
+  worker claim T-000-01 >/dev/null
+  test "$(git -C "$R" rev-parse develop)" = "$develop_before"
+  state_has tasks/SPEC-000/T-000-01-primo.md "status: in-progress"
+  git -C "$R" show "develop:tasks/SPEC-000/T-000-01-primo.md" | grep -Fxq "status: todo"
+' _ "$T/stato-lib.sh"
+t "stato: fuori dal checkout di stato available legge il ramo di stato" bash -c '
+  . "$1"
+  git clone -q "$R" "$C2" 2>/dev/null; cd "$C2"
+  git config user.name due; git config user.email due@x.it
+  test "$(git branch --show-current)" = develop
+  out="$(bash tools/task.sh available)"
+  ! grep -q "^T-000-01 " <<<"$out"
+  grep -q "^T-000-02 " <<<"$out"
+  rejects worker2 claim T-000-02
+  grep -Fq "Operazione da fare su" "$SB/rejected"
+  test "$(git -C "$R" rev-parse develop)" = "$(git rev-parse HEAD)"
+  git switch -q "$ST"
+' _ "$T/stato-lib.sh"
+t "stato: lock tra due cloni, due claim contemporanei dello stesso task" bash -c '
+  . "$1"
+  (cd "$C1"; if worker claim T-000-02 >"$SB/c1.out" 2>&1; then echo 0; else echo 1; fi > "$SB/c1.rc") &
+  (cd "$C2"; if worker2 claim T-000-02 >"$SB/c2.out" 2>&1; then echo 0; else echo 1; fi > "$SB/c2.rc") &
+  wait
+  test "$(cat "$SB/c1.rc")$(cat "$SB/c2.rc")" = 01 || test "$(cat "$SB/c1.rc")$(cat "$SB/c2.rc")" = 10
+  owner="$(git -C "$R" show "$ST:tasks/SPEC-000/T-000-02-secondo.md" | sed -n "s/^owner: //p")"
+  if [ "$(cat "$SB/c1.rc")" = 0 ]; then test "$owner" = worker@fixture; else test "$owner" = altro@fixture; fi
+  test "$(git -C "$R" log --format=%s "$ST" | grep -c "task(T-000-02): claim")" = 1
+  develop_clean
+' _ "$T/stato-lib.sh"
+t "stato: slot dei worker contati sul ramo di stato da un clone indietro" bash -c '
+  . "$1"; cd "$C2"
+  git reset -q --hard "$(git -C "$R" rev-parse "$ST~3")"
+  rejects worker2 claim T-000-03
+  grep -Fq "Nessuno slot worker libero (2/2)" "$SB/rejected"
+  test "$(git rev-parse HEAD)" = "$(git -C "$R" rev-parse "$ST")"
+  git -C "$R" show "$ST:tasks/SPEC-000/T-000-03-terzo.md" | grep -Fxq "status: todo"
+' _ "$T/stato-lib.sh"
+t "stato: la worktree parte dal codice di develop e submit funziona dalla worktree" bash -c '
+  . "$1"; cd "$C1"; git pull -q
+  worker worktree T-000-01 "$SB/wt1" >/dev/null
+  test "$(git -C "$SB/wt1" rev-parse HEAD)" = "$(git -C "$R" rev-parse develop)"
+  cd "$SB/wt1"
+  printf "nuovo\n" > codice.txt; git add codice.txt; git commit -qm "T-000-01: codice"
+  out="$(worker submit)"
+  grep -Fq "T-000-01 pubblicato: $(git rev-parse HEAD)" <<<"$out"
+' _ "$T/stato-lib.sh"
+t "stato: deliver e review committano solo sul ramo di stato" bash -c '
+  . "$1"; cd "$C1"
+  sha="$(git -C "$SB/wt1" rev-parse HEAD)"; develop_before="$(git -C "$R" rev-parse develop)"
+  control deliver T-000-01 "$sha" worker@fixture "Prove mirate" >/dev/null
+  state_has tasks/SPEC-000/T-000-01-primo.md "status: in-review"
+  state_has tasks/SPEC-000/T-000-01-primo.md "delivery_base: $develop_before"
+  report T-000-01 "$sha"; control review T-000-01 --report "$SB/report.json" >/dev/null
+  state_has tasks/SPEC-000/T-000-01-primo.md "approved_commit: $sha"
+  git -C "$R" cat-file -e "$ST:reviews/T-000-01/round-1.json"
+  ! git -C "$R" cat-file -e "develop:reviews/T-000-01/round-1.json" 2>/dev/null
+  test "$(git -C "$R" rev-parse develop)" = "$develop_before"
+' _ "$T/stato-lib.sh"
+t "stato: finish integra il codice in develop e chiude il task solo sul ramo di stato" bash -c '
+  . "$1"; cd "$C1"
+  sha="$(git -C "$SB/wt1" rev-parse HEAD)"; state_before="$(git -C "$R" rev-parse "$ST")"
+  control finish T-000-01 >/dev/null
+  test "$(git -C "$R" rev-parse "develop^2")" = "$sha"
+  git -C "$R" show develop:codice.txt | grep -Fxq nuovo
+  state_has tasks/SPEC-000/T-000-01-primo.md "status: done"
+  test "$(git -C "$R" rev-parse "$ST~1")" = "$state_before"
+  ! git -C "$R" cat-file -e "$ST:codice.txt" 2>/dev/null
+  git -C "$R" show "develop:tasks/SPEC-000/T-000-01-primo.md" | grep -Fxq "status: todo"
+  test "$(git rev-parse HEAD)" = "$(git -C "$R" rev-parse "$ST")"
+  test ! -e "$SB/wt1"
+  develop_clean
+  bash tools/task.sh check
+' _ "$T/stato-lib.sh"
+t "stato: pause e sospensione registrate solo sul ramo di stato" bash -c '
+  . "$1"; cd "$C1"
+  develop_before="$(git -C "$R" rev-parse develop)"
+  worker claim T-000-03 >/dev/null
+  worker worktree T-000-03 "$SB/wt3" >/dev/null
+  test "$(git -C "$SB/wt3" rev-parse HEAD)" = "$develop_before"
+  (cd "$SB/wt3" && printf "wip\n" > terzo.txt && git add terzo.txt && git commit -qm "T-000-03: wip" && worker submit >/dev/null)
+  worker pause T-000-03 "manca un dato" >/dev/null
+  state_has tasks/SPEC-000/T-000-03-terzo.md "status: suspended"
+  test "$(git -C "$R" rev-parse develop)" = "$develop_before"
+  develop_clean
+' _ "$T/stato-lib.sh"
+t "stato: board --json, board e postazione leggono il ramo di stato" bash -c '
+  . "$1"; cd "$C2"; git switch -q develop; git pull -q --ff-only origin develop
+  bash tools/task.sh board --json > "$SB/board.json"
+  python3 - "$SB/board.json" "$ST" <<'"'"'PY'"'"'
+import json, sys
+d = json.load(open(sys.argv[1])); st = sys.argv[2]
+assert d["source"]["ref"] == "origin/" + st and d["source"]["base_ref"] == "origin/develop", d["source"]
+tasks = {t["id"]: t for t in d["tasks"]}
+assert tasks["T-000-01"]["status"] == "done" and tasks["T-000-03"]["status"] == "suspended", tasks
+assert st not in [u["branch"] for u in d["non_collegati"]], d["non_collegati"]
+PY
+  bash tools/task.sh board | head -1 | grep -Fq "Postazione — origin/$ST (remote), codice su origin/develop"
+  python3 - "$C2" <<'"'"'PY'"'"'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("bv", sys.argv[1] + "/tools/board-view.py")
+bv = importlib.util.module_from_spec(spec); spec.loader.exec_module(bv)
+html = bv.render_project(bv.read_board(sys.argv[1]))
+assert "stato da <b class=\"mono\">origin/taskflow/state</b>" in html and "codice su <b class=\"mono\">origin/develop</b>" in html, html[:400]
+assert "T-000-03" in html
+PY
+  out="$(bash tools/task.sh available)"
+  grep -q "^T-000-03 " <<<"$out"
+  ! grep -q "^T-000-01 " <<<"$out"
+' _ "$T/stato-lib.sh"
+t "stato: check segnala spec o task cambiati su develop e diversi dal ramo di stato" bash -c '
+  . "$1"; cd "$C2"; git switch -q develop
+  f=tasks/SPEC-000/T-000-02-secondo.md; before="$(git rev-parse HEAD)"
+  sed -i.bak "s/^status: todo/status: done/" "$f"; rm -f "$f.bak"
+  git commit -qam "stato scritto sul ramo sbagliato"; git push -q origin develop
+  out="$(bash tools/task.sh check 2>&1)" && exit 1
+  grep -Fq "$f: modificato su develop dopo la nascita di $ST e diverso dal ramo di stato" <<<"$out"
+  git reset -q --hard "$before"; git push -q -f origin develop
+  bash tools/task.sh check
+  develop_clean
+' _ "$T/stato-lib.sh"
+t "stato: --state-branch nell installer, valori non validi rifiutati e --update" bash -c '
+  set -euo pipefail; . "$1"
+  mk() { git init -q "$SB/$1"; git -C "$SB/$1" symbolic-ref HEAD refs/heads/develop; git -C "$SB/$1" config user.name t; git -C "$SB/$1" config user.email t@x.it; git -C "$SB/$1" commit -q --allow-empty -m init; }
+  mk inst; ! bash "$2/install.sh" --ci none --state-branch "bad..name" "$SB/inst" >/dev/null 2>&1
+  ! bash "$2/install.sh" --ci none --state-branch main "$SB/inst" >/dev/null 2>&1
+  ! bash "$2/install.sh" --ci none --state-branch develop "$SB/inst" >/dev/null 2>&1
+  ! bash "$2/install.sh" --ci none --local --state-branch stato "$SB/inst" >/dev/null 2>&1
+  bash "$2/install.sh" --ci none "$SB/inst" >/dev/null
+  ! grep -q "^STATE_BRANCH=" "$SB/inst/.taskflow"
+  bash "$2/install.sh" --update --state-branch flusso/stato "$SB/inst" >/dev/null 2>&1
+  grep -qx "STATE_BRANCH=flusso/stato" "$SB/inst/.taskflow"
+  bash "$2/install.sh" --update --state-branch flusso/altro "$SB/inst" >/dev/null 2>&1
+  test "$(grep -c "^STATE_BRANCH=" "$SB/inst/.taskflow")" = 1 && grep -qx "STATE_BRANCH=flusso/altro" "$SB/inst/.taskflow"
+  sed -i.bak "s#^STATE_BRANCH=.*#STATE_BRANCH=lane/x#" "$SB/inst/.taskflow"; rm -f "$SB/inst/.taskflow.bak"
+  out="$(cd "$SB/inst" && bash tools/task.sh check 2>&1)" && exit 1
+  grep -Fq "STATE_BRANCH '"'"'lane/x'"'"' è un nome riservato" <<<"$out"
+  # Senza STATE_BRANCH la postazione legge stato e codice dallo stesso ramo, come sempre.
+  mk base; bash "$2/install.sh" --ci none "$SB/base" >/dev/null
+  cd "$SB/base"; git add -A; git commit -qm taskflow
+  bash tools/task.sh board --json | python3 -c "import json,sys; s=json.load(sys.stdin)[\"source\"]; assert s[\"ref\"]==s[\"base_ref\"]==\"develop\", s"
+' _ "$T/stato-lib.sh" "$HERE"
+t "stato: modalità locale (PUSH=0), stato e codice su rami locali distinti" bash -c '
+  set -euo pipefail; . "$1"
+  L0="$SB/locale"; git init -q "$L0"; git -C "$L0" symbolic-ref HEAD refs/heads/develop; cd "$L0"
+  git config user.name l; git config user.email l@x.it
+  bash "$2/install.sh" --local --agentic --ci none --state-branch "$ST" "$L0" >/dev/null 2>&1
+  printf "\nORCHESTRATOR_ID=org@fixture\nHUMAN_ID=andrea@fixture\n" >> .taskflow
+  printf "base\n" > app.txt; git add -A; git commit -qm init
+  worker new-spec "Locale" >/dev/null; worker new-task SPEC-000 "Uno" >/dev/null
+  git add specs tasks; git commit -qm spec
+  dev="$(git rev-parse develop)"
+  human freeze SPEC-000 >/dev/null
+  test "$(git branch --show-current)" = "$ST"
+  worker claim T-000-01 >/dev/null
+  test "$(git rev-parse develop)" = "$dev"
+  worker worktree T-000-01 "$SB/lwt" >/dev/null
+  test "$(git -C "$SB/lwt" rev-parse HEAD)" = "$dev"
+  (cd "$SB/lwt" && printf "x\n" > locale.txt && git add locale.txt && git commit -qm "T-000-01: x" && worker submit >/dev/null)
+  sha="$(git -C "$SB/lwt" rev-parse HEAD)"
+  control deliver T-000-01 "$sha" worker@fixture "Prove" >/dev/null
+  report T-000-01 "$sha"; control review T-000-01 --report "$SB/report.json" >/dev/null
+  test "$(git rev-parse develop)" = "$dev"
+  control finish T-000-01 >/dev/null
+  test "$(git rev-parse "develop^2")" = "$sha"
+  git show develop:locale.txt | grep -Fxq x
+  grep -Fxq "status: done" tasks/SPEC-000/T-000-01-uno.md
+  grep -Fxq "status: done" specs/SPEC-000-locale.md
+  test ! -e locale.txt
+  [ -z "$(git log --format=%H "$(git merge-base develop "$ST")..develop" -- specs tasks reviews)" ]
+  [ -z "$(git status --porcelain)" ]
+  bash tools/task.sh check
+' _ "$T/stato-lib.sh" "$HERE"
+t "stato: flusso classico (senza agentica), ramo del task dal codice e chiusura sul ramo di stato" bash -c '
+  set -euo pipefail; . "$1"
+  CR="$SB/classico.git"; CK="$SB/classico"
+  git init -q --bare "$CR"; git -C "$CR" symbolic-ref HEAD refs/heads/develop
+  git clone -q "$CR" "$CK" 2>/dev/null; cd "$CK"; git config user.name c; git config user.email c@x.it
+  git switch -q -c develop
+  bash "$2/install.sh" --ci none --state-branch "$ST" "$CK" >/dev/null 2>&1
+  printf "base\n" > app.txt; git add -A; git commit -qm init; git push -qu origin develop
+  bash tools/task.sh new-spec "Classica" >/dev/null; bash tools/task.sh new-task SPEC-000 "Uno" >/dev/null
+  git add specs tasks; git commit -qm spec; git push -q
+  bash tools/task.sh freeze SPEC-000 >/dev/null
+  dev="$(git -C "$CR" rev-parse develop)"
+  bash tools/task.sh claim T-000-01 >/dev/null
+  test "$(git rev-parse HEAD)" = "$dev"
+  test "$(git -C "$CR" rev-parse develop)" = "$dev"
+  printf "c\n" > classico.txt
+  bash tools/task.sh finish >/dev/null
+  test "$(git branch --show-current)" = "$ST"
+  git -C "$CR" show develop:classico.txt | grep -Fxq c
+  git -C "$CR" show "$ST:tasks/SPEC-000/T-000-01-uno.md" | grep -Fxq "status: done"
+  ! git -C "$CR" cat-file -e "$ST:classico.txt" 2>/dev/null
+  [ -z "$(git -C "$CR" log --format=%H "$(git -C "$CR" merge-base develop "$ST")..develop" -- specs tasks)" ]
+  bash tools/task.sh check
+' _ "$T/stato-lib.sh" "$HERE"
+t "stato: block-check verifica il codice di develop e registra l esito sul ramo di stato" bash -c '
+  set -euo pipefail; . "$1"; cd "$C1"; git pull -q
+  worker new-task SPEC-000 "Verifica" --depends T-000-01 >/dev/null
+  f=tasks/SPEC-000/T-000-04-verifica.md
+  sed -i.bak "/^level:/a\\
+block_profile: completo
+" "$f"; rm -f "$f.bak"
+  git add "$f"; git commit -qm "task di verifica"; git push -q origin "$ST"
+  develop_before="$(git -C "$R" rev-parse develop)"
+  control block-check T-000-04 --env fixture -- bash -c "test -f codice.txt && test ! -e specs/SPEC-000-stato-separato.md -o -f app.txt" >/dev/null
+  state_has "$f" "status: done"
+  state_has "$f" "block_check_commit: $develop_before"
+  test "$(git -C "$R" rev-parse develop)" = "$develop_before"
+  control block-check T-000-04 --status --env fixture -- bash -c "test -f codice.txt && test ! -e specs/SPEC-000-stato-separato.md -o -f app.txt" >/dev/null
+  develop_clean
+' _ "$T/stato-lib.sh"
+TO="$state_timeout"
+cd "$HERE"
+
 echo "Allineamento delle copie e suite collegate"
 t "motore, launcher, board, sonde e guida sono identici allo scaffold" bash -c '
   cd "$1" || exit 1

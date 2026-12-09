@@ -2,12 +2,13 @@
 id: T-010-02
 spec: SPEC-010
 title: Livello anche al claim
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/sonnet@cloud
+claimed_at: 2026-12-09T06:44Z
+branch: task/T-010-02-livello-anche-al-claim
 depends_on: T-010-01
 created_at: 2026-12-08T11:21Z
+approved_commit: 
 ---
 
 # T-010-02 — Livello anche al claim
@@ -27,3 +28,4 @@ Un worker senza membro forte non può prenotare un task forte.
 ## Note
 
 ## Log
+- 2026-12-09T06:44Z — andrea/sonnet@cloud — claim (era todo)

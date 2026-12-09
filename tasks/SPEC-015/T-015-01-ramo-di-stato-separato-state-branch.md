@@ -37,3 +37,4 @@ Lo stato del flusso può vivere su un ramo separato dal ramo di integrazione del
 
 ## Log
 - 2026-12-09T11:06Z — andrea/opus@cloud — claim (era todo)
+- 2026-12-09T11:06Z — andrea/opus@cloud — preflight ok

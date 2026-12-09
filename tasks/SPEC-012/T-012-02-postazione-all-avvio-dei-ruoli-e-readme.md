@@ -2,7 +2,7 @@
 id: T-012-02
 spec: SPEC-012
 title: Postazione all'avvio dei ruoli e README
-status: in-review
+status: done
 owner: andrea/sonnet2@cloud
 claimed_at: 2026-12-09T06:45Z
 branch: task/T-012-02-postazione-all-avvio-dei-ruoli-e-readme
@@ -41,3 +41,4 @@ Avviare un ruolo apre anche la postazione, e il README lo racconta.
 - 2026-12-09T06:45Z — andrea/sonnet2@cloud — preflight ok
 - 2026-12-09T06:51Z — andrea/orchestratore@cloud — deliver d517bf85f503f6efd580c051706dff4f43935674 — owner andrea/sonnet2@cloud — postazione all'avvio dei ruoli, 518 verdi + herdr — persona=andrea — membro=n/d — modello=sonnet
 - 2026-12-09T06:54Z — andrea/orchestratore@cloud — review approve d517bf85f503f6efd580c051706dff4f43935674 — giro 1 — revisore andrea/revisore@cloud — reviews/T-012-02/round-1.json — persona=andrea — membro=n/d — modello=sonnet
+- 2026-12-09T06:56Z — andrea/orchestratore@cloud — done

@@ -1,0 +1,11 @@
+{
+  "task": "T-010-02",
+  "round": 1,
+  "sha": "02c84c29ec114455c92c9108020f078915199ed9",
+  "reviewer": "andrea/revisore@cloud",
+  "criteria": [
+    {"id": "AC-1", "outcome": "passato", "evidence": "In un repo temporaneo con team.tsv confermato: claim di T-000-02 (forte, requires: xcode) da bob rifiutato con 'la squadra di bob non ha un membro forte con queste capacità. Chi può farlo: task.sh who-can T-000-02'; claim di un forte con requires node da dario (solo base) rifiutato allo stesso modo; caso positivo: bob (forte, git+node) prenota T-000-01. Il rifiuto non prenota nulla (test dedicato). Suite 'tests/test.sh': 524 ok, 0 falliti, exit 0 (output in /tmp/rev-T-010-02-test.out)."},
+    {"id": "AC-2", "outcome": "passato", "evidence": "Task base prenotato da dario (solo membro base) senza ostacoli, sia a mano sia nel test 'un task base si prenota anche senza un membro forte'. La guardia _claim_level_check esce subito se AGENTIC!=1, se manca team.tsv o se il livello non è forte; la squadra non confermata è già rifiutata a monte. Le centinaia di claim senza team.tsv o non agentici della suite passano invariati (524 ok). tools/task.sh e scaffold/common/tools/task.sh sono identici (cmp) e il test di allineamento delle copie passa."}
+  ],
+  "verdict": "approve"
+}

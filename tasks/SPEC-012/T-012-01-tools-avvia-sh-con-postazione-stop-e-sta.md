@@ -2,7 +2,7 @@
 id: T-012-01
 spec: SPEC-012
 title: tools/avvia.sh con postazione, stop e stato
-status: in-progress
+status: in-review
 owner: andrea/codex@mac
 claimed_at: 2026-12-09T06:00Z
 branch: task/T-012-01-tools-avvia-sh-con-postazione-stop-e-sta
@@ -10,8 +10,8 @@ depends_on:
 created_at: 2026-12-08T11:25Z
 approved_commit: 
 review_mode: report
-delivered_commit: 
-delivery_base: 219f5a2f647d00d793d26a0e3924f09d6c8a5bdb
+delivered_commit: 153878c14bab2275606fa6282fe5430caf6448fb
+delivery_base: 60db77f92b2aa1291b7672055dd6dd46770fceb2
 review_round: 1
 review_report: reviews/T-012-01/round-1.json
 ---
@@ -42,3 +42,4 @@ Un comando avvia il lavoro con la postazione già aperta.
 - 2026-12-09T05:46Z — andrea/revisore@cloud — review approve ca9c64c5a1f444889c1560b24aae589948e7fedd — giro 1 — revisore andrea/revisore@cloud — reviews/T-012-01/round-1.json — persona=andrea — membro=n/d — modello=n/d
 - 2026-12-09T06:00Z — andrea/codex@mac — suspended: Riallineamento a develop dopo T-010-01; nuova revisione dello SHA risultante.
 - 2026-12-09T06:00Z — andrea/codex@mac — claim (era suspended)
+- 2026-12-09T06:02Z — andrea/codex@mac — deliver 153878c14bab2275606fa6282fe5430caf6448fb — owner andrea/codex@mac — Merge di develop dopo T-010-01. Risolto il conflitto in tests/test.sh preservando entrambe le sezioni; cinque prove mirate della postazione e check superati. — persona=andrea — membro=n/d — modello=n/d

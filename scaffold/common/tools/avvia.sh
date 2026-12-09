@@ -3,11 +3,15 @@
 set -euo pipefail
 
 die() { printf '✗ %s\n' "$*" >&2; exit 1; }
-usage() { printf '%s\n' 'Uso: avvia.sh [--port N] [cartella ...] | avvia.sh [--port N] --stato|--stop'; }
+usage() {
+  printf '%s\n' 'Uso: avvia.sh [--port N] [cartella ...] | avvia.sh [--port N] --stato|--stop'
+  printf '%s\n' '     avvia.sh [--port N] [cartella ...] --ruolo <nome> {--member <membro> | --agente <client> [--model <modello>]} [--brief <file>] [--direct] [--checkout <cartella>]'
+}
 
 mode=start
 port=4790
 folders=()
+role=""; agent=""; role_args=(); checkout=""
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --help|-h) usage; exit 0 ;;
@@ -17,6 +21,16 @@ while [ "$#" -gt 0 ]; do
     --port)
       [ "$#" -ge 2 ] || die "Manca la porta."
       port="$2"; shift ;;
+    --ruolo|--member|--agente|--model|--brief|--checkout)
+      [ "$#" -ge 2 ] && [ -n "$2" ] && [[ "$2" != --* ]] || die "Manca il valore di $1."
+      case "$1" in
+        --ruolo) role="$2" ;;
+        --checkout) checkout="$2" ;;
+        --agente) agent="$2" ;;
+        *) role_args+=("$1" "$2") ;;
+      esac
+      shift ;;
+    --direct) role_args+=(--direct) ;;
     --) shift; for folder in "$@"; do folders+=("$folder"); done; break ;;
     -*) usage >&2; die "Opzione sconosciuta: $1" ;;
     *) folders+=("$1") ;;
@@ -26,6 +40,12 @@ done
 [[ "$port" =~ ^[0-9]{1,5}$ ]] || die "Porta non valida."
 port=$((10#$port))
 [ "$port" -le 65535 ] || die "Porta non valida."
+if [ -n "$role" ]; then
+  [ "$mode" = start ] || die "--ruolo non si usa con $mode."
+  [ -n "$agent" ] || [[ " ${role_args[*]-} " == *" --member "* ]] || die "Con --ruolo indica --member oppure --agente."
+elif [ "${#role_args[@]}" -gt 0 ] || [ -n "$agent$checkout" ]; then
+  die "Queste opzioni servono con --ruolo."
+fi
 
 command -v git >/dev/null || die "Serve Git."
 root="$(git rev-parse --show-toplevel 2>/dev/null)" || die "Avvia il comando da un repository Git."
@@ -157,3 +177,9 @@ if [ "${opened:-0}" = 0 ]; then
     "$actual_port:127.0.0.1:$actual_port" "$(id -un)@$host"
 fi
 printf 'Passi successivi: usa bash tools/task.sh available per i task lavorabili e bash tools/task.sh board per le decisioni.\n'
+if [ -n "$role" ]; then
+  launcher="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/task-herdr.sh"
+  [ -f "$launcher" ] || die "Manca task-herdr.sh accanto ad avvia.sh."
+  # La postazione è già aperta: il launcher non deve riaprirla.
+  exec bash "$launcher" "${checkout:-$root}" "$role" ${agent:+"$agent"} ${role_args[@]+"${role_args[@]}"} --no-board
+fi

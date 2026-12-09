@@ -2,7 +2,7 @@
 id: T-006-05
 spec: SPEC-006
 title: Misure per livello e modello nella retrospettiva
-status: in-review
+status: done
 owner: andrea/codex@mac
 claimed_at: 2026-12-09T05:59Z
 branch: task/T-006-05-misure-per-livello
@@ -43,3 +43,4 @@ La retrospettiva dice se i task base convengono davvero.
 - 2026-12-09T05:59Z — andrea/codex@mac — claim (era suspended)
 - 2026-12-09T06:00Z — andrea/codex@mac — deliver aebafbf3598330beadcfa93b0f81e5a770ed8333 — owner andrea/codex@mac — Merge di develop dopo T-010-01. Risolto il conflitto in tests/test.sh preservando entrambe le sezioni; prove mirate della retrospettiva e check superati. — persona=andrea — membro=n/d — modello=n/d
 - 2026-12-09T06:31Z — andrea/revisore@cloud — review approve aebafbf3598330beadcfa93b0f81e5a770ed8333 — giro 2 — revisore andrea/revisore@cloud — reviews/T-006-05/round-2.json — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-09T06:43Z — andrea/orchestratore@cloud — done

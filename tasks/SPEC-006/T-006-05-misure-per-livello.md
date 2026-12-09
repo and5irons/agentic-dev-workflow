@@ -7,14 +7,14 @@ owner: andrea/codex@mac
 claimed_at: 2026-12-09T05:59Z
 branch: task/T-006-05-misure-per-livello
 delivered_commit: aebafbf3598330beadcfa93b0f81e5a770ed8333
-approved_commit: 
-review_round: 1
+approved_commit: aebafbf3598330beadcfa93b0f81e5a770ed8333
+review_round: 2
 criteria_format: ids
 depends_on: T-006-03,T-003-05
 created_at: 2026-12-06
 review_mode: report
 delivery_base: e16fbc3067e509e9ff1c11ab08b941f6e19a7b4b
-review_report: reviews/T-006-05/round-1.json
+review_report: reviews/T-006-05/round-2.json
 ---
 
 # T-006-05 — Misure per livello e modello nella retrospettiva
@@ -42,3 +42,4 @@ La retrospettiva dice se i task base convengono davvero.
 - 2026-12-09T05:59Z — andrea/codex@mac — suspended: Riallineamento a develop dopo T-010-01; nuova revisione dello SHA risultante.
 - 2026-12-09T05:59Z — andrea/codex@mac — claim (era suspended)
 - 2026-12-09T06:00Z — andrea/codex@mac — deliver aebafbf3598330beadcfa93b0f81e5a770ed8333 — owner andrea/codex@mac — Merge di develop dopo T-010-01. Risolto il conflitto in tests/test.sh preservando entrambe le sezioni; prove mirate della retrospettiva e check superati. — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-09T06:31Z — andrea/revisore@cloud — review approve aebafbf3598330beadcfa93b0f81e5a770ed8333 — giro 2 — revisore andrea/revisore@cloud — reviews/T-006-05/round-2.json — persona=andrea — membro=n/d — modello=n/d

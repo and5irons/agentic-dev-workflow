@@ -2,12 +2,13 @@
 id: T-010-03
 spec: SPEC-010
 title: Input sicuri nel log, glob in requires, segnaposto in team.tsv
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: luca/claude@mac
+claimed_at: 2026-12-09T13:58Z
+branch: task/T-010-03-input-sicuri-nel-log-glob-in-requires-se
 depends_on: T-010-01
 created_at: 2026-12-08T11:21Z
+approved_commit: 
 ---
 
 # T-010-03 — Input sicuri nel log, glob in requires, segnaposto in team.tsv
@@ -28,3 +29,4 @@ Il testo libero non può spezzare i file dei task e i controlli di team.tsv e re
 ## Note
 
 ## Log
+- 2026-12-09T13:58Z — luca/claude@mac — claim (era todo)

@@ -13,7 +13,7 @@ Installa e avvia nel mio progetto il flusso Agentic Dev Workflow (spec → freez
 
 1. Controlla che git e bash funzionino; segnala se ci sono anche python3, gh o glab, herdr. Se manca git o bash, fermati e dimmelo: non installare nulla da solo.
 2. Clona https://github.com/and5irons/agentic-dev-workflow in ~/agentic-dev-workflow (se esiste già, aggiornalo con git pull). Leggi README.md, WORKFLOW.md e AGENTIC.md.
-3. Esamina il mio progetto senza cambiare nulla: remoto e hosting (GitHub o GitLab), ramo di integrazione (develop se esiste), tecnologia. Proponimi: modalità (classica, locale per più agenti nella stessa cartella, o agentica con worktree e revisione), ramo base, CI, stack (godot o generic), e il comando install.sh esatto. Aspetta il mio OK.
+3. Esamina il mio progetto senza cambiare nulla: remoto e hosting (GitHub o GitLab), ramo di integrazione (develop se esiste), tecnologia. Proponimi: modalità (classica, locale per più agenti nella stessa cartella, o agentica con worktree e revisione), ramo base, CI, stack (godot o generic, con `--stack`), squadra (`--team kmp|godot|web|generic`), e il comando install.sh esatto. Aspetta il mio OK.
 4. Dopo l'OK esegui l'installer dalla cartella clonata sul mio progetto. Poi bash tools/task.sh install-hooks e bash tools/task.sh check. Non fare commit né push senza che io lo chieda.
 5. Prepara con me SPEC-000 di avvio con tools/task.sh new-spec e new-task: obiettivo, requisiti osservabili, task atomici con i file toccati e criteri verificabili. Lasciala in draft: il freeze lo faccio io.
 6. Non avviare agenti e non prenotare task. Chiudi con: cosa hai installato, la modalità scelta, cosa manca, e i comandi per partire (bash tools/task.sh board, available, claim, worktree).
@@ -184,6 +184,8 @@ bash install.sh --update --agentic /percorso/del/progetto
 ```
 
 L'installer copia gli strumenti nel progetto e abilita la modalità agentica in `.taskflow`.
+Crea `CLAUDE.md` con la sezione del flusso anche senza squadra; per chi non usa Claude Code c'è `--no-claude-md`, che non crea né tocca `CLAUDE.md` mentre `AGENTS.md` riceve comunque la sezione.
+`task.sh install-hooks` non sovrascrive un `core.hooksPath` già impostato altrove: stampa la riga da aggiungere al pre-commit esistente, e `--force` forza il cambio.
 L'aggiornamento diventa disponibile agli altri cloni quando viene pubblicato sul ramo di integrazione.
 Usa `--base` per scegliere quel ramo e `--ci gitlab` o `--ci none` quando appropriato.
 La modalità richiede che gli operatori possano scrivere sul ramo di integrazione.
@@ -202,7 +204,7 @@ conserva la coda, l'ownership, il codice e i verdetti indipendentemente dal clie
 ## Herdr
 
 Da un terminale Herdr, lo script `tools/task-herdr.sh` apre un workspace e avvia l'agente scelto nel checkout del task.
-Supporta `claude`, `codex`, `cursor` e `grok`. Il launcher richiede `jq` e il client scelto disponibile
+Supporta `claude`, `codex`, `cursor` e `grok`; altri client si aggiungono in `tools/clients.local.sh` con `client_define`, come spiegato in [AGENTIC.md](scaffold/common/AGENTIC.md#client-aggiuntivi). Il launcher richiede `jq` e il client scelto disponibile
 nell'ambiente Herdr. Lo stesso flusso Git è utilizzabile anche da una normale shell.
 
 Avviando un ruolo, la postazione si apre prima dell'agente: con `bash tools/avvia.sh --ruolo <nome> --member <membro>`

@@ -5,7 +5,7 @@ on:
   push:
     branches: [develop, main]
 # Richiedi il check nella protezione dei rami. Configura sul remoto chi può scrivere
-# su develop e limita merge/push su main alla persona abilitata. La CI verifica, non concede accessi.
+# su develop e limita merge/push sul ramo di release alla persona abilitata. La CI verifica, non concede accessi.
 permissions:
   contents: read
 jobs:

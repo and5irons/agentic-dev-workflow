@@ -2,12 +2,16 @@
 id: T-010-04
 spec: SPEC-010
 title: Guida per progetti nuovi e finish pulito dopo --verify
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-review
+owner: andrea/sonnet3@cloud
+claimed_at: 2026-12-09T12:09Z
+branch: task/T-010-04-guida-per-progetti-nuovi-e-finish-pulito
 depends_on: T-010-01
 created_at: 2026-12-08T11:21Z
+approved_commit: 
+review_mode: report
+delivered_commit: bd9cd681cd9bb352ccdcd2a8724415b3f0c6090b
+delivery_base: 72d4ea7d1733a31019eb05971066669a6cd63428
 ---
 
 # T-010-04 — Guida per progetti nuovi e finish pulito dopo --verify
@@ -30,3 +34,6 @@ Un progetto appena installato non rimanda a file assenti e finish dice cosa ha l
 ## Note
 
 ## Log
+- 2026-12-09T12:09Z — andrea/sonnet3@cloud — claim (era todo)
+- 2026-12-09T12:09Z — andrea/sonnet3@cloud — preflight ok
+- 2026-12-09T12:13Z — andrea/orchestratore@cloud — deliver bd9cd681cd9bb352ccdcd2a8724415b3f0c6090b — owner andrea/sonnet3@cloud — guida progetti nuovi + finish pulito dopo --verify; 651 test ok — persona=andrea — membro=n/d — modello=sonnet

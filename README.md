@@ -204,7 +204,7 @@ conserva la coda, l'ownership, il codice e i verdetti indipendentemente dal clie
 ## Herdr
 
 Da un terminale Herdr, lo script `tools/task-herdr.sh` apre un workspace e avvia l'agente scelto nel checkout del task.
-Supporta `claude`, `codex`, `cursor` e `grok`. Il launcher richiede `jq` e il client scelto disponibile
+Supporta `claude`, `codex`, `cursor` e `grok`; altri client si aggiungono in `tools/clients.local.sh` con `client_define`, come spiegato in [AGENTIC.md](scaffold/common/AGENTIC.md#client-aggiuntivi). Il launcher richiede `jq` e il client scelto disponibile
 nell'ambiente Herdr. Lo stesso flusso Git è utilizzabile anche da una normale shell.
 
 Avviando un ruolo, la postazione si apre prima dell'agente: con `bash tools/avvia.sh --ruolo <nome> --member <membro>`

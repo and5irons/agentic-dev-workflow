@@ -745,12 +745,13 @@ _freeze_apply() {
   [ -n "$(find "$TASKS_DIR/$ID" -name 'T-*.md' 2>/dev/null)" ] || { echo "✗ $ID non ha task: scomponila prima di congelarla" >&2; return 1; }
   tg="${FREEZE_TARGET:-$(fm_get "$sf" target)}"
   valid_target "$tg" || { echo "✗ target '$tg' sconosciuto: corrente, futura o un nome di versione (es. 2.0)" >&2; return 1; }
+  # Rifiuto prima di toccare la spec: nessuna modifica resta nel checkout.
+  if is_lane_target "$tg" && state_split; then
+    echo "✗ Le corsie future non sono disponibili con STATE_BRANCH ($STATE_BRANCH): usa la corsia corrente." >&2; return 1
+  fi
   [ -z "$FREEZE_TARGET" ] || fm_set "$sf" target "$FREEZE_TARGET"
   # Il target si decide al freeze: una spec non corrente ha un ramo di integrazione proprio.
-  if is_lane_target "$tg"; then
-    if state_split; then echo "✗ Le corsie future non sono disponibili con STATE_BRANCH ($STATE_BRANCH): usa la corsia corrente." >&2; return 1; fi
-    fm_set "$sf" lane_branch "lane/$(basename "$sf" .md)"
-  fi
+  if is_lane_target "$tg"; then fm_set "$sf" lane_branch "lane/$(basename "$sf" .md)"; fi
   fm_set "$sf" status frozen; fm_set "$sf" frozen_at "$(now)"
   echo "$sf"
 }
@@ -1149,6 +1150,7 @@ spec_task_dependencies() {
 check_state_branch() {
   local msg sref bref mb f rc=0
   if msg="$(state_branch_error)"; then e "$msg"; return 0; fi
+  [ "$BRANCHES" = 1 ] || e "STATE_BRANCH richiede BRANCHES=1: con un checkout condiviso stato e codice stanno sullo stesso ramo."
   sref="$(state_ref)"
   if [ -z "$sref" ] && [ "$PUSH" = 1 ]; then
     git ls-remote --exit-code --heads "$REMOTE" "refs/heads/$STATE_BRANCH" >/dev/null 2>&1 || rc=$?
@@ -1166,6 +1168,16 @@ check_state_branch() {
   if [ "$PUSH" = 1 ] && git rev-parse -q --verify "refs/remotes/$REMOTE/$BASE_BRANCH^{commit}" >/dev/null; then bref="refs/remotes/$REMOTE/$BASE_BRANCH"
   elif git rev-parse -q --verify "refs/heads/$BASE_BRANCH^{commit}" >/dev/null; then bref="refs/heads/$BASE_BRANCH"
   else return 0; fi
+  # Configurazione e squadra si leggono dal checkout di stato: se differiscono da BASE_BRANCH è solo un avviso.
+  for f in .taskflow team.tsv; do
+    git diff --quiet "$bref" "$sref" -- "$f" ||
+      info "Avviso: $f è diverso tra $BASE_BRANCH e $STATE_BRANCH; i comandi di stato usano quello di $STATE_BRANCH."
+  done
+  # In un clone superficiale la base comune può mancare: il confronto non è affidabile e si salta.
+  if [ "$(git rev-parse --is-shallow-repository 2>/dev/null)" = true ]; then
+    info "Clone superficiale: salto il controllo di divergenza tra $STATE_BRANCH e $BASE_BRANCH (serve la storia completa)."
+    return 0
+  fi
   mb="$(git merge-base "$bref" "$sref" 2>/dev/null)" ||
     { e "$STATE_BRANCH e $BASE_BRANCH non hanno una storia comune: il ramo di stato deve nascere da $BASE_BRANCH."; return 0; }
   while IFS= read -r f; do
@@ -2461,6 +2473,18 @@ cmd_finish() {
   _assert_mine "$tf" "$id"
   [ -n "$br" ] || die "$id non ha un ramo registrato."
   title="$(fm_get "$tf" title)"
+  if state_split; then
+    # Come nel finish agentico: con lo stato separato il ramo del task porta solo codice.
+    # Spec, task (spunte comprese) e referti si scrivono sul ramo di stato.
+    local tip_code
+    tip_code="$(code_tip)" || exit 1
+    if [ -n "$(git status --porcelain -- specs tasks reviews .taskflow 2>/dev/null)" ] ||
+       ! git diff --quiet "$tip_code...$br" -- specs tasks reviews .taskflow; then
+      die "Il ramo $br modifica spec, task, referti o configurazione: con STATE_BRANCH vanno solo su $STATE_BRANCH.
+  Togli le modifiche dal ramo (es. git checkout $tip_code -- tasks specs, poi commit), lancia di nuovo finish,
+  e spunta i criteri nel file del task dal checkout di $STATE_BRANCH (commit e push lì)."
+    fi
+  fi
   info "Salvo e pusho ${br}..."; _save_branch "$br" "$id: $title"
   git fetch -q "$REMOTE" "$BASE_BRANCH"
   git switch -q "$BASE_BRANCH"; sync_code
@@ -3032,7 +3056,7 @@ cmd_brief() {
   tf="$(task_file "$id")"; sid="$(fm_get "$tf" spec)"; sf="$(spec_file "$sid")"
   echo "Ruolo: $role"
   echo "Task: $id — $(fm_get "$tf" title) (stato: $(fm_get "$tf" status))"
-  echo "Spec congelata: $sid — $(fm_get "$sf" title) ($sf)"
+  echo "Spec congelata: $sid — $(fm_get "$sf" title) ($(state_path "$sf")${STATE_VIEW:+ sul ramo $STATE_BRANCH})"
   echo "Ramo: $(fm_get "$tf" branch)"
   echo "File autorizzati: $(awk '/^##[ \t]/{s=($0 ~ /^##[ \t]+File toccati/); next} s && /^- `/{x=$0; sub(/^- `/,"",x); sub(/`.*$/,"",x); printf "%s%s", (n++ ? ", " : ""), x}' "$tf")"
   xs="$(fm_get "$sf" external_spec)"; xi="$(fm_get "$sf" external_id)"

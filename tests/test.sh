@@ -2615,6 +2615,11 @@ t "stato: check segnala spec o task cambiati su develop e diversi dal ramo di st
   git reset -q --hard "$before"; git push -q -f origin develop
   bash tools/task.sh check
   develop_clean
+  # .taskflow diverso tra develop e ramo di stato: avviso, non errore.
+  printf "\nATTN_IDLE_HOURS=48\n" >> .taskflow; git commit -qam "soglia solo su develop"; git push -q origin develop
+  out="$(bash tools/task.sh check 2>&1)"
+  grep -Fq "Avviso: .taskflow è diverso tra develop e $ST" <<<"$out"
+  git reset -q --hard "$before"; git push -q -f origin develop
 ' _ "$T/stato-lib.sh"
 t "stato: --state-branch nell installer, valori non validi rifiutati e --update" bash -c '
   set -euo pipefail; . "$1"
@@ -2632,6 +2637,9 @@ t "stato: --state-branch nell installer, valori non validi rifiutati e --update"
   sed -i.bak "s#^STATE_BRANCH=.*#STATE_BRANCH=lane/x#" "$SB/inst/.taskflow"; rm -f "$SB/inst/.taskflow.bak"
   out="$(cd "$SB/inst" && bash tools/task.sh check 2>&1)" && exit 1
   grep -Fq "STATE_BRANCH '"'"'lane/x'"'"' è un nome riservato" <<<"$out"
+  sed -i.bak -e "s#^STATE_BRANCH=.*#STATE_BRANCH=flusso/stato#" -e "s#^BRANCHES=.*#BRANCHES=0#" "$SB/inst/.taskflow"; rm -f "$SB/inst/.taskflow.bak"
+  out="$(cd "$SB/inst" && bash tools/task.sh check 2>&1)" && exit 1
+  grep -Fq "STATE_BRANCH richiede BRANCHES=1" <<<"$out"
   # Senza STATE_BRANCH la postazione legge stato e codice dallo stesso ramo, come sempre.
   mk base; bash "$2/install.sh" --ci none "$SB/base" >/dev/null
   cd "$SB/base"; git add -A; git commit -qm taskflow
@@ -2684,12 +2692,30 @@ t "stato: flusso classico (senza agentica), ramo del task dal codice e chiusura 
   test "$(git rev-parse HEAD)" = "$dev"
   test "$(git -C "$CR" rev-parse develop)" = "$dev"
   printf "c\n" > classico.txt
+  # Spunte sul ramo del task (come in WORKFLOW.md): con lo stato separato finish le rifiuta, prima di committare.
+  tf=tasks/SPEC-000/T-000-01-uno.md
+  sed -i.bak "s/^- \[ \]/- [x]/" "$tf"; rm -f "$tf.bak"
+  if bash tools/task.sh finish > "$SB/cl.out" 2>&1; then exit 1; fi
+  grep -Fq "modifica spec, task, referti o configurazione: con STATE_BRANCH vanno solo su $ST" "$SB/cl.out"
+  test "$(git -C "$CR" rev-parse develop)" = "$dev"
+  test "$(git rev-parse HEAD)" = "$dev"
+  # Anche se la spunta è già committata sul ramo.
+  git add "$tf"; git commit -qm "spunte sul ramo"
+  if bash tools/task.sh finish > "$SB/cl.out" 2>&1; then exit 1; fi
+  grep -Fq "con STATE_BRANCH vanno solo su $ST" "$SB/cl.out"
+  test "$(git -C "$CR" rev-parse develop)" = "$dev"
+  git -C "$CR" show "$ST:$tf" | grep -Fxq "status: in-progress"
+  git checkout -q "$dev" -- tasks; git commit -qm "spunte tolte dal ramo"
   bash tools/task.sh finish >/dev/null
   test "$(git branch --show-current)" = "$ST"
   git -C "$CR" show develop:classico.txt | grep -Fxq c
   git -C "$CR" show "$ST:tasks/SPEC-000/T-000-01-uno.md" | grep -Fxq "status: done"
   ! git -C "$CR" cat-file -e "$ST:classico.txt" 2>/dev/null
   [ -z "$(git -C "$CR" log --format=%H "$(git -C "$CR" merge-base develop "$ST")..develop" -- specs tasks)" ]
+  bash tools/task.sh check
+  # Le spunte si mettono sul ramo di stato: check resta verde.
+  sed -i.bak "s/^- \[ \]/- [x]/" "$tf"; rm -f "$tf.bak"
+  git commit -qam "T-000-01: criteri verificati"; git push -q origin "$ST"
   bash tools/task.sh check
 ' _ "$T/stato-lib.sh" "$HERE"
 t "stato: block-check verifica il codice di develop e registra l esito sul ramo di stato" bash -c '
@@ -2707,6 +2733,26 @@ block_profile: completo
   test "$(git -C "$R" rev-parse develop)" = "$develop_before"
   control block-check T-000-04 --status --env fixture -- bash -c "test -f codice.txt && test ! -e specs/SPEC-000-stato-separato.md -o -f app.txt" >/dev/null
   develop_clean
+' _ "$T/stato-lib.sh"
+t "stato: freeze verso una corsia futura rifiutato senza lasciare modifiche nella spec" bash -c '
+  set -euo pipefail; . "$1"; cd "$C1"; git pull -q
+  worker new-spec "Futura" >/dev/null; worker new-task SPEC-001 "Dopo" >/dev/null
+  git add specs tasks; git commit -qm "spec futura"; git push -q origin "$ST"
+  rejects human freeze SPEC-001 --target futura
+  grep -Fq "corsie future non sono disponibili con STATE_BRANCH" "$SB/rejected"
+  [ -z "$(git status --porcelain)" ]
+  grep -Fxq "status: draft" specs/SPEC-001-futura.md
+  ! grep -q "^target: futura" specs/SPEC-001-futura.md
+  test "$(git rev-parse HEAD)" = "$(git -C "$R" rev-parse "$ST")"
+' _ "$T/stato-lib.sh"
+t "stato: check in un clone superficiale non segnala una falsa divergenza" bash -c '
+  set -euo pipefail; . "$1"
+  git clone -q --depth 1 --no-single-branch "file://$R" "$SB/superficiale" 2>/dev/null
+  cd "$SB/superficiale"
+  test "$(git rev-parse --is-shallow-repository)" = true
+  out="$(bash tools/task.sh check 2>&1)"
+  grep -Fq "Clone superficiale: salto il controllo di divergenza" <<<"$out"
+  ! grep -Fq "storia comune" <<<"$out"
 ' _ "$T/stato-lib.sh"
 # Progetto agentico nuovo con ramo di stato: $1 cartella, poi righe extra per .taskflow; spec SPEC-000 con tre task.
 cat >> "$T/stato-lib.sh" <<'STATE_LIB2'
@@ -2742,6 +2788,7 @@ BRANCH_TEMPLATE='"'"'{date}-{slug}'"'"'"
   grep -Fxq "status: todo" tasks/SPEC-000/T-000-01-primo.md
   # Niente pipe verso grep -q: con pipefail il SIGPIPE del produttore farebbe fallire il passo.
   worker brief T-000-01 > "$SB/brief.out"; grep -Fxq "Ramo: $br" "$SB/brief.out"
+  grep -Fq "(specs/SPEC-000-progetto.md sul ramo $ST)" "$SB/brief.out"
   worker mine > "$SB/mine.out"; grep -Fq "T-000-01" "$SB/mine.out"
   printf "t\n" > template.txt; git add template.txt; git commit -qm "T-000-01: t"
   worker submit > "$SB/submit.out"; grep -Fq "T-000-01 pubblicato: $(git rev-parse HEAD)" "$SB/submit.out"

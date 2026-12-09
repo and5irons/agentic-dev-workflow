@@ -2,9 +2,9 @@
 id: T-014-03
 spec: SPEC-014
 title: Mappa estensibile dei client e guida all'adozione in progetti esistenti
-status: changes-requested
+status: in-progress
 owner: andrea/haiku3@cloud
-claimed_at: 2026-12-09T11:21Z
+claimed_at: 2026-12-09T11:38Z
 branch: task/T-014-03-mappa-estensibile-dei-client
 depends_on: T-014-01,T-014-02
 level: forte
@@ -12,7 +12,7 @@ requires:
 created_at: 2026-12-09T07:57Z
 approved_commit: 
 review_mode: report
-delivered_commit: d8a5cba1872b26f15f395c7b5b46f29ce1b34d7d
+delivered_commit: 
 delivery_base: 92fa14724e999a6cf0467e40655d20352dbabf5d
 review_round: 1
 review_report: reviews/T-014-03/round-1.json
@@ -58,3 +58,4 @@ I client si leggono da una mappa estendibile dal progetto e la guida spiega come
 - 2026-12-09T11:34Z — andrea/orchestratore@cloud — deliver d8a5cba1872b26f15f395c7b5b46f29ce1b34d7d — owner andrea/haiku3@cloud — mappa client e guida all'adozione, 625 verdi — persona=andrea — membro=n/d — modello=haiku
 - 2026-12-09T11:38Z — andrea/orchestratore@cloud — review changes d8a5cba1872b26f15f395c7b5b46f29ce1b34d7d — giro 1 — revisore andrea/revisore@cloud — reviews/T-014-03/round-1.json — persona=andrea — membro=n/d — modello=sonnet
 - 2026-12-09T11:38Z — andrea/orchestratore@cloud — risalita livello: base → forte dopo review changes dello SHA d8a5cba1872b26f15f395c7b5b46f29ce1b34d7d
+- 2026-12-09T11:38Z — andrea/haiku3@cloud — claim (era changes-requested)

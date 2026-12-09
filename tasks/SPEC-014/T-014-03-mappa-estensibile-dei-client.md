@@ -59,3 +59,4 @@ I client si leggono da una mappa estendibile dal progetto e la guida spiega come
 - 2026-12-09T11:38Z — andrea/orchestratore@cloud — review changes d8a5cba1872b26f15f395c7b5b46f29ce1b34d7d — giro 1 — revisore andrea/revisore@cloud — reviews/T-014-03/round-1.json — persona=andrea — membro=n/d — modello=sonnet
 - 2026-12-09T11:38Z — andrea/orchestratore@cloud — risalita livello: base → forte dopo review changes dello SHA d8a5cba1872b26f15f395c7b5b46f29ce1b34d7d
 - 2026-12-09T11:38Z — andrea/haiku3@cloud — claim (era changes-requested)
+- 2026-12-09T11:38Z — andrea/haiku3@cloud — preflight ok

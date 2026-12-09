@@ -8,10 +8,12 @@ claimed_at: 2026-12-09T06:05Z
 branch: task/T-010-05-worktree-in-una-cartella-dedicata-rimoss
 depends_on: 
 created_at: 2026-12-09T06:02Z
-approved_commit: 
+approved_commit: 9b10358b59e42df5e373eeff7eb12701945bc25b
 review_mode: report
 delivered_commit: 9b10358b59e42df5e373eeff7eb12701945bc25b
 delivery_base: 261d56afd77f140032106753ae29fb980e2f1e80
+review_round: 1
+review_report: reviews/T-010-05/round-1.json
 ---
 
 # T-010-05 — Worktree in una cartella dedicata, rimosse al finish; dipendenze della spec nei task
@@ -38,3 +40,4 @@ Emerso il 2026-12-09: 23 worktree `adw-T-…` sparse in `workspace/` e mai rimos
 - 2026-12-09T06:05Z — andrea/codex@mac — claim (era todo)
 - 2026-12-09T06:05Z — andrea/codex@mac — preflight ok
 - 2026-12-09T06:16Z — andrea/codex@mac — deliver 9b10358b59e42df5e373eeff7eb12701945bc25b — owner andrea/codex@mac — Suite macOS verde. Percorso dedicato, rimozione pulita, conservazione delle modifiche, fixture Herdr separata e verifica delle dipendenze in tabella. Metadati sincronizzati separatamente su develop. — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-09T06:29Z — andrea/revisore@cloud — review approve 9b10358b59e42df5e373eeff7eb12701945bc25b — giro 1 — revisore andrea/revisore@cloud — reviews/T-010-05/round-1.json — persona=andrea — membro=n/d — modello=n/d

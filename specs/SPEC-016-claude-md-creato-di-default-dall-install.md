@@ -21,8 +21,7 @@ riceve più le istruzioni del flusso. Questo contraddice il principio di SPEC-01
 - **RF-1 · Default invariato.** `install.sh` crea `CLAUDE.md` (o ne aggiunge la sezione) come prima di SPEC-014, in
   ogni installazione, con o senza `--team`.
 - **RF-2 · Opt-out esplicito.** `--no-claude-md` salta la creazione di `CLAUDE.md` per chi non usa Claude Code;
-  `AGENTS.md` continua a ricevere la sezione una sola volta. Se `CLAUDE.md` esiste già, la sezione si aggiunge una
-  sola volta anche con `--no-claude-md`? No: con `--no-claude-md` un `CLAUDE.md` esistente non viene toccato.
+  `AGENTS.md` continua a ricevere la sezione una sola volta. Con `--no-claude-md` un `CLAUDE.md` esistente non viene toccato.
 - **RF-3 · Hook.** `task.sh install-hooks` non sovrascrive un `core.hooksPath` già impostato altrove: avvisa e
   stampa la riga da aggiungere al pre-commit esistente, come `install.sh`; `--force` lo forza.
 

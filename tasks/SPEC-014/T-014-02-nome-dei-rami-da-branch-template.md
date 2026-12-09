@@ -2,7 +2,7 @@
 id: T-014-02
 spec: SPEC-014
 title: Nome dei rami da BRANCH_TEMPLATE e collegamento a spec esterne
-status: in-review
+status: changes-requested
 owner: andrea/sonnet@cloud
 claimed_at: 2026-12-09T08:09Z
 branch: task/T-014-02-nome-dei-rami-da-branch-template
@@ -14,6 +14,8 @@ approved_commit:
 review_mode: report
 delivered_commit: 0375e992bb557aa0b6dcaee9de05465d6e9dc5d6
 delivery_base: b098bc558472b9c998a4bbc0732969b1f2d54464
+review_round: 1
+review_report: reviews/T-014-02/round-1.json
 ---
 
 # T-014-02 — Nome dei rami da BRANCH_TEMPLATE e collegamento a spec esterne
@@ -44,3 +46,4 @@ I rami seguono BRANCH_TEMPLATE senza ricavare il task dal nome; spec e task poss
 - 2026-12-09T08:09Z — andrea/sonnet@cloud — claim (era todo)
 - 2026-12-09T08:09Z — andrea/sonnet@cloud — preflight ok
 - 2026-12-09T08:21Z — andrea/orchestratore@cloud — deliver 0375e992bb557aa0b6dcaee9de05465d6e9dc5d6 — owner andrea/sonnet@cloud — BRANCH_TEMPLATE e spec esterne, 593 verdi — persona=andrea — membro=n/d — modello=sonnet
+- 2026-12-09T10:48Z — andrea/orchestratore@cloud — review changes 0375e992bb557aa0b6dcaee9de05465d6e9dc5d6 — giro 1 — revisore andrea/revisore@cloud — reviews/T-014-02/round-1.json — persona=andrea — membro=n/d — modello=n/d

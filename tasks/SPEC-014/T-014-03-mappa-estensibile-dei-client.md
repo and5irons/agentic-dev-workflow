@@ -2,7 +2,7 @@
 id: T-014-03
 spec: SPEC-014
 title: Mappa estensibile dei client e guida all'adozione in progetti esistenti
-status: in-progress
+status: in-review
 owner: andrea/haiku3@cloud
 claimed_at: 2026-12-09T11:21Z
 branch: task/T-014-03-mappa-estensibile-dei-client
@@ -11,6 +11,9 @@ level: base
 requires:
 created_at: 2026-12-09T07:57Z
 approved_commit: 
+review_mode: report
+delivered_commit: d8a5cba1872b26f15f395c7b5b46f29ce1b34d7d
+delivery_base: 92fa14724e999a6cf0467e40655d20352dbabf5d
 ---
 
 # T-014-03 — Mappa estensibile dei client e guida all'adozione in progetti esistenti
@@ -50,3 +53,4 @@ I client si leggono da una mappa estendibile dal progetto e la guida spiega come
 ## Log
 - 2026-12-09T11:21Z — andrea/haiku3@cloud — claim (era todo)
 - 2026-12-09T11:22Z — andrea/haiku3@cloud — preflight ok
+- 2026-12-09T11:34Z — andrea/orchestratore@cloud — deliver d8a5cba1872b26f15f395c7b5b46f29ce1b34d7d — owner andrea/haiku3@cloud — mappa client e guida all'adozione, 625 verdi — persona=andrea — membro=n/d — modello=haiku

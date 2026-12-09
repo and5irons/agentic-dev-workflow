@@ -2,7 +2,7 @@
 id: T-010-01
 spec: SPEC-010
 title: Copie in radice allineate e test di allineamento; suite unica e stabile
-status: in-review
+status: done
 owner: andrea/codex@mac
 claimed_at: 2026-12-08T23:18Z
 branch: task/T-010-01-copie-in-radice-allineate-e-test-di-alli
@@ -41,3 +41,4 @@ Le copie in radice coincidono con lo scaffold e la suite unica è stabile.
 - 2026-12-08T23:18Z — andrea/codex@mac — preflight ok
 - 2026-12-08T23:21Z — andrea/codex@mac — deliver 29a1b4b5e08bdba7b6d152b8ab8c6f4573d23db5 — owner andrea/codex@mac — Suite macOS unificata verde, inclusi Herdr e verifiche di blocco; la prova del timeout osserva solo il PID della propria sonda e verifica che un processo indipendente sopravviva. — persona=andrea — membro=n/d — modello=n/d
 - 2026-12-09T05:49Z — andrea/revisore@cloud — review approve 29a1b4b5e08bdba7b6d152b8ab8c6f4573d23db5 — giro 1 — revisore andrea/revisore@cloud — reviews/T-010-01/round-1.json — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-09T05:59Z — andrea/codex@mac — done

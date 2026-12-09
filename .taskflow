@@ -9,3 +9,4 @@ BRANCHES=1
 # Modalità agentica: worktree separate, consegna e revisione del commit prima del merge.
 AGENTIC=1
 ORCHESTRATOR_ID=luca/orchestratore@mac
+MAX_WORKERS=100

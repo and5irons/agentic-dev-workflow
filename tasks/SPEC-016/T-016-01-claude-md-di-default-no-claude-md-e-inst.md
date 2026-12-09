@@ -1,0 +1,35 @@
+---
+id: T-016-01
+spec: SPEC-016
+title: CLAUDE.md di default, --no-claude-md e install-hooks che rispetta hooksPath
+status: todo
+owner:
+claimed_at:
+branch:
+depends_on: T-014-02
+level: base
+requires:
+created_at: 2026-12-09T08:26Z
+---
+
+# T-016-01 — CLAUDE.md di default, --no-claude-md e install-hooks che rispetta hooksPath
+
+## Obiettivo
+L'installer crea CLAUDE.md come prima, con opt-out esplicito, e install-hooks rispetta un core.hooksPath esistente.
+
+## File toccati
+- `install.sh`
+- `scaffold/common/tools/task.sh`
+- `tools/task.sh`
+- `README.md`
+- `tests/test.sh`
+
+## Criteri di accettazione
+- [ ] AC-1: un'installazione nuova senza `--team` e senza opzioni crea `CLAUDE.md` come prima di SPEC-014; con CLAUDE.md esistente aggiunge la sezione una sola volta, anche reinstallando (test).
+- [ ] AC-2: `--no-claude-md` non crea né modifica `CLAUDE.md`, mentre `AGENTS.md` riceve comunque la sezione una sola volta (test).
+- [ ] AC-3: `task.sh install-hooks` con `core.hooksPath` impostato altrove non lo sovrascrive, avvisa e stampa la riga da aggiungere al pre-commit; `--force` lo forza; vuoto o già `tools/hooks` come prima (test).
+- [ ] AC-4: Build e test passano, nessuna regressione
+
+## Note
+
+## Log

@@ -32,3 +32,4 @@ Un test e la guida coprono il ciclo: analisi → parcheggio → sviluppo in cors
 
 ## Log
 - 2026-12-09T06:17Z — andrea/codex@mac — claim (era todo)
+- 2026-12-09T06:17Z — andrea/codex@mac — preflight ok

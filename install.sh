@@ -13,14 +13,15 @@
 #   --force                  sovrascrive anche i file già presenti
 #   --hooks-path <percorso>  forza core.hooksPath (senza: non tocca un hook già configurato altrove)
 #   --release-branch <nome>  ramo di release nella CI (default: origin/HEAD, poi main o master)
-#   --claude-md              crea CLAUDE.md anche senza una squadra che usa il client claude
+#   --no-claude-md           non crea né modifica CLAUDE.md (per chi non usa Claude Code); AGENTS.md riceve comunque la sezione
+#                            (--claude-md è accettato: CLAUDE.md è già il default)
 #
 # Non fa commit e non fa push: li fai tu. Compatibile con bash 3.2 (macOS).
 set -euo pipefail
 
 SRC="$(cd "$(dirname "$0")" && pwd)/scaffold"
 TEAM=""; STACK=generic; BASE=develop; CI=github; UPDATE=0; FORCE=0; LOCAL=0; AGENTIC=0; TARGET=""
-HOOKS_PATH=""; RELEASE_BRANCH=""; CLAUDE_MD=0
+HOOKS_PATH=""; RELEASE_BRANCH=""; NO_CLAUDE_MD=0
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -34,8 +35,9 @@ while [ $# -gt 0 ]; do
     --force) FORCE=1 ;;
     --hooks-path) HOOKS_PATH="${2:-}"; [ -n "$HOOKS_PATH" ] || { echo "✗ --hooks-path: percorso richiesto" >&2; exit 1; }; shift ;;
     --release-branch) RELEASE_BRANCH="${2:-}"; [ -n "$RELEASE_BRANCH" ] || { echo "✗ --release-branch: nome richiesto" >&2; exit 1; }; shift ;;
-    --claude-md) CLAUDE_MD=1 ;;
-    -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
+    --no-claude-md) NO_CLAUDE_MD=1 ;;
+    --claude-md) ;; # compatibilità: CLAUDE.md è già creato di default
+    -h|--help) sed -n '2,19p' "$0"; exit 0 ;;
     -*) echo "✗ Opzione sconosciuta: $1" >&2; exit 1 ;;
     *) TARGET="$1" ;;
   esac
@@ -188,18 +190,15 @@ fi
 
 # --- 5. CLAUDE.md e AGENTS.md (la sezione del flusso una sola volta, col marcatore)
 MARK="<!-- taskflow -->"
-# CLAUDE.md si crea solo se la squadra usa il client claude o con --claude-md; se esiste, riceve la sezione.
-team_uses_claude() {
-  [ -f team.tsv ] && awk -F'\t' '!/^#/ && $1 != "membro" && $5 == "claude" { found = 1 } END { exit found ? 0 : 1 }' team.tsv
-}
-if [ -f CLAUDE.md ] && ! grep -q "$MARK" CLAUDE.md; then
+# CLAUDE.md si crea sempre, come prima di SPEC-014; con --no-claude-md non si tocca. Se esiste, riceve la sezione.
+if [ "$NO_CLAUDE_MD" = 1 ]; then
+  info "CLAUDE.md non toccato (--no-claude-md)"
+elif [ -f CLAUDE.md ] && ! grep -q "$MARK" CLAUDE.md; then
   { echo; echo "$MARK"; cat "$SRC/stacks/$STACK/CLAUDE.md"; } >> CLAUDE.md; ok "CLAUDE.md (sezione aggiunta)"
 elif [ -f CLAUDE.md ]; then
   info "CLAUDE.md contiene già la sezione del flusso"
-elif [ "$CLAUDE_MD" = 1 ] || team_uses_claude; then
-  { echo "$MARK"; cat "$SRC/stacks/$STACK/CLAUDE.md"; } > CLAUDE.md; ok "CLAUDE.md"
 else
-  info "CLAUDE.md non creato (usa --claude-md o una squadra con il client claude)"
+  { echo "$MARK"; cat "$SRC/stacks/$STACK/CLAUDE.md"; } > CLAUDE.md; ok "CLAUDE.md"
 fi
 # AGENTS.md esistente riceve la stessa sezione una sola volta. Quello appena copiato dallo scaffold è già a posto.
 if [ -f AGENTS.md ] && ! grep -q "$MARK" AGENTS.md && ! cmp -s "$SRC/common/AGENTS.md" AGENTS.md; then

@@ -9,6 +9,8 @@
 #   --local                  commit locali (PUSH=0); senza --agentic usa un checkout condiviso
 #   --agentic                abilita worktree e revisione indipendente (BRANCHES=1)
 #   --team  kmp|godot|web|generic  squadra proposta per la tecnologia in team.tsv, da confermare (senza: nessuna squadra)
+#   --client claude          con --team: tutti i membri su un solo client (specialista e revisore opus, worker sonnet,
+#                            un worker haiku solo base); senza --client la squadra resta quella del preset
 #   --update                 aggiorna gli strumenti; con --local --agentic attiva le worktree locali
 #   --force                  sovrascrive anche i file già presenti
 #
@@ -16,12 +18,13 @@
 set -euo pipefail
 
 SRC="$(cd "$(dirname "$0")" && pwd)/scaffold"
-TEAM=""; STACK=generic; BASE=develop; CI=github; UPDATE=0; FORCE=0; LOCAL=0; AGENTIC=0; TARGET=""
+TEAM=""; CLIENT=""; STACK=generic; BASE=develop; CI=github; UPDATE=0; FORCE=0; LOCAL=0; AGENTIC=0; TARGET=""
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --stack) STACK="${2:-}"; shift ;;
     --team)  TEAM="${2:-}"; [ -n "$TEAM" ] || { echo "✗ --team: kmp, godot, web oppure generic" >&2; exit 1; }; shift ;;
+    --client) CLIENT="${2:-}"; [ -n "$CLIENT" ] || { echo "✗ --client: claude" >&2; exit 1; }; shift ;;
     --base)  BASE="${2:-}"; shift ;;
     --ci)    CI="${2:-}"; shift ;;
     --update) UPDATE=1 ;;
@@ -42,6 +45,8 @@ info(){ echo "→ $*"; }
 case "$STACK" in godot|generic) ;; *) die "--stack: godot oppure generic" ;; esac
 case "$CI" in github|gitlab|none) ;; *) die "--ci: github, gitlab oppure none" ;; esac
 case "$TEAM" in ""|kmp|godot|web|generic) ;; *) die "--team: kmp, godot, web oppure generic" ;; esac
+case "$CLIENT" in ""|claude) ;; *) die "--client: client sconosciuto '$CLIENT' (supportato: claude)" ;; esac
+[ -z "$CLIENT" ] || [ -n "$TEAM" ] || die "--client richiede --team kmp|godot|web|generic"
 [ -d "$SRC" ] || die "Cartella scaffold/ non trovata accanto a install.sh"
 
 TARGET="${TARGET:-$PWD}"
@@ -104,6 +109,17 @@ enable_agentic() {
   fi
   set_taskflow_option AGENTIC 1
 }
+# Squadra con un solo client (SPEC-013 RF-3): stesso preset, client e modelli per ruolo; il worker haiku solo base
+# è un membro in più. Le righe commento e l'intestazione passano invariate.
+team_on_one_client() { # team_on_one_client <origine> <destinazione>
+  awk -F'\t' -v OFS='\t' -v client="$CLIENT" '
+    /^#/ || NF == 0 || $1 == "membro" { print; next }
+    $3 == "specialista" || $3 == "revisore" { $5 = client; $6 = "opus"; $7 = "high" }
+    $3 == "worker" { $5 = client; $6 = "sonnet"; $7 = "medium" }
+    { print }
+    END { printf "sviluppatore-leggero\ttu@macchina\tworker\t-\t%s\thaiku\tlow\t-\tgit\tbase\n", client }
+  ' "$1" > "$2"
+}
 # Squadra proposta per la tecnologia (SPEC-003 RF-4): scritta da confermare, mai sovrascritta.
 TEAM_WRITTEN=0
 install_team() {
@@ -112,7 +128,8 @@ install_team() {
   [ "$TEAM" != generic ] || from="$SRC/common/team.tsv"
   if [ -e team.tsv ] && [ "$FORCE" = 0 ]; then info "Esiste già, lo lascio: team.tsv"
   else
-    cp -f "$from" team.tsv; chmod u+w team.tsv; TEAM_WRITTEN=1
+    if [ -n "$CLIENT" ]; then team_on_one_client "$from" team.tsv; else cp -f "$from" team.tsv; fi
+    chmod u+w team.tsv; TEAM_WRITTEN=1
     ok "team.tsv: squadra proposta per $TEAM — rivedila e confermala (riga '# confermato:'), finché non lo fai check fallisce"
   fi
   # Profili agente dello stack: Markdown per Claude Code, TOML generato per Codex.

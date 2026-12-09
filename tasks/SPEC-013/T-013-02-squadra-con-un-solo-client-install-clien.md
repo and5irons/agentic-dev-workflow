@@ -8,12 +8,12 @@ claimed_at: 2026-12-09T10:59Z
 branch: task/T-013-02-squadra-con-un-solo-client-install-clien
 depends_on: 
 created_at: 2026-12-08T22:53Z
-approved_commit: 
+approved_commit: 4190565e12029368acd3ac04a45ce141739eed95
 review_mode: report
 delivered_commit: 4190565e12029368acd3ac04a45ce141739eed95
 delivery_base: e1237d3af1f3dda23732f3257083f70c3aec7591
-review_round: 1
-review_report: reviews/T-013-02/round-1.json
+review_round: 2
+review_report: reviews/T-013-02/round-2.json
 ---
 
 # T-013-02 — Squadra con un solo client: install --client claude
@@ -42,3 +42,4 @@ Si installa una squadra che usa solo Claude, con il modello giusto per ruolo.
 - 2026-12-09T10:59Z — andrea/haiku@cloud — claim (era suspended)
 - 2026-12-09T10:59Z — andrea/haiku@cloud — preflight ok
 - 2026-12-09T10:59Z — andrea/orchestratore@cloud — deliver 4190565e12029368acd3ac04a45ce141739eed95 — owner andrea/haiku@cloud — ramo ripulito dal file del task; codice identico a a6adf45 — persona=andrea — membro=n/d — modello=haiku
+- 2026-12-09T11:12Z — andrea/orchestratore@cloud — review approve 4190565e12029368acd3ac04a45ce141739eed95 — giro 2 — revisore andrea/revisore@cloud — reviews/T-013-02/round-2.json — persona=andrea — membro=n/d — modello=sonnet

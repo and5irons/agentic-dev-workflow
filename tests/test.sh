@@ -2627,7 +2627,17 @@ t "check accetta un membro senza client (trattino)" bash -c '
 t "guida: la sezione copre hook, rami, client aggiuntivi, spec esterne e CLAUDE.md" bash -c '
   f="$1/scaffold/common/AGENTIC.md"
   for h in "## Adottare il flusso in un progetto esistente" "### Hook già configurati" "### Convenzioni dei rami" "### Client aggiuntivi" "### Spec esterne collegate" "### CLAUDE.md"; do grep -Fxq "$h" "$f" || exit 1; done
-  grep -Fq "BRANCH_TEMPLATE='"'"'feat/{id}-{slug}'"'"'" "$f" && grep -Fq "client_define aider aider-cli --model arg" "$f" && grep -Fq "bash tools/task.sh brief T-001-01 worker" "$f"
+  grep -Fq "BRANCH_TEMPLATE='"'"'feat/{id}-{slug}'"'"'" "$f" && grep -Fq "client_define aider aider-cli --model arg" "$f" && grep -Fq "bash tools/task.sh brief T-000-01 worker" "$f"
 ' _ "$HERE"
+
+t "guida: le frasi corrette su spec esterne, percorso dell'installer e hook ci sono, quelle sbagliate no" bash -c '
+  f="$1/scaffold/common/AGENTIC.md"
+  grep -Fq "Li scrivi nella spec del flusso e nel task del flusso, non nella fonte esterna" "$f" || exit 1
+  ! grep -Fq "Nella spec della fonte esterna:" "$f" || exit 1
+  grep -Fq "bash /percorso/agentic-dev-workflow/install.sh" "$f" || exit 1
+  ! grep -Fq "bash install.sh" "$f" || exit 1
+  grep -Fq "Oppure rilancia con --hooks-path tools/hooks per forzare il cambio." "$f"
+' _ "$HERE"
+t "README: i client aggiuntivi sono citati accanto al launcher" bash -c 'grep -Fq "tools/clients.local.sh" "$1/README.md"' _ "$HERE"
 
 echo "Risultato: $PASS ok, $FAILN falliti"; [ "$FAILN" = 0 ]

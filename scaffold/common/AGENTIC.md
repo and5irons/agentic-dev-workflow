@@ -197,7 +197,9 @@ scrive sul ramo di integrazione per prenotazioni, verdetti e chiusure.
 ## Adottare il flusso in un progetto esistente
 
 Il default non cambia: ogni adattamento è una riga o un file esplicito, e `bash tools/task.sh check` lo controlla.
-Gli esempi sono stati eseguiti su un progetto di prova con `install.sh` di questa versione.
+Gli esempi sono stati eseguiti su un progetto di prova con `install.sh` di questa versione. `install.sh` sta nel repo
+del flusso, non nel progetto: nei comandi sotto `/percorso/agentic-dev-workflow/install.sh` è il suo percorso, e il
+progetto da adottare è la cartella corrente (`.`).
 
 ### Hook già configurati
 
@@ -205,14 +207,15 @@ Gli esempi sono stati eseguiti su un progetto di prova con `install.sh` di quest
 (`.githooks`, Husky, Lefthook…) non lo tocca e stampa la riga da aggiungere al pre-commit esistente:
 
 ```bash
-bash install.sh --ci none .
+bash /percorso/agentic-dev-workflow/install.sh --ci none .
 # ⚠ core.hooksPath è già ".githooks": non lo cambio, per non disattivare i hook esistenti.
 #   Aggiungi questa riga al pre-commit già in uso in .githooks:
 #     bash tools/hooks/pre-commit || exit $?
+#   Oppure rilancia con --hooks-path tools/hooks per forzare il cambio.
 ```
 
-Per forzare il cambio, con una scelta esplicita: `bash install.sh --hooks-path tools/hooks .`. Il percorso degli hook
-sta in `git config core.hooksPath`, non in `.taskflow`.
+Per forzare il cambio, con una scelta esplicita: `bash /percorso/agentic-dev-workflow/install.sh --hooks-path tools/hooks .`.
+Il percorso degli hook sta in `git config core.hooksPath`, non in `.taskflow`.
 
 ### Convenzioni dei rami
 
@@ -225,11 +228,12 @@ lo rifiuta.
 BRANCH_TEMPLATE='feat/{id}-{slug}'
 ```
 
-Con questa riga, `bash tools/task.sh claim T-000-01` crea `feat/T-000-01-pagina-login`. Il task ritrova il suo ramo dal
+Con questa riga, `bash tools/task.sh claim T-000-01` crea `feat/T-000-01-checkout-carta`. Il task ritrova il suo ramo dal
 campo `branch:` del file del task, non dal nome del ramo.
 
-Il ramo di release si sceglie con l'installer, che lo scrive nella CI: `bash install.sh --ci github --release-branch master .`
-fa partire la CI su `[develop, master]`. Senza l'opzione, il nome viene da `origin/HEAD`, poi da `main` o `master` se esistono.
+Il ramo di release si sceglie con l'installer, che lo scrive nella CI:
+`bash /percorso/agentic-dev-workflow/install.sh --ci github --release-branch master .` fa partire la CI su
+`[develop, master]`. Senza l'opzione, il nome viene da `origin/HEAD`, poi da `main` o `master` se esistono.
 
 ### Client aggiuntivi
 
@@ -243,10 +247,10 @@ client_define aider aider-cli --model arg
 ```
 
 L'esempio usa `aider-cli` come comando fittizio: sostituiscilo con il comando reale del client. Poi il nome va in `team.tsv`
-nella colonna `client`, oppure si passa come agente:
+nella colonna `client` della riga del membro, oppure si passa come agente:
 
 ```bash
-bash tools/task-herdr.sh /percorso/checkout revisore --member revisore --brief brief.txt --direct
+bash tools/task-herdr.sh "$PWD" revisore --member revisore --brief brief.txt --direct
 bash tools/avvia.sh --ruolo revisore --agente aider --direct --brief brief.txt
 ```
 
@@ -257,18 +261,23 @@ Il profilo di ruolo non viene generato dal launcher. Per Claude Code e Codex i p
 
 ### Spec esterne collegate
 
-Spec e task accettano due campi facoltativi, `external_spec` (percorso o URL della fonte) ed `external_id`. Il flusso non
-copia né modifica la fonte. Nella spec della fonte esterna:
+Spec e task accettano due campi facoltativi nel front matter, `external_spec` (percorso o URL della fonte) ed
+`external_id`. Li scrivi nella spec del flusso e nel task del flusso, non nella fonte esterna: il flusso non copia né
+modifica la fonte. Esempio nella spec `SPEC-000` e nel task `T-000-01`, con un ID proprio per il task:
 
 ```yaml
+# specs/SPEC-000-pagamenti.md
 external_spec: .walden/specs/pagamenti.md
 external_id: WAL-12
+
+# tasks/SPEC-000/T-000-01-checkout-carta.md
+external_id: WAL-12-b
 ```
 
-Il brief mostra il collegamento della spec e quello del task:
+Il brief mostra i collegamenti della spec e del task:
 
 ```bash
-bash tools/task.sh brief T-001-01 worker
+bash tools/task.sh brief T-000-01 worker
 # Specifica esterna della spec: WAL-12 .walden/specs/pagamenti.md
 # Specifica esterna del task: WAL-12-b
 ```
@@ -276,7 +285,7 @@ bash tools/task.sh brief T-001-01 worker
 ### CLAUDE.md
 
 Con `--no-claude-md`, `install.sh` non crea né modifica `CLAUDE.md`, per chi non usa Claude Code. Un `AGENTS.md` esistente
-riceve comunque la sezione del flusso, una sola volta: `bash install.sh --no-claude-md .`.
+riceve comunque la sezione del flusso, una sola volta: `bash /percorso/agentic-dev-workflow/install.sh --no-claude-md .`.
 
 ### Verifica dell'adozione
 

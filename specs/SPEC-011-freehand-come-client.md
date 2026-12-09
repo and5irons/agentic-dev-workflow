@@ -14,6 +14,9 @@ lane_branch:
 
 ## 1. Requisito funzionale
 
+> **Nice to have, non pianificata** (decisione di Andrea, 2026-12-08): resta in bozza, non va congelata né
+> assegnata finché non si decide di riprenderla.
+
 Freehand (Microsoft Research, MIT, anteprima 0.1.x) è un agent harness alternativo a Claude Code e Codex. La fattoria
 deve poterlo usare come client di un ruolo, per confrontarne costo ed esito sugli stessi task.
 

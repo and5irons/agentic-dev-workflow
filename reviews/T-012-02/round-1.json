@@ -1,0 +1,12 @@
+{
+  "task": "T-012-02",
+  "round": 1,
+  "sha": "d517bf85f503f6efd580c051706dff4f43935674",
+  "reviewer": "andrea/revisore@cloud",
+  "criteria": [
+    {"id": "AC-1", "outcome": "passato", "evidence": "tests/test-herdr.sh verifica con CLI simulate l'ordine eventi board->agent, l'assenza di una seconda pagina e il rifiuto di opzioni incoerenti. Riprodotto a mano in un progetto temporaneo: con avvia.sh --ruolo la postazione parte prima dell'agente. Il launcher viene chiamato con --no-board, quindi la postazione non si apre due volte."},
+    {"id": "AC-2", "outcome": "passato", "evidence": "task-herdr.sh da solo apre la postazione se non attiva (eventi 'board' poi 'agent'); con --no-board non parte (stato: ferma). Se avvia.sh fallisce (prerequisiti non soddisfatti) stampa 'Postazione non aperta' e l'agente parte comunque. Da una worktree viene aperta la postazione del progetto principale (stato attivo, board avviata una volta). Tutto provato a mano e coperto da tests/test-herdr.sh."},
+    {"id": "AC-3", "outcome": "passato", "evidence": "README.md ha la sezione 'Per iniziare a lavorare' con 'bash tools/avvia.sh' come primo comando, indirizzo http://127.0.0.1:4790/, --stato/--stop e l'uso con --ruolo; la sezione Postazione e quella Herdr sono allineate al comportamento reale (verificato: tunnel SSH, --stop, --no-board). Le copie in tools/ coincidono con lo scaffold (diff -r: solo tools/build-single.py in più, preesistente); tests/test.sh conferma l'identità."}
+  ],
+  "verdict": "approve"
+}

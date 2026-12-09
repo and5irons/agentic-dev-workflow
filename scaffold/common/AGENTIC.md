@@ -68,6 +68,20 @@ del ruolo indica il modello effettivo quando il client lo comunica. Per il
 worker va nella nota di consegna, per il revisore in `evidence` di un criterio
 del referto. Quando il dato manca, scrivi «modello effettivo non disponibile».
 
+## Preparare la retrospettiva del giro
+
+Esegui `bash tools/task.sh retro SPEC-NNN` per aggiornare la bozza e
+l’indice in `docs/retrospettive/`. Usa `--metrics` per leggere i tempi
+in TSV e `--pilot <file TSV>` per aggiungere le misure del client.
+La bozza cita i preflight falliti, le categorie di revisione e i passi
+manuali ripetuti. In ogni rilievo del referto, il revisore aggiunge
+`categoria=nome` al campo `evidence`. La stessa categoria aiuta a
+raggruppare descrizioni diverse dello stesso problema. Registra i passi
+manuali con `manuale=nome` nel log o nelle note del task. I candidati propongono prima il riuso di risorse pertinenti.
+Registra una decisione in `docs/decisioni.md` citando il riferimento
+riportato nella bozza. Per conservare una scheda curata a mano rimuovi il
+commento iniziale che la identifica come bozza generata.
+
 ## Eseguire una verifica condivisa
 
 Lo specialista assegna un task di verifica con `block_profile:` e le dipendenze
@@ -81,7 +95,8 @@ con `--status` per ogni verifica di blocco obbligatoria.
 
 1. Dal checkout pulito del ramo base, l’orchestratore usa l’identità del writer
    per `bash tools/task.sh claim <task>` e
-   `bash tools/task.sh worktree <task> <percorso>`. Fornisce al worker il brief
+   `bash tools/task.sh worktree <task>` apre `../<repo>.worktrees/<task>`.
+   Per usare un’altra cartella, passa il percorso dopo l’ID. Fornisce al worker il brief
    con SHA di partenza e file autorizzati. Per ogni task apre una sessione nuova.
 2. Nella worktree, il worker esegue le prove assegnate, committa i file autorizzati
    e pubblica con `bash tools/task.sh submit <task>` da un checkout pulito.
@@ -113,6 +128,10 @@ con `--status` per ogni verifica di blocco obbligatoria.
 6. L’orchestratore integra sul ramo base con `bash tools/task.sh finish <task>`,
    con l’identità dell’owner richiesta dal comando. Se la punta del ramo è
    cambiata dopo l’approvazione, prepara una nuova consegna e revisione.
+   A integrazione riuscita, `finish` rimuove la worktree locale del task se è
+   pulita e accessibile. Se contiene modifiche o file locali, stampa il percorso
+   e la conserva. Esegui `git worktree prune` solo dalla macchina che vede
+   i percorsi effettivi delle worktree.
    Le prove di blocco si eseguono sul codice integrato secondo gli ID del brief.
 
 ## Passaggio di consegne

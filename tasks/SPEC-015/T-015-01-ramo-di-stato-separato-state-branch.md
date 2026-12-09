@@ -1,0 +1,37 @@
+---
+id: T-015-01
+spec: SPEC-015
+title: Ramo di stato separato (STATE_BRANCH)
+status: todo
+owner:
+claimed_at:
+branch:
+depends_on: 
+level: forte
+requires:
+created_at: 2026-12-09T07:57Z
+---
+
+# T-015-01 — Ramo di stato separato (STATE_BRANCH)
+
+## Obiettivo
+Lo stato del flusso può vivere su un ramo separato dal ramo di integrazione del codice.
+
+## File toccati
+- `scaffold/common/tools/task.sh`
+- `tools/task.sh`
+- `scaffold/common/tools/board-view.py`
+- `tools/board-view.py`
+- `install.sh`
+- `tests/test.sh`
+
+## Criteri di accettazione
+- [ ] AC-1: senza `STATE_BRANCH` ogni commit di stato resta su `$BASE_BRANCH` come oggi (suite invariata).
+- [ ] AC-2: con `STATE_BRANCH=taskflow/state` claim, deliver, review, decisioni e chiusure committano solo sul ramo di stato; `$BASE_BRANCH` non riceve commit di stato; lock e slot dei worker funzionano tra due cloni (test).
+- [ ] AC-3: `available`, `board`, `board --json` e la postazione leggono lo stato dal ramo di stato; il primo uso crea il ramo dal base (test).
+- [ ] AC-4: `install.sh --state-branch <nome>` scrive la configurazione; `check` segnala un ramo di stato mancante o spec/task divergenti dal base (test).
+- [ ] Build e test passano, nessuna regressione
+
+## Note
+
+## Log

@@ -22,6 +22,18 @@ Installa e avvia nel mio progetto il flusso Agentic Dev Workflow (spec → freez
 Repository: [github.com/and5irons/agentic-dev-workflow](https://github.com/and5irons/agentic-dev-workflow) (pubblico).
 Servono `git` 2.23 o successivo (per `git switch`) e `bash`, anche la 3.2 di macOS; su Windows Git Bash. `python3` serve solo per alcuni strumenti facoltativi, `gh` o `glab` e Herdr sono facoltativi.
 
+## Per iniziare a lavorare
+
+```bash
+bash tools/avvia.sh
+```
+
+È il primo comando di ogni giornata, dalla cartella del progetto: controlla Git, il remoto e `check`, avvia la
+[postazione](#la-postazione-dove-vedere-lo-stato) in background (una sola, anche se lo ripeti), la apre nel browser e
+dice cosa fare dopo. Da una sessione SSH stampa l'indirizzo e il comando del tunnel. La postazione sta su
+`http://127.0.0.1:4790/` (`--port` per cambiarla); `bash tools/avvia.sh --stato` dice se è attiva e `--stop` la ferma.
+Per avviare anche un ruolo: `bash tools/avvia.sh --ruolo revisore --member <membro>`.
+
 ## Quale caso è il tuo
 
 Il flusso è sempre lo stesso: **spec → task → freeze → prenotazione → lavoro → chiusura**, e lo stato vive in Git.
@@ -64,12 +76,12 @@ Quello che è segnato *in arrivo* è già specificato e congelato, ma non ancora
 - **Comandi:** ogni prenotazione è un push sul ramo di integrazione: se due persone prenotano lo stesso task, vince la prima. Per passare un task a metà: `submit` dalla worktree, `pause T-000-01 "cosa resta"` dal ramo base, poi il collega `claim` e `worktree` e riparte dallo stesso SHA. Un ramo nato fuori dal flusso (`feature/x` creato a mano) compare nella postazione tra i *non collegati*: `adopt feature/x T-000-01` lo collega al task senza riscriverne la storia.
 - **Nella postazione:** ognuno vede gli stessi task e gli stessi owner, perché lo stato viene dal remoto. Gli owner sono nel formato `persona/agente@macchina` (es. `andrea/claude@mac`, da `TASKFLOW_PERSON`, `TASKFLOW_AGENT` e `TASKFLOW_MACHINE`, oppure tutto insieme con `TASKFLOW_ME`); i commit di soli metadati portano `[skip ci]`, così prenotazioni e verdetti non fanno partire la CI.
 
-### 5. Un'evolutiva per una versione futura — in parte *in arrivo* (SPEC-002)
+### 5. Un'evolutiva per una versione futura (SPEC-002)
 
 - **Quando:** un'evolutiva va analizzata (ed eventualmente sviluppata) adesso, ma non deve entrare nel `develop` corrente: andrà in una versione non ancora decisa.
 - **Già disponibile:** `freeze SPEC-001 --target futura` (o un nome di versione, es. `--target 2.0`) registra il target e crea il ramo di corsia `lane/SPEC-001-…` partendo da `develop`. I suoi task non compaiono in `available`: si vedono con `available --lane futura` (o `--all`), e `list` ha la colonna *corsia*. `check` rifiuta target sconosciuti e dipendenze dalla corrente verso una corsia. La postazione segnala una corsia indietro rispetto a `develop` o in conflitto previsto.
 - **Flusso agentico:** `claim` prenota il task, `worktree` parte dalla corsia e `finish` integra lo SHA approvato nel ramo `lane/…`. `develop` riceve lo stato del task. Quando tutti i task della spec futura sono chiusi, la spec passa a `ready` (T-002-02).
-- ***In arrivo:*** `lane-sync` per riportare `develop` nella corsia (T-002-04) e `promote`, con gate umano, per integrarla quando la versione è decisa (T-002-05).
+- **Promozione:** quando la versione è decisa, `bash tools/task.sh lane-sync SPEC-001` allinea la corsia a `develop`. Una persona abilitata integra l’intera evolutiva con `bash tools/task.sh promote SPEC-001 --into develop` o sceglie un ramo `release/…`. La spec passa da `ready` a `done` con target `corrente`. [Guida alle evolutive future](scaffold/common/WORKFLOW.md#evolutive-per-una-versione-futura).
 
 ### 6. Un task che richiede un ambiente particolare, la squadra e il modello — in parte *in arrivo* (SPEC-003, SPEC-006)
 
@@ -131,9 +143,10 @@ libreria standard: niente da installare.
 
 1. **Avviala** dalla cartella del progetto, dopo l'installazione:
    ```bash
-   python3 tools/board-view.py --open
+   bash tools/avvia.sh
    ```
-   Il comando stampa l'indirizzo e resta in ascolto; `--open` apre anche il browser.
+   Il comando la avvia in background, stampa l'indirizzo e apre il browser. Per tenerla in primo piano in un terminale:
+   `python3 tools/board-view.py --open`.
 2. **Apri** `http://127.0.0.1:4790/`. Se la porta è occupata: `--port 4791`, oppure `--port 0` per una porta libera
    qualsiasi (l'indirizzo esatto lo stampa il comando).
 3. **Più progetti nella stessa pagina:** passa le cartelle, una scheda per progetto:
@@ -142,7 +155,7 @@ libreria standard: niente da installare.
    ```
    Una cartella senza il flusso compare come scheda d'errore, senza fermare le altre.
 4. **Aggiornamento:** ogni 20 secondi (`--every`, da 1 a 3600); gli stessi dati in JSON sono su `/status.json`.
-5. **Per fermarla:** `Ctrl+C` nel terminale dove l'hai avviata.
+5. **Per fermarla:** `bash tools/avvia.sh --stop` (o `Ctrl+C` se l'hai avviata in primo piano).
 6. **Da un'altra macchina** (il portatile mentre gli agenti girano sul Mac mini, per esempio): la pagina risponde solo
    su 127.0.0.1 e localhost, di proposito. Non aprirla in rete: usa un tunnel SSH dal computer da cui vuoi guardare,
    poi apri `http://127.0.0.1:4790/` lì.
@@ -191,6 +204,9 @@ conserva la coda, l'ownership, il codice e i verdetti indipendentemente dal clie
 Da un terminale Herdr, lo script `tools/task-herdr.sh` apre un workspace e avvia l'agente scelto nel checkout del task.
 Supporta `claude`, `codex`, `cursor` e `grok`. Il launcher richiede `jq` e il client scelto disponibile
 nell'ambiente Herdr. Lo stesso flusso Git è utilizzabile anche da una normale shell.
+
+Avviando un ruolo, la postazione si apre prima dell'agente: con `bash tools/avvia.sh --ruolo <nome> --member <membro>`
+oppure direttamente con `task-herdr.sh`, che la apre se non è già attiva (`--no-board` per saltarla).
 
 ## Verifica e licenza
 

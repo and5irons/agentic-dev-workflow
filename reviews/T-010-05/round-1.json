@@ -1,0 +1,24 @@
+{
+ "task": "T-010-05",
+ "round": 1,
+ "sha": "9b10358b59e42df5e373eeff7eb12701945bc25b",
+ "reviewer": "andrea/revisore@cloud",
+ "criteria": [
+  {
+   "id": "AC-1",
+   "outcome": "passato",
+   "evidence": "[categoria: verifica] In repo temporaneo locale agentico, `worktree T-000-01` senza percorso crea /tmp/rev-repro.worktrees/T-000-01 sul ramo del task; `worktree T-000-02 /tmp/rev-explicit` usa il percorso esplicito. AGENTIC.md e scaffold/common/AGENTIC.md (identici) citano ../<repo>.worktrees/<task>. Test 'worktree senza percorso usa la cartella dedicata' verde. [categoria: verifica] Suite e perimetro: `bash tests/test.sh` su Linux al commit 9b10358: 'Risultato: 509 ok, 0 falliti', EXIT=0. Diff contro il merge-base 261d56a limitato ai 5 file di 'File toccati'; tools/task.sh = scaffold/common/tools/task.sh e AGENTIC.md = scaffold/common/AGENTIC.md byte per byte."
+  },
+  {
+   "id": "AC-2",
+   "outcome": "passato",
+   "evidence": "[categoria: verifica] finish di T-000-01 con worktree pulita: 'Worktree rimossa', cartella e registrazione sparite. finish di T-000-02 con un file non tracciato: 'Worktree conservata ... (contiene modifiche o file locali)', file intatto, registrazione presente. Worktree spostata (percorso non visibile): conservata, registrazione mantenuta come prunable. Nessuna chiamata a `git worktree prune` in tools/task.sh né nello scaffold. [categoria: osservazione, non bloccante] Il controllo usa --ignored: worktree con output di build ignorati (build/, .godot/, node_modules) vengono sempre conservate; scelta prudente ma può lasciare cartelle residue."
+  },
+  {
+   "id": "AC-3",
+   "outcome": "passato",
+   "evidence": "[categoria: verifica] Con tabella §5 '| `T-000-03` | Tre | `01`, T-000-02 |' check segnala T-000-01 e T-000-02 assenti in depends_on (rc=1), accettando suffissi, ID completi e backtick. Sul repository al commit 9b10358 `task.sh check` è verde e il parser estrae per tutti i task con dipendenze in tabella (intestazioni 'ID|Obiettivo' e 'Task|Titolo') le stesse voci di depends_on."
+  }
+ ],
+ "verdict": "approve"
+}

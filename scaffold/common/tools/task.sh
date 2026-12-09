@@ -416,6 +416,163 @@ require_operator() {
     die "Operazione riservata al ruolo $1 ($expected)."
 }
 
+# Il merge vive in una worktree temporanea. Anche un conflitto o un hook
+# fallito lascia intatti il checkout di controllo e il ramo di corsia.
+_lane_sync_merge() (
+  local lane="$1" previous="$2" source="$3"
+  stage="$(mktemp -d "${TMPDIR:-/tmp}/taskflow-sync.XXXXXXXX")" || return 1
+  trap '
+    if [ -d "$stage/lane" ]; then git worktree remove --force "$stage/lane" >&2; fi
+    rmdir "$stage" 2>/dev/null || true
+  ' EXIT
+  git worktree add -q --detach "$stage/lane" "$previous" >&2 || return 1
+  git -C "$stage/lane" merge -q --ff --no-edit -m "lane-sync: integra $BASE_BRANCH in $lane" "$source" >&2 ||
+    die "$lane: merge non riuscito. Risolvi i conflitti nella corsia e riprova."
+  git -C "$stage/lane" rev-parse HEAD
+)
+
+cmd_lane_sync() {
+  local id="${1:-}" spec lane source previous result
+  [ "$#" = 1 ] && [[ "$id" =~ ^SPEC-[0-9]+$ ]] || die "Uso: task.sh lane-sync SPEC-NNN"
+  lock; require_base; require_clean
+  require_operator orchestratore
+  source="$(git rev-parse HEAD)"
+  if [ "$PUSH" = 1 ]; then
+    git fetch -q "$REMOTE" "refs/heads/$BASE_BRANCH:refs/remotes/$REMOTE/$BASE_BRANCH" ||
+      die "Il ramo $BASE_BRANCH non è disponibile sul remoto."
+    source="$(git rev-parse "refs/remotes/$REMOTE/$BASE_BRANCH")"
+    [ "$source" = "$(git rev-parse HEAD)" ] ||
+      die "Aggiorna il checkout locale di $BASE_BRANCH prima di sincronizzare la corsia."
+  fi
+  spec="$(spec_file "$id")" || return 1
+  lane="$(spec_lane "$spec")" || return 1
+  [ -n "$lane" ] || die "$id appartiene alla corsia corrente."
+  previous="$(integration_tip "$lane")" || return 1
+  if git merge-base --is-ancestor "$source" "$previous"; then
+    ok "$lane è già allineato a $BASE_BRANCH."
+    return
+  fi
+  if [ "$PUSH" = 0 ] && git worktree list --porcelain | grep -Fxq "branch refs/heads/$lane"; then
+    die "Libera il checkout della corsia prima di aggiornare $lane."
+  fi
+  result="$(_lane_sync_merge "$lane" "$previous" "$source")" || return 1
+  if [ "$PUSH" = 1 ]; then
+    git push -q --force-with-lease="refs/heads/$lane:$previous" "$REMOTE" "$result:refs/heads/$lane" ||
+      die "$lane: pubblicazione rifiutata. Ricontrolla la corsia e riprova."
+  else
+    git update-ref "refs/heads/$lane" "$result" "$previous" ||
+      die "$lane è cambiato durante il merge. Riprova."
+  fi
+  ok "$lane sincronizzato con $BASE_BRANCH a $result."
+}
+
+# Tutti i commit sono preparati in checkout temporanei prima di spostare riferimenti.
+_promote_commit() {
+  local checkout="$1" base="$2" lane_tip="$3" spec="$4" destination="$5"
+  git worktree add -q --detach "$checkout" "$base" >&2 || return 1
+  (
+    cd "$checkout" || exit 1
+    if [ -n "$lane_tip" ]; then
+      git merge -q --no-ff --no-commit "$lane_tip" >&2 ||
+        die "Conflitto nella promozione verso $destination."
+      git rev-parse -q --verify MERGE_HEAD >/dev/null ||
+        die "La corsia è già contenuta in $destination."
+    fi
+    [ "$(fm_get "$spec" status)" = ready ] ||
+      die "I metadati della spec sul merge non consentono la promozione."
+    fm_set "$spec" target corrente
+    fm_set "$spec" status done
+    {
+      printf '\n## Promozione\n'
+      printf -- '- %s — %s — promote %s verso %s\n' "$(now)" "$(me)" "$(fm_get "$spec" lane_branch)" "$destination"
+    } >> "$spec"
+    git add -- "$spec" && git commit -qm "promote $(fm_get "$spec" id) verso $destination" >&2 &&
+      git rev-parse HEAD
+  )
+}
+
+_promote_publish() (
+  local spec="$1" lane="$2" lane_tip="$3" base_tip="$4" into="$5" into_tip="$6"
+  local result control
+  stage="$(mktemp -d "${TMPDIR:-/tmp}/taskflow-promote.XXXXXXXX")" || return 1
+  trap '
+    for checkout in "$stage/target" "$stage/control"; do
+      if [ -d "$checkout" ]; then git worktree remove --force "$checkout" >&2; fi
+    done
+    rmdir "$stage" 2>/dev/null || true
+  ' EXIT
+  result="$(_promote_commit "$stage/target" "$into_tip" "$lane_tip" "$spec" "$into")" || return 1
+  control="$result"
+  if [ "$into" != "$BASE_BRANCH" ]; then
+    control="$(_promote_commit "$stage/control" "$base_tip" "" "$spec" "$into")" || return 1
+  fi
+  if [ "$PUSH" = 1 ]; then
+    [ "$(published_commit "$lane")" = "$lane_tip" ] ||
+      die "$lane è cambiato durante la promozione. Riprova."
+    local updates=("$control:refs/heads/$BASE_BRANCH")
+    local leases=("--force-with-lease=refs/heads/$BASE_BRANCH:$base_tip")
+    if [ "$into" != "$BASE_BRANCH" ]; then
+      updates+=("$result:refs/heads/$into")
+      leases+=("--force-with-lease=refs/heads/$into:$into_tip")
+    fi
+    git push -q --atomic "${leases[@]}" "$REMOTE" "${updates[@]}" ||
+      die "Pubblicazione della promozione rifiutata. Controlla i rami e riprova."
+    git merge -q --ff-only "$control" ||
+      die "Promozione pubblicata. Riallinea il checkout locale di $BASE_BRANCH."
+  else
+    {
+      printf 'verify refs/heads/%s %s\n' "$lane" "$lane_tip"
+      printf 'update refs/heads/%s %s %s\n' "$BASE_BRANCH" "$control" "$base_tip"
+      if [ "$into" != "$BASE_BRANCH" ]; then
+        printf 'update refs/heads/%s %s %s\n' "$into" "$result" "$into_tip"
+      fi
+    } | git update-ref --stdin ||
+      die "Un ramo è cambiato durante la promozione. Riprova."
+    git read-tree -u -m "$base_tip" "$control" ||
+      die "Promozione pubblicata nei riferimenti locali. Riallinea il checkout di $BASE_BRANCH."
+  fi
+  ok "$(fm_get "$spec" id) promossa in $into a $result."
+)
+
+cmd_promote() {
+  local id="${1:-}" into="${3:-}" spec lane lane_tip base_tip into_tip actor task count=0
+  [ "$#" = 3 ] && [[ "$id" =~ ^SPEC-[0-9]+$ ]] && [ "$2" = --into ] ||
+    die "Uso: task.sh promote SPEC-NNN --into $BASE_BRANCH|release/<versione>"
+  case "$into" in "$BASE_BRANCH"|release/?*) ;; *) die "Destinazione di promozione non valida: $into." ;; esac
+  [ "$into" != main ] && git check-ref-format --branch "$into" >/dev/null ||
+    die "Destinazione di promozione non valida: $into."
+  lock; require_base; require_clean
+  actor="$(me)"
+  case "$actor" in ""|*/*|*[[:cntrl:]]*) die "La promozione richiede una persona senza /agente." ;; esac
+  require_operator persona
+  base_tip="$(git rev-parse HEAD)"
+  if [ "$PUSH" = 1 ]; then
+    [ "$(integration_tip "$BASE_BRANCH")" = "$base_tip" ] ||
+      die "Aggiorna il checkout locale di $BASE_BRANCH prima della promozione."
+  fi
+  spec="$(spec_file "$id")" || return 1
+  lane="$(spec_lane "$spec")" || return 1
+  [ -n "$lane" ] || die "$id appartiene alla corsia corrente."
+  for task in "$TASKS_DIR/$id"/T-*.md; do
+    [ -f "$task" ] || continue
+    count=$((count + 1))
+    [ "$(fm_get "$task" status)" = done ] || die "$(fm_get "$task" id) deve essere done prima della promozione."
+  done
+  [ "$count" -gt 0 ] && [ "$(fm_get "$spec" status)" = ready ] ||
+    die "$id deve avere tutti i task chiusi e lo stato ready."
+  lane_tip="$(integration_tip "$lane")" || return 1
+  git merge-base --is-ancestor "$base_tip" "$lane_tip" ||
+    die "$lane è indietro rispetto a $BASE_BRANCH. Usa lane-sync $id."
+  into_tip="$base_tip"
+  if [ "$into" != "$BASE_BRANCH" ]; then
+    if [ "$PUSH" = 0 ] && git worktree list --porcelain | grep -Fxq "branch refs/heads/$into"; then
+      die "Libera il checkout di $into prima della promozione."
+    fi
+    into_tip="$(integration_tip "$into")" || return 1
+  fi
+  _promote_publish "$spec" "$lane" "$lane_tip" "$base_tip" "$into" "$into_tip"
+}
+
 _freeze_apply() {
   require_operator persona || return 1
   local sf tg; sf="$(spec_file "$ID")" || return 1
@@ -669,7 +826,37 @@ cmd_available() {
 cmd_mine() { local f; for f in $(all_tasks); do owner_is_me "$(fm_get "$f" owner)" && [ "$(fm_get "$f" status)" = in-progress ] && echo "$(fm_get "$f" id)  $(fm_get "$f" title)  [$(fm_get "$f" branch)]"; done; return 0; }
 
 # Corpo della spec senza la riga 'status:' e 'frozen_at:' (che possono cambiare dopo il freeze)
-spec_frozen_part() { awk '/^---[[:space:]]*$/{n++} n==1 && (/^status:/ || /^frozen_at:/) {next} {sub(/\r$/,""); print}'; }
+spec_frozen_part() {
+  awk -v promotion="${1:-0}" '
+    /^---[[:space:]]*$/{n++}
+    n==1 && (/^status:/ || /^frozen_at:/ || (promotion && /^target:/)) {next}
+    {sub(/\r$/,""); print}
+  '
+}
+
+spec_transition_field() {
+  awk -v key="$1:" '/^---[[:space:]]*$/{n++;next} n==1 && $1==key {print $2;exit}'
+}
+
+valid_spec_promotion() {
+  local old="$1" new="$2" old_target old_lane line prefix
+  [ "$(printf '%s\n' "$old" | spec_transition_field status)" = ready ] &&
+    [ "$(printf '%s\n' "$new" | spec_transition_field status)" = done ] &&
+    [ "$(printf '%s\n' "$new" | spec_transition_field target)" = corrente ] || return 1
+  old_target="$(printf '%s\n' "$old" | spec_transition_field target)"
+  is_lane_target "$old_target" || return 1
+  old_lane="$(printf '%s\n' "$old" | spec_transition_field lane_branch)"
+  case "$old_lane" in lane/?*) ;; *) return 1 ;; esac
+  line="${new##*$'\n'}"
+  prefix="${new%$'\n'*}"
+  case "$line" in "- "*" — promote $old_lane verso $BASE_BRANCH"|"- "*" — promote $old_lane verso release/"?*) ;; *) return 1 ;; esac
+  case "$prefix" in
+    *$'\n\n## Promozione') prefix="${prefix%$'\n\n## Promozione'}" ;;
+    *) return 1 ;;
+  esac
+  prefix="$(printf '%s\n' "$prefix")"
+  [ "$(printf '%s\n' "$old" | spec_frozen_part 1)" = "$(printf '%s\n' "$prefix" | spec_frozen_part 1)" ]
+}
 
 is_commit_id() { [[ "$1" =~ ^([[:xdigit:]]{40}|[[:xdigit:]]{64})$ ]]; }
 
@@ -747,6 +934,29 @@ check_criteria_ids() {
   ' "$f" >&2
 }
 
+# La tabella della spec può usare ID completi o il suffisso di un task della stessa spec.
+spec_task_dependencies() {
+  awk -F'|' -v task="$2" '
+    function trim(s) { gsub(/^[[:space:]]+|[[:space:]]+$/, "", s); return s }
+    /^##[[:space:]]+5\.[[:space:]]+Task([[:space:]]|$)/ { section=1; next }
+    /^##[[:space:]]/ { section=0; column=0 }
+    section && /^[[:space:]]*\|/ {
+      id=trim($2); gsub(/\x60/, "", id)
+      if (id == "ID" || id == "Task") {
+        for (i=3; i<NF; i++) if (trim($i) == "Dipende da") column=i
+      }
+      if (!column || id != task) next
+      prefix=task; sub(/-[0-9]+$/, "", prefix)
+      deps=$column; gsub(/\x60/, "", deps)
+      n=split(deps, ids, /[[:space:],]+/)
+      for (i=1; i<=n; i++) {
+        if (ids[i] ~ /^T-[0-9]+-[0-9]+$/) print ids[i]
+        else if (ids[i] ~ /^[0-9]+$/) print prefix "-" ids[i]
+      }
+    }
+  ' "$1"
+}
+
 cmd_check() {
   local err=0 f mode="${1:-}" ref="${2:-}"
   e() { echo "✗ $*" >&2; err=1; }
@@ -777,8 +987,12 @@ cmd_check() {
       known_capability "$cap" || e "$id: capacità sconosciuta '$cap' in requires (catalogo: $CAPABILITIES, network:<host>, jdk<N>, oppure tools/probes.local/${cap%%:*}.sh)"
     done
     # Corsie: un task dipende solo dalla corrente o dalla propria corsia, mai da un'altra corsia.
-    local dep df dsp dspf
-    for dep in $(fm_get "$f" depends_on | tr ',' ' '); do
+    local dep df dsp dspf deps
+    deps="$(fm_get "$f" depends_on | tr ',' ' ')"
+    for dep in $(spec_task_dependencies "$spf" "$id"); do
+      in_list "$dep" "$deps" || e "$id: $dep dichiarata nella tabella di $sp ma assente in depends_on"
+    done
+    for dep in $deps; do
       df="$(find "$TASKS_DIR" -mindepth 2 -maxdepth 2 -name "$dep-*.md" 2>/dev/null | head -1)"; [ -n "$df" ] || continue
       dsp="$(fm_get "$df" spec)"; [ "$dsp" = "$sp" ] && continue
       dspf="$(find "$SPECS_DIR" -maxdepth 1 -name "$dsp-*.md" | head -1)"; [ -n "$dspf" ] || continue
@@ -802,8 +1016,14 @@ cmd_check() {
       oldst="$(printf '%s\n' "$old" | awk '/^---/{n++;next} n==1&&/^status:/{print $2;exit}')"
       [ "$oldst" = draft ] && continue
       if [ "$mode" = --staged ]; then new="$(git show ":$f")"; else new="$(cat "$f")"; fi
-      [ "$(printf '%s\n' "$old" | spec_frozen_part)" = "$(printf '%s\n' "$new" | spec_frozen_part)" ] \
-        || e "$f è congelata ($oldst): non si modifica. Crea una nuova spec con 'amends: $(basename "$f" .md | cut -c1-8)'."
+      if [ "$(printf '%s\n' "$old" | spec_frozen_part)" = "$(printf '%s\n' "$new" | spec_frozen_part)" ] ||
+         valid_spec_promotion "$old" "$new"; then continue; fi
+      local lane_version="" merge_parent=""
+      if [ "$mode" = --staged ]; then merge_parent="$(git rev-parse -q --verify MERGE_HEAD || true)"
+      else merge_parent="$(git rev-parse -q --verify HEAD^2 || true)"; fi
+      if [ -n "$merge_parent" ]; then lane_version="$(git show "$merge_parent:$f" 2>/dev/null || true)"; fi
+      { [ -n "$lane_version" ] && valid_spec_promotion "$lane_version" "$new" &&
+        [ "$(printf '%s\n' "$old" | spec_frozen_part)" = "$(printf '%s\n' "$lane_version" | spec_frozen_part)" ]; } || e "$f è congelata ($oldst): non si modifica. Crea una nuova spec con 'amends: $(basename "$f" .md | cut -c1-8)'."
     done
   fi
   # Squadra: se c'è team.tsv deve essere confermato da una persona e coerente con il catalogo delle sonde.
@@ -910,7 +1130,7 @@ _board_lanes() {
   git for-each-ref --format='%(refname)' "$pfx" 2>/dev/null | while IFS= read -r l; do
     name="lane/${l#"$pfx"}"
     printf 'L\t%s\t%s\t%s\t%s\n' "$(printf '%s' "$name" | sed -n 's#^lane/\(SPEC-[0-9]*\).*#\1#p')" "$name" \
-      "$(git rev-list --count "$l..$ref" 2>/dev/null || echo 0)" "$(_merge_conflict "$ref" "$l")"
+      "$(git rev-list --count "$l..$ref" 2>/dev/null || echo 0)" "$(_merge_conflict "$l" "$ref")"
   done
 }
 
@@ -1059,7 +1279,18 @@ END {
   for (i = 1; i <= ns; i++) if (!(S_tg[i] in seen_lane)) { seen_lane[S_tg[i]] = 1; lanes[++nl] = S_tg[i] }
   if (nl == 0) lanes[++nl] = "corrente"
   for (l = 1; l <= nl; l++) { o = ""; for (i = 1; i <= ns; i++) if (S_tg[i] == lanes[l]) o = o (o == "" ? "" : ",") S_id[i]
-    printf "%s{\"name\":%s,\"specs\":%s}", (l > 1 ? "," : ""), esc(lanes[l]), list(o) }
+    lc = 0; lb = 0; lf = 0; rows = ""
+    for (i = 1; i <= nlb; i++) if (lanes[l] != "corrente" && spec_tg[L_spec[i]] == lanes[l]) {
+      if (L_behind[i] > lb) lb = L_behind[i]
+      if (L_conf[i]) lf = 1
+      rows = rows sprintf("%s{\"spec\":%s,\"branch\":%s,\"indietro_di\":%d,\"conflitto_previsto\":%s}",
+        (lc++ ? "," : ""), esc(L_spec[i]), esc(L_br[i]), L_behind[i], (L_conf[i] ? "true" : "false"))
+    }
+    known = (lc > 0 || lanes[l] == "corrente")
+    printf "%s{\"name\":%s,\"specs\":%s,\"indietro_di\":%s,\"conflitto_previsto\":%s,\"branches\":[%s]}",
+      (l > 1 ? "," : ""), esc(lanes[l]), list(o), (known ? lb : "null"),
+      (known ? (lf ? "true" : "false") : "null"), rows
+  }
   printf "],\"specs\":["
   for (i = 1; i <= ns; i++) printf "%s{\"id\":%s,\"title\":%s,\"status\":%s,\"lane\":%s,\"tasks_total\":%d,\"tasks_done\":%d}",
     (i > 1 ? "," : ""), esc(S_id[i]), esc(S_title[i]), esc(S_st[i]), esc(S_tg[i]), tot[S_id[i]], fatti[S_id[i]]
@@ -1332,13 +1563,22 @@ cmd_preflight() {
 
 cmd_worktree() {
   require_agentic
-  local id="${1:-}" path="${2:-}" tf br published="" skip="" lane base started
-  [ -n "$id" ] && [ -n "$path" ] || die "Uso: task.sh worktree T-NNN-NN <percorso> [--skip-preflight \"motivo\"]"
-  case "${3:-}" in
-    "") ;;
-    --skip-preflight) skip="${4:-}"; [ -n "$(printf '%s' "$skip" | tr -d '[:space:]')" ] || die "--skip-preflight richiede il motivo, che va nel log del task." ;;
-    *) die "Uso: task.sh worktree T-NNN-NN <percorso> [--skip-preflight \"motivo\"]" ;;
-  esac
+  local id="${1:-}" path="" tf br published="" skip="" lane base started project default_path=0
+  local usage='Uso: task.sh worktree T-NNN-NN [percorso] [--skip-preflight "motivo"]'
+  [[ "$id" =~ ^T-[0-9]+-[0-9]+$ ]] || die "$usage"
+  shift
+  if [ "$#" -gt 0 ] && [ "$1" != --skip-preflight ]; then path="$1"; shift; fi
+  if [ "$#" -gt 0 ]; then
+    [ "$#" = 2 ] && [ "$1" = --skip-preflight ] || die "$usage"
+    skip="$2"
+    [ -n "$(printf '%s' "$skip" | tr -d '[:space:]')" ] || die "--skip-preflight richiede il motivo, che va nel log del task."
+  fi
+  if [ -z "$path" ]; then
+    project="$(git worktree list --porcelain | sed -n '1s/^worktree //p')"
+    [ -n "$project" ] || die "Impossibile individuare il checkout principale."
+    path="$project.worktrees/$id"
+    default_path=1
+  fi
   lock; require_base; require_clean; sync_base
   tf="$(task_file "$id")"; _assert_mine "$tf" "$id"
   lane="$(task_lane "$tf")" || return 1
@@ -1368,6 +1608,7 @@ cmd_worktree() {
       git branch -f "$br" "$REMOTE/$br" >/dev/null
     fi
   fi
+  if [ "$default_path" = 1 ]; then mkdir -p -- "$(dirname "$path")"; fi
   if git show-ref --verify --quiet "refs/heads/$br"; then
     git worktree add "$path" "$br"
   elif [ -n "$published" ]; then
@@ -1767,6 +2008,29 @@ _finish_lane() {
   ok "$ID chiuso: integrato il commit approvato $approved in $lane."
 }
 
+# Dopo il merge rimuovi solo il checkout locale collegato al ramo del task.
+_finish_remove_worktree() {
+  local branch="$1" path status reason
+  path="$(git worktree list --porcelain | awk -v ref="refs/heads/$branch" '
+    /^worktree / { path=substr($0, 10) }
+    $0 == "branch " ref { print path }
+  ')"
+  [ -n "$path" ] || return 0
+  if [ ! -d "$path" ] || [ "$(git -C "$path" symbolic-ref -q HEAD 2>/dev/null)" != "refs/heads/$branch" ]; then
+    info "Worktree conservata: $path (checkout non accessibile da questa macchina)."
+    return 0
+  fi
+  if ! status="$(git -C "$path" status --porcelain --untracked-files=all --ignored)" || [ -n "$status" ]; then
+    info "Worktree conservata: $path (contiene modifiche o file locali)."
+    return 0
+  fi
+  if reason="$(git worktree remove -- "$path" 2>&1)"; then
+    ok "Worktree rimossa: $path"
+  else
+    info "Worktree conservata: $path. $reason"
+  fi
+}
+
 _finish_agentic() {
   local lane integration rc
   local tf sf br approved start tip paths try state delivery_base tree
@@ -1831,7 +2095,7 @@ _finish_agentic() {
       rc=0
       _finish_lane "$lane" "$integration" "$start" "$approved" "$br" "$@" || rc=$?
       case "$rc" in
-        0) return 0 ;;
+        0) _finish_remove_worktree "$br"; return 0 ;;
         2) info "Pubblicazione atomica rifiutata, ricontrollo la corsia ($try/3)."; continue ;;
         *) die "$ID: integrazione di corsia interrotta." ;;
       esac
@@ -1852,6 +2116,7 @@ _finish_agentic() {
     fi
     if [ "$PUSH" = 0 ] || git push -q "$REMOTE" "HEAD:$BASE_BRANCH"; then
       ok "$ID chiuso: integrato il commit approvato $approved."
+      _finish_remove_worktree "$br"
       return
     fi
     git reset -q --keep "$start"
@@ -1959,27 +2224,32 @@ cmd_adopt() {
 # Il report usa il ramo base locale. Il TSV facoltativo aggiunge misure
 # comunicate dal client e coordinamento, che Git non può misurare.
 cmd_retro() {
-  local id="" pilot="" snapshot
+  local id="" pilot="" snapshot mode=draft
   if [ "$#" -gt 0 ]; then id="$1"; shift; fi
-  [[ "$id" =~ ^SPEC-[0-9]+$ ]] && [ "$#" -ge 1 ] && [ "$1" = --metrics ] ||
-    die "Uso: task.sh retro SPEC-NNN --metrics [--pilot <file TSV>]"
-  shift
+  [[ "$id" =~ ^SPEC-[0-9]+$ ]] ||
+    die "Uso: task.sh retro SPEC-NNN [--metrics] [--pilot <file TSV>]"
+  if [ "${1:-}" = --metrics ]; then mode=metrics; shift; fi
   if [ "$#" -ne 0 ]; then
     [ "$#" = 2 ] && [ "$1" = --pilot ] || die "Indica un file TSV dopo --pilot."
     case "$2" in /*) pilot="$2" ;; *) pilot="$CALLER_DIR/$2" ;; esac
     [ -f "$pilot" ] || die "File TSV non trovato: $pilot."
   fi
   snapshot="$(git rev-parse --verify "refs/heads/$BASE_BRANCH")" || die "Il ramo locale $BASE_BRANCH non esiste."
-  command -v python3 >/dev/null 2>&1 || die "retro --metrics richiede python3."
-  python3 - "$snapshot" "$id" "$pilot" "$SPECS_DIR" "$TASKS_DIR" <<'PYRETRO'
+  command -v python3 >/dev/null 2>&1 || die "retro richiede python3."
+  python3 - "$mode" "$snapshot" "$id" "$pilot" "$SPECS_DIR" "$TASKS_DIR" <<'PYRETRO'
 import csv
 from collections import defaultdict
 from datetime import datetime
+import io
+import json
+import os
+from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
 
-snapshot, spec_id, pilot_path, specs_dir, tasks_dir = sys.argv[1:]
+mode, snapshot, spec_id, pilot_path, specs_dir, tasks_dir = sys.argv[1:]
 UNKNOWN = "n/d"
 TIMES = (
     "attivo_s", "attesa_s", "totale_s", "attesa_revisione_s", "attesa_umana_s",
@@ -1991,8 +2261,8 @@ FIELDS = TIMES + COUNTS
 LOG = re.compile(r"^- (\S+) — .*? — (.*)$")
 
 
-def git(*args):
-    return subprocess.check_output(["git", *args], text=True)
+def git(*args, stderr=None):
+    return subprocess.check_output(["git", *args], text=True, stderr=stderr)
 
 
 def elapsed(start, end):
@@ -2021,10 +2291,31 @@ def excluding_preflight(work, preflight):
     return max(0, work - sum(preflight))
 
 
-def task_metrics(path):
-    body = git("show", f"{snapshot}:{path}")
+def initial_level(body):
+    header = body.partition("---")[2].partition("---")[0]
+    declared = re.search(r"^level:\s*(base|forte)\s*$", header, re.MULTILINE)
+    if "\n## Log\n" in body and re.search(r"^.* — risalita livello: base → forte ", body, re.MULTILINE):
+        return "base"
+    return declared[1] if declared else "forte"
+
+
+def actual_model(value):
+    return value.strip() if value is not None and value.strip() not in ("", "NA", "ND", UNKNOWN) else UNKNOWN
+
+
+def event_model(event):
+    match = re.search(r"(?:^| — )modello=(.+)$", event)
+    return actual_model(match[1] if match else None)
+
+
+def task_metrics(body):
     _, _, log = body.partition("\n## Log\n")
     metrics = defaultdict(list)
+    model_rows = defaultdict(lambda: defaultdict(list))
+    level = initial_level(body)
+    delivered_group = None
+    review_number = 1
+    round_levels = {}
     first = start = delivered = delivered_work = approved = done = escalation = None
     failed_preflight = []
     for line in log.splitlines():
@@ -2045,7 +2336,7 @@ def task_metrics(path):
             start, failed_preflight = when, []
             if delivered is not None:
                 metrics["attesa_revisione_s"].append(elapsed(delivered, when))
-            delivered = delivered_work = None
+            delivered = delivered_work = delivered_group = None
             if approved is not None:
                 metrics["attesa_umana_s"].append(elapsed(approved, when))
             approved = None
@@ -2057,27 +2348,39 @@ def task_metrics(path):
             if start is not None:
                 failed_preflight.append(spent)
         elif verb in ("deliver", "review"):
-            metrics["token"].append(measure(data.get("token", UNKNOWN)))
+            token = measure(data.get("token", UNKNOWN))
+            metrics["token"].append(token)
+            group = level, event_model(event)
+            model_rows[group]["token"].append(token)
             if verb == "deliver":
+                round_levels.setdefault(str(review_number), level)
+                delivered_group = group
                 if start is not None or delivered is None:
                     delivered_work = elapsed(start, when)
                     metrics["attivo_s"].append(delivered_work)
+                    model_rows[group]["attivo_s"].append(delivered_work)
                 delivered, start, approved = when, None, None
             elif len(words) >= 2 and words[1] in ("changes", "approve"):
+                round_levels.setdefault(str(review_number), level)
+                review_number += 1
                 metrics["attesa_revisione_s"].append(elapsed(delivered, when))
                 if words[1] == "changes":
                     metrics["giri_respinti"].append(1)
+                    model_rows[delivered_group or (level, UNKNOWN)]["giri_respinti"].append(1)
                     metrics["rilavorazione_s"].append(delivered_work)
                     metrics["sprecato_s"].append(excluding_preflight(delivered_work, failed_preflight))
                 else:
                     approved = when
-                delivered = delivered_work = None
+                delivered = delivered_work = delivered_group = None
+        elif event.startswith("risalita livello: base → forte "):
+            level = "forte"
         elif verb in ("suspended", "done"):
             if start is not None:
                 if verb == "suspended":
                     work = elapsed(start, when)
                     abandoned = excluding_preflight(work, failed_preflight)
                     metrics["attivo_s"].append(work)
+                    model_rows[level, UNKNOWN]["attivo_s"].append(work)
                     metrics["sessioni_abbandonate"].append(1)
                     metrics["sessioni_abbandonate_s"].append(abandoned)
                     metrics["sprecato_s"].append(abandoned)
@@ -2089,7 +2392,7 @@ def task_metrics(path):
                 metrics["attesa_umana_s"].append(elapsed(approved, when))
             if verb == "done":
                 done = when
-            start = delivered = approved = None
+            start = delivered = approved = delivered_group = None
         elif verb == "escalation" and escalation is None:
             escalation = when
         elif event.startswith("decisione umana: autorizzato giro") and escalation is not None:
@@ -2105,7 +2408,7 @@ def task_metrics(path):
     wall = elapsed(first, done)
     metrics["totale_s"].append(wall)
     metrics["attesa_s"].append(elapsed(total(metrics["attivo_s"]), wall))
-    return metrics
+    return metrics, model_rows, round_levels, level
 
 
 def pilot_metrics(tasks):
@@ -2123,23 +2426,224 @@ def pilot_metrics(tasks):
             if not key or key in seen or None in row or None in row.values():
                 raise ValueError(f"riga TSV del pilota non valida: {key}")
             seen.add(key)
+            if task in tasks and record == "totale_task" and row["flusso"] in ("fattoria", "baseline"):
+                results[task]["confronti"].append(row)
             if row["flusso"] != "fattoria":
                 continue
             if task not in tasks and (task != "NA" or record != "overhead"):
                 continue
             if record == "overhead":
                 results[task]["coordinamento_s"].append(measure(row["attivo_s"]))
+            if task in tasks and record in ("sessione", "overhead"):
+                results[task]["sessioni"].append(row)
             if record in ("sessione", "overhead") and row["token"] != "NA":
                 results[task]["token"].append(measure(row["token"]))
     return results
 
 
-def row(writer, key, values):
+def collect_model_rows(summary, groups, pilot_sessions, round_levels, first_level, last_level):
+    # Le sessioni del TSV costituiscono la fonte delle misure del client per il task.
+    # I verdetti restano quelli registrati nel log Git.
+    if pilot_sessions:
+        for key, values in groups.items():
+            summary[key]["giri_respinti"].extend(values["giri_respinti"])
+        for session in pilot_sessions:
+            fallback = first_level if first_level == last_level else UNKNOWN
+            level = round_levels.get(session.get("giro"), fallback)
+            values = summary[level, actual_model(session.get("modello_effettivo"))]
+            values["attivo_s"].append(measure(session["attivo_s"]))
+            if session["token"] != "NA":
+                values["token"].append(measure(session["token"]))
+    else:
+        for key, values in groups.items():
+            for field in ("attivo_s", "token", "giri_respinti"):
+                summary[key][field].extend(values[field])
+
+
+def comparable_times(rows):
+    runs = defaultdict(lambda: defaultdict(list))
+    for sample in rows:
+        evidence = sample.get("evidenza", "")
+        base = re.search(r"(?:^|\|)base=([a-fA-F0-9]{40}|[a-fA-F0-9]{64})(?:\||$)", evidence)
+        criteria = re.search(r"(?:^|\|)criteri=([^|]+)", evidence)
+        context = tuple(sample.get(field) for field in ("fase", "caso", "ambiente", "cache"))
+        if not base or not criteria or any(v in (None, "", "NA", "ND", UNKNOWN) for v in context):
+            continue
+        time = measure(sample["attivo_s"])
+        if time is not None:
+            runs[(*context, base[1].lower(), tuple(sorted(criteria[1].split(","))))][sample["flusso"]].append(time)
+    for flow in runs.values():
+        if len(flow["fattoria"]) == len(flow["baseline"]) == 1:
+            yield flow["fattoria"][0], flow["baseline"][0]
+
+
+def row(writer, key, values, level='', model=''):
     durations = [total(values[field]) for field in FIELDS]
     tokens = values["token"]
     observed = [value for value in tokens if value is not None]
     writer.writerow([key, *(UNKNOWN if value is None else value for value in durations),
-                     sum(observed) if observed else UNKNOWN, len(observed), len(tokens) - len(observed)])
+                     sum(observed) if observed else UNKNOWN, len(observed), len(tokens) - len(observed), level, model])
+
+
+def label(value):
+    return "-".join(re.findall(r"[\w]+", value.casefold()))[:96].rstrip("-")
+
+
+def recurring_problems(tasks):
+    problems = defaultdict(set)
+    for task, (path, body) in tasks.items():
+        section = ""
+        for line_num, line in enumerate(body.splitlines(), 1):
+            if line.startswith("## "):
+                section = line[3:].strip()
+            where = f"[{task}, riga {line_num}](../../{path}#L{line_num})"
+            match = LOG.fullmatch(line) if section == "Log" else None
+            event = match[2] if match else ""
+            missing = re.match(r"preflight ko: manca (.+?)(?: — |$)", event)
+            if missing:
+                for probe in re.split(r"[\s,]+", missing[1]):
+                    if probe:
+                        problems["sonda", label(probe)].add(where)
+            negative = re.match(r"review changes [a-fA-F0-9]+ — (.+)", event)
+            if negative:
+                round_match = re.match(r"giro ([0-9]+) —", negative[1])
+                evidences = [negative[1]]
+                if round_match:
+                    round_number = int(round_match[1])
+                    review = f"reviews/{task}/round-{round_number}.json"
+                    try:
+                        data = json.loads(git("show", f"{snapshot}:{review}", stderr=subprocess.DEVNULL))
+                    except (ValueError, subprocess.CalledProcessError):
+                        continue
+                    evidences = [item["evidence"] for item in data.get("criteria", [])
+                                 if isinstance(item, dict) and item.get("outcome") != "passato"
+                                 and isinstance(item.get("evidence"), str)] if isinstance(data, dict) else []
+                    where = f"[{task}, giro {round_number}](../../{review})"
+                for evidence in evidences:
+                    category = re.search(r"\bcategoria=([\w.-]+)", evidence)
+                    key = label(category[1] if category else evidence)
+                    if key:
+                        problems["revisione", key].add(where)
+            manual = re.search(r"(?:\bmanuale=([\w.-]+)|passo manuale:\s*(.+))",
+                               line if section == "Note" else event)
+            if manual:
+                key = label(manual[1] or manual[2])
+                if key:
+                    problems["passo manuale", key].add(where)
+    return {name: sorted(evidence) for name, evidence in problems.items() if len(evidence) >= 2}
+
+
+def reuse_catalog():
+    catalog = []
+    project = Path.cwd()
+    codex = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
+    agent_dirs = ("agents", ".codex/agents", ".claude/agents", "scaffold/common/agents")
+    for folder in agent_dirs:
+        for path in sorted((project / folder).rglob("*")):
+            if path.is_file() and path.suffix in (".md", ".toml"):
+                name = str(path.relative_to(project))
+                if not path.stem.lower().startswith("readme"):
+                    catalog.append((name, path.stem, path, 0))
+    skill_dirs = ((project / ".codex/skills", "Codex, progetto", 0),
+                  (project / ".claude/skills", "Claude, progetto", 0),
+                  (codex / "skills", "Codex", 1),
+                  (Path.home() / ".claude/skills", "Claude", 1))
+    for folder, origin, priority in skill_dirs:
+        for path in sorted(folder.glob("*/SKILL.md")):
+            name = path.parent.name
+            catalog.append((f"{name} (skill {origin})", name, path, priority))
+    items = {}
+    for display, name, file, priority in catalog:
+        try:
+            with file.open(encoding="utf-8", errors="replace") as source:
+                items[display] = (priority, label(name) + " " + source.read(4096).casefold())
+        except OSError:
+            continue
+    team = project / "team.tsv"
+    if team.is_file():
+        with team.open(encoding="utf-8", newline="") as source:
+            rows = csv.DictReader((line for line in source if line.strip() and not line.startswith("#")), delimiter="\t")
+            for item in rows:
+                name = item.get("membro")
+                if name:
+                    text = " ".join(str(item.get(key) or "")
+                                    for key in ("membro", "ruolo", "profilo", "skill", "capacità"))
+                    items[f"{name} (team.tsv)"] = (0, text.casefold())
+    return items
+
+
+def reuse_matches(key, catalog):
+    words = {word for word in key.split("-") if len(word) >= 3}
+    ranked = []
+    for display, (priority, text) in catalog.items():
+        tokens = set(re.findall(r"[\w]+", text.casefold()))
+        score = len(words & tokens)
+        if score:
+            ranked.append((-score, priority, display))
+    return [display for _, _, display in sorted(ranked)[:3]]
+
+
+DRAFT_MARKER = "<!-- taskflow: retrospettiva in bozza -->"
+
+
+def atomic_text(path, value):
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as output:
+            temporary = Path(output.name)
+            output.write(value)
+        temporary.chmod(path.stat().st_mode & 0o777 if path.exists() else 0o644)
+        temporary.replace(path)
+    finally:
+        if temporary is not None and temporary.exists():
+            temporary.unlink()
+
+def draft_report(content, tasks, comparisons):
+    root = Path("docs/retrospettive")
+    draft = root / f"{spec_id}.md"
+    if draft.exists() and not draft.read_text(encoding="utf-8").startswith(DRAFT_MARKER):
+        raise ValueError(f"{draft} contiene una retrospettiva redatta a mano")
+    rows = list(csv.reader(io.StringIO(content), delimiter="\t"))
+    metrics = ["| " + " | ".join(cell.replace("|", r"\|") for cell in row) + " |" for row in rows]
+    metrics.insert(1, "| " + " | ".join("---" for _ in rows[0]) + " |")
+    output = [DRAFT_MARKER, f"# Retrospettiva di {spec_id} (bozza)", "",
+              f"Misure dallo snapshot Git {snapshot}. Tempi in secondi.", "", *metrics, "",
+              "## Candidati di miglioramento", ""]
+    problems = recurring_problems(tasks)
+    catalog = reuse_catalog() if problems else {}
+    decisions = Path("docs/decisioni.md")
+    recorded = set(re.findall(r"\bretro:SPEC-[0-9]+:[\w-]+",
+                   decisions.read_text(encoding="utf-8"))) if decisions.is_file() else set()
+    if not problems:
+        output.append("I log letti non contengono problemi ricorrenti.")
+    for (kind, key), evidence in sorted(problems.items()):
+        identifier = f"retro:{spec_id}:{label(kind)}-{key}"
+        matches = reuse_matches(key, catalog)
+        output.extend([f"### {kind.capitalize()} · {key}", "",
+                       f"Riferimento per la decisione: {identifier}.",
+                       "Stato: decisione registrata." if identifier in recorded else "Stato: aperta.",
+                       "", *[f"- {item}" for item in evidence], ""])
+        if matches:
+            output.append("Riuso da verificare: " + ", ".join(matches) + ".")
+            output.append("Se il riuso non copre il problema, valuta una nuova skill o un nuovo profilo.")
+        else:
+            output.append("Nessuna corrispondenza tra profili, skill installate e squadra. Valuta una nuova skill o un nuovo profilo.")
+        output.append("")
+    if comparisons:
+        factory = sum(pair[0] for pair in comparisons)
+        baseline = sum(pair[1] for pair in comparisons)
+        if factory > baseline:
+            output.extend(["## Soglia del livello base", "",
+                           f"Il lavoro iniziato a livello base ha richiesto {factory} s attivi "
+                           f"contro {baseline} s della baseline in {len(comparisons)} confronti comparabili.",
+                           "Decisione aperta. Valutare una soglia più selettiva per assegnare il livello base.", ""])
+    root.mkdir(parents=True, exist_ok=True)
+    atomic_text(draft, "\n".join(output).rstrip() + "\n")
+    index = root / "README.md"
+    content = index.read_text(encoding="utf-8") if index.exists() else "# Retrospettive\n"
+    if f"]({draft.name})" not in content:
+        atomic_text(index, content.rstrip() + f"\n\n- [{spec_id}]({draft.name}) · bozza\n")
+    print(f"Bozza aggiornata: {draft}")
 
 
 def report():
@@ -2152,12 +2656,20 @@ def report():
         if path.startswith(f"{tasks_dir}/{spec_id}/"):
             match = re.fullmatch(r"(T-[0-9]+-[0-9]+)-.+\.md", path.rsplit("/", 1)[-1])
             if match:
-                tasks[match[1]] = task_metrics(path)
+                tasks[match[1]] = (path, git("show", f"{snapshot}:{path}"))
     pilot = pilot_metrics(tasks)
-    writer = csv.writer(sys.stdout, delimiter="\t", lineterminator="\n")
-    writer.writerow(["task", *FIELDS, "token", "token_misure", "token_mancanti"])
+    buffer = io.StringIO() if mode == "draft" else sys.stdout
+    writer = csv.writer(buffer, delimiter="\t", lineterminator="\n")
+    writer.writerow(["task", *FIELDS, "token", "token_misure", "token_mancanti", "livello", "modello"])
     cycle = defaultdict(list)
-    for task, metrics in sorted(tasks.items()):
+    models = defaultdict(lambda: defaultdict(list))
+    comparisons = []
+    for task, (_, body) in sorted(tasks.items()):
+        metrics, groups, round_levels, last_level = task_metrics(body)
+        first_level = initial_level(body)
+        collect_model_rows(models, groups, pilot[task]["sessioni"], round_levels, first_level, last_level)
+        if first_level == "base":
+            comparisons.extend(comparable_times(pilot[task]["confronti"]))
         metrics.update(pilot[task])
         if not metrics["coordinamento_s"]:
             metrics["coordinamento_s"].append(None)
@@ -2179,6 +2691,17 @@ def report():
     cycle["coordinamento_s"] = [value for values in pilot.values() for value in values["coordinamento_s"]] or [None]
     cycle["token"].extend(cycle_overhead["token"])
     row(writer, "TOTALE", cycle)
+    for (level, model), values in sorted(models.items()):
+        if not any(values.values()):
+            continue
+        if not values["attivo_s"]:
+            values["attivo_s"].append(None)
+        for field in TIMES:
+            if field != "attivo_s":
+                values[field].append(None)
+        row(writer, "LIVELLO_MODELLO", values, level, model)
+    if mode == "draft":
+        draft_report(buffer.getvalue(), tasks, comparisons)
 
 
 try:
@@ -2203,15 +2726,17 @@ Uso: tools/task.sh <comando>
   pause [T-NNN-NN] "motivo" -- file…    (BRANCHES=0) committa quei file come WIP e libera il task
   release T-NNN-NN --done               (basso livello) chiude il task (dopo il merge su $BASE_BRANCH)
   release T-NNN-NN --suspend "motivo"   libera il task, il ramo resta per chi riprende
+  lane-sync SPEC-NNN                    integra il ramo base nella corsia della spec
+  promote SPEC-NNN --into <ramo>        promuove una corsia pronta in develop o release/*
   list [stato]  |  mine                 panoramica / i miei task
   board [--json]                        postazione: stato letto dal remoto (sola lettura)
-  retro SPEC-NNN --metrics [--pilot <TSV>]  tempi per task e per ciclo dal ramo base locale
+  retro SPEC-NNN [--metrics] [--pilot <TSV>]  bozza di retrospettiva o metriche TSV
   adopt <ramo> T-NNN-NN                 collega a un task un ramo nato fuori dal flusso
   check [--staged | --against <ref>]    validazioni (hook e CI)
   install-hooks                         attiva il pre-commit del repo
 
 Modalità agentica (AGENTIC=1):
-  worktree T-NNN-NN <percorso>          apre il task prenotato in un checkout separato (prima esegue il preflight;
+  worktree T-NNN-NN [percorso]          apre il task prenotato in un checkout separato (prima esegue il preflight;
                                         --skip-preflight "motivo" lo salta e registra il motivo)
   who-can T-NNN-NN [--mine]             membri di team.tsv che coprono requires: e level: del task (--mine: la tua squadra)
   preflight T-NNN-NN                    verifica che l'ambiente offra le capacità di requires: (esito nel log)
@@ -2241,6 +2766,8 @@ case "$cmd" in
   block-check) cmd_block_check "$@";;
   new-spec) cmd_new_spec "$@";; new-task) cmd_new_task "$@";; freeze) cmd_freeze "$@";;
   claim) cmd_claim "$@";; finish) cmd_finish "$@";; pause) cmd_pause "$@";; release) cmd_release "$@";; list) cmd_list "$@";; available) cmd_available "$@";;
+  lane-sync) cmd_lane_sync "$@";;
+  promote) cmd_promote "$@";;
   worktree) cmd_worktree "$@";; preflight) cmd_preflight "$@";; submit) cmd_submit "$@";; deliver) cmd_deliver "$@";; review) cmd_review "$@";; authorize-review) cmd_authorize_review "$@";;
   retro) cmd_retro "$@";;
   board) cmd_board "$@";; who-can) cmd_who_can "$@";; adopt) cmd_adopt "$@";; mine) cmd_mine;; check) cmd_check "$@";; install-hooks) cmd_install_hooks;; *) usage;;

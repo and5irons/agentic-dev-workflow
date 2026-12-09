@@ -1,0 +1,13 @@
+{
+  "task": "T-012-01",
+  "round": 2,
+  "sha": "3666945a1a3d82ff6e13b68b8d8b53a4770e6ad4",
+  "reviewer": "andrea/revisore@cloud",
+  "criteria": [
+    {"id": "AC-1", "outcome": "passato", "evidence": "categoria=avvio-idempotente. Clone isolato a 3666945: diff dal merge-base 7e207d0 tocca solo i 4 file del task; tools/avvia.sh identico a quello approvato al giro 1 (ca9c64c), cambiano solo i test spostati dopo il merge di develop. Prova manuale in progetto /tmp: avvia.sh --port 4811 esegue check (Controlli superati), board-view.py in background (HTTP 200); rilanciato riusa lo stesso PID (un solo processo). Test 'avvia usa il browser, riusa la porta...' (browser simulato), 'rifiuta il remoto irraggiungibile' e 'rifiuta check non verde' ok."},
+    {"id": "AC-2", "outcome": "passato", "evidence": "categoria=stop-stato. --stato: 'Postazione attiva: http://127.0.0.1:4811/'; --stop: 'Postazione fermata', pgrep vuoto, curl rc=7; poi --stato 'Postazione ferma (porta 4811)'. Stato in .git/taskflow-board/<porta>/ (pid, process, url, projects, board.log); il test legge lo stato anche da una worktree collegata. Resta la nota non bloccante del giro 1 (avvio fallito su porta occupata dopo pid manomesso cancella lo stato), invariata."},
+    {"id": "AC-3", "outcome": "passato", "evidence": "categoria=multi-progetto-ssh. Test con due cartelle con spazi: status.json con entrambe, un solo processo. In questa VM headless (senza DISPLAY/SSH_CONNECTION) il browser viene saltato senza errori, rc=0, stampa indirizzo e 'ssh -N -L 4811:127.0.0.1:4811 root@vm'; con SSH_CONNECTION non apre il browser (test)."},
+    {"id": "AC-4", "outcome": "passato", "evidence": "categoria=installazione. install.sh --local crea tools/avvia.sh -rwxr-xr-x; test 'update reinstalla avvia.sh come eseguibile' e 'avvia.sh installato e identico allo scaffold' ok. cmp tools/avvia.sh scaffold/common/tools/avvia.sh: identici; 'motore, launcher, board, sonde e guida sono identici allo scaffold' ok. Suite intera bash tests/test.sh su Linux: 'Risultato: 509 ok, 0 falliti', exit 0. Modello: claude-opus-5-5."}
+  ],
+  "verdict": "approve"
+}

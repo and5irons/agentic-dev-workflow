@@ -40,6 +40,9 @@ echo "Installazione"
 t "install generic"        bash "$HERE/install.sh" "$A"
 t "install idempotente"    bash "$HERE/install.sh" "$A"
 t "task.sh eseguibile"     test -x "$A/tools/task.sh"
+t "avvia.sh installato e identico allo scaffold" bash -c '
+  test -x "$1/tools/avvia.sh" && cmp "$1/tools/avvia.sh" "$2/tools/avvia.sh"
+' _ "$A" "$HERE"
 t "installer copia lo schema del referto" cmp "$HERE/scaffold/common/review-report.schema.json" "$A/review-report.schema.json"
 t "hook attivi"            test "$(g $A config core.hooksPath)" = tools/hooks
 g $A add -A; g $A commit -qm "chore: taskflow"; g $A push -q
@@ -54,6 +57,27 @@ t "new-task 2 (dipende)"   bash tools/task.sh new-task SPEC-000 "Secondo" --depe
 t "new-task 3"             bash tools/task.sh new-task SPEC-000 "Terzo"
 nt "new-task con dipendenza inesistente" bash tools/task.sh new-task SPEC-000 "X" --depends T-000-99
 rm -f tasks/SPEC-000/T-000-04-*.md
+DEP_SPEC=specs/SPEC-000-prima-spec.md
+DEP_TASK=tasks/SPEC-000/T-000-02-secondo.md
+cp "$DEP_SPEC" "$T/dep-spec"
+cp "$DEP_TASK" "$T/dep-task"
+cat >> "$DEP_SPEC" <<'DEP_TABLE'
+
+## 5. Task
+
+| ID | Obiettivo | Dipende da |
+|---|---|---|
+| T-000-02 | Secondo | 01, T-000-03 |
+DEP_TABLE
+t "check indica una dipendenza in tabella assente nel task" bash -c '
+  output="$(bash tools/task.sh check 2>&1)" && exit 1
+  grep -Fq "T-000-02: T-000-03 dichiarata nella tabella di SPEC-000 ma assente in depends_on" <<<"$output"
+'
+sed -i.bak 's/^depends_on:.*/depends_on: T-000-01,T-000-03/' "$DEP_TASK"
+rm -f -- "$DEP_TASK.bak"
+t "check accetta le dipendenze in tabella complete" bash tools/task.sh check
+cp "$T/dep-spec" "$DEP_SPEC"
+cp "$T/dep-task" "$DEP_TASK"
 t "check"                  bash tools/task.sh check
 nt "freeze con file nuovi non committati si ferma" bash tools/task.sh freeze SPEC-000
 g $A add -A; g $A commit -qm "spec draft"; g $A push -q
@@ -142,6 +166,87 @@ echo "wip" > $W/wip2.txt
 t "locale: pause -- file (senza id: unico task in corso)" env TASKFLOW_ME=agente-b bash tools/task.sh pause "mi fermo" -- wip2.txt
 t "locale: T-002-02 suspended" bash -c "bash $W/tools/task.sh list | grep -q 'T-002-02 *suspended'"
 t "locale: develop remoto mai toccato" test "$(git -C $T/remote.git rev-parse develop)" = "$REMOTE_PRIMA"
+
+echo "Avvio della postazione"
+LAUNCH="$T/launch"
+mkdir -p "$LAUNCH/bin"
+for repo in "$LAUNCH/primo progetto" "$LAUNCH/secondo progetto"; do
+  git init -q "$repo"
+  git -C "$repo" symbolic-ref HEAD refs/heads/develop
+  bash "$HERE/install.sh" --local --ci none "$repo" > /dev/null
+  git -C "$repo" add -A
+  git -C "$repo" -c user.name=Fixture -c user.email=fixture@example.invalid \
+    -c commit.gpgsign=false commit -qm setup
+done
+LAUNCH_A="$LAUNCH/primo progetto"
+LAUNCH_B="$LAUNCH/secondo progetto"
+LAUNCH_W="$LAUNCH/worktree di controllo"
+git -C "$LAUNCH_A" worktree add -q --detach "$LAUNCH_W" HEAD
+rm "$LAUNCH_A/tools/avvia.sh"
+t "update reinstalla avvia.sh come eseguibile" bash -c '
+  bash "$1/install.sh" --update "$2" &&
+  test -x "$2/tools/avvia.sh" && cmp "$1/tools/avvia.sh" "$2/tools/avvia.sh"
+' _ "$HERE" "$LAUNCH_A"
+cat > "$LAUNCH/bin/open" <<'BROWSER_STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$1" >> "$BOARD_TEST_BROWSER"
+BROWSER_STUB
+cp "$LAUNCH/bin/open" "$LAUNCH/bin/xdg-open"
+chmod +x "$LAUNCH/bin/open" "$LAUNCH/bin/xdg-open"
+(
+  cd "$LAUNCH_A" || exit 1
+  trap 'bash tools/avvia.sh --port 0 --stop >/dev/null 2>&1 || true' EXIT
+  export PATH="$LAUNCH/bin:$PATH" BOARD_TEST_BROWSER="$LAUNCH/browser.log"
+  export DISPLAY=:fixture
+  unset SSH_CONNECTION SSH_TTY
+  bash tools/avvia.sh --port 0 "$LAUNCH_A" "$LAUNCH_B" > "$LAUNCH/first" &&
+  url="$(cat .git/taskflow-board/0/url)" &&
+  pid="$(cat .git/taskflow-board/0/pid)" &&
+  grep -Fxq "$url" "$BOARD_TEST_BROWSER" &&
+  bash tools/avvia.sh --port 0 "$LAUNCH_A" "$LAUNCH_B" > "$LAUNCH/second" &&
+  test "$pid" = "$(cat .git/taskflow-board/0/pid)" &&
+  bash tools/avvia.sh --port 0 --stato | grep -Fq "$url" &&
+  (cd "$LAUNCH_W" && bash tools/avvia.sh --port 0 --stato) | grep -Fq "$url" &&
+  python3 - "$url" "$LAUNCH_A" "$LAUNCH_B" <<'BOARD_PROJECTS'
+import json
+import os
+import sys
+import urllib.request
+
+with urllib.request.urlopen(sys.argv[1] + "status.json", timeout=10) as response:
+    entries = json.load(response)
+assert len(entries) == 2, entries
+assert [entry["folder"] for entry in entries] == [os.path.realpath(path) for path in sys.argv[2:]], entries
+assert all("data" in entry and "error" not in entry for entry in entries), entries
+BOARD_PROJECTS
+  result=$?
+  printf '%s\n' "$result" > "$LAUNCH/start-result"
+  if [ "$result" != 0 ]; then exit "$result"; fi
+  SSH_CONNECTION="fixture" bash tools/avvia.sh --port 0 "$LAUNCH_A" "$LAUNCH_B" > "$LAUNCH/ssh" &&
+  grep -Fq 'ssh -N -L' "$LAUNCH/ssh" &&
+  grep -Fq "$url" "$LAUNCH/ssh" &&
+  test "$(wc -l < "$BOARD_TEST_BROWSER" | tr -d ' ')" = 2 &&
+  bash tools/avvia.sh --port 0 --stop &&
+  bash tools/avvia.sh --port 0 --stato | grep -Fq 'Postazione ferma'
+)
+printf '%s\n' "$?" > "$LAUNCH/lifecycle-result"
+t "avvia usa il browser, riusa la porta e mostra insieme due progetti" grep -Fxq 0 "$LAUNCH/start-result"
+t "avvia stampa il tunnel via SSH e può fermare la postazione" grep -Fxq 0 "$LAUNCH/lifecycle-result"
+t "avvia rifiuta il remoto irraggiungibile prima di aprire la postazione" bash -c '
+  cd "$1" || exit 1
+  git remote add origin "$2/assente.git"
+  printf "\nPUSH=1\n" >> .taskflow
+  output="$(bash tools/avvia.sh --port 0 2>&1)" && exit 1
+  grep -Fq "Remoto origin irraggiungibile" <<<"$output"
+' _ "$LAUNCH_A" "$LAUNCH"
+t "avvia rifiuta un progetto con check non verde" bash -c '
+  cd "$1" || exit 1
+  printf "\nPUSH=0\n" >> .taskflow
+  mkdir -p specs
+  printf -- "---\nid: SPEC-000\nstatus: fuori-elenco\n---\n" > specs/SPEC-000-rotta.md
+  output="$(bash tools/avvia.sh --port 0 2>&1)" && exit 1
+  grep -Fq "Prerequisiti non soddisfatti" <<<"$output"
+' _ "$LAUNCH_A"
 
 echo "Stack godot e update"
 G="$T/godot"; git init -q "$G"; g $G config user.name g; g $G config user.email g@x.it
@@ -256,8 +361,24 @@ printf '#!/usr/bin/env bash\necho "manca: cluster — kubectl config use-context
 t "una sonda di progetto aggiunge una capacità al catalogo" bash -c "$(declare -f probe); PRB='$PRB' FB='$FB' NOH='$NOH'; ! probe kubectl >/dev/null && probe kubectl | grep -qx 'manca: cluster — kubectl config use-context dev'"
 printf '#!/usr/bin/env bash\nsleep 30\necho "ok: troppo tardi"\n' > "$L2/tools/probes.local/lenta.sh"
 t "una sonda oltre il limite di tempo risulta mancante" bash -c "s=\$(date +%s); o=\"\$(PROBE_TIMEOUT=1 bash '$PRB' lenta)\"; rc=\$?; test \$rc = 1 && test \$((\$(date +%s) - s)) -le 5 && printf '%s' \"\$o\" | grep -q 'entro 1s'"
-printf '#!/usr/bin/env bash\nsleep 37 &\nwait\n' > "$L2/tools/probes.local/figli.sh"
-t "al timeout si fermano anche i processi lanciati dalla sonda" bash -c "PROBE_TIMEOUT=1 bash '$PRB' figli >/dev/null; sleep 0.5; ! pgrep -f '^sleep 37$' >/dev/null"
+cat > "$L2/tools/probes.local/figli.sh" <<'CHILD_PROBE'
+#!/usr/bin/env bash
+sleep 37 &
+printf '%s\n' "$!" > "$TASKFLOW_TEST_CHILD_PID"
+wait
+CHILD_PROBE
+t "al timeout si fermano i figli della sonda e resta attivo un sleep estraneo" bash -c '
+  set -e
+  sleep 37 &
+  outside=$!
+  trap '"'"'kill "$outside" 2>/dev/null || true; wait "$outside" 2>/dev/null || true'"'"' EXIT
+  if TASKFLOW_TEST_CHILD_PID="$2" PROBE_TIMEOUT=1 bash "$1" figli >/dev/null; then exit 1; fi
+  read -r child < "$2"
+  test "$child" != "$outside"
+  kill -0 "$outside"
+  state="$(ps -p "$child" -o stat= 2>/dev/null || true)"
+  case "$state" in ""|*Z*) ;; *) printf "Figlio %s ancora attivo (%s)\n" "$child" "$state"; exit 1 ;; esac
+' _ "$PRB" "$T/probe-child.pid"
 rm -f "$L2/tools/probes.local/figli.sh"
 nt "PROBE_TIMEOUT non numerico rifiutato" env PROBE_TIMEOUT=abc bash "$PRB" git
 nt "nome di capacità con percorso rifiutato" bash "$PRB" "../../etc/passwd"
@@ -432,13 +553,14 @@ cd "$AA"
 t "finish remoto integra lo SHA approvato dopo deliver e verifica il merge" bash tools/task.sh finish T-000-02 --verify bash -c '
   grep -qx pronto deliver.txt && grep -qx correzione feature.txt
 '
+t "finish remoto rimuove la worktree pulita" test ! -e "$AW2"
 t "il remoto conserva lo SHA integrato e il task in done" bash -c '
   git -C "$1" merge-base --is-ancestor "$2" develop &&
   git -C "$1" show "develop:$3" | grep -qx "status: done"
 ' _ "$R" "$DELIVERY_SHA" "$DELIVERY_TASK"
 
 echo "Worktree agentiche locali, cap e handoff"
-LC="$T/local-agentic"; LW="$T/worktree locale Alice"; LW2="$T/worktree locale Bob"
+LC="$T/local-agentic"; LW="$LC.worktrees/T-000-01"; LW2="$T/worktree locale Bob"
 git init -q "$LC"
 g "$LC" switch -q -c develop
 g "$LC" config user.name operatore; g "$LC" config user.email operatore@x.it
@@ -485,7 +607,7 @@ t "un claim fallito lascia checkout e ref pronti per un nuovo tentativo" bash -c
 ' _ "$BEFORE_FAILED_CLAIM"
 git config core.hooksPath tools/hooks
 t "Alice occupa il primo slot" env TASKFLOW_ME=alice/worker@mac bash tools/task.sh claim T-000-01
-t "Alice apre un ramo in una worktree locale" env TASKFLOW_ME=alice/worker@mac bash tools/task.sh worktree T-000-01 "$LW"
+t "worktree senza percorso usa la cartella dedicata" env TASKFLOW_ME=alice/worker@mac bash tools/task.sh worktree T-000-01
 t "checkout di controllo e worker su rami distinti" bash -c '
   [ "$(git branch --show-current)" = develop ] &&
     [ "$(git -C "$1" branch --show-current)" = task/T-000-01-sviluppo ]
@@ -682,9 +804,17 @@ t "finish locale rifiuta l'approvazione che non coincide con la consegna" bash -
 '
 sed -i.bak "s/^delivered_commit:.*/delivered_commit: $DELIVERY_LOCAL_SHA/" "$DELIVERY_LOCAL_TASK" && rm -f "$DELIVERY_LOCAL_TASK.bak"
 git add "$DELIVERY_LOCAL_TASK"; git commit -qm "fixture: ripristina la consegna coerente"
+printf "Modifica locale da conservare\n" >> "$DELIVERY_LOCAL_WT/local-deliver.txt"
 t "finish locale integra lo SHA approvato dopo deliver e verifica il merge" env TASKFLOW_ME=tre bash tools/task.sh finish T-000-03 --verify bash -c '
   grep -qx sopravvenuto local-deliver.txt && test -f feature.txt
 '
+cp "$T/out" "$T/finish-retained"
+t "finish elenca e conserva la worktree con modifiche" bash -c '
+  path="$(cd "$1" && pwd -P)" || exit 1
+  grep -Fq "Worktree conservata: $path" "$2" &&
+  grep -Fxq "Modifica locale da conservare" "$1/local-deliver.txt" &&
+  ! grep -Fxq "Modifica locale da conservare" local-deliver.txt
+' _ "$DELIVERY_LOCAL_WT" "$T/finish-retained"
 t "develop locale conserva lo SHA consegnato e il task in done" bash -c '
   git merge-base --is-ancestor "$1" develop &&
   git show "develop:$2" | grep -qx "status: done"
@@ -821,11 +951,14 @@ case "$1 $2" in
 esac
 EOF
 chmod +x "$H/herdr"
-nt "launcher richiede un terminale Herdr" env HERDR_ENV=0 bash tools/task-herdr.sh "$BW" reviewer codex
-t "launcher apre una sessione nuova con identità e prompt espliciti" env "PATH=$H:$PATH" HERDR_ENV=1 "HERDR_TEST_LOG=$T/herdr.log" TASKFLOW_ME=reviewer bash tools/task-herdr.sh "$BW" reviewer codex "Verifica commit $SECOND"
-t "Herdr apre il checkout con l'identità scelta" grep -Fq "[--cwd][$(cd "$BW" && pwd -P)][--label][reviewer][--no-focus][--env][TASKFLOW_ME=reviewer]" "$T/herdr.log"
+HERDR_REVIEW_WT="$T/review per Herdr"
+t "launcher: worktree di revisione allo SHA consegnato" git -C "$AB" worktree add --detach "$HERDR_REVIEW_WT" "$SECOND"
+nt "launcher richiede un terminale Herdr" env HERDR_ENV=0 bash tools/task-herdr.sh "$HERDR_REVIEW_WT" reviewer codex
+t "launcher apre una sessione nuova con identità e prompt espliciti" env "PATH=$H:$PATH" HERDR_ENV=1 "HERDR_TEST_LOG=$T/herdr.log" TASKFLOW_ME=reviewer bash tools/task-herdr.sh "$HERDR_REVIEW_WT" reviewer codex "Verifica commit $SECOND"
+t "Herdr apre il checkout con l'identità scelta" grep -Fq "[--cwd][$(cd "$HERDR_REVIEW_WT" && pwd -P)][--label][reviewer][--no-focus][--env][TASKFLOW_ME=reviewer]" "$T/herdr.log"
 t "Herdr avvia Codex nel pane restituito" grep -Fxq "[agent][start][reviewer][--kind][codex][--pane][w1:p1]" "$T/herdr.log"
 t "Herdr consegna il prompt all'agente" grep -Fxq "[agent][prompt][reviewer][Verifica commit $SECOND]" "$T/herdr.log"
+git -C "$AB" worktree remove "$HERDR_REVIEW_WT"
 
 echo "Launcher: membro assegnato e modello per ruolo"
 TEAM_LAUNCH="$T/launcher-team"; git init -q "$TEAM_LAUNCH"
@@ -1495,7 +1628,7 @@ cat > "$T/corsia-futura.sh" <<'LANE_TEST'
 #!/usr/bin/env bash
 set -euo pipefail
 here="$1"; sandbox="$2"; mode="$3"
-repo="$sandbox/repo"; bare="$sandbox/remote"
+repo="$sandbox/repo"; bare="$sandbox/remote"; peer="$sandbox/peer"
 mkdir "$sandbox"
 if [ "$mode" = remoto ]; then
   git init -q --bare "$bare"
@@ -1511,13 +1644,14 @@ cd "$repo"
 git config user.name "Collaudo corsia"
 git config user.email corsia@example.invalid
 bash "$here/install.sh" "${install_args[@]}" "$repo" >/dev/null
-printf '\nORCHESTRATOR_ID=org@fixture\n' >> .taskflow
+printf '\nORCHESTRATOR_ID=org@fixture\nHUMAN_ID=andrea@fixture\n' >> .taskflow
 printf 'base\n' > app.txt
 git add .
 git commit -qm init
 if [ "$mode" = remoto ]; then git push -qu origin develop; fi
 worker() { TASKFLOW_ME=worker@fixture bash tools/task.sh "$@"; }
 control() { TASKFLOW_ME=org@fixture bash tools/task.sh "$@"; }
+human() { TASKFLOW_ME=andrea@fixture bash tools/task.sh "$@"; }
 rejects() { if "$@" >"$sandbox/rejected" 2>&1; then echo "Doveva essere rifiutato: $*" >&2; exit 1; fi; }
 worker new-spec "Evolutiva" >/dev/null
 worker new-task SPEC-000 "Prima parte" >/dev/null
@@ -1525,7 +1659,7 @@ worker new-task SPEC-000 "Seconda parte" --depends T-000-01 >/dev/null
 git add specs tasks
 git commit -qm spec
 if [ "$mode" = remoto ]; then git push -q; fi
-control freeze SPEC-000 --target futura >/dev/null
+human freeze SPEC-000 --target futura >/dev/null
 lane=lane/SPEC-000-evolutiva
 lane_ref="refs/heads/$lane"
 if [ "$mode" = remoto ]; then
@@ -1544,9 +1678,27 @@ lane_edit() {
   else git update-ref "$lane_ref" "$ref"; fi
 }
 lane_edit base-di-corsia.txt "solo corsia"
-printf 'corrente\n' > develop-only.txt
-git add develop-only.txt; git commit -qm "Evoluzione corrente"
-if [ "$mode" = remoto ]; then git push -q; fi
+if [ "$mode" = remoto ]; then
+  git clone -q "$bare" "$peer"
+  git -C "$peer" config user.name "Collaudo corrente"
+  git -C "$peer" config user.email corrente@example.invalid
+  (
+    cd "$peer"
+    ordinary="$(bash tools/task.sh available)"
+    ! grep -q '^T-000-01 ' <<<"$ordinary" || exit 1
+    future="$(bash tools/task.sh available --lane futura)"
+    grep -q '^T-000-01 .*\[corsia: futura\]' <<<"$future"
+    printf 'corrente\n' > develop-only.txt
+    git add -- develop-only.txt
+    git commit -qm "Evoluzione corrente dal secondo clone"
+    git push -q origin develop
+  )
+  git pull -q --ff-only origin develop
+else
+  printf 'corrente\n' > develop-only.txt
+  git add -- develop-only.txt
+  git commit -qm "Evoluzione corrente"
+fi
 develop_before="$(git rev-parse HEAD)"
 lane_before="$(git rev-parse "$lane_ref")"
 worker claim T-000-01 >/dev/null
@@ -1554,6 +1706,21 @@ worker worktree T-000-01 "$sandbox/prima" >/dev/null
 [ "$(git -C "$sandbox/prima" rev-parse HEAD)" = "$lane_before" ]
 test -f "$sandbox/prima/base-di-corsia.txt"
 test ! -e "$sandbox/prima/develop-only.txt"
+
+if [ "$mode" = remoto ]; then
+  (
+    cd "$peer"
+    git pull -q --ff-only origin develop
+    printf 'avanzamento concorrente\n' > durante-lavoro.txt
+    git add -- durante-lavoro.txt
+    git commit -qm "Develop avanza dopo l'apertura della worktree"
+    git push -q origin develop
+  )
+  git pull -q --ff-only origin develop
+  develop_before="$(git rev-parse HEAD)"
+  test ! -e "$sandbox/prima/durante-lavoro.txt"
+fi
+
 
 ship() {
   local id="$1" alt="$2" filename="$3" sha
@@ -1597,18 +1764,227 @@ worker worktree T-000-02 "$sandbox/seconda" >/dev/null
 [ "$(git -C "$sandbox/seconda" rev-parse HEAD)" = "$(git rev-parse "$lane_ref")" ]
 test -f "$sandbox/seconda/futuro.txt"
 ship T-000-02 "$sandbox/seconda" altro.txt
+second_sha="$(git -C "$sandbox/seconda" rev-parse HEAD)"
 control finish T-000-02 >/dev/null
+test ! -e "$sandbox/seconda"
 grep -Fxq 'status: done' tasks/SPEC-000/T-000-02-seconda-parte.md
 grep -Fxq 'status: ready' specs/SPEC-000-evolutiva.md
 git diff --quiet "$develop_before" HEAD -- app.txt develop-only.txt futuro.txt altro.txt allineamento.txt base-di-corsia.txt
 git show "$lane_ref:altro.txt" | grep -Fxq evolutiva
-! git merge-base --is-ancestor "$(git -C "$sandbox/seconda" rev-parse HEAD)" HEAD
+! git merge-base --is-ancestor "$second_sha" HEAD
 [ -z "$(git status --porcelain)" ]
+
+board_branch() {
+  bash tools/task.sh board --json | python3 -c '
+import json, sys
+doc = json.load(sys.stdin)
+lane = next(item for item in doc["lanes"] if item["name"] == "futura")
+behind, conflict = int(sys.argv[1]), sys.argv[2] == "true"
+assert lane["indietro_di"] == behind and lane["conflitto_previsto"] is conflict, lane
+assert lane["branches"] == [{
+    "spec": "SPEC-000", "branch": "lane/SPEC-000-evolutiva",
+    "indietro_di": behind, "conflitto_previsto": conflict,
+}], lane
+' "$1" "$2"
+}
+rejects control lane-sync SPEC-999
+previous_lane="$(git rev-parse "$lane_ref")"
+source="$(git rev-parse HEAD)"
+checkouts="$(git worktree list --porcelain)"
+board_branch "$(git rev-list --count "$previous_lane..$source")" false
+control lane-sync SPEC-000 >/dev/null
+synced="$(git rev-parse "$lane_ref")"
+[ "$(git rev-parse "$synced^1")" = "$previous_lane" ]
+[ "$(git rev-parse "$synced^2")" = "$source" ]
+git show "$synced:develop-only.txt" | grep -Fxq corrente
+git show "$synced:altro.txt" | grep -Fxq evolutiva
+[ "$(git rev-parse HEAD)" = "$source" ]
+[ "$(git worktree list --porcelain)" = "$checkouts" ]
+board_branch 0 false
+control lane-sync SPEC-000 | grep -Fq 'già allineato'
+[ "$(git rev-parse "$lane_ref")" = "$synced" ]
+
+lane_edit app.txt "modifica in corsia"
+printf 'modifica corrente\n' > app.txt
+git add -- app.txt
+git commit -qm "Modifica corrente sovrapposta"
+if [ "$mode" = remoto ]; then git push -q; fi
+previous_lane="$(git rev-parse "$lane_ref")"
+source="$(git rev-parse HEAD)"
+checkouts="$(git worktree list --porcelain)"
+board_branch 1 true
+rejects control lane-sync SPEC-000
+grep -Fq 'merge non riuscito' "$sandbox/rejected"
+[ "$(git rev-parse "$lane_ref")" = "$previous_lane" ]
+[ "$(git rev-parse HEAD)" = "$source" ]
+[ "$(git worktree list --porcelain)" = "$checkouts" ]
+[ -z "$(git status --porcelain)" ]
+if [ "$mode" = remoto ]; then
+  [ "$(git -C "$bare" rev-parse "refs/heads/$lane")" = "$previous_lane" ]
+  [ "$(git -C "$bare" rev-parse refs/heads/develop)" = "$source" ]
+  (
+    cd "$peer"
+    git pull -q --ff-only origin develop
+    grep -Fxq 'status: ready' specs/SPEC-000-evolutiva.md
+    grep -Fxq 'status: done' tasks/SPEC-000/T-000-01-prima-parte.md
+    grep -Fxq 'status: done' tasks/SPEC-000/T-000-02-seconda-parte.md
+    test ! -e futuro.txt && test ! -e altro.txt
+  )
+  rejects human promote SPEC-000 --into develop
+  grep -Fq 'è indietro' "$sandbox/rejected"
+
+  # Risolvi la modifica concorrente sulla corsia e riallinea il suo ramo.
+  lane_edit app.txt "modifica corrente"
+  control lane-sync SPEC-000 >/dev/null
+  promotion_tip="$(git rev-parse "$lane_ref")"
+  human promote SPEC-000 --into develop >/dev/null
+  promoted="$(git rev-parse HEAD)"
+  [ "$(git rev-parse "$promoted^1")" = "$source" ]
+  [ "$(git rev-parse "$promoted^2")" = "$promotion_tip" ]
+  (
+    cd "$peer"
+    git pull -q --ff-only origin develop
+    [ "$(git rev-parse HEAD)" = "$promoted" ]
+    grep -Fxq 'status: done' specs/SPEC-000-evolutiva.md
+    grep -Fxq 'target: corrente' specs/SPEC-000-evolutiva.md
+    grep -Fxq corrente develop-only.txt
+    grep -Fxq 'avanzamento concorrente' durante-lavoro.txt
+    grep -Fxq 'modifica corrente' app.txt
+    grep -Fxq evolutiva futuro.txt
+    grep -Fxq evolutiva altro.txt
+  )
+fi
+
 LANE_TEST
-t "corsia futura remota: base dedicata, verifica sul merge, pubblicazione atomica e spec ready" \
+# Queste fixture eseguono l’intero ciclo Git di più task e cloni.
+lane_timeout="$TO"
+if [ -n "$TO" ]; then TO="${TO% *} 90"; fi
+t "corsia futura remota: integrazione atomica, lane-sync, conflitto e divergenza" \
   bash "$T/corsia-futura.sh" "$HERE" "$T/corsia-remota" remoto
-t "corsia futura locale: entrambi i riferimenti aggiornati e develop senza codice della corsia" \
+t "corsia futura locale: integrazione dedicata, lane-sync, conflitto e divergenza" \
   bash "$T/corsia-futura.sh" "$HERE" "$T/corsia-locale" locale
+TO="$lane_timeout"
+
+echo "Corsie: promozione con gate umano"
+cat > "$T/promote.sh" <<'PROMOTE_TEST'
+#!/usr/bin/env bash
+set -euo pipefail
+here="$1"; sandbox="$2"; mode="$3"
+repo="$sandbox/repo"; bare="$sandbox/remote"
+mkdir "$sandbox"
+if [ "$mode" = remoto ]; then
+  git init -q --bare "$bare"
+  git -C "$bare" symbolic-ref HEAD refs/heads/develop
+  git clone -q "$bare" "$repo" 2>/dev/null
+  install_args=(--agentic --ci none)
+  destination=release/2.0
+  prefix=refs/remotes/origin
+else
+  git init -q "$repo"
+  git -C "$repo" symbolic-ref HEAD refs/heads/develop
+  install_args=(--local --agentic --ci none)
+  destination=develop
+  prefix=refs/heads
+fi
+cd "$repo"
+git config user.name "Collaudo promozione"
+git config user.email collaudo@example.invalid
+bash "$here/install.sh" "${install_args[@]}" "$repo" >/dev/null
+printf '\nHUMAN_ID=andrea@fixture\n' >> .taskflow
+printf 'base\n' > app.txt
+git add .
+git commit -qm init
+if [ "$mode" = remoto ]; then git push -qu origin develop; fi
+human() { TASKFLOW_ME=andrea@fixture bash tools/task.sh "$@"; }
+rejects() { if "$@" > "$sandbox/rejected" 2>&1; then echo "Doveva essere rifiutato: $*" >&2; exit 1; fi; }
+human new-spec "Promozione" >/dev/null
+human new-task SPEC-000 "Lavoro futuro" >/dev/null
+git add -- specs tasks
+git commit -qm spec
+if [ "$mode" = remoto ]; then git push -q; fi
+human freeze SPEC-000 --target futura >/dev/null
+lane=lane/SPEC-000-promozione
+spec=specs/SPEC-000-promozione.md
+task=tasks/SPEC-000/T-000-01-lavoro-futuro.md
+if [ "$mode" = remoto ]; then
+  git push -q origin "HEAD:refs/heads/$destination"
+fi
+rejects env TASKFLOW_ME=andrea/codex@fixture bash tools/task.sh promote SPEC-000 --into "$destination"
+grep -Fq 'persona senza /agente' "$sandbox/rejected"
+rejects env TASKFLOW_ME=altra@fixture bash tools/task.sh promote SPEC-000 --into "$destination"
+grep -Fq 'riservata al ruolo persona' "$sandbox/rejected"
+rejects human promote SPEC-000 --into main
+grep -Fq 'Destinazione' "$sandbox/rejected"
+rejects human promote SPEC-000 --into "$destination"
+grep -Fq 'deve essere done' "$sandbox/rejected"
+sed -i.bak 's/^status: todo$/status: done/' "$task"
+sed -i.bak 's/^status: frozen$/status: ready/' "$spec"
+rm -f "$task.bak" "$spec.bak"
+git add -- "$task" "$spec"
+git commit -qm 'Task pronto nella fixture'
+if [ "$mode" = remoto ]; then git push -q; fi
+rejects human promote SPEC-000 --into "$destination"
+grep -Fq 'è indietro' "$sandbox/rejected"
+human lane-sync SPEC-000 >/dev/null
+git worktree add -q --detach "$sandbox/lane" "$prefix/$lane"
+printf 'evolutiva\n' > "$sandbox/lane/futura.txt"
+git -C "$sandbox/lane" add -- futura.txt
+git -C "$sandbox/lane" commit -qm 'Codice della corsia'
+lane_tip="$(git -C "$sandbox/lane" rev-parse HEAD)"
+git worktree remove "$sandbox/lane"
+if [ "$mode" = remoto ]; then
+  git push -q origin "$lane_tip:refs/heads/$lane"
+  # Il ramo di rilascio parte da una spec ancora frozen e ha lavoro proprio.
+  git worktree add -q --detach "$sandbox/release" "$prefix/$destination"
+  printf 'rilascio\n' > "$sandbox/release/release.txt"
+  git -C "$sandbox/release" add -- release.txt
+  git -C "$sandbox/release" commit -qm 'Codice proprio del rilascio'
+  git -C "$sandbox/release" push -q origin "HEAD:refs/heads/$destination"
+  git worktree remove "$sandbox/release"
+else
+  git update-ref "$prefix/$lane" "$lane_tip"
+fi
+develop_before="$(git rev-parse HEAD)"
+target_before="$(git rev-parse "$prefix/$destination")"
+checkouts="$(git worktree list --porcelain)"
+if [ "$mode" = remoto ]; then
+  cat > "$bare/hooks/pre-receive" <<'REJECT'
+#!/usr/bin/env bash
+while read -r old new ref; do
+  if [ "${REJECT_RELEASE:-0}:$ref" = "1:refs/heads/release/2.0" ]; then exit 1; fi
+done
+REJECT
+  chmod +x "$bare/hooks/pre-receive"
+  REJECT_RELEASE=1 rejects human promote SPEC-000 --into "$destination"
+  grep -Fq 'Pubblicazione della promozione rifiutata' "$sandbox/rejected"
+  [ "$(git -C "$bare" rev-parse refs/heads/develop)" = "$develop_before" ]
+  [ "$(git -C "$bare" rev-parse "refs/heads/$destination")" = "$target_before" ]
+fi
+human promote SPEC-000 --into "$destination"
+result="$(git rev-parse "$prefix/$destination")"
+[ "$(git rev-parse "$result^1")" = "$target_before" ]
+[ "$(git rev-parse "$result^2")" = "$lane_tip" ]
+[ "$(git rev-parse "$prefix/$lane")" = "$lane_tip" ]
+git show "$result:futura.txt" | grep -Fxq evolutiva
+git show "$result:$spec" | grep -Fxq 'target: corrente'
+grep -Fxq 'target: corrente' "$spec"
+grep -Fxq 'status: done' "$spec"
+grep -Fq "promote $lane verso $destination" "$spec"
+if [ "$mode" = remoto ]; then
+  test ! -e futura.txt
+  git show "$result:release.txt" | grep -Fxq rilascio
+  [ "$(git rev-parse HEAD^1)" = "$develop_before" ]
+else
+  grep -Fxq evolutiva futura.txt
+fi
+[ "$(git worktree list --porcelain | sed '/^HEAD /d')" = "$(printf '%s\n' "$checkouts" | sed '/^HEAD /d')" ]
+[ -z "$(git status --porcelain)" ]
+rejects human promote SPEC-000 --into "$destination"
+PROMOTE_TEST
+t "promote locale integra sul ramo base e conserva la corsia" \
+  bash "$T/promote.sh" "$HERE" "$T/promote-locale" locale
+t "promote remoto integra su release e pubblica i metadati in modo atomico" \
+  bash "$T/promote.sh" "$HERE" "$T/promote-remoto" remoto
 
 echo "Metriche della retrospettiva"
 RETRO="$T/retro"
@@ -1678,5 +2054,145 @@ assert (shared["coordinamento_s"], cycle["coordinamento_s"], cycle["token"]) == 
 PYRETROTEST
 nt "retro rifiuta una spec inesistente" bash "$HERE/tools/task.sh" retro SPEC-999 --metrics
 nt "retro rifiuta un TSV senza le colonne richieste" bash "$HERE/tools/task.sh" retro SPEC-900 --metrics --pilot "$RETRO_FIXTURE/README.md"
+
+echo "Bozza di retrospettiva e problemi ricorrenti"
+git restore --source=HEAD -- tasks/SPEC-900/T-900-01-ripresa.md
+mkdir -p agents .codex/skills/diagnosi-git docs/retrospettive reviews/T-900-02
+printf '# Supporto Git\nSonda git.\n' > agents/git-support.md
+printf '# Diagnosi Git\nDiagnosi git ricorrente.\n' > .codex/skills/diagnosi-git/SKILL.md
+printf 'membro\truolo\tcapacità\noperatore-git\tworker\tgit\n' > team.tsv
+for file in tasks/SPEC-900/T-900-*.md; do
+  cat >> "$file" <<'RETRO_DRAFT'
+- 2026-01-03T00:02Z — worker — preflight ko: manca git — durata_s=2
+- 2026-01-03T00:03Z — worker — nota manuale=conferma-ambiente
+RETRO_DRAFT
+done
+printf '%s\n' '- 2026-01-03T00:04Z — worker — preflight ko: manca node — durata_s=2' \
+  '- 2026-01-03T00:05Z — revisore — review changes 1111111111111111111111111111111111111111 — categoria=cache-mancante' \
+  >> tasks/SPEC-900/T-900-01-ripresa.md
+printf '%s\n' '- 2026-01-03T00:05Z — revisore — review changes 2222222222222222222222222222222222222222 — giro 2 — revisore bea — reviews/T-900-02/round-2.json' \
+  >> tasks/SPEC-900/T-900-02-approvato.md
+printf '%s\n' '{"criteria":[{"outcome":"fallito","evidence":"categoria=cache-mancante Intervallo non riproducibile"}]}' \
+  > reviews/T-900-02/round-2.json
+git add -- tasks agents .codex/skills team.tsv reviews
+git commit -qm "Evidenze ricorrenti"
+printf '%s\n' '- 2026-01-03T00:06Z — revisore — review changes 3333333333333333333333333333333333333333 — giro 3 — revisore bea — reviews/T-900-02/round-3.json' \
+  >> tasks/SPEC-900/T-900-02-approvato.md
+git add -- tasks/SPEC-900/T-900-02-approvato.md
+git commit -qm "Riferimento storico a un referto assente"
+printf '# Indice\n\n- Una scheda precedente.\n' > docs/retrospettive/README.md
+printf '# Decisioni\n\n- Un tema precedente.\n' > docs/decisioni.md
+draft=docs/retrospettive/SPEC-900.md
+t "retro produce bozza e aggiorna l'indice" bash "$HERE/tools/task.sh" retro SPEC-900 --pilot "$RETRO_FIXTURE/pilota.tsv"
+t "retro ignora in silenzio un referto citato ma assente" bash -c '
+  bash "$1" retro SPEC-900 >/dev/null 2>"$2" && test ! -s "$2"
+' _ "$HERE/tools/task.sh" "$T/retro-missing-report.stderr"
+t "bozza con metriche e tre ricorrenze, citazioni e riuso prima della creazione" python3 - "$draft" <<'PYDRAFT'
+from pathlib import Path
+import sys
+doc = Path(sys.argv[1]).read_text()
+assert "# Retrospettiva di SPEC-900 (bozza)" in doc and "| TOTALE |" in doc
+assert "### Passo manuale · conferma-ambiente" in doc
+assert "### Revisione · cache-mancante" in doc
+assert "### Sonda · git" in doc and "### Sonda · node" not in doc
+assert "T-900-01, riga" in doc and "T-900-02, giro 2" in doc
+assert doc.count("Stato: aperta.") == 3
+section = doc.split("### Sonda · git")[1]
+assert "agents/git-support.md" in section and "diagnosi-git (skill Codex, progetto)" in section
+assert "operatore-git (team.tsv)" in section
+assert section.index("Riuso da verificare") < section.index("valuta una nuova skill")
+PYDRAFT
+t "retro conserva la decisione esistente e aggiunge un solo collegamento all'indice" bash -c '
+  bash "$1" retro SPEC-900 >/dev/null &&
+  test "$(grep -cF "[SPEC-900](SPEC-900.md)" docs/retrospettive/README.md)" = 1 &&
+  grep -Fq "Una scheda precedente" docs/retrospettive/README.md &&
+  test "$(cat docs/decisioni.md)" = "$(printf "# Decisioni\n\n- Un tema precedente.")"
+' _ "$HERE/tools/task.sh"
+printf '\n- Accolta retro:SPEC-900:sonda-git.\n' >> docs/decisioni.md
+t "una decisione esplicita compare nella scheda senza essere applicata" bash -c '
+  before="$(git rev-parse HEAD)"
+  bash "$1" retro SPEC-900 >/dev/null && grep -Fq "Stato: decisione registrata." "$2" &&
+    test "$(git rev-parse HEAD)" = "$before"
+' _ "$HERE/tools/task.sh" "$draft"
+printf '# Scheda curata a mano\n' > "$draft"
+nt "retro conserva una scheda curata a mano" bash "$HERE/tools/task.sh" retro SPEC-900
+t "la scheda curata a mano conserva il contenuto" grep -Fxq '# Scheda curata a mano' "$draft"
+
+echo "Retrospettiva: misure per livello e modello"
+mkdir -p tasks/SPEC-901
+cat > specs/SPEC-901-modelli.md <<'MODEL_SPEC'
+---
+id: SPEC-901
+status: done
+---
+MODEL_SPEC
+cat > tasks/SPEC-901/T-901-01-cache.md <<'MODEL_TASK'
+---
+id: T-901-01
+spec: SPEC-901
+status: done
+level: forte
+---
+
+## Log
+- 2026-01-03T00:00Z — ada — claim (era todo)
+- 2026-01-03T00:02Z — ada — deliver 1111111111111111111111111111111111111111 — token=100 — modello=mini
+- 2026-01-03T00:03Z — bea — review changes 1111111111111111111111111111111111111111 — token=10 — modello=revisore
+- 2026-01-03T00:03Z — bea — risalita livello: base → forte dopo review changes dello SHA 1111111111111111111111111111111111111111
+- 2026-01-03T00:04Z — ada — claim (era changes-requested)
+- 2026-01-03T00:05Z — ada — deliver 2222222222222222222222222222222222222222 — token=50 — modello=max
+- 2026-01-03T00:06Z — bea — review approve 2222222222222222222222222222222222222222 — prove verdi
+- 2026-01-03T00:07Z — ada — done
+MODEL_TASK
+git add -- specs/SPEC-901-modelli.md tasks/SPEC-901
+git commit -qm "Fixture misure per modello"
+t "retro separa le misure anche dopo la promozione da base a forte" bash -c '
+  bash "$1" retro SPEC-901 --metrics > "$2"
+' _ "$HERE/tools/task.sh" "$T/model.tsv"
+t "token, tempo e rifiuto sono attribuiti ai modelli osservati" python3 - "$T/model.tsv" <<'PYMODEL'
+import csv
+import sys
+with open(sys.argv[1]) as source:
+    groups = {(r["livello"], r["modello"]): r for r in csv.DictReader(source, delimiter="\t")
+              if r["task"] == "LIVELLO_MODELLO"}
+def fields(level, model):
+    row = groups[level, model]
+    return tuple(row[key] for key in ("attivo_s", "token", "giri_respinti"))
+assert fields("base", "mini") == ("120", "100", "1")
+assert fields("base", "revisore") == ("n/d", "10", "0")
+assert fields("forte", "max") == ("60", "50", "0")
+assert fields("forte", "n/d") == ("n/d", "n/d", "0")
+PYMODEL
+t "il TSV del pilota aggiorna i token osservati per il modello" bash -c '
+  bash "$1" retro SPEC-901 --metrics --pilot "$2" |
+    awk -F "\t" '"'"'NR==1 {for(i=1;i<=NF;i++) n[$i]=i}
+      $1=="LIVELLO_MODELLO" && $n["livello"]=="base" && $n["modello"]=="mini" {
+        ok=($n["token"]==101 && $n["giri_respinti"]==1)
+      } END{exit !ok}'"'"'
+' _ "$HERE/tools/task.sh" "$RETRO_FIXTURE/modelli.tsv"
+t "retro propone una decisione sulla soglia solo da una baseline comparabile" bash -c '
+  set -e
+  doc=docs/retrospettive/SPEC-901.md
+  bash "$1" retro SPEC-901 >/dev/null
+  if grep -Fq "Soglia del livello base" "$doc"; then exit 1; fi
+  bash "$1" retro SPEC-901 --pilot "$2" >/dev/null
+  grep -Fq "300 s attivi contro 180 s della baseline in 1 confronti comparabili" "$doc"
+  grep -Fq "Decisione aperta. Valutare una soglia più selettiva" "$doc"
+  test "$(git show HEAD:tasks/SPEC-901/T-901-01-cache.md | grep "^level:")" = "level: forte"
+' _ "$HERE/tools/task.sh" "$RETRO_FIXTURE/modelli.tsv"
+
+echo "Allineamento delle copie e suite collegate"
+t "motore, launcher, board, sonde e guida sono identici allo scaffold" bash -c '
+  cd "$1" || exit 1
+  for file in tools/task.sh tools/task-herdr.sh tools/board-view.py AGENTIC.md; do
+    cmp "scaffold/common/$file" "$file" || exit 1
+  done
+  diff -qr scaffold/common/tools/probes tools/probes
+' _ "$HERE"
+suite_timeout="$TO"
+TO=""
+t "contratto del launcher Herdr" bash "$HERE/tests/test-herdr.sh"
+t "prove di blocco e riuso delle evidenze" bash "$HERE/tests/test-block-checks.sh"
+TO="$suite_timeout"
 
 echo "Risultato: $PASS ok, $FAILN falliti"; [ "$FAILN" = 0 ]

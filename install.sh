@@ -77,6 +77,7 @@ put "$SRC/common/tools/task.sh" tools/task.sh always
 put "$SRC/common/review-report.schema.json" review-report.schema.json always
 put "$SRC/common/tools/task-herdr.sh" tools/task-herdr.sh always
 put "$SRC/common/tools/board-view.py" tools/board-view.py always
+put "$SRC/common/tools/avvia.sh" tools/avvia.sh always
 # Sonde dell'ambiente (SPEC-003): il catalogo di base si aggiorna sempre; tools/probes.local/ è del progetto.
 for probe in "$SRC"/common/tools/probes/*.sh "$SRC"/common/tools/probes/param/*.sh; do
   put "$probe" "tools/probes/${probe#"$SRC/common/tools/probes/"}" always
@@ -85,7 +86,7 @@ chmod +x tools/probes/*.sh tools/probes/param/*.sh
 put "$SRC/common/tools/hooks/pre-commit" tools/hooks/pre-commit always
 put "$SRC/common/WORKFLOW.md" WORKFLOW.md "$([ "$UPDATE" = 1 ] && echo always)"
 put "$SRC/common/AGENTIC.md" AGENTIC.md always
-chmod +x tools/task.sh tools/task-herdr.sh tools/board-view.py tools/hooks/pre-commit
+chmod +x tools/task.sh tools/task-herdr.sh tools/board-view.py tools/avvia.sh tools/hooks/pre-commit
 [ -e AGENTS.md ] || put "$SRC/common/AGENTS.md" AGENTS.md
 
 set_taskflow_option() {

@@ -1,0 +1,13 @@
+{
+  "task": "T-012-01",
+  "round": 1,
+  "sha": "ca9c64c5a1f444889c1560b24aae589948e7fedd",
+  "reviewer": "andrea/revisore@cloud",
+  "criteria": [
+    {"id": "AC-1", "outcome": "passato", "evidence": "categoria=avvio-idempotente. Worktree a ca9c64c: bash tools/avvia.sh --port 4799 esegue check (Controlli superati), avvia board-view.py in background (HTTP 200), rilanciato riusa lo stesso PID (pgrep: un solo board-view). Con xdg-open simulato e DISPLAY il browser riceve l'URL. Remoto irraggiungibile e check rosso rifiutati (test). Percorsi con $(...) e ';' passati quotati: nessun file PWNED. Modello: claude-opus-5-5."},
+    {"id": "AC-2", "outcome": "passato", "evidence": "categoria=stop-stato. --stato stampa 'Postazione attiva: http://127.0.0.1:4799/'; --stop ferma davvero (pgrep vuoto, curl senza risposta). Stato in <git-common-dir>/taskflow-board/<porta>/ (pid, process, url, log), letto anche da worktree collegata. PID manomesso (sleep estraneo, o testo non numerico): firma lstart+comando non coincide, --stop dice 'già ferma' e non uccide l'estraneo. Porta occupata da altro processo: errore chiaro con log 'Address already in use', estraneo intatto. Nota non bloccante: un avvio fallito su porta occupata dopo manomissione del pid cancella i file di stato e lascia orfana la pagina vera."},
+    {"id": "AC-3", "outcome": "passato", "evidence": "categoria=multi-progetto-ssh. Due cartelle (nomi con spazi/metacaratteri): un solo processo, status.json con entrambe le cartelle. Senza DISPLAY/browser (questa VM) stampa indirizzo e 'ssh -N -L 4799:127.0.0.1:4799 root@vm'; con SSH_CONNECTION non tenta il browser (test)."},
+    {"id": "AC-4", "outcome": "passato", "evidence": "categoria=installazione. Progetto in /tmp: install.sh --local crea tools/avvia.sh -rwxr-xr-x; --update dopo rimozione, o con file alterato e chmod -x, lo ripristina eseguibile e identico (cmp). Copie tools/ e scaffold identiche (cmp). bash -n ok; tests/test.sh 503 ok, 1 fallito solo 'al timeout si fermano anche i processi lanciati dalla sonda', ripetuto da solo 3/3 ok."}
+  ],
+  "verdict": "approve"
+}

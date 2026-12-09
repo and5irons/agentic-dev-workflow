@@ -2387,6 +2387,12 @@ t "il brief di un task senza alcun collegamento non ne inventa" bash -c '
   ! grep -Fq "Specifica esterna" <<<"$out"
 '
 nt "brief rifiuta un ruolo sconosciuto" bash tools/task.sh brief T-001-01 curioso
+t "il formato del brief in AGENTIC.md ha la specifica esterna e il comando brief" bash -c '
+  for f in "$1/AGENTIC.md" "$1/scaffold/common/AGENTIC.md"; do
+    grep -Fq "Specifica esterna collegata (external_spec / external_id" "$f" &&
+    grep -Fq "bash tools/task.sh brief T-NNN-NN [worker|revisore]" "$f" || exit 1
+  done
+' _ "$HERE"
 t "board --json ha external_spec ed external_id di spec e task" bash -c '
   bash tools/task.sh board --json | python3 -c "
 import json, sys

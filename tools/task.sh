@@ -13,6 +13,7 @@ set -euo pipefail
 
 CALLER_DIR="$PWD"
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || { echo "✗ Non sei in un repository git" >&2; exit 1; }
+SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 cd "$ROOT"
 
 BASE_BRANCH=develop; REMOTE=origin; BRANCH_PREFIX=task/; PUSH=1; BRANCHES=1; AGENTIC=0; MAX_WORKERS=2
@@ -1077,8 +1078,9 @@ cmd_check() {
   fi
   # Squadra: se c'è team.tsv deve essere confermato da una persona e coerente con il catalogo delle sonde.
   if [ -f team.tsv ]; then
+    load_clients
     team_confirmed || e "team.tsv non confermato: rivedilo e scrivi chi e quando dopo '# confermato:' (es. # confermato: andrea 2026-12-06)"
-    local trow tcap tlv
+    local trow tcap tlv tcl
     set -f
     while IFS= read -r trow; do
       case "$trow" in
@@ -1088,6 +1090,11 @@ cmd_check() {
            done
            printf '%s' "$trow" | cut -f7 | grep -Eq '^[A-Za-z0-9._-]+@[A-Za-z0-9._-]+$' ||
              e "team.tsv: ${trow%%	*} ha persona@macchina non valido '$(printf '%s' "$trow" | cut -f7)' (es. andrea@mac)"
+           # Client: "-" o vuoto = nessun client agente; altrimenti deve essere nella mappa (SPEC-014 RF-3).
+           tcl="$(printf '%s' "$trow" | cut -f4)"
+           if [ -n "$tcl" ] && [ "$tcl" != - ] && ! client_known "$tcl"; then
+             e "team.tsv: ${trow%%	*} usa il client '$tcl', assente dalla mappa: aggiungilo in tools/clients.local.sh con client_define (client noti: $(client_names))"
+           fi
            tlv="$(printf '%s' "$trow" | cut -f8)"
            [ -n "$tlv" ] || e "team.tsv: ${trow%%	*} non dichiara i livelli (base, forte o entrambi)"
            for tcap in $tlv; do case "$tcap" in base|forte) ;; *) e "team.tsv: ${trow%%	*} ha un livello sconosciuto '$tcap' (base o forte)" ;; esac; done
@@ -1577,6 +1584,12 @@ _preflight_run() {
   [ -z "$PF_MISSING" ]
 }
 # ---------- squadra (SPEC-003 RF-4): team.tsv ----------
+# Mappa dei client (SPEC-014 RF-3): tools/clients.sh e, se presente, tools/clients.local.sh del progetto.
+load_clients() {
+  [ -n "${CLIENTS_LOADED:-}" ] && return 0
+  [ -r "$SELF_DIR/clients.sh" ] || die "Manca clients.sh accanto a task.sh: aggiorna con install.sh --update."
+  . "$SELF_DIR/clients.sh"; CLIENTS_LOADED=1
+}
 # Colonne lette per intestazione (TAB): membro, ruolo, profilo, client, modello, effort, skill, capacità.
 TEAM_COLUMNS="membro persona@macchina ruolo profilo client modello effort skill capacità livelli"
 team_confirmed() { [ -f team.tsv ] && grep -Eq '^#[[:space:]]*confermato:[[:space:]]*[^[:space:]]' team.tsv; }

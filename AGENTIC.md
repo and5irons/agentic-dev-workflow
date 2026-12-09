@@ -193,3 +193,94 @@ avvio, rilevamento ed errori del socket.
 
 Un progetto con ramo base protetto che accetta solo PR richiede un adattamento. Questa modalità
 scrive sul ramo di integrazione per prenotazioni, verdetti e chiusure.
+
+## Adottare il flusso in un progetto esistente
+
+Il default non cambia: ogni adattamento è una riga o un file esplicito, e `bash tools/task.sh check` lo controlla.
+Gli esempi sono stati eseguiti su un progetto di prova con `install.sh` di questa versione.
+
+### Hook già configurati
+
+`install.sh` legge `core.hooksPath` prima di cambiarlo. Se è vuoto o già `tools/hooks`, lo imposta. Se punta altrove
+(`.githooks`, Husky, Lefthook…) non lo tocca e stampa la riga da aggiungere al pre-commit esistente:
+
+```bash
+bash install.sh --ci none .
+# ⚠ core.hooksPath è già ".githooks": non lo cambio, per non disattivare i hook esistenti.
+#   Aggiungi questa riga al pre-commit già in uso in .githooks:
+#     bash tools/hooks/pre-commit || exit $?
+```
+
+Per forzare il cambio, con una scelta esplicita: `bash install.sh --hooks-path tools/hooks .`. Il percorso degli hook
+sta in `git config core.hooksPath`, non in `.taskflow`.
+
+### Convenzioni dei rami
+
+In `.taskflow` la riga `BRANCH_TEMPLATE` decide il nome del ramo al claim. Segnaposto: `{prefix}`, `{id}`, `{slug}`,
+`{spec}`, `{date}`. Il default è `{prefix}{id}-{slug}`. Il template deve contenere `{id}` o `{slug}`, altrimenti `check`
+lo rifiuta.
+
+```bash
+# .taskflow
+BRANCH_TEMPLATE='feat/{id}-{slug}'
+```
+
+Con questa riga, `bash tools/task.sh claim T-000-01` crea `feat/T-000-01-pagina-login`. Il task ritrova il suo ramo dal
+campo `branch:` del file del task, non dal nome del ramo.
+
+Il ramo di release si sceglie con l'installer, che lo scrive nella CI: `bash install.sh --ci github --release-branch master .`
+fa partire la CI su `[develop, master]`. Senza l'opzione, il nome viene da `origin/HEAD`, poi da `main` o `master` se esistono.
+
+### Client aggiuntivi
+
+I client noti sono `claude`, `codex`, `cursor` e `grok`, nella mappa `tools/clients.sh`. Un client del progetto va in
+`tools/clients.local.sh`, che `install.sh --update` non tocca mai. Ogni voce ha nome, comando, flag del modello, modo del
+prompt (oggi solo `arg`) e, facoltativo, un comando di ripiego:
+
+```bash
+# tools/clients.local.sh
+client_define aider aider-cli --model arg
+```
+
+L'esempio usa `aider-cli` come comando fittizio: sostituiscilo con il comando reale del client. Poi il nome va in `team.tsv`
+nella colonna `client`, oppure si passa come agente:
+
+```bash
+bash tools/task-herdr.sh /percorso/checkout revisore --member revisore --brief brief.txt --direct
+bash tools/avvia.sh --ruolo revisore --agente aider --direct --brief brief.txt
+```
+
+`task.sh check` rifiuta un client assente dalla mappa e indica dove aggiungerlo. `-` o vuoto significa nessun client agente.
+Il launcher passa il nome del client a Herdr con `--kind`: Herdr deve riconoscerlo. Prova prima con `--direct`.
+Il profilo di ruolo non viene generato dal launcher. Per Claude Code e Codex i profili stanno in `.claude/agents/` e
+`.codex/agents/`, se lo stack li installa; per un altro client va scritto nel formato di quel client.
+
+### Spec esterne collegate
+
+Spec e task accettano due campi facoltativi, `external_spec` (percorso o URL della fonte) ed `external_id`. Il flusso non
+copia né modifica la fonte. Nella spec della fonte esterna:
+
+```yaml
+external_spec: .walden/specs/pagamenti.md
+external_id: WAL-12
+```
+
+Il brief mostra il collegamento della spec e quello del task:
+
+```bash
+bash tools/task.sh brief T-001-01 worker
+# Specifica esterna della spec: WAL-12 .walden/specs/pagamenti.md
+# Specifica esterna del task: WAL-12-b
+```
+
+### CLAUDE.md
+
+Con `--no-claude-md`, `install.sh` non crea né modifica `CLAUDE.md`, per chi non usa Claude Code. Un `AGENTS.md` esistente
+riceve comunque la sezione del flusso, una sola volta: `bash install.sh --no-claude-md .`.
+
+### Verifica dell'adozione
+
+```bash
+bash tools/task.sh check    # validazioni, anche team.tsv e BRANCH_TEMPLATE
+bash tools/task.sh mine     # i tuoi task in corso
+```

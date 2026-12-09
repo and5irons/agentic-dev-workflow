@@ -86,7 +86,7 @@ git -C "$PROJ" -c user.name=Fixture -c user.email=fixture@example.invalid \
   -c core.hooksPath=/dev/null -c commit.gpgsign=false commit --allow-empty -qm init
 printf 'PUSH=0\n' > "$PROJ/.taskflow"
 printf '#!/usr/bin/env bash\nexit 0\n' > "$PROJ/tools/task.sh"
-cp "$HERE/scaffold/common/tools/avvia.sh" "$HERE/scaffold/common/tools/task-herdr.sh" "$PROJ/tools/"
+cp "$HERE/scaffold/common/tools/avvia.sh" "$HERE/scaffold/common/tools/task-herdr.sh" "$HERE/scaffold/common/tools/clients.sh" "$PROJ/tools/"
 cat > "$PROJ/tools/board-view.py" <<'PY'
 import os, sys, time
 with open(os.environ["MOCK_DIR"] + "/events", "a") as f:
@@ -147,4 +147,41 @@ printf '#!/usr/bin/env bash\nexit 0\n' > "$PROJ/tools/task.sh"
 git -C "$PROJ" worktree add -q "$TMP/wt" -b prova
 HERDR_ENV=1 bash "$PROJ/tools/task-herdr.sh" "$TMP/wt" revisore claude "Brief" > /dev/null
 board_active
+
+# SPEC-014 RF-3 (AC-1): la mappa dei client definisce comando, flag del modello, modo del prompt e ripiego.
+client_map() { bash -c '. "$1"; client_lookup "$2" && printf "%s|%s|%s|%s\n" "$CLIENT_CMD" "$CLIENT_MODEL_FLAG" "$CLIENT_PROMPT_MODE" "$CLIENT_FALLBACK"' _ "$HERE/scaffold/common/tools/clients.sh" "$1"; }
+test "$(client_map claude)" = 'claude|--model|arg|'
+test "$(client_map codex)" = 'codex|--model|arg|'
+test "$(client_map cursor)" = 'cursor-agent|--model|arg|agent'
+test "$(client_map grok)" = 'grok|-m|arg|'
+! client_map aider > /dev/null 2>&1
+
+# SPEC-014 RF-3 (AC-2): un client del progetto in tools/clients.local.sh si avvia dal launcher, da avvia.sh e da team.tsv.
+MAP="$TMP/mappa"; mkdir -p "$MAP/tools"
+cp "$HERE/scaffold/common/tools/task-herdr.sh" "$HERE/scaffold/common/tools/avvia.sh" "$HERE/scaffold/common/tools/clients.sh" "$MAP/tools/"
+printf '%s\n' 'client_define aider aider-cli --model arg' > "$MAP/tools/clients.local.sh"
+ln -s "$BIN/client" "$BIN/aider-cli"
+HERDR_ENV=1 bash "$MAP/tools/task-herdr.sh" "$CHECKOUT" revisore aider --no-board > /dev/null
+printf '%s\0' agent start revisore --kind aider --pane w1:p1 > "$TMP/expected"
+cmp "$TMP/expected" "$TMP/agent-start"
+HERDR_ENV=0 bash "$MAP/tools/task-herdr.sh" "$CHECKOUT" revisore aider --direct --brief "$TMP/brief" --model "Model Test" --no-board
+printf '%s\0' --model "Model Test" -- "$BRIEF" > "$TMP/expected"
+cmp "$TMP/expected" "$TMP/direct-args"
+cp "$MAP/tools/clients.local.sh" "$PROJ/tools/clients.local.sh"
+(cd "$PROJ" && bash tools/avvia.sh --port 0 --ruolo revisore --agente aider --direct --brief "$TMP/brief" --checkout "$CHECKOUT") > /dev/null
+printf '%s\0' -- "$BRIEF" > "$TMP/expected"
+cmp "$TMP/expected" "$TMP/direct-args"
+TEAMCO="$TMP/squadra"; mkdir "$TEAMCO"; git -C "$TEAMCO" init -q
+printf '# confermato: test\nmembro\tpersona@macchina\truolo\tprofilo\tclient\tmodello\teffort\tskill\tcapacità\tlivelli\naider-rev\trev@pc\trevisore\t-\taider\tfast\thigh\t-\tgit\tforte\n' > "$TEAMCO/team.tsv"
+HERDR_ENV=0 bash "$MAP/tools/task-herdr.sh" "$TEAMCO" revisore --member aider-rev --direct --brief "$TMP/brief" --no-board
+printf '%s\0' --model fast -- $'Membro assegnato: aider-rev\nClient scelto: aider\nModello richiesto: fast\n\n'"$BRIEF" > "$TMP/expected"
+cmp "$TMP/expected" "$TMP/direct-args"
+rm -f "$BIN/aider-cli"
+
+# Un client assente dalla mappa viene rifiutato con l'indicazione di dove aggiungerlo.
+if HERDR_ENV=0 bash "$HERE/scaffold/common/tools/task-herdr.sh" "$CHECKOUT" revisore aider --direct --no-board > "$TMP/error" 2>&1; then
+  echo 'Client assente dalla mappa accettato' >&2; exit 1
+fi
+grep -Fq 'clients.local.sh' "$TMP/error"
 printf '%s\n' 'Launcher: argomenti, brief, modello, errori, postazione all avvio e invarianza di Git verificati.'
+printf '%s\n' 'Mappa dei client: voci base, client del progetto in tools/clients.local.sh e rifiuto dei client assenti verificati.'

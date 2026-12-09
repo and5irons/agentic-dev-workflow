@@ -1,0 +1,29 @@
+{
+  "task": "T-003-07",
+  "round": 1,
+  "sha": "87956be71839df85381625ac77c8f4fa12e01499",
+  "reviewer": "andrea/revisore@cloud",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "non verificabile",
+      "evidence": "categoria=provenienza-misure. Il meccanismo è coperto dalla suite (sonda reale android-emulator con emulatore finto senza AVD → 'manca: nessun AVD'; worktree KO e nessun checkout aperto; test pre-esistenti di T-003-03, verdi allo SHA su Linux). Il collaudo dichiarato con l'SDK reale sul Mac non ha provenienza: docs/retrospettive/SPEC-003.md e il log di consegna non riportano comando esatto, versione macOS, versione SDK/emulatore, percorso dell'SDK né l'output della sonda. Non riproducibile dal revisore (cloud Linux senza SDK). Serve: comando, output e versioni del KO reale con ANDROID_AVD_HOME vuoto."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "non verificabile",
+      "evidence": "categoria=collaudo-reale-mancante. Il criterio chiede che il preflight passi sulla macchina del membro indicato da who-can: è l'oggetto stesso del collaudo. La retrospettiva ammette che il passaggio positivo è avvenuto solo con `emulator -list-avds` simulato ('Il passaggio con un AVD Android realmente configurato è ancora da verificare'). Il membro indicato da who-can è fittizio (`android`, revisore@android, in un repo di prova); il repository non ha team.tsv. Il nuovo test 'who-can propone un membro con emulatore e git' passa ma usa una sonda finta. Manca: preflight ok + apertura worktree su una macchina con AVD reale, con identità del membro, esito della sonda (riga 'ok: N AVD con <emulator>') e versioni nel log."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "fallito",
+      "evidence": "categoria=retro-non-generata. docs/retrospettive/SPEC-003.md è scritto a mano e riporta misure di `retro SPEC-000` su un repository di prova, non le misure RF-5 del giro SPEC-003 prodotte da `task.sh retro SPEC-003`. Il tempo evitato è dichiarato `n/d` (solo '1 s complessivo di preflight falliti', senza comando né output TSV allegato). Il candidato di miglioramento c'è (riuso di who-can e del profilo mobile-dev, decisione aperta), ma è fondato su un collaudo con lato positivo simulato. Da rigenerare con retro SPEC-003 dopo il collaudo reale, riportando l'output delle metriche."
+    },
+    {
+      "id": "AC-4",
+      "outcome": "fallito",
+      "evidence": "categoria=test-broken-pipe. Worktree allo SHA 87956be (Linux, cloud): bash -n tests/test.sh ok; cmp tools/task.sh e tools/probes/*.sh con scaffold/common identici (task-herdr.sh differisce ma non è toccato dalla consegna, già così su develop). bash tests/test.sh ripetuto 3 volte: 500 ok, 1 fallito, sempre 'le metriche registrano i KO senza stimare il lavoro evitato' con 'retro: [Errno 32] Broken pipe'. Causa: con set -o pipefail il consumer python esce dopo next() senza leggere tutto lo stdout di `retro --metrics`, che riceve EPIPE. Prova: stessa suite con `rows = list(csv.DictReader(...))` → 501 ok, 0 falliti (le asserzioni sono vere). Correzione: consumare tutto l'input nel test. Il dato '501 ok' del log di consegna vale solo su macOS."
+    }
+  ],
+  "verdict": "changes"
+}

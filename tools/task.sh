@@ -17,7 +17,10 @@ cd "$ROOT"
 
 BASE_BRANCH=develop; REMOTE=origin; BRANCH_PREFIX=task/; PUSH=1; BRANCHES=1; AGENTIC=0; MAX_WORKERS=2
 ORCHESTRATOR_ID=""; HUMAN_ID=""
+BRANCH_TEMPLATE=""
 [ -f .taskflow ] && . ./.taskflow
+# Nome dei rami: senza BRANCH_TEMPLATE vale {prefix}{id}-{slug}, cioè il nome di sempre.
+[ -n "$BRANCH_TEMPLATE" ] || BRANCH_TEMPLATE="{prefix}{id}-{slug}"
 FINISH_AS_ORCHESTRATOR=0
 SPECS_DIR=specs; TASKS_DIR=tasks
 SPEC_STATUSES="draft frozen ready done"
@@ -56,6 +59,38 @@ owner_is_me() {
 }
 slug() { echo "$1" | LC_ALL=C tr '[:upper:]' '[:lower:]' | LC_ALL=C sed 's/[^a-z0-9]/-/g; s/--*/-/g; s/^-//; s/-$//' | cut -c1-40; }
 esc() { printf '%s' "$1" | sed 's/[\/&|]/\\&/g'; }
+# Nome del ramo da BRANCH_TEMPLATE. Segnaposto: {prefix} {id} {slug} {spec} {date}.
+# Il nome si calcola una volta sola, al claim, e si salva nel campo branch: del task.
+# Da quel momento il task si ritrova dal campo, mai interpretando il nome del ramo.
+_branch_render() {
+  printf '%s' "$1" | sed -e "s/{prefix}/$(esc "$2")/g" -e "s/{id}/$(esc "$3")/g" -e "s/{slug}/$(esc "$4")/g" \
+    -e "s/{spec}/$(esc "$5")/g" -e "s/{date}/$(esc "$6")/g" | sed 's/[-_./]*$//'
+}
+# Stampa il motivo e restituisce 0 se BRANCH_TEMPLATE non è valido; restituisce 1 (muto) se va bene.
+branch_template_error() {
+  local rest sample
+  case "$BRANCH_TEMPLATE" in *"{id}"*|*"{slug}"*) ;;
+    *) echo "BRANCH_TEMPLATE '$BRANCH_TEMPLATE' deve contenere {id} oppure {slug}"; return 0 ;; esac
+  rest="$(printf '%s' "$BRANCH_TEMPLATE" | sed 's/{prefix}//g; s/{id}//g; s/{slug}//g; s/{spec}//g; s/{date}//g')"
+  case "$rest" in *"{"*|*"}"*)
+    echo "BRANCH_TEMPLATE '$BRANCH_TEMPLATE' ha un segnaposto sconosciuto (ammessi: {prefix} {id} {slug} {spec} {date})"; return 0 ;; esac
+  sample="$(_branch_render "$BRANCH_TEMPLATE" "$BRANCH_PREFIX" T-000-00 esempio SPEC-000 20260101)"
+  if [ -z "$sample" ] || ! git check-ref-format --branch "$sample" >/dev/null 2>&1; then
+    echo "BRANCH_TEMPLATE '$BRANCH_TEMPLATE' produce un nome non valido per git (es. '$sample')"; return 0
+  fi
+  case "$sample" in "$BASE_BRANCH"|main|master|lane/*)
+    echo "BRANCH_TEMPLATE '$BRANCH_TEMPLATE' produce nomi riservati (es. '$sample'): evita $BASE_BRANCH, main, master e lane/"; return 0 ;; esac
+  return 1
+}
+# Nome del ramo per il file del task $1, con la data di oggi (UTC, AAAAMMGG).
+branch_name_for() {
+  local tf="$1" id sp base slug_part name
+  id="$(fm_get "$tf" id)"; sp="$(fm_get "$tf" spec)"; base="$(basename "$tf" .md)"
+  slug_part="${base#"$id"}"; slug_part="${slug_part#-}"
+  name="$(_branch_render "$BRANCH_TEMPLATE" "$BRANCH_PREFIX" "$id" "$slug_part" "$sp" "$(date -u +%Y%m%d)")"
+  { [ -n "$name" ] && git check-ref-format --branch "$name" >/dev/null 2>&1; } || return 1
+  printf '%s\n' "$name"
+}
 in_list() { local x="$1"; shift; for i in $*; do [ "$i" = "$x" ] && return 0; done; return 1; }
 
 # front matter: blocco tra le prime due righe '---'
@@ -691,9 +726,20 @@ _claim_apply() {
     review_budget_allows "$tf" || { echo "✗ $ID: budget esaurito, serve authorize-review." >&2; return 1; }
     require_worker_slot || return 1
   fi
+  # Un ramo collegato con adopt (o di un claim precedente) resta quello del task.
+  local newbr="" other msg
+  if [ -z "$(fm_get "$tf" branch)" ]; then
+    if msg="$(branch_template_error)"; then echo "✗ $msg" >&2; return 1; fi
+    newbr="$(branch_name_for "$tf")" || { echo "✗ $ID: BRANCH_TEMPLATE '$BRANCH_TEMPLATE' non produce un nome di ramo valido." >&2; return 1; }
+    for other in $(all_tasks); do
+      [ "$other" = "$tf" ] && continue
+      if [ "$(fm_get "$other" status)" != done ] && [ "$(fm_get "$other" branch)" = "$newbr" ]; then
+        echo "✗ $ID: il ramo $newbr è già di $(fm_get "$other" id): il template deve dare nomi distinti (usa {id})." >&2; return 1
+      fi
+    done
+  fi
   fm_set "$tf" status in-progress; fm_set "$tf" owner "$(me)"; fm_set "$tf" claimed_at "$(now)"
-  # Un ramo collegato con adopt resta quello del task.
-  [ -n "$(fm_get "$tf" branch)" ] || fm_set "$tf" branch "$BRANCH_PREFIX$(basename "$tf" .md)"
+  [ -z "$newbr" ] || fm_set "$tf" branch "$newbr"
   if [ "$AGENTIC" = 1 ]; then
     fm_set "$tf" approved_commit ""
     if [ -n "$(fm_get "$tf" delivered_commit)" ]; then fm_set "$tf" delivered_commit ""; fi
@@ -961,7 +1007,9 @@ spec_task_dependencies() {
 cmd_check() {
   local err=0 f mode="${1:-}" ref="${2:-}"
   e() { echo "✗ $*" >&2; err=1; }
-  local ids=""
+  local ids="" tplmsg
+  # Nome dei rami (SPEC-014 RF-2): il template deve essere valido prima che qualcuno prenoti un task.
+  if tplmsg="$(branch_template_error)"; then e "$tplmsg"; fi
   for f in $(all_specs); do
     local id st; id="$(fm_get "$f" id)"; st="$(fm_get "$f" status)"
     case "$(basename "$f")" in "$id"-*|"$id".md) ;; *) e "$f: id '$id' non coerente col nome file";; esac
@@ -1070,17 +1118,19 @@ n >= 2 && /^##[[:space:]]/ { infiles = ($0 ~ /^##[[:space:]]+File toccati/); nex
 n >= 2 && infiles && /^- `/ { s = $0; sub(/^- `/, "", s); sub(/`.*$/, "", s); files = files (files == "" ? "" : ",") s }
 END { printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s", kind, f["id"], f["spec"], f["title"], f["status"],
       f["owner"], f["branch"], f["claimed_at"], f["depends_on"], f["delivered_commit"], f["approved_commit"],
-      f["review_round"], f["target"], files "\t" f["level"] }'
+      f["review_round"], f["target"], files "\t" f["level"] "\t" f["external_spec"] "\t" f["external_id"] }'
 
 # Una riga per spec (S) e per task (T); i task hanno in coda sha, ora e pubblicazione del ramo
 # e i commit propri del ramo rispetto al ramo di integrazione. Poi una riga per corsia (L).
 _board_rows() {
-  local ref="$1" path row br head pub own lref level
+  local ref="$1" path row br head pub own lref level xspec xid
   git ls-tree -r --name-only "$ref" -- "$SPECS_DIR" "$TASKS_DIR" 2>/dev/null | while IFS= read -r path; do
     case "$path" in
       "$SPECS_DIR"/SPEC-*.md) git show "$ref:$path" | awk -v kind=S "$_BOARD_FM_AWK"; printf '\t\t\t\t\n' ;;
       "$TASKS_DIR"/SPEC-*/T-*.md)
         row="$(git show "$ref:$path" | awk -v kind=T "$_BOARD_FM_AWK")"
+        xid="${row##*	}"; row="${row%	*}"
+        xspec="${row##*	}"; row="${row%	*}"
         level="${row##*	}"; row="${row%	*}"
         br="$(printf '%s' "$row" | cut -f7)"; head=""; pub=""; own=""; lref=""
         if [ -n "$br" ]; then
@@ -1093,7 +1143,7 @@ _board_rows() {
           own="$(git rev-list --count "$ref..$lref" 2>/dev/null || true)"
         fi
         [ -n "$head" ] || head="$(printf '\t')"
-        printf '%s\t%s\t%s\t%s\t%s\n' "$row" "$head" "$pub" "$own" "$level" ;;
+        printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$row" "$head" "$pub" "$own" "$level" "$xspec" "$xid" ;;
     esac
   done
   _board_lanes "$ref"
@@ -1162,9 +1212,9 @@ function hours(t,   e) { e = epoch(t); return (e < 0 ? -1 : int((nowe - e) / 360
 function attn(rule, task, spec, reason) { na++; A_rule[na] = rule; A_task[na] = task; A_spec[na] = spec; A_why[na] = reason }
 function list(csv,   a, n, i, o) { o = ""; n = split(csv, a, /[ ,]+/)
   for (i = 1; i <= n; i++) if (a[i] != "") o = o (o == "" ? "" : ",") esc(a[i]); return "[" o "]" }
-$1 == "S" { ns++; S_id[ns] = $2; S_title[ns] = $4; S_st[ns] = $5; S_tg[ns] = ($13 == "" ? "corrente" : $13)
-            spec_st[$2] = $5; spec_tg[$2] = S_tg[ns]; next }
-$1 == "T" { nt++; for (i = 2; i <= 19; i++) T[nt, i] = $i; task_st[$2] = $5; next }
+$1 == "S" { ns++; S_id[ns] = $2; S_title[ns] = $4; S_st[ns] = $5; S_tg[ns] = ($13 == "" ? "corrente" : $13); S_xs[ns] = $16; S_xi[ns] = $17
+            spec_st[$2] = $5; spec_tg[$2] = S_tg[ns]; spec_xs[$2] = $16; spec_xi[$2] = $17; next }
+$1 == "T" { nt++; for (i = 2; i <= 21; i++) T[nt, i] = $i; task_st[$2] = $5; next }
 $1 == "B" { nb++; B_name[nb] = $2; B_sha[nb] = $3; B_time[nb] = $4; next }
 $1 == "L" { nlb++; L_spec[nlb] = $2; L_br[nlb] = $3; L_behind[nlb] = $4 + 0; L_conf[nlb] = $5 + 0; next }
 $1 == "X" { layer[$2] = $3; next }
@@ -1258,6 +1308,9 @@ END {
       for (k = 1; k <= nt; k++) if (T_sec[k] == name) {
         printf "  %-10s %-18s %s", T[k, 2], T[k, 6], T[k, 4]
         if (T_why[k] != "") printf "  (aspetta %s)", T_why[k]
+        xs = T[k, 20]; xi = T[k, 21]
+        if (xs == "" && xi == "") { xs = spec_xs[T[k, 3]]; xi = spec_xi[T[k, 3]] }
+        if (xs != "" || xi != "") printf "  [spec esterna: %s]", (xi != "" && xs != "" ? xi " " xs : xi xs)
         br = T[k, 7]; sha = T[k, 15]
         for (i = 1; i <= pr_count[br,sha]; i++)
           printf " · %s #%d %s · CI %s", (layer["prs"] == "gitlab" ? "MR" : "PR"),
@@ -1293,13 +1346,13 @@ END {
       (known ? (lf ? "true" : "false") : "null"), rows
   }
   printf "],\"specs\":["
-  for (i = 1; i <= ns; i++) printf "%s{\"id\":%s,\"title\":%s,\"status\":%s,\"lane\":%s,\"tasks_total\":%d,\"tasks_done\":%d}",
-    (i > 1 ? "," : ""), esc(S_id[i]), esc(S_title[i]), esc(S_st[i]), esc(S_tg[i]), tot[S_id[i]], fatti[S_id[i]]
+  for (i = 1; i <= ns; i++) printf "%s{\"id\":%s,\"title\":%s,\"status\":%s,\"lane\":%s,\"external_spec\":%s,\"external_id\":%s,\"tasks_total\":%d,\"tasks_done\":%d}",
+    (i > 1 ? "," : ""), esc(S_id[i]), esc(S_title[i]), esc(S_st[i]), esc(S_tg[i]), esc(S_xs[i]), esc(S_xi[i]), tot[S_id[i]], fatti[S_id[i]]
   printf "],\"tasks\":["
   for (k = 1; k <= nt; k++) {
-    printf "%s{\"id\":%s,\"spec\":%s,\"title\":%s,\"status\":%s,\"section\":%s,\"lane\":%s,\"owner\":%s,\"branch\":%s,\"claimed_at\":%s,",
+    printf "%s{\"id\":%s,\"spec\":%s,\"title\":%s,\"status\":%s,\"section\":%s,\"lane\":%s,\"owner\":%s,\"branch\":%s,\"claimed_at\":%s,\"external_spec\":%s,\"external_id\":%s,",
       (k > 1 ? "," : ""), esc(T[k, 2]), esc(T[k, 3]), esc(T[k, 4]), esc(T[k, 5]), esc(T_sec[k]),
-      esc(spec_tg[T[k, 3]] == "" ? "corrente" : spec_tg[T[k, 3]]), esc(T[k, 6]), esc(T[k, 7]), esc(T[k, 8])
+      esc(spec_tg[T[k, 3]] == "" ? "corrente" : spec_tg[T[k, 3]]), esc(T[k, 6]), esc(T[k, 7]), esc(T[k, 8]), esc(T[k, 20]), esc(T[k, 21])
     printf "\"depends_on\":%s,\"blocked_by\":%s,\"delivered_commit\":%s,\"approved_commit\":%s,\"review_round\":%s,\"files\":%s,\"level\":%s,",
       list(T[k, 9]), list(T_why[k]), esc(T[k, 10]), esc(T[k, 11]), esc(T[k, 12]), list(T[k, 14]), esc((T[k, 19] == "" ? "forte" : T[k, 19]))
     if (T[k, 15] == "") printf "\"branch_head\":null"
@@ -1379,12 +1432,45 @@ cmd_board() {
 
 cmd_install_hooks() { git config core.hooksPath tools/hooks; chmod +x tools/hooks/* tools/task.sh 2>/dev/null || true; ok "Hook attivi (core.hooksPath=tools/hooks)."; }
 
-# Id del task dal ramo corrente (task/T-001-03-slug) oppure dal primo argomento.
+# Id del task che registra il ramo $1 nel campo branch: (mai interpretando il nome del ramo).
+# Prima la copia nel checkout, poi il ramo base, che è autorevole e può essere più recente del ramo task.
+# Se più task hanno lo stesso ramo vince quello in-progress.
+_task_id_for_branch() {
+  local br="$1" f st found="" fallback="" path ref tmp
+  [ -n "$br" ] && [ "$br" != HEAD ] || return 1
+  for f in $(all_tasks); do
+    [ "$(fm_get "$f" branch)" = "$br" ] || continue
+    st="$(fm_get "$f" status)"
+    if [ "$st" = in-progress ]; then found="$(fm_get "$f" id)"; break; fi
+    [ -n "$fallback" ] || fallback="$(fm_get "$f" id)"
+  done
+  if [ -z "$found" ]; then
+    if [ "$PUSH" = 1 ] && git rev-parse -q --verify "refs/remotes/$REMOTE/$BASE_BRANCH" >/dev/null; then ref="refs/remotes/$REMOTE/$BASE_BRANCH"
+    else ref="refs/heads/$BASE_BRANCH"; fi
+    if git rev-parse -q --verify "$ref" >/dev/null; then
+      tmp="$(mktemp)"
+      while IFS= read -r path; do
+        case "$path" in "$TASKS_DIR"/SPEC-*/T-*.md) ;; *) continue ;; esac
+        git show "$ref:$path" > "$tmp" 2>/dev/null || continue
+        [ "$(fm_get "$tmp" branch)" = "$br" ] || continue
+        if [ "$(fm_get "$tmp" status)" = in-progress ]; then found="$(fm_get "$tmp" id)"; break; fi
+        [ -n "$fallback" ] || fallback="$(fm_get "$tmp" id)"
+      done <<LISTA
+$(git ls-tree -r --name-only "$ref" -- "$TASKS_DIR" 2>/dev/null)
+LISTA
+      rm -f "$tmp"
+    fi
+  fi
+  [ -n "$found" ] || found="$fallback"
+  [ -n "$found" ] || return 1
+  printf '%s\n' "$found"
+}
+# Id del task dal primo argomento oppure dal campo branch: del ramo corrente.
 _cur_task_id() {
   local id="${1:-}"
-  [ -n "$id" ] || id="$(git rev-parse --abbrev-ref HEAD | sed -n "s#^${BRANCH_PREFIX}\(T-[0-9]*-[0-9]*\).*#\1#p")"
+  [ -n "$id" ] || id="$(_task_id_for_branch "$(git rev-parse --abbrev-ref HEAD)" || true)"
   if [ -z "$id" ] && [ "$(cmd_mine | wc -l | tr -d ' ')" = 1 ]; then id="$(cmd_mine | cut -d' ' -f1)"; fi
-  [ -n "$id" ] || die "Non sono su un ramo task e non hai un solo task in corso: indica l'id (es. T-001-03)."
+  [ -n "$id" ] || die "Nessun task registra questo ramo e non hai un solo task in corso: indica l'id (es. T-001-03)."
   echo "$id"
 }
 # Prima di toccare rami e develop: il task dev'essere in-progress e mio (o --force).
@@ -2728,6 +2814,27 @@ except (ValueError, OSError, subprocess.CalledProcessError) as error:
 PYRETRO
 }
 
+# Brief di un task per worker o revisore: i campi che il flusso conosce, compreso il collegamento
+# a una specifica esterna (external_spec:/external_id: di spec e task). Sola lettura: la fonte
+# esterna non viene copiata né modificata, l'agente la apre dal percorso o dall'URL indicato.
+cmd_brief() {
+  local id="${1:-}" role="${2:-worker}" tf sf sid xs xi
+  [[ "$id" =~ ^T-[0-9]+-[0-9]+$ ]] && case "$role" in worker|revisore) true ;; *) false ;; esac ||
+    die "Uso: task.sh brief T-NNN-NN [worker|revisore]"
+  tf="$(task_file "$id")"; sid="$(fm_get "$tf" spec)"; sf="$(spec_file "$sid")"
+  echo "Ruolo: $role"
+  echo "Task: $id — $(fm_get "$tf" title) (stato: $(fm_get "$tf" status))"
+  echo "Spec congelata: $sid — $(fm_get "$sf" title) ($sf)"
+  echo "Ramo: $(fm_get "$tf" branch)"
+  echo "File autorizzati: $(awk '/^##[ \t]/{s=($0 ~ /^##[ \t]+File toccati/); next} s && /^- `/{x=$0; sub(/^- `/,"",x); sub(/`.*$/,"",x); printf "%s%s", (n++ ? ", " : ""), x}' "$tf")"
+  xs="$(fm_get "$sf" external_spec)"; xi="$(fm_get "$sf" external_id)"
+  if [ -n "$xs$xi" ]; then echo "Specifica esterna della spec: ${xi:+$xi }${xs}"; fi
+  xs="$(fm_get "$tf" external_spec)"; xi="$(fm_get "$tf" external_id)"
+  if [ -n "$xs$xi" ]; then echo "Specifica esterna del task: ${xi:+$xi }${xs}"; fi
+  echo "Criteri:"
+  awk '/^##[ \t]/{s=($0 ~ /^##[ \t]+Criteri di accettazione/); next} s && /^[ \t]*[-*+][ \t]+\[[ xX]\]/{print "  " $0}' "$tf"
+}
+
 usage() { cat <<EOF
 Uso: tools/task.sh <comando>
 
@@ -2736,7 +2843,7 @@ Uso: tools/task.sh <comando>
   freeze SPEC-NNN [--target T]          congela la spec (commit su $BASE_BRANCH; push se PUSH=1);
                                         target futura o una versione: crea il ramo di corsia lane/SPEC-NNN-…
   available [--lane L | --all]          task prenotabili adesso (di default solo la corsia corrente)
-  claim T-NNN-NN [--no-branch]          prenota (commit = lock; push e ramo ${BRANCH_PREFIX}… se PUSH/BRANCHES=1)
+  claim T-NNN-NN [--no-branch]          prenota (commit = lock; push e ramo da BRANCH_TEMPLATE se PUSH/BRANCHES=1)
   finish [T-NNN-NN] [--force]           CHIUDI TUTTO: commit+push, merge su $BASE_BRANCH, push, task done
   finish [T-NNN-NN] -- file…            (BRANCHES=0) committa solo quei file + spunte del task, task done
   pause [T-NNN-NN] "motivo" [--force]   sospendi: salva+pusha il ramo e libera il task
@@ -2749,6 +2856,7 @@ Uso: tools/task.sh <comando>
   board [--json]                        postazione: stato letto dal remoto (sola lettura)
   retro SPEC-NNN [--metrics] [--pilot <TSV>]  bozza di retrospettiva o metriche TSV
   adopt <ramo> T-NNN-NN                 collega a un task un ramo nato fuori dal flusso
+  brief T-NNN-NN [worker|revisore]      brief del task: file, criteri, ramo e specifica esterna collegata
   check [--staged | --against <ref>]    validazioni (hook e CI)
   install-hooks                         attiva il pre-commit del repo
 
@@ -2769,6 +2877,7 @@ Modalità agentica (AGENTIC=1):
   finish T-NNN-NN [--verify comando argomenti...]  integra lo SHA approvato sul ramo base; ripete le prove mirate sul merge
 
 Modalità (.taskflow): PUSH=$PUSH BRANCHES=$BRANCHES AGENTIC=$AGENTIC MAX_WORKERS=$MAX_WORKERS
+Rami: BRANCH_TEMPLATE=$BRANCH_TEMPLATE (segnaposto {prefix} {id} {slug} {spec} {date}; il task si ritrova dal campo branch:)
 Owner: \$TASKFLOW_ME oppure persona/agente@macchina (TASKFLOW_PERSON, TASKFLOW_AGENT, TASKFLOW_MACHINE)
 EOF
 }
@@ -2787,5 +2896,5 @@ case "$cmd" in
   promote) cmd_promote "$@";;
   worktree) cmd_worktree "$@";; preflight) cmd_preflight "$@";; submit) cmd_submit "$@";; deliver) cmd_deliver "$@";; review) cmd_review "$@";; authorize-review) cmd_authorize_review "$@";;
   retro) cmd_retro "$@";;
-  board) cmd_board "$@";; who-can) cmd_who_can "$@";; adopt) cmd_adopt "$@";; mine) cmd_mine;; check) cmd_check "$@";; install-hooks) cmd_install_hooks;; *) usage;;
+  board) cmd_board "$@";; who-can) cmd_who_can "$@";; adopt) cmd_adopt "$@";; brief) cmd_brief "$@";; mine) cmd_mine;; check) cmd_check "$@";; install-hooks) cmd_install_hooks;; *) usage;;
 esac

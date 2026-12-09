@@ -29,7 +29,7 @@ Le due configurazioni nuove sono collaudate su repository reali e documentate.
 - [ ] AC-1: collaudo su un repo GitHub di prova con `develop` protetto (solo PR approvate), `STATE_BRANCH` e `FINISH_MODE=pr`: un task dal claim alla PR unita e al `done`, con comandi e output registrati.
 - [ ] AC-2: collaudo su un hub con due repo fratelli: un task per repo fino alla chiusura della spec, con comandi e output registrati.
 - [ ] AC-3: la guida descrive le tre configurazioni (mono-repo, ramo protetto, hub + fratelli) con `.taskflow` d'esempio; le copie in radice coincidono con lo scaffold.
-- [ ] Build e test passano, nessuna regressione
+- [ ] AC-4: Build e test passano, nessuna regressione
 
 ## Note
 

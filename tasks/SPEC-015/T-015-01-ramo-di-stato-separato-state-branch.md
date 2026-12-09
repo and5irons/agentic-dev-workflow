@@ -30,7 +30,7 @@ Lo stato del flusso può vivere su un ramo separato dal ramo di integrazione del
 - [ ] AC-2: con `STATE_BRANCH=taskflow/state` claim, deliver, review, decisioni e chiusure committano solo sul ramo di stato; `$BASE_BRANCH` non riceve commit di stato; lock e slot dei worker funzionano tra due cloni (test).
 - [ ] AC-3: `available`, `board`, `board --json` e la postazione leggono lo stato dal ramo di stato; il primo uso crea il ramo dal base (test).
 - [ ] AC-4: `install.sh --state-branch <nome>` scrive la configurazione; `check` segnala un ramo di stato mancante o spec/task divergenti dal base (test).
-- [ ] Build e test passano, nessuna regressione
+- [ ] AC-5: Build e test passano, nessuna regressione
 
 ## Note
 

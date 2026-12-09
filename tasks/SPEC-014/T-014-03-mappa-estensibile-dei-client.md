@@ -42,7 +42,7 @@ I client si leggono da una mappa estendibile dal progetto e la guida spiega come
 - [ ] AC-4: una sezione "Adottare il flusso in un progetto esistente" copre hook esistenti, convenzioni dei rami, client aggiuntivi e spec esterne, con un esempio di `.taskflow` per ciascuno.
 - [ ] AC-5: ogni comando ed esempio della sezione corrisponde al comportamento reale (verificato dal revisore eseguendoli).
 - [ ] AC-6: le copie in radice coincidono con lo scaffold (test di allineamento verde).
-- [ ] Build e test passano, nessuna regressione
+- [ ] AC-7: Build e test passano, nessuna regressione
 
 ## Note
 

@@ -27,7 +27,7 @@ Un hub dichiara i repository fratelli e i task vi aprono la worktree.
 - [ ] AC-2: `worktree` di un task con `repo: mobile` apre il checkout del repo fratello sul ramo del task, clonandolo se manca, nella cartella dedicata; preflight e sonde girano lì (test con due repo locali).
 - [ ] AC-3: `check` rifiuta un `repo:` non dichiarato e segnala task senza `repo:` in un hub con `REPOS` quando la spec non indica l'hub come destinazione (test).
 - [ ] AC-4: `BASE_BRANCH_<nome>` e `FINISH_MODE_<nome>` per repo sono letti e validati (test).
-- [ ] Build e test passano, nessuna regressione
+- [ ] AC-5: Build e test passano, nessuna regressione
 
 ## Note
 

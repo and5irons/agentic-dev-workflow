@@ -594,6 +594,9 @@ bash tools/task.sh new-task SPEC-000 "In attesa" >/dev/null
 DELIVERY_LOCAL_TASK=tasks/SPEC-000/T-000-03-corsa-tre.md
 sed -i.bak 's/^level:.*/level: base/' "$DELIVERY_LOCAL_TASK" && rm -f "$DELIVERY_LOCAL_TASK.bak"
 printf '# confermato: fixture\nmembro\tpersona@macchina\truolo\tprofilo\tclient\tmodello\teffort\tskill\tcapacità\tlivelli\nrevisore\tbea@dell\trevisore\t-\tcodex\tmodello-preset\thigh\t-\tgit\tforte\n' > team.tsv
+for fixture_person in alice bob due tre quattro; do
+  printf '%s\t%s@mac\tsviluppatore\t-\tclaude\tsonnet\tmedium\t-\tgit\tbase, forte\n' "dev-$fixture_person" "$fixture_person" >> team.tsv
+done
 git add specs tasks team.tsv; git commit -qm spec
 t "freeze senza remoto" bash tools/task.sh freeze SPEC-000
 REJECT_HOOKS="$T/reject-hooks"; mkdir "$REJECT_HOOKS"
@@ -830,10 +833,10 @@ git init -q --bare "$PR"; git -C "$PR" symbolic-ref HEAD refs/heads/develop
 git clone -q "$PR" "$PX" 2>/dev/null
 g "$PX" config user.name alice; g "$PX" config user.email alice@x.it
 bash "$HERE/install.sh" --agentic --ci none "$PX" >/dev/null
-cd "$PX"; export TASKFLOW_ME=alice/claude@mac
+cd "$PX"; export TASKFLOW_ME=bob/claude@mac
 mkdir -p tools/probes.local
 printf '#!/usr/bin/env bash\n[ "${PF_FAKE:-}" = ok ] && { echo "ok: emulatore finto"; exit 0; }\necho "manca: nessun AVD finto — avdmanager create avd -n test"; exit 1\n' > tools/probes.local/android-emulator.sh
-printf '# confermato: alice 2026-12-06\nmembro\tpersona@macchina\truolo\tprofilo\tclient\tmodello\teffort\tskill\tcapacità\tlivelli\nbob@mac\tbob@mac\tsviluppatore\t-\tclaude\tsonnet\tmedium\t-\tjdk17, android-sdk, android-emulator\tbase, forte\ncarla@pc\tcarla@pc\trevisore\t-\tcodex\tdefault\thigh\t-\tandroid-emulator\tforte\ndario@pc\tdario@pc\tsviluppatore\t-\tclaude\tsonnet\tmedium\t-\tnode\tbase\n' > team.tsv
+printf '# confermato: alice 2026-12-06\nmembro\tpersona@macchina\truolo\tprofilo\tclient\tmodello\teffort\tskill\tcapacità\tlivelli\nbob@mac\tbob@mac\tsviluppatore\t-\tclaude\tsonnet\tmedium\t-\tgit, jdk17, android-sdk, android-emulator\tbase, forte\ncarla@pc\tcarla@pc\trevisore\t-\tcodex\tdefault\thigh\t-\tandroid-emulator\tforte\ndario@pc\tdario@pc\tsviluppatore\t-\tclaude\tsonnet\tmedium\t-\tnode\tbase\n' > team.tsv
 g "$PX" add -A; g "$PX" commit -qm setup; g "$PX" push -q -u origin develop
 bash tools/task.sh new-spec "App" >/dev/null
 bash tools/task.sh new-task SPEC-000 "Test strumentali" >/dev/null
@@ -846,17 +849,17 @@ nt "preflight ko quando manca una capacità" bash tools/task.sh preflight T-000-
 t "preflight elenca cosa manca con il suggerimento" bash -c "bash tools/task.sh preflight T-000-01 2>&1 | grep -q 'manca  android-emulator .*nessun AVD finto — avdmanager create avd'"
 t "preflight mostra anche le capacità presenti" bash -c "bash tools/task.sh preflight T-000-01 2>&1 | grep -q 'ok     git '"
 t "preflight ko elenca i membri di team.tsv che dichiarano la capacità" bash -c "bash tools/task.sh preflight T-000-01 2>&1 | grep -qx '  android-emulator: bob@mac, carla@pc'"
-t "esito ko nel log del task con owner e macchina, pubblicato" bash -c "git fetch -q origin && git show origin/develop:'$PT' | grep -Eq '— alice/claude@mac — preflight ko: manca android-emulator — durata_s=[0-9]+$'"
+t "esito ko nel log del task con owner e macchina, pubblicato" bash -c "git fetch -q origin && git show origin/develop:'$PT' | grep -Eq '— bob/claude@mac — preflight ko: manca android-emulator — durata_s=[0-9]+$'"
 nt "worktree non apre il checkout se manca una capacità" bash tools/task.sh worktree T-000-01 "$PW"
 t "nessun checkout aperto dopo un preflight ko" bash -c "test ! -e '$PW' && ! git worktree list | grep -q 'preflight worktree'"
 t "worktree con preflight ko indica chi ha la capacità" bash -c "bash tools/task.sh worktree T-000-01 '$PW' 2>&1 | grep -q 'android-emulator: bob@mac, carla@pc'"
 nt "--skip-preflight senza motivo rifiutato" bash tools/task.sh worktree T-000-01 "$PW" --skip-preflight
 nt "--skip-preflight con motivo vuoto rifiutato" bash tools/task.sh worktree T-000-01 "$PW" --skip-preflight "  "
 t "--skip-preflight con il motivo apre il checkout" bash tools/task.sh worktree T-000-01 "$PW" --skip-preflight "emulatore sul mac di bob, verifico là"
-t "il motivo del salto è nel log" grep -q '— alice/claude@mac — preflight saltato: emulatore sul mac di bob, verifico là$' "$PT"
+t "il motivo del salto è nel log" grep -q '— bob/claude@mac — preflight saltato: emulatore sul mac di bob, verifico là$' "$PT"
 git worktree remove "$PW"
 t "con l'ambiente pronto worktree apre il checkout" env PF_FAKE=ok bash tools/task.sh worktree T-000-01 "$PW"
-t "esito ok nel log con le capacità verificate" bash -c "test -d '$PW' && grep -q '— alice/claude@mac — preflight ok: android-emulator git$' '$PT'"
+t "esito ok nel log con le capacità verificate" bash -c "test -d '$PW' && grep -q '— bob/claude@mac — preflight ok: android-emulator git$' '$PT'"
 git worktree remove "$PW"
 t "preflight ok da solo" env PF_FAKE=ok bash tools/task.sh preflight T-000-01
 t "task senza requires: bastano git e shell" bash -c "bash tools/task.sh preflight T-000-02 | grep -q 'nessun requires: bastano git e shell'"
@@ -892,9 +895,20 @@ t "who-can elenca chi copre requires" bash -c "o=\"\$(bash tools/task.sh who-can
 t "who-can con requires vuoto elenca tutta la squadra" bash -c "test \"\$(bash tools/task.sh who-can T-000-02 | grep -c '^  [a-z]')\" = 4"
 t "who-can per un task iOS" bash -c "bash tools/task.sh who-can T-000-03 | grep -q '^  sviluppatore-ios .*mobile-dev'"
 sed -i.bak 's/^# confermato:$/# confermato: alice 2026-12-06/' team.tsv && rm -f team.tsv.bak
+awk -F'\t' -v OFS='\t' '$1 == "sviluppatore" { $2 = "alice@mac" } { print }' team.tsv > team.new && mv team.new team.tsv
 t "confermata la squadra, check passa" bash tools/task.sh check
 g "$QX" commit -qam "squadra confermata"; g "$QX" push -q
 t "confermata la squadra, la modalità agentica assegna" bash tools/task.sh claim T-000-02
+nt "claim di un task forte senza un membro forte della persona" env TASKFLOW_ME=bob/claude@mac bash tools/task.sh claim T-000-01
+t "il rifiuto del livello rimanda a who-can" bash -c "TASKFLOW_ME=bob/claude@mac bash tools/task.sh claim T-000-01 2>&1 | grep -q 'task.sh who-can T-000-01'"
+nt "claim di un task forte senza le capacità richieste" bash tools/task.sh claim T-000-03
+t "il rifiuto per capacità mancanti rimanda a who-can" bash -c "bash tools/task.sh claim T-000-03 2>&1 | grep -q 'task.sh who-can T-000-03'"
+t "il claim rifiutato per livello non prenota nulla" bash -c "! grep -q '^owner: .' \"\$(ls tasks/SPEC-000/T-000-01-*.md)\" && ! grep -q '^owner: .' \"\$(ls tasks/SPEC-000/T-000-03-*.md)\""
+bash tools/task.sh new-task SPEC-000 "Base" >/dev/null
+QT4="$(ls tasks/SPEC-000/T-000-04-*.md)"
+awk '/^level:/ { print "level: base"; next } { print }' "$QT4" > "$QT4.new" && mv "$QT4.new" "$QT4"
+g "$QX" add tasks; g "$QX" commit -qm "task base" --no-verify; g "$QX" push -q
+t "un task base si prenota anche senza un membro forte" env TASKFLOW_ME=bob/claude@mac bash tools/task.sh claim T-000-04
 t "team.tsv ha persona@macchina e livelli" bash -c "head -12 team.tsv | grep -q \"\$(printf 'membro\tpersona@macchina\truolo')\" && grep -q \"\$(printf 'capacità\tlivelli')\" team.tsv"
 cp team.tsv team.ok
 awk -F'\t' -v OFS='\t' '$1 == "revisore" { $10 = "base" } { print }' team.ok > team.tsv

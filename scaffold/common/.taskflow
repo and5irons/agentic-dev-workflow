@@ -12,7 +12,7 @@ PUSH=1
 BRANCHES=1
 # Modalità agentica: BRANCHES=1, worktree separate e revisione prima del merge.
 AGENTIC=0
-# Massimo di worker attivi in modalità agentica (da 1 a 3).
+# Massimo di worker attivi in modalità agentica (da 1 a 100).
 MAX_WORKERS=2
 # Commit di soli metadati (claim, freeze, review, sospensioni) con [skip ci] quando vengono pushati da soli. 0 per disattivare.
 SKIP_CI_META=1

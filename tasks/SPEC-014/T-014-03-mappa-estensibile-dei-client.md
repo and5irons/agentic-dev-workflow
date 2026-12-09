@@ -10,12 +10,12 @@ depends_on: T-014-01,T-014-02
 level: forte
 requires:
 created_at: 2026-12-09T07:57Z
-approved_commit: 
+approved_commit: 7875579d12c6d4b9f2f9776ba2b7d0fdf76d45dd
 review_mode: report
 delivered_commit: 7875579d12c6d4b9f2f9776ba2b7d0fdf76d45dd
 delivery_base: 92fa14724e999a6cf0467e40655d20352dbabf5d
-review_round: 1
-review_report: reviews/T-014-03/round-1.json
+review_round: 2
+review_report: reviews/T-014-03/round-2.json
 ---
 
 # T-014-03 — Mappa estensibile dei client e guida all'adozione in progetti esistenti
@@ -61,3 +61,4 @@ I client si leggono da una mappa estendibile dal progetto e la guida spiega come
 - 2026-12-09T11:38Z — andrea/haiku3@cloud — claim (era changes-requested)
 - 2026-12-09T11:38Z — andrea/haiku3@cloud — preflight ok
 - 2026-12-09T11:48Z — andrea/orchestratore@cloud — deliver 7875579d12c6d4b9f2f9776ba2b7d0fdf76d45dd — owner andrea/haiku3@cloud — giro 2: guida corretta, README, test, 627 verdi — persona=andrea — membro=n/d — modello=haiku
+- 2026-12-09T11:52Z — andrea/orchestratore@cloud — review approve 7875579d12c6d4b9f2f9776ba2b7d0fdf76d45dd — giro 2 — revisore andrea/revisore@cloud — reviews/T-014-03/round-2.json — persona=andrea — membro=n/d — modello=sonnet

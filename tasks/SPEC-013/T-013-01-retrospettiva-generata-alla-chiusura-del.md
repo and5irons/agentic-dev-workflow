@@ -30,3 +30,4 @@ Chiudere una spec produce da solo la bozza di retrospettiva e la postazione chie
 
 ## Log
 - 2026-12-09T14:38Z — luca/claude@mac — claim (era todo)
+- 2026-12-09T14:38Z — luca/claude@mac — preflight ok

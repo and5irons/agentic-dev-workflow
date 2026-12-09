@@ -32,3 +32,4 @@ Un progetto appena installato non rimanda a file assenti e finish dice cosa ha l
 
 ## Log
 - 2026-12-09T12:09Z — andrea/sonnet3@cloud — claim (era todo)
+- 2026-12-09T12:09Z — andrea/sonnet3@cloud — preflight ok

@@ -2,7 +2,7 @@
 id: T-016-01
 spec: SPEC-016
 title: CLAUDE.md di default, --no-claude-md e install-hooks che rispetta hooksPath
-status: in-progress
+status: in-review
 owner: andrea/haiku2@cloud
 claimed_at: 2026-12-09T11:03Z
 branch: task/T-016-01-claude-md-di-default-no-claude-md-e-inst
@@ -11,6 +11,9 @@ level: base
 requires:
 created_at: 2026-12-09T08:26Z
 approved_commit: 
+review_mode: report
+delivered_commit: a33f194fdd2717e4c025615e15050e6ee050eb30
+delivery_base: e918abc1a60625581bfa123ae402088feef72497
 ---
 
 # T-016-01 — CLAUDE.md di default, --no-claude-md e install-hooks che rispetta hooksPath
@@ -36,3 +39,4 @@ L'installer crea CLAUDE.md come prima, con opt-out esplicito, e install-hooks ri
 ## Log
 - 2026-12-09T11:03Z — andrea/haiku2@cloud — claim (era todo)
 - 2026-12-09T11:04Z — andrea/haiku2@cloud — preflight ok
+- 2026-12-09T11:13Z — andrea/orchestratore@cloud — deliver a33f194fdd2717e4c025615e15050e6ee050eb30 — owner andrea/haiku2@cloud — CLAUDE.md di default, --no-claude-md, install-hooks rispettoso, 618 verdi — persona=andrea — membro=n/d — modello=haiku

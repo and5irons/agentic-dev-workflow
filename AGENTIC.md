@@ -95,7 +95,8 @@ con `--status` per ogni verifica di blocco obbligatoria.
 
 1. Dal checkout pulito del ramo base, l’orchestratore usa l’identità del writer
    per `bash tools/task.sh claim <task>` e
-   `bash tools/task.sh worktree <task> <percorso>`. Fornisce al worker il brief
+   `bash tools/task.sh worktree <task>` apre `../<repo>.worktrees/<task>`.
+   Per usare un’altra cartella, passa il percorso dopo l’ID. Fornisce al worker il brief
    con SHA di partenza e file autorizzati. Per ogni task apre una sessione nuova.
 2. Nella worktree, il worker esegue le prove assegnate, committa i file autorizzati
    e pubblica con `bash tools/task.sh submit <task>` da un checkout pulito.
@@ -127,6 +128,10 @@ con `--status` per ogni verifica di blocco obbligatoria.
 6. L’orchestratore integra sul ramo base con `bash tools/task.sh finish <task>`,
    con l’identità dell’owner richiesta dal comando. Se la punta del ramo è
    cambiata dopo l’approvazione, prepara una nuova consegna e revisione.
+   A integrazione riuscita, `finish` rimuove la worktree locale del task se è
+   pulita e accessibile. Se contiene modifiche o file locali, stampa il percorso
+   e la conserva. Esegui `git worktree prune` solo dalla macchina che vede
+   i percorsi effettivi delle worktree.
    Le prove di blocco si eseguono sul codice integrato secondo gli ID del brief.
 
 ## Passaggio di consegne

@@ -54,6 +54,27 @@ t "new-task 2 (dipende)"   bash tools/task.sh new-task SPEC-000 "Secondo" --depe
 t "new-task 3"             bash tools/task.sh new-task SPEC-000 "Terzo"
 nt "new-task con dipendenza inesistente" bash tools/task.sh new-task SPEC-000 "X" --depends T-000-99
 rm -f tasks/SPEC-000/T-000-04-*.md
+DEP_SPEC=specs/SPEC-000-prima-spec.md
+DEP_TASK=tasks/SPEC-000/T-000-02-secondo.md
+cp "$DEP_SPEC" "$T/dep-spec"
+cp "$DEP_TASK" "$T/dep-task"
+cat >> "$DEP_SPEC" <<'DEP_TABLE'
+
+## 5. Task
+
+| ID | Obiettivo | Dipende da |
+|---|---|---|
+| T-000-02 | Secondo | 01, T-000-03 |
+DEP_TABLE
+t "check indica una dipendenza in tabella assente nel task" bash -c '
+  output="$(bash tools/task.sh check 2>&1)" && exit 1
+  grep -Fq "T-000-02: T-000-03 dichiarata nella tabella di SPEC-000 ma assente in depends_on" <<<"$output"
+'
+sed -i.bak 's/^depends_on:.*/depends_on: T-000-01,T-000-03/' "$DEP_TASK"
+rm -f -- "$DEP_TASK.bak"
+t "check accetta le dipendenze in tabella complete" bash tools/task.sh check
+cp "$T/dep-spec" "$DEP_SPEC"
+cp "$T/dep-task" "$DEP_TASK"
 t "check"                  bash tools/task.sh check
 nt "freeze con file nuovi non committati si ferma" bash tools/task.sh freeze SPEC-000
 g $A add -A; g $A commit -qm "spec draft"; g $A push -q
@@ -448,13 +469,14 @@ cd "$AA"
 t "finish remoto integra lo SHA approvato dopo deliver e verifica il merge" bash tools/task.sh finish T-000-02 --verify bash -c '
   grep -qx pronto deliver.txt && grep -qx correzione feature.txt
 '
+t "finish remoto rimuove la worktree pulita" test ! -e "$AW2"
 t "il remoto conserva lo SHA integrato e il task in done" bash -c '
   git -C "$1" merge-base --is-ancestor "$2" develop &&
   git -C "$1" show "develop:$3" | grep -qx "status: done"
 ' _ "$R" "$DELIVERY_SHA" "$DELIVERY_TASK"
 
 echo "Worktree agentiche locali, cap e handoff"
-LC="$T/local-agentic"; LW="$T/worktree locale Alice"; LW2="$T/worktree locale Bob"
+LC="$T/local-agentic"; LW="$LC.worktrees/T-000-01"; LW2="$T/worktree locale Bob"
 git init -q "$LC"
 g "$LC" switch -q -c develop
 g "$LC" config user.name operatore; g "$LC" config user.email operatore@x.it
@@ -501,7 +523,7 @@ t "un claim fallito lascia checkout e ref pronti per un nuovo tentativo" bash -c
 ' _ "$BEFORE_FAILED_CLAIM"
 git config core.hooksPath tools/hooks
 t "Alice occupa il primo slot" env TASKFLOW_ME=alice/worker@mac bash tools/task.sh claim T-000-01
-t "Alice apre un ramo in una worktree locale" env TASKFLOW_ME=alice/worker@mac bash tools/task.sh worktree T-000-01 "$LW"
+t "worktree senza percorso usa la cartella dedicata" env TASKFLOW_ME=alice/worker@mac bash tools/task.sh worktree T-000-01
 t "checkout di controllo e worker su rami distinti" bash -c '
   [ "$(git branch --show-current)" = develop ] &&
     [ "$(git -C "$1" branch --show-current)" = task/T-000-01-sviluppo ]
@@ -698,9 +720,17 @@ t "finish locale rifiuta l'approvazione che non coincide con la consegna" bash -
 '
 sed -i.bak "s/^delivered_commit:.*/delivered_commit: $DELIVERY_LOCAL_SHA/" "$DELIVERY_LOCAL_TASK" && rm -f "$DELIVERY_LOCAL_TASK.bak"
 git add "$DELIVERY_LOCAL_TASK"; git commit -qm "fixture: ripristina la consegna coerente"
+printf "Modifica locale da conservare\n" >> "$DELIVERY_LOCAL_WT/local-deliver.txt"
 t "finish locale integra lo SHA approvato dopo deliver e verifica il merge" env TASKFLOW_ME=tre bash tools/task.sh finish T-000-03 --verify bash -c '
   grep -qx sopravvenuto local-deliver.txt && test -f feature.txt
 '
+cp "$T/out" "$T/finish-retained"
+t "finish elenca e conserva la worktree con modifiche" bash -c '
+  path="$(cd "$1" && pwd -P)" || exit 1
+  grep -Fq "Worktree conservata: $path" "$2" &&
+  grep -Fxq "Modifica locale da conservare" "$1/local-deliver.txt" &&
+  ! grep -Fxq "Modifica locale da conservare" local-deliver.txt
+' _ "$DELIVERY_LOCAL_WT" "$T/finish-retained"
 t "develop locale conserva lo SHA consegnato e il task in done" bash -c '
   git merge-base --is-ancestor "$1" develop &&
   git show "develop:$2" | grep -qx "status: done"
@@ -837,11 +867,14 @@ case "$1 $2" in
 esac
 EOF
 chmod +x "$H/herdr"
-nt "launcher richiede un terminale Herdr" env HERDR_ENV=0 bash tools/task-herdr.sh "$BW" reviewer codex
-t "launcher apre una sessione nuova con identità e prompt espliciti" env "PATH=$H:$PATH" HERDR_ENV=1 "HERDR_TEST_LOG=$T/herdr.log" TASKFLOW_ME=reviewer bash tools/task-herdr.sh "$BW" reviewer codex "Verifica commit $SECOND"
-t "Herdr apre il checkout con l'identità scelta" grep -Fq "[--cwd][$(cd "$BW" && pwd -P)][--label][reviewer][--no-focus][--env][TASKFLOW_ME=reviewer]" "$T/herdr.log"
+HERDR_REVIEW_WT="$T/review per Herdr"
+t "launcher: worktree di revisione allo SHA consegnato" git -C "$AB" worktree add --detach "$HERDR_REVIEW_WT" "$SECOND"
+nt "launcher richiede un terminale Herdr" env HERDR_ENV=0 bash tools/task-herdr.sh "$HERDR_REVIEW_WT" reviewer codex
+t "launcher apre una sessione nuova con identità e prompt espliciti" env "PATH=$H:$PATH" HERDR_ENV=1 "HERDR_TEST_LOG=$T/herdr.log" TASKFLOW_ME=reviewer bash tools/task-herdr.sh "$HERDR_REVIEW_WT" reviewer codex "Verifica commit $SECOND"
+t "Herdr apre il checkout con l'identità scelta" grep -Fq "[--cwd][$(cd "$HERDR_REVIEW_WT" && pwd -P)][--label][reviewer][--no-focus][--env][TASKFLOW_ME=reviewer]" "$T/herdr.log"
 t "Herdr avvia Codex nel pane restituito" grep -Fxq "[agent][start][reviewer][--kind][codex][--pane][w1:p1]" "$T/herdr.log"
 t "Herdr consegna il prompt all'agente" grep -Fxq "[agent][prompt][reviewer][Verifica commit $SECOND]" "$T/herdr.log"
+git -C "$AB" worktree remove "$HERDR_REVIEW_WT"
 
 echo "Launcher: membro assegnato e modello per ruolo"
 TEAM_LAUNCH="$T/launcher-team"; git init -q "$TEAM_LAUNCH"
@@ -1647,12 +1680,14 @@ worker worktree T-000-02 "$sandbox/seconda" >/dev/null
 [ "$(git -C "$sandbox/seconda" rev-parse HEAD)" = "$(git rev-parse "$lane_ref")" ]
 test -f "$sandbox/seconda/futuro.txt"
 ship T-000-02 "$sandbox/seconda" altro.txt
+second_sha="$(git -C "$sandbox/seconda" rev-parse HEAD)"
 control finish T-000-02 >/dev/null
+test ! -e "$sandbox/seconda"
 grep -Fxq 'status: done' tasks/SPEC-000/T-000-02-seconda-parte.md
 grep -Fxq 'status: ready' specs/SPEC-000-evolutiva.md
 git diff --quiet "$develop_before" HEAD -- app.txt develop-only.txt futuro.txt altro.txt allineamento.txt base-di-corsia.txt
 git show "$lane_ref:altro.txt" | grep -Fxq evolutiva
-! git merge-base --is-ancestor "$(git -C "$sandbox/seconda" rev-parse HEAD)" HEAD
+! git merge-base --is-ancestor "$second_sha" HEAD
 [ -z "$(git status --porcelain)" ]
 
 board_branch() {

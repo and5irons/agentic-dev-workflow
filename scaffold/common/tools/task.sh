@@ -934,6 +934,29 @@ check_criteria_ids() {
   ' "$f" >&2
 }
 
+# La tabella della spec può usare ID completi o il suffisso di un task della stessa spec.
+spec_task_dependencies() {
+  awk -F'|' -v task="$2" '
+    function trim(s) { gsub(/^[[:space:]]+|[[:space:]]+$/, "", s); return s }
+    /^##[[:space:]]+5\.[[:space:]]+Task([[:space:]]|$)/ { section=1; next }
+    /^##[[:space:]]/ { section=0; column=0 }
+    section && /^[[:space:]]*\|/ {
+      id=trim($2); gsub(/\x60/, "", id)
+      if (id == "ID" || id == "Task") {
+        for (i=3; i<NF; i++) if (trim($i) == "Dipende da") column=i
+      }
+      if (!column || id != task) next
+      prefix=task; sub(/-[0-9]+$/, "", prefix)
+      deps=$column; gsub(/\x60/, "", deps)
+      n=split(deps, ids, /[[:space:],]+/)
+      for (i=1; i<=n; i++) {
+        if (ids[i] ~ /^T-[0-9]+-[0-9]+$/) print ids[i]
+        else if (ids[i] ~ /^[0-9]+$/) print prefix "-" ids[i]
+      }
+    }
+  ' "$1"
+}
+
 cmd_check() {
   local err=0 f mode="${1:-}" ref="${2:-}"
   e() { echo "✗ $*" >&2; err=1; }
@@ -964,8 +987,12 @@ cmd_check() {
       known_capability "$cap" || e "$id: capacità sconosciuta '$cap' in requires (catalogo: $CAPABILITIES, network:<host>, jdk<N>, oppure tools/probes.local/${cap%%:*}.sh)"
     done
     # Corsie: un task dipende solo dalla corrente o dalla propria corsia, mai da un'altra corsia.
-    local dep df dsp dspf
-    for dep in $(fm_get "$f" depends_on | tr ',' ' '); do
+    local dep df dsp dspf deps
+    deps="$(fm_get "$f" depends_on | tr ',' ' ')"
+    for dep in $(spec_task_dependencies "$spf" "$id"); do
+      in_list "$dep" "$deps" || e "$id: $dep dichiarata nella tabella di $sp ma assente in depends_on"
+    done
+    for dep in $deps; do
       df="$(find "$TASKS_DIR" -mindepth 2 -maxdepth 2 -name "$dep-*.md" 2>/dev/null | head -1)"; [ -n "$df" ] || continue
       dsp="$(fm_get "$df" spec)"; [ "$dsp" = "$sp" ] && continue
       dspf="$(find "$SPECS_DIR" -maxdepth 1 -name "$dsp-*.md" | head -1)"; [ -n "$dspf" ] || continue
@@ -1536,13 +1563,22 @@ cmd_preflight() {
 
 cmd_worktree() {
   require_agentic
-  local id="${1:-}" path="${2:-}" tf br published="" skip="" lane base started
-  [ -n "$id" ] && [ -n "$path" ] || die "Uso: task.sh worktree T-NNN-NN <percorso> [--skip-preflight \"motivo\"]"
-  case "${3:-}" in
-    "") ;;
-    --skip-preflight) skip="${4:-}"; [ -n "$(printf '%s' "$skip" | tr -d '[:space:]')" ] || die "--skip-preflight richiede il motivo, che va nel log del task." ;;
-    *) die "Uso: task.sh worktree T-NNN-NN <percorso> [--skip-preflight \"motivo\"]" ;;
-  esac
+  local id="${1:-}" path="" tf br published="" skip="" lane base started project default_path=0
+  local usage='Uso: task.sh worktree T-NNN-NN [percorso] [--skip-preflight "motivo"]'
+  [[ "$id" =~ ^T-[0-9]+-[0-9]+$ ]] || die "$usage"
+  shift
+  if [ "$#" -gt 0 ] && [ "$1" != --skip-preflight ]; then path="$1"; shift; fi
+  if [ "$#" -gt 0 ]; then
+    [ "$#" = 2 ] && [ "$1" = --skip-preflight ] || die "$usage"
+    skip="$2"
+    [ -n "$(printf '%s' "$skip" | tr -d '[:space:]')" ] || die "--skip-preflight richiede il motivo, che va nel log del task."
+  fi
+  if [ -z "$path" ]; then
+    project="$(git worktree list --porcelain | sed -n '1s/^worktree //p')"
+    [ -n "$project" ] || die "Impossibile individuare il checkout principale."
+    path="$project.worktrees/$id"
+    default_path=1
+  fi
   lock; require_base; require_clean; sync_base
   tf="$(task_file "$id")"; _assert_mine "$tf" "$id"
   lane="$(task_lane "$tf")" || return 1
@@ -1572,6 +1608,7 @@ cmd_worktree() {
       git branch -f "$br" "$REMOTE/$br" >/dev/null
     fi
   fi
+  if [ "$default_path" = 1 ]; then mkdir -p -- "$(dirname "$path")"; fi
   if git show-ref --verify --quiet "refs/heads/$br"; then
     git worktree add "$path" "$br"
   elif [ -n "$published" ]; then
@@ -1971,6 +2008,29 @@ _finish_lane() {
   ok "$ID chiuso: integrato il commit approvato $approved in $lane."
 }
 
+# Dopo il merge rimuovi solo il checkout locale collegato al ramo del task.
+_finish_remove_worktree() {
+  local branch="$1" path status reason
+  path="$(git worktree list --porcelain | awk -v ref="refs/heads/$branch" '
+    /^worktree / { path=substr($0, 10) }
+    $0 == "branch " ref { print path }
+  ')"
+  [ -n "$path" ] || return 0
+  if [ ! -d "$path" ] || [ "$(git -C "$path" symbolic-ref -q HEAD 2>/dev/null)" != "refs/heads/$branch" ]; then
+    info "Worktree conservata: $path (checkout non accessibile da questa macchina)."
+    return 0
+  fi
+  if ! status="$(git -C "$path" status --porcelain --untracked-files=all --ignored)" || [ -n "$status" ]; then
+    info "Worktree conservata: $path (contiene modifiche o file locali)."
+    return 0
+  fi
+  if reason="$(git worktree remove -- "$path" 2>&1)"; then
+    ok "Worktree rimossa: $path"
+  else
+    info "Worktree conservata: $path. $reason"
+  fi
+}
+
 _finish_agentic() {
   local lane integration rc
   local tf sf br approved start tip paths try state delivery_base tree
@@ -2035,7 +2095,7 @@ _finish_agentic() {
       rc=0
       _finish_lane "$lane" "$integration" "$start" "$approved" "$br" "$@" || rc=$?
       case "$rc" in
-        0) return 0 ;;
+        0) _finish_remove_worktree "$br"; return 0 ;;
         2) info "Pubblicazione atomica rifiutata, ricontrollo la corsia ($try/3)."; continue ;;
         *) die "$ID: integrazione di corsia interrotta." ;;
       esac
@@ -2056,6 +2116,7 @@ _finish_agentic() {
     fi
     if [ "$PUSH" = 0 ] || git push -q "$REMOTE" "HEAD:$BASE_BRANCH"; then
       ok "$ID chiuso: integrato il commit approvato $approved."
+      _finish_remove_worktree "$br"
       return
     fi
     git reset -q --keep "$start"
@@ -2578,7 +2639,7 @@ Uso: tools/task.sh <comando>
   install-hooks                         attiva il pre-commit del repo
 
 Modalità agentica (AGENTIC=1):
-  worktree T-NNN-NN <percorso>          apre il task prenotato in un checkout separato (prima esegue il preflight;
+  worktree T-NNN-NN [percorso]          apre il task prenotato in un checkout separato (prima esegue il preflight;
                                         --skip-preflight "motivo" lo salta e registra il motivo)
   who-can T-NNN-NN [--mine]             membri di team.tsv che coprono requires: e level: del task (--mine: la tua squadra)
   preflight T-NNN-NN                    verifica che l'ambiente offra le capacità di requires: (esito nel log)

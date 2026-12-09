@@ -1615,7 +1615,19 @@ cmd_board() {
     -v nowe="${TASKFLOW_NOW_EPOCH:-$(date +%s)}" "$_BOARD_OUT_AWK"
 }
 
-cmd_install_hooks() { git config core.hooksPath tools/hooks; chmod +x tools/hooks/* tools/task.sh 2>/dev/null || true; ok "Hook attivi (core.hooksPath=tools/hooks)."; }
+cmd_install_hooks() {
+  local force=0 cur a
+  for a in "$@"; do case "$a" in --force) force=1 ;; *) die "install-hooks: opzione sconosciuta: $a" ;; esac; done
+  cur="$(git config --get core.hooksPath || true)"
+  if [ -n "$cur" ] && [ "$cur" != tools/hooks ] && [ "$force" = 0 ]; then
+    echo "⚠ core.hooksPath è già \"$cur\": non lo cambio, per non disattivare i hook esistenti." >&2
+    echo "  Aggiungi questa riga al pre-commit già in uso in $cur:" >&2
+    echo "    bash tools/hooks/pre-commit || exit \$?" >&2
+    echo "  Oppure rilancia con: bash tools/task.sh install-hooks --force" >&2
+    return 0
+  fi
+  git config core.hooksPath tools/hooks; chmod +x tools/hooks/* tools/task.sh 2>/dev/null || true; ok "Hook attivi (core.hooksPath=tools/hooks)."
+}
 
 # Id del task che registra il ramo $1 nel campo branch: (mai interpretando il nome del ramo).
 # Prima la copia nel checkout, poi il ramo base, che è autorevole e può essere più recente del ramo task.
@@ -3054,7 +3066,7 @@ Uso: tools/task.sh <comando>
   adopt <ramo> T-NNN-NN                 collega a un task un ramo nato fuori dal flusso
   brief T-NNN-NN [worker|revisore]      brief del task: file, criteri, ramo e specifica esterna collegata
   check [--staged | --against <ref>]    validazioni (hook e CI)
-  install-hooks                         attiva il pre-commit del repo
+  install-hooks [--force]               attiva il pre-commit (non sovrascrive un core.hooksPath altrove)
 
 Modalità agentica (AGENTIC=1):
   worktree T-NNN-NN [percorso]          apre il task prenotato in un checkout separato (prima esegue il preflight;
@@ -3099,5 +3111,5 @@ case "$cmd" in
   promote) cmd_promote "$@";;
   worktree) cmd_worktree "$@";; preflight) cmd_preflight "$@";; submit) cmd_submit "$@";; deliver) cmd_deliver "$@";; review) cmd_review "$@";; authorize-review) cmd_authorize_review "$@";;
   retro) cmd_retro "$@";;
-  board) cmd_board "$@";; who-can) cmd_who_can "$@";; adopt) cmd_adopt "$@";; brief) cmd_brief "$@";; mine) cmd_mine;; check) cmd_check "$@";; install-hooks) cmd_install_hooks;; *) usage;;
+  board) cmd_board "$@";; who-can) cmd_who_can "$@";; adopt) cmd_adopt "$@";; brief) cmd_brief "$@";; mine) cmd_mine;; check) cmd_check "$@";; install-hooks) cmd_install_hooks "$@";; *) usage;;
 esac

@@ -2592,7 +2592,7 @@ tasks = {t["id"]: t for t in d["tasks"]}
 assert tasks["T-000-01"]["status"] == "done" and tasks["T-000-03"]["status"] == "suspended", tasks
 assert st not in [u["branch"] for u in d["non_collegati"]], d["non_collegati"]
 PY
-  bash tools/task.sh board | head -1 | grep -Fq "Postazione — origin/$ST (remote), codice su origin/develop"
+  bash tools/task.sh board > "$SB/board.txt"; head -1 "$SB/board.txt" | grep -Fq "Postazione — origin/$ST (remote), codice su origin/develop"
   python3 - "$C2" <<'"'"'PY'"'"'
 import importlib.util, sys
 spec = importlib.util.spec_from_file_location("bv", sys.argv[1] + "/tools/board-view.py")
@@ -2708,6 +2708,81 @@ block_profile: completo
   control block-check T-000-04 --status --env fixture -- bash -c "test -f codice.txt && test ! -e specs/SPEC-000-stato-separato.md -o -f app.txt" >/dev/null
   develop_clean
 ' _ "$T/stato-lib.sh"
+# Progetto agentico nuovo con ramo di stato: $1 cartella, poi righe extra per .taskflow; spec SPEC-000 con tre task.
+cat >> "$T/stato-lib.sh" <<'STATE_LIB2'
+state_project() {
+  local dir="$1" extra="$2"
+  git init -q --bare "$dir.git"; git -C "$dir.git" symbolic-ref HEAD refs/heads/develop
+  git clone -q "$dir.git" "$dir" 2>/dev/null; cd "$dir"
+  git config user.name p; git config user.email p@x.it; git switch -q -c develop
+  bash "$HERE_DIR/install.sh" --agentic --ci none --state-branch "$ST" "$dir" >/dev/null 2>&1
+  printf '\n%s\n' "$extra" >> .taskflow
+  printf "base\n" > app.txt; git add -A; git commit -qm init; git push -qu origin develop
+  worker new-spec "Progetto" >/dev/null
+  worker new-task SPEC-000 "Primo" >/dev/null; worker new-task SPEC-000 "Secondo" >/dev/null; worker new-task SPEC-000 "Terzo" >/dev/null
+}
+STATE_LIB2
+t "stato: BRANCH_TEMPLATE senza prefisso, il task si ritrova dal campo branch anche dalla worktree" bash -c '
+  set -euo pipefail; . "$1"; HERE_DIR="$2"
+  P="$SB/template"
+  state_project "$P" "ORCHESTRATOR_ID=org@fixture
+HUMAN_ID=andrea@fixture
+BRANCH_TEMPLATE='"'"'{date}-{slug}'"'"'"
+  git add specs tasks; git commit -qm spec; git push -q
+  human freeze SPEC-000 >/dev/null
+  test "$(git branch --show-current)" = "$ST"
+  worker claim T-000-01 >/dev/null
+  br="$(date -u +%Y%m%d)-primo"
+  git -C "$P.git" show "$ST:tasks/SPEC-000/T-000-01-primo.md" | grep -Fxq "branch: $br"
+  worker worktree T-000-01 "$SB/twt" >/dev/null
+  cd "$SB/twt"
+  test "$(git branch --show-current)" = "$br"
+  test "$(git rev-parse HEAD)" = "$(git -C "$P.git" rev-parse develop)"
+  # Sul ramo del codice il task è ancora todo: id, owner e ramo arrivano dal ramo di stato.
+  grep -Fxq "status: todo" tasks/SPEC-000/T-000-01-primo.md
+  # Niente pipe verso grep -q: con pipefail il SIGPIPE del produttore farebbe fallire il passo.
+  worker brief T-000-01 > "$SB/brief.out"; grep -Fxq "Ramo: $br" "$SB/brief.out"
+  worker mine > "$SB/mine.out"; grep -Fq "T-000-01" "$SB/mine.out"
+  printf "t\n" > template.txt; git add template.txt; git commit -qm "T-000-01: t"
+  worker submit > "$SB/submit.out"; grep -Fq "T-000-01 pubblicato: $(git rev-parse HEAD)" "$SB/submit.out"
+  sha="$(git rev-parse HEAD)"; cd "$P"
+  control deliver T-000-01 "$sha" worker@fixture "Prove" >/dev/null
+  report T-000-01 "$sha"; control review T-000-01 --report "$SB/report.json" >/dev/null
+  control finish T-000-01 >/dev/null
+  test "$(git -C "$P.git" rev-parse "develop^2")" = "$sha"
+  git -C "$P.git" show "$ST:tasks/SPEC-000/T-000-01-primo.md" | grep -Fxq "status: done"
+  mb="$(git -C "$P.git" merge-base develop "$ST")"
+  [ -z "$(git -C "$P.git" log --format=%H "$mb..develop" -- specs tasks reviews .taskflow)" ]
+  bash tools/task.sh board --json | python3 -c "
+import json, sys
+d = json.load(sys.stdin); names = [u[\"branch\"] for u in d[\"non_collegati\"]]
+assert \"$ST\" not in names and \"develop\" not in names, names"
+  bash tools/task.sh check
+' _ "$T/stato-lib.sh" "$HERE"
+t "stato: claim di un task forte con squadra confermata, controllo del livello sul ramo di stato" bash -c '
+  set -euo pipefail; . "$1"; HERE_DIR="$2"
+  P="$SB/squadra"
+  state_project "$P" ""
+  printf "# confermato: andrea 2026-12-09\nmembro\tpersona@macchina\truolo\tprofilo\tclient\tmodello\teffort\tskill\tcapacità\tlivelli\nesperto\tandrea@mac\tworker\t-\tclaude\topus\thigh\t-\tgit\tforte\njunior\tbea@pc\tworker\t-\tclaude\tsonnet\tmedium\t-\tgit\tbase\n" > team.tsv
+  sed -i.bak "s/^level:.*/level: base/" tasks/SPEC-000/T-000-03-terzo.md; rm -f tasks/SPEC-000/T-000-03-terzo.md.bak
+  git add team.tsv specs tasks; git commit -qm "spec e squadra"; git push -q
+  TASKFLOW_ME=andrea bash tools/task.sh freeze SPEC-000 >/dev/null
+  test "$(git branch --show-current)" = "$ST"
+  dev="$(git -C "$P.git" rev-parse develop)"
+  if TASKFLOW_ME=bea/junior@pc bash tools/task.sh claim T-000-02 > "$SB/forte.out" 2>&1; then exit 1; fi
+  grep -Fq "T-000-02 è un task forte" "$SB/forte.out"
+  git -C "$P.git" show "$ST:tasks/SPEC-000/T-000-02-secondo.md" | grep -Fxq "status: todo"
+  TASKFLOW_ME=andrea/esperto@mac bash tools/task.sh claim T-000-01 >/dev/null
+  TASKFLOW_ME=bea/junior@pc bash tools/task.sh claim T-000-03 >/dev/null
+  git -C "$P.git" show "$ST:tasks/SPEC-000/T-000-01-primo.md" | grep -Fxq "owner: andrea/esperto@mac"
+  git -C "$P.git" show "$ST:tasks/SPEC-000/T-000-03-terzo.md" | grep -Fxq "owner: bea/junior@pc"
+  test "$(git -C "$P.git" rev-parse develop)" = "$dev"
+  # Dal ramo base la stessa prenotazione si rifiuta prima di scrivere: lo stato non finisce su develop.
+  git switch -q develop
+  if TASKFLOW_ME=andrea/esperto@mac bash tools/task.sh claim T-000-02 > "$SB/base.out" 2>&1; then exit 1; fi
+  grep -Fq "Operazione da fare su" "$SB/base.out"
+  test "$(git -C "$P.git" rev-parse develop)" = "$dev"
+' _ "$T/stato-lib.sh" "$HERE"
 TO="$state_timeout"
 cd "$HERE"
 
@@ -2752,6 +2827,31 @@ t "hooks già tools/hooks: reinstallazione senza avvisi" bash -c '
   ! grep -Fq "non lo cambio" <<<"$out"
 ' _ "$HERE" "$HV"
 
+# T-016-01 AC-3 · install-hooks rispetta un core.hooksPath impostato altrove
+t "install-hooks: hooksPath altrove non viene sovrascritto, avviso con riga da aggiungere" bash -c '
+  cd "$1" || exit 1
+  git config core.hooksPath .githooks
+  out="$(bash tools/task.sh install-hooks 2>&1)" || exit 1
+  test "$(git config --get core.hooksPath)" = .githooks || exit 1
+  grep -Fq "bash tools/hooks/pre-commit || exit" <<<"$out" && grep -Fq "install-hooks --force" <<<"$out"
+' _ "$HK"
+t "install-hooks --force forza tools/hooks" bash -c '
+  cd "$1" && bash tools/task.sh install-hooks --force >/dev/null 2>&1 || exit 1
+  test "$(git config --get core.hooksPath)" = tools/hooks
+' _ "$HK"
+HX="$T/hooks-install-vuoto"; mkrepo "$HX"; cp -R "$HV/tools" "$HX/"
+t "install-hooks senza hooksPath: imposta tools/hooks senza avvisi" bash -c '
+  cd "$1" || exit 1
+  out="$(bash tools/task.sh install-hooks 2>&1)" || exit 1
+  test "$(git config --get core.hooksPath)" = tools/hooks || exit 1
+  ! grep -Fq "non lo cambio" <<<"$out"
+' _ "$HX"
+t "install-hooks con hooksPath già tools/hooks: nessun avviso" bash -c '
+  cd "$1" || exit 1
+  out="$(bash tools/task.sh install-hooks 2>&1)" || exit 1
+  ! grep -Fq "non lo cambio" <<<"$out"
+' _ "$HX"
+
 # AC-2 · ramo di release nella CI installata
 RM="$T/release-master"; mkrepo "$RM"; commit_on "$RM" master
 t "ramo master rilevato: la CI installata non contiene main" bash -c '
@@ -2788,7 +2888,7 @@ t "AGENTS.md esistente: sezione aggiunta una sola volta, anche alla reinstallazi
   test "$(grep -c "<!-- taskflow -->" "$F")" = 1 || exit 1
   grep -Fq "Rispondi in italiano." "$F" && grep -Fq "tools/task.sh" "$F"
 ' _ "$HERE" "$AE"
-t "CLAUDE.md non creato senza squadra claude né --claude-md" bash -c 'test ! -e "$1/CLAUDE.md"' _ "$AE"
+t "CLAUDE.md creato di default anche senza squadra claude (SPEC-016 RF-1)" bash -c 'test -f "$1/CLAUDE.md"' _ "$AE"
 AN="$T/agents-nuovo"; mkrepo "$AN"; commit_on "$AN" develop
 t "AGENTS.md nuovo: copia dello scaffold, invariata alla reinstallazione" bash -c '
   bash "$1/install.sh" --ci none "$2" >/dev/null 2>&1 || exit 1
@@ -2812,6 +2912,35 @@ t "squadra che usa il client claude: CLAUDE.md creato" bash -c '
   bash "$1/install.sh" --ci none --team generic "$2" >/dev/null 2>&1 || exit 1
   test -f "$2/CLAUDE.md"
 ' _ "$HERE" "$CT"
+
+# T-016-01 AC-1 · CLAUDE.md di default, con o senza squadra, senza duplicare la sezione
+CD="$T/claude-default"; mkrepo "$CD"; commit_on "$CD" develop
+t "installazione senza opzioni: CLAUDE.md creato con la sezione una sola volta, anche reinstallando" bash -c '
+  bash "$1/install.sh" --ci none "$2" >/dev/null 2>&1 || exit 1
+  bash "$1/install.sh" --ci none "$2" >/dev/null 2>&1 || exit 1
+  test -f "$2/CLAUDE.md" && test "$(grep -c "<!-- taskflow -->" "$2/CLAUDE.md")" = 1
+' _ "$HERE" "$CD"
+CG="$T/claude-default-team"; mkrepo "$CG"; commit_on "$CG" develop
+t "installazione con --team generic: CLAUDE.md creato di default" bash -c '
+  bash "$1/install.sh" --ci none --team generic "$2" >/dev/null 2>&1 || exit 1
+  test "$(grep -c "<!-- taskflow -->" "$2/CLAUDE.md")" = 1
+' _ "$HERE" "$CG"
+
+# T-016-01 AC-2 · --no-claude-md
+NA="$T/no-claude-agents"; mkrepo "$NA"; commit_on "$NA" develop
+printf '# Regole del progetto\n\nRispondi in italiano.\n' > "$NA/AGENTS.md"
+t "--no-claude-md: niente CLAUDE.md, AGENTS.md riceve la sezione una sola volta (anche reinstallando)" bash -c '
+  bash "$1/install.sh" --ci none --no-claude-md "$2" >/dev/null 2>&1 || exit 1
+  bash "$1/install.sh" --ci none --no-claude-md "$2" >/dev/null 2>&1 || exit 1
+  test ! -e "$2/CLAUDE.md" || exit 1
+  test "$(grep -c "<!-- taskflow -->" "$2/AGENTS.md")" = 1 && grep -Fq "Rispondi in italiano." "$2/AGENTS.md"
+' _ "$HERE" "$NA"
+NE="$T/no-claude-esistente"; mkrepo "$NE"; commit_on "$NE" develop
+printf '# CLAUDE del progetto\n' > "$NE/CLAUDE.md"
+t "--no-claude-md non modifica un CLAUDE.md esistente" bash -c '
+  bash "$1/install.sh" --ci none --no-claude-md "$2" >/dev/null 2>&1 || exit 1
+  test "$(cat "$2/CLAUDE.md")" = "# CLAUDE del progetto" && test "$(grep -c "<!-- taskflow -->" "$2/CLAUDE.md")" = 0
+' _ "$HERE" "$NE"
 
 # AC-4 · prompt guidato del README
 t "README: il prompt guidato propone --team accanto a --stack" bash -c '

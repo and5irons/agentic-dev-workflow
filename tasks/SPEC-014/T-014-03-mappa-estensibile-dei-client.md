@@ -49,3 +49,4 @@ I client si leggono da una mappa estendibile dal progetto e la guida spiega come
 
 ## Log
 - 2026-12-09T11:21Z — andrea/haiku3@cloud — claim (era todo)
+- 2026-12-09T11:22Z — andrea/haiku3@cloud — preflight ok

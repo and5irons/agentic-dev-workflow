@@ -1,10 +1,10 @@
 ---
 id: SPEC-014
 title: Genericità dell'installazione: hook, rami, client e spec esterne
-status: draft
+status: frozen
 author: andrea/claude@cloud
 created_at: 2026-12-09T07:56Z
-frozen_at:
+frozen_at: 2026-12-09T08:04Z
 amends:
 target: corrente
 lane_branch:

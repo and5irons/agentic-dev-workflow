@@ -39,3 +39,4 @@ I rami seguono BRANCH_TEMPLATE senza ricavare il task dal nome; spec e task poss
 
 ## Log
 - 2026-12-09T08:09Z — andrea/sonnet@cloud — claim (era todo)
+- 2026-12-09T08:09Z — andrea/sonnet@cloud — preflight ok

@@ -30,3 +30,4 @@ Si installa una squadra che usa solo Claude, con il modello giusto per ruolo.
 
 ## Log
 - 2026-12-09T06:34Z — andrea/haiku@cloud — claim (era todo)
+- 2026-12-09T06:34Z — andrea/haiku@cloud — preflight ok

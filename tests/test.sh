@@ -146,6 +146,87 @@ t "locale: pause -- file (senza id: unico task in corso)" env TASKFLOW_ME=agente
 t "locale: T-002-02 suspended" bash -c "bash $W/tools/task.sh list | grep -q 'T-002-02 *suspended'"
 t "locale: develop remoto mai toccato" test "$(git -C $T/remote.git rev-parse develop)" = "$REMOTE_PRIMA"
 
+echo "Avvio della postazione"
+LAUNCH="$T/launch"
+mkdir -p "$LAUNCH/bin"
+for repo in "$LAUNCH/primo progetto" "$LAUNCH/secondo progetto"; do
+  git init -q "$repo"
+  git -C "$repo" symbolic-ref HEAD refs/heads/develop
+  bash "$HERE/install.sh" --local --ci none "$repo" > /dev/null
+  git -C "$repo" add -A
+  git -C "$repo" -c user.name=Fixture -c user.email=fixture@example.invalid \
+    -c commit.gpgsign=false commit -qm setup
+done
+LAUNCH_A="$LAUNCH/primo progetto"
+LAUNCH_B="$LAUNCH/secondo progetto"
+LAUNCH_W="$LAUNCH/worktree di controllo"
+git -C "$LAUNCH_A" worktree add -q --detach "$LAUNCH_W" HEAD
+rm "$LAUNCH_A/tools/avvia.sh"
+t "update reinstalla avvia.sh come eseguibile" bash -c '
+  bash "$1/install.sh" --update "$2" &&
+  test -x "$2/tools/avvia.sh" && cmp "$1/tools/avvia.sh" "$2/tools/avvia.sh"
+' _ "$HERE" "$LAUNCH_A"
+cat > "$LAUNCH/bin/open" <<'BROWSER_STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$1" >> "$BOARD_TEST_BROWSER"
+BROWSER_STUB
+cp "$LAUNCH/bin/open" "$LAUNCH/bin/xdg-open"
+chmod +x "$LAUNCH/bin/open" "$LAUNCH/bin/xdg-open"
+(
+  cd "$LAUNCH_A" || exit 1
+  trap 'bash tools/avvia.sh --port 0 --stop >/dev/null 2>&1 || true' EXIT
+  export PATH="$LAUNCH/bin:$PATH" BOARD_TEST_BROWSER="$LAUNCH/browser.log"
+  export DISPLAY=:fixture
+  unset SSH_CONNECTION SSH_TTY
+  bash tools/avvia.sh --port 0 "$LAUNCH_A" "$LAUNCH_B" > "$LAUNCH/first" &&
+  url="$(cat .git/taskflow-board/0/url)" &&
+  pid="$(cat .git/taskflow-board/0/pid)" &&
+  grep -Fxq "$url" "$BOARD_TEST_BROWSER" &&
+  bash tools/avvia.sh --port 0 "$LAUNCH_A" "$LAUNCH_B" > "$LAUNCH/second" &&
+  test "$pid" = "$(cat .git/taskflow-board/0/pid)" &&
+  bash tools/avvia.sh --port 0 --stato | grep -Fq "$url" &&
+  (cd "$LAUNCH_W" && bash tools/avvia.sh --port 0 --stato) | grep -Fq "$url" &&
+  python3 - "$url" "$LAUNCH_A" "$LAUNCH_B" <<'BOARD_PROJECTS'
+import json
+import os
+import sys
+import urllib.request
+
+with urllib.request.urlopen(sys.argv[1] + "status.json", timeout=10) as response:
+    entries = json.load(response)
+assert len(entries) == 2, entries
+assert [entry["folder"] for entry in entries] == [os.path.realpath(path) for path in sys.argv[2:]], entries
+assert all("data" in entry and "error" not in entry for entry in entries), entries
+BOARD_PROJECTS
+  result=$?
+  printf '%s\n' "$result" > "$LAUNCH/start-result"
+  if [ "$result" != 0 ]; then exit "$result"; fi
+  SSH_CONNECTION="fixture" bash tools/avvia.sh --port 0 "$LAUNCH_A" "$LAUNCH_B" > "$LAUNCH/ssh" &&
+  grep -Fq 'ssh -N -L' "$LAUNCH/ssh" &&
+  grep -Fq "$url" "$LAUNCH/ssh" &&
+  test "$(wc -l < "$BOARD_TEST_BROWSER" | tr -d ' ')" = 2 &&
+  bash tools/avvia.sh --port 0 --stop &&
+  bash tools/avvia.sh --port 0 --stato | grep -Fq 'Postazione ferma'
+)
+printf '%s\n' "$?" > "$LAUNCH/lifecycle-result"
+t "avvia usa il browser, riusa la porta e mostra insieme due progetti" grep -Fxq 0 "$LAUNCH/start-result"
+t "avvia stampa il tunnel via SSH e può fermare la postazione" grep -Fxq 0 "$LAUNCH/lifecycle-result"
+t "avvia rifiuta il remoto irraggiungibile prima di aprire la postazione" bash -c '
+  cd "$1" || exit 1
+  git remote add origin "$2/assente.git"
+  printf "\nPUSH=1\n" >> .taskflow
+  output="$(bash tools/avvia.sh --port 0 2>&1)" && exit 1
+  grep -Fq "Remoto origin irraggiungibile" <<<"$output"
+' _ "$LAUNCH_A" "$LAUNCH"
+t "avvia rifiuta un progetto con check non verde" bash -c '
+  cd "$1" || exit 1
+  printf "\nPUSH=0\n" >> .taskflow
+  mkdir -p specs
+  printf -- "---\nid: SPEC-000\nstatus: fuori-elenco\n---\n" > specs/SPEC-000-rotta.md
+  output="$(bash tools/avvia.sh --port 0 2>&1)" && exit 1
+  grep -Fq "Prerequisiti non soddisfatti" <<<"$output"
+' _ "$LAUNCH_A"
+
 echo "Stack godot e update"
 G="$T/godot"; git init -q "$G"; g $G config user.name g; g $G config user.email g@x.it
 t "install godot"          bash "$HERE/install.sh" --stack godot --base main --ci none "$G"
@@ -1932,87 +2013,6 @@ t "una decisione esplicita compare nella scheda senza essere applicata" bash -c 
 printf '# Scheda curata a mano\n' > "$draft"
 nt "retro conserva una scheda curata a mano" bash "$HERE/tools/task.sh" retro SPEC-900
 t "la scheda curata a mano conserva il contenuto" grep -Fxq '# Scheda curata a mano' "$draft"
-
-echo "Avvio della postazione"
-LAUNCH="$T/launch"
-mkdir -p "$LAUNCH/bin"
-for repo in "$LAUNCH/primo progetto" "$LAUNCH/secondo progetto"; do
-  git init -q "$repo"
-  git -C "$repo" symbolic-ref HEAD refs/heads/develop
-  bash "$HERE/install.sh" --local --ci none "$repo" > /dev/null
-  git -C "$repo" add -A
-  git -C "$repo" -c user.name=Fixture -c user.email=fixture@example.invalid \
-    -c commit.gpgsign=false commit -qm setup
-done
-LAUNCH_A="$LAUNCH/primo progetto"
-LAUNCH_B="$LAUNCH/secondo progetto"
-LAUNCH_W="$LAUNCH/worktree di controllo"
-git -C "$LAUNCH_A" worktree add -q --detach "$LAUNCH_W" HEAD
-rm "$LAUNCH_A/tools/avvia.sh"
-t "update reinstalla avvia.sh come eseguibile" bash -c '
-  bash "$1/install.sh" --update "$2" &&
-  test -x "$2/tools/avvia.sh" && cmp "$1/tools/avvia.sh" "$2/tools/avvia.sh"
-' _ "$HERE" "$LAUNCH_A"
-cat > "$LAUNCH/bin/open" <<'BROWSER_STUB'
-#!/usr/bin/env bash
-printf '%s\n' "$1" >> "$BOARD_TEST_BROWSER"
-BROWSER_STUB
-cp "$LAUNCH/bin/open" "$LAUNCH/bin/xdg-open"
-chmod +x "$LAUNCH/bin/open" "$LAUNCH/bin/xdg-open"
-(
-  cd "$LAUNCH_A" || exit 1
-  trap 'bash tools/avvia.sh --port 0 --stop >/dev/null 2>&1 || true' EXIT
-  export PATH="$LAUNCH/bin:$PATH" BOARD_TEST_BROWSER="$LAUNCH/browser.log"
-  export DISPLAY=:fixture
-  unset SSH_CONNECTION SSH_TTY
-  bash tools/avvia.sh --port 0 "$LAUNCH_A" "$LAUNCH_B" > "$LAUNCH/first" &&
-  url="$(cat .git/taskflow-board/0/url)" &&
-  pid="$(cat .git/taskflow-board/0/pid)" &&
-  grep -Fxq "$url" "$BOARD_TEST_BROWSER" &&
-  bash tools/avvia.sh --port 0 "$LAUNCH_A" "$LAUNCH_B" > "$LAUNCH/second" &&
-  test "$pid" = "$(cat .git/taskflow-board/0/pid)" &&
-  bash tools/avvia.sh --port 0 --stato | grep -Fq "$url" &&
-  (cd "$LAUNCH_W" && bash tools/avvia.sh --port 0 --stato) | grep -Fq "$url" &&
-  python3 - "$url" "$LAUNCH_A" "$LAUNCH_B" <<'BOARD_PROJECTS'
-import json
-import os
-import sys
-import urllib.request
-
-with urllib.request.urlopen(sys.argv[1] + "status.json", timeout=10) as response:
-    entries = json.load(response)
-assert len(entries) == 2, entries
-assert [entry["folder"] for entry in entries] == [os.path.realpath(path) for path in sys.argv[2:]], entries
-assert all("data" in entry and "error" not in entry for entry in entries), entries
-BOARD_PROJECTS
-  result=$?
-  printf '%s\n' "$result" > "$LAUNCH/start-result"
-  if [ "$result" != 0 ]; then exit "$result"; fi
-  SSH_CONNECTION="fixture" bash tools/avvia.sh --port 0 "$LAUNCH_A" "$LAUNCH_B" > "$LAUNCH/ssh" &&
-  grep -Fq 'ssh -N -L' "$LAUNCH/ssh" &&
-  grep -Fq "$url" "$LAUNCH/ssh" &&
-  test "$(wc -l < "$BOARD_TEST_BROWSER" | tr -d ' ')" = 2 &&
-  bash tools/avvia.sh --port 0 --stop &&
-  bash tools/avvia.sh --port 0 --stato | grep -Fq 'Postazione ferma'
-)
-printf '%s\n' "$?" > "$LAUNCH/lifecycle-result"
-t "avvia usa il browser, riusa la porta e mostra insieme due progetti" grep -Fxq 0 "$LAUNCH/start-result"
-t "avvia stampa il tunnel via SSH e può fermare la postazione" grep -Fxq 0 "$LAUNCH/lifecycle-result"
-t "avvia rifiuta il remoto irraggiungibile prima di aprire la postazione" bash -c '
-  cd "$1" || exit 1
-  git remote add origin "$2/assente.git"
-  printf "\nPUSH=1\n" >> .taskflow
-  output="$(bash tools/avvia.sh --port 0 2>&1)" && exit 1
-  grep -Fq "Remoto origin irraggiungibile" <<<"$output"
-' _ "$LAUNCH_A" "$LAUNCH"
-t "avvia rifiuta un progetto con check non verde" bash -c '
-  cd "$1" || exit 1
-  printf "\nPUSH=0\n" >> .taskflow
-  mkdir -p specs
-  printf -- "---\nid: SPEC-000\nstatus: fuori-elenco\n---\n" > specs/SPEC-000-rotta.md
-  output="$(bash tools/avvia.sh --port 0 2>&1)" && exit 1
-  grep -Fq "Prerequisiti non soddisfatti" <<<"$output"
-' _ "$LAUNCH_A"
 
 echo "Allineamento delle copie e suite collegate"
 t "motore, launcher, board, sonde e guida sono identici allo scaffold" bash -c '

@@ -309,6 +309,10 @@ def render_project(entry):
     out = ['<h3>{} <span class="small muted mono">{}</span></h3>'.format(e(name), e(folder))]
     meta = ['ramo <b class="mono">{}</b> ({})'.format(e(src.get("ref")), e(src.get("kind"))),
             "aggiornato {}".format(e(d.get("fetched_at") or "mai"))]
+    # Ramo di stato separato (STATE_BRANCH): lo stato viene da source.ref, il codice si integra in base_ref.
+    if src.get("base_ref") and src.get("base_ref") != src.get("ref"):
+        meta[0] = 'stato da <b class="mono">{}</b> ({}), codice su <b class="mono">{}</b>'.format(
+            e(src.get("ref")), e(src.get("kind")), e(src.get("base_ref")))
     meta.append('<span style="color:#F87171">● offline, ultima ref nota</span>' if d.get("offline")
                 else '<span style="color:#4ADE80">● online</span>')
     layers = d.get("layers") or {}

@@ -23,8 +23,8 @@ Si installa una squadra che usa solo Claude, con il modello giusto per ruolo.
 - `tests/test.sh`
 
 ## Criteri di accettazione
-- [x] AC-1: `install.sh --team <stack> --client claude` scrive un `team.tsv` da confermare con tutti i membri su `claude`: specialista e revisore su modello forte, worker su modello medio (base, forte), un worker solo base su modello leggero (test per i quattro preset).
-- [x] AC-2: Senza `--client` i preset e il default restano esattamente come oggi (lo standard resta multi-client); un client sconosciuto è rifiutato (test).
+- [ ] AC-1: `install.sh --team <stack> --client claude` scrive un `team.tsv` da confermare con tutti i membri su `claude`: specialista e revisore su modello forte, worker su modello medio (base, forte), un worker solo base su modello leggero (test per i quattro preset).
+- [ ] AC-2: Senza `--client` i preset e il default restano esattamente come oggi (lo standard resta multi-client); un client sconosciuto è rifiutato (test).
 
 ## Note
 

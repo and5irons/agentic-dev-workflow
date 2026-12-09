@@ -2209,4 +2209,97 @@ t "contratto del launcher Herdr" bash "$HERE/tests/test-herdr.sh"
 t "prove di blocco e riuso delle evidenze" bash "$HERE/tests/test-block-checks.sh"
 TO="$suite_timeout"
 
+echo "Installer: hook, ramo di release, AGENTS.md e CLAUDE.md"
+mkrepo() { git init -q "$1"; g "$1" config user.name t; g "$1" config user.email t@x.it; }
+commit_on() { g "$1" symbolic-ref HEAD "refs/heads/$2"; g "$1" commit -q --allow-empty -m init; }
+
+# AC-1 · core.hooksPath
+HK="$T/hooks-altrove"; mkrepo "$HK"; g "$HK" config core.hooksPath .githooks
+t "hooks altrove: l'installer non li sovrascrive e stampa la riga" bash -c '
+  bash "$1/install.sh" --ci none "$2" >"$3" 2>&1 || exit 1
+  test "$(git -C "$2" config --get core.hooksPath)" = .githooks || exit 1
+  grep -Fq "bash tools/hooks/pre-commit" "$3" && grep -Fq -- "--hooks-path tools/hooks" "$3"
+' _ "$HERE" "$HK" "$T/hooks-out"
+t "--hooks-path tools/hooks forza il cambio" bash -c '
+  bash "$1/install.sh" --ci none --hooks-path tools/hooks "$2" >/dev/null 2>&1 || exit 1
+  test "$(git -C "$2" config --get core.hooksPath)" = tools/hooks
+' _ "$HERE" "$HK"
+HV="$T/hooks-vuoto"; mkrepo "$HV"
+t "hooks non impostati: come oggi (tools/hooks, nessun avviso)" bash -c '
+  out="$(bash "$1/install.sh" --ci none "$2" 2>&1)" || exit 1
+  test "$(git -C "$2" config --get core.hooksPath)" = tools/hooks || exit 1
+  ! grep -Fq "non lo cambio" <<<"$out"
+' _ "$HERE" "$HV"
+t "hooks già tools/hooks: reinstallazione senza avvisi" bash -c '
+  out="$(bash "$1/install.sh" --ci none "$2" 2>&1)" || exit 1
+  test "$(git -C "$2" config --get core.hooksPath)" = tools/hooks || exit 1
+  ! grep -Fq "non lo cambio" <<<"$out"
+' _ "$HERE" "$HV"
+
+# AC-2 · ramo di release nella CI installata
+RM="$T/release-master"; mkrepo "$RM"; commit_on "$RM" master
+t "ramo master rilevato: la CI installata non contiene main" bash -c '
+  bash "$1/install.sh" --ci github "$2" >/dev/null 2>&1 || exit 1
+  W="$2/.github/workflows/taskflow.yml"
+  grep -Fq "branches: [develop, master]" "$W" && ! grep -q main "$W"
+' _ "$HERE" "$RM"
+RF="$T/release-flag"; mkrepo "$RF"; commit_on "$RF" master
+t "--release-branch vince sul rilevamento" bash -c '
+  bash "$1/install.sh" --ci github --release-branch trunk "$2" >/dev/null 2>&1 || exit 1
+  grep -Fq "branches: [develop, trunk]" "$2/.github/workflows/taskflow.yml"
+' _ "$HERE" "$RF"
+nt "--release-branch con nome non valido rifiutato" bash -c 'bash "$1/install.sh" --ci github --release-branch "bad..name" "$2"' _ "$HERE" "$RF"
+RO="$T/origin-trunk.git"; git init -q --bare "$RO"; git -C "$RO" symbolic-ref HEAD refs/heads/trunk
+RT="$T/origin-trunk"; mkrepo "$RT"; g "$RT" remote add origin "$RO"; commit_on "$RT" trunk
+g "$RT" push -q origin trunk; g "$RT" remote set-head origin -a >/dev/null 2>&1
+t "origin/HEAD rilevato prima di main e master" bash -c '
+  bash "$1/install.sh" --ci github "$2" >/dev/null 2>&1 || exit 1
+  grep -Fq "branches: [develop, trunk]" "$2/.github/workflows/taskflow.yml"
+' _ "$HERE" "$RT"
+RD="$T/release-default"; mkrepo "$RD"; commit_on "$RD" develop
+t "nessun ramo di release rilevato: resta main, come oggi" bash -c '
+  bash "$1/install.sh" --ci github "$2" >/dev/null 2>&1 || exit 1
+  grep -Fq "branches: [develop, main]" "$2/.github/workflows/taskflow.yml"
+' _ "$HERE" "$RD"
+
+# AC-3 · AGENTS.md e CLAUDE.md
+AE="$T/agents-esistente"; mkrepo "$AE"; commit_on "$AE" develop
+printf '# Regole del progetto\n\nRispondi in italiano.\n' > "$AE/AGENTS.md"
+t "AGENTS.md esistente: sezione aggiunta una sola volta, anche alla reinstallazione" bash -c '
+  bash "$1/install.sh" --ci none "$2" >/dev/null 2>&1 || exit 1
+  bash "$1/install.sh" --ci none "$2" >/dev/null 2>&1 || exit 1
+  F="$2/AGENTS.md"
+  test "$(grep -c "<!-- taskflow -->" "$F")" = 1 || exit 1
+  grep -Fq "Rispondi in italiano." "$F" && grep -Fq "tools/task.sh" "$F"
+' _ "$HERE" "$AE"
+t "CLAUDE.md non creato senza squadra claude né --claude-md" bash -c 'test ! -e "$1/CLAUDE.md"' _ "$AE"
+AN="$T/agents-nuovo"; mkrepo "$AN"; commit_on "$AN" develop
+t "AGENTS.md nuovo: copia dello scaffold, invariata alla reinstallazione" bash -c '
+  bash "$1/install.sh" --ci none "$2" >/dev/null 2>&1 || exit 1
+  bash "$1/install.sh" --ci none "$2" >/dev/null 2>&1 || exit 1
+  cmp "$2/AGENTS.md" "$1/scaffold/common/AGENTS.md"
+' _ "$HERE" "$AN"
+CE="$T/claude-esistente"; mkrepo "$CE"; commit_on "$CE" develop
+printf '# CLAUDE del progetto\n' > "$CE/CLAUDE.md"
+t "CLAUDE.md esistente: sezione aggiunta una sola volta, anche alla reinstallazione" bash -c '
+  bash "$1/install.sh" --ci none "$2" >/dev/null 2>&1 || exit 1
+  bash "$1/install.sh" --ci none "$2" >/dev/null 2>&1 || exit 1
+  test "$(grep -c "<!-- taskflow -->" "$2/CLAUDE.md")" = 1 && grep -Fq "CLAUDE del progetto" "$2/CLAUDE.md"
+' _ "$HERE" "$CE"
+CF="$T/claude-flag"; mkrepo "$CF"; commit_on "$CF" develop
+t "--claude-md crea CLAUDE.md con la sezione" bash -c '
+  bash "$1/install.sh" --ci none --claude-md "$2" >/dev/null 2>&1 || exit 1
+  test "$(grep -c "<!-- taskflow -->" "$2/CLAUDE.md")" = 1
+' _ "$HERE" "$CF"
+CT="$T/claude-squadra"; mkrepo "$CT"; commit_on "$CT" develop
+t "squadra che usa il client claude: CLAUDE.md creato" bash -c '
+  bash "$1/install.sh" --ci none --team generic "$2" >/dev/null 2>&1 || exit 1
+  test -f "$2/CLAUDE.md"
+' _ "$HERE" "$CT"
+
+# AC-4 · prompt guidato del README
+t "README: il prompt guidato propone --team accanto a --stack" bash -c '
+  grep -Fq "stack (godot o generic, con \`--stack\`), squadra (\`--team kmp|godot|web|generic\`)" "$1/README.md"
+' _ "$HERE"
+
 echo "Risultato: $PASS ok, $FAILN falliti"; [ "$FAILN" = 0 ]

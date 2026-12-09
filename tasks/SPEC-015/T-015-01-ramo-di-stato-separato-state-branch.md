@@ -2,14 +2,15 @@
 id: T-015-01
 spec: SPEC-015
 title: Ramo di stato separato (STATE_BRANCH)
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/opus@cloud
+claimed_at: 2026-12-09T11:06Z
+branch: task/T-015-01-ramo-di-stato-separato-state-branch
 depends_on: 
 level: forte
 requires:
 created_at: 2026-12-09T07:57Z
+approved_commit: 
 ---
 
 # T-015-01 — Ramo di stato separato (STATE_BRANCH)
@@ -35,3 +36,4 @@ Lo stato del flusso può vivere su un ramo separato dal ramo di integrazione del
 ## Note
 
 ## Log
+- 2026-12-09T11:06Z — andrea/opus@cloud — claim (era todo)

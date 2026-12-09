@@ -3,7 +3,7 @@
 ## 0.3.0
 
 - Corsie future con `lane-sync` e `promote` (gate umano), collaudate end-to-end.
-- `tools/avvia.sh`: postazione in background con `--stato` e `--stop`.
+- `tools/avvia.sh`: postazione in background con `--stato` e `--stop`; si apre anche all'avvio dei ruoli.
 - Worktree in `../<repo>.worktrees/`, rimosse al finish se pulite; `check` sulle dipendenze della spec.
 - `retro` con bozza, candidati riusa/crea e misure per livello e modello.
 - Copie in radice allineate allo scaffold e verificate da un test.

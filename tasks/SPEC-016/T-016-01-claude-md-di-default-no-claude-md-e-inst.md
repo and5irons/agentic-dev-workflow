@@ -35,3 +35,4 @@ L'installer crea CLAUDE.md come prima, con opt-out esplicito, e install-hooks ri
 
 ## Log
 - 2026-12-09T11:03Z — andrea/haiku2@cloud — claim (era todo)
+- 2026-12-09T11:04Z — andrea/haiku2@cloud — preflight ok

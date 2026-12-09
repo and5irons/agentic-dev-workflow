@@ -2,11 +2,11 @@
 id: T-003-07
 spec: SPEC-003
 title: Collaudo su un task che richiede un emulatore
-status: changes-requested
+status: in-progress
 owner: andrea/codex@mac
-claimed_at: 2026-12-08T23:09Z
+claimed_at: 2026-12-09T06:03Z
 branch: task/T-003-07-collaudo-emulatore
-delivered_commit: 87956be71839df85381625ac77c8f4fa12e01499
+delivered_commit: 
 approved_commit: 
 review_round: 1
 criteria_format: ids
@@ -40,3 +40,4 @@ Un task che richiede un emulatore non fa partire un agente che non lo ha, e il g
 - 2026-12-08T23:09Z — andrea/codex@mac — preflight ok
 - 2026-12-08T23:18Z — andrea/codex@mac — deliver 87956be71839df85381625ac77c8f4fa12e01499 — owner andrea/codex@mac — Suite macOS: 501 ok. SDK reale senza AVD: preflight KO e checkout assente; esito positivo con fixture. Da ripetere su AVD reale. — persona=andrea — membro=n/d — modello=n/d
 - 2026-12-09T05:52Z — andrea/revisore@cloud — review changes 87956be71839df85381625ac77c8f4fa12e01499 — giro 1 — revisore andrea/revisore@cloud — reviews/T-003-07/round-1.json — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-09T06:03Z — andrea/codex@mac — claim (era changes-requested)

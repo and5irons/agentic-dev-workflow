@@ -13,6 +13,8 @@ criteria_format: ids
 depends_on: {{DEPS}}
 level: forte
 requires:
+external_spec:
+external_id:
 created_at: {{DATE}}
 ---
 

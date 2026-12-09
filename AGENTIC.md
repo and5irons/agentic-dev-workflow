@@ -46,12 +46,16 @@ Ramo e checkout assegnato (percorso nel clone o della worktree):
 SHA completo di partenza per il worker:
 SHA completo della base per il diff e SHA consegnato per il revisore:
 Giro atteso e referti precedenti (per una revisione):
+Specifica esterna collegata (external_spec / external_id di spec e task, se presenti):
 Criteri (ID, comportamento atteso, evidenza richiesta):
 Verifiche del task (criterio, comando, ambiente, risultato atteso):
 Verifiche di blocco (ID del task dedicato, comando o pipeline, stato):
 Retrospettive pertinenti (scheda e criterio, prova o decisione aggiornata):
 Esito del passaggio e prossimo passo:
 ```
+
+L’orchestratore può compilare file, criteri, ramo e collegamento con
+`bash tools/task.sh brief T-NNN-NN [worker|revisore]`.
 
 Per prove di blocco non assegnate scrivi «nessuna verifica di blocco assegnata».
 Se la spec indica una prova di blocco senza un task identificato, chiedi

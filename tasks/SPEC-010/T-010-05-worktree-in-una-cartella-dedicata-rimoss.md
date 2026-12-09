@@ -33,3 +33,4 @@ Emerso il 2026-12-09: 23 worktree `adw-T-…` sparse in `workspace/` e mai rimos
 
 ## Log
 - 2026-12-09T06:05Z — andrea/codex@mac — claim (era todo)
+- 2026-12-09T06:05Z — andrea/codex@mac — preflight ok

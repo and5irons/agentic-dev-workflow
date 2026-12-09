@@ -2,7 +2,7 @@
 id: T-010-03
 spec: SPEC-010
 title: Input sicuri nel log, glob in requires, segnaposto in team.tsv
-status: in-review
+status: done
 owner: luca/claude@mac
 claimed_at: 2026-12-09T13:58Z
 branch: task/T-010-03-input-sicuri-nel-log-glob-in-requires-se
@@ -38,3 +38,4 @@ Il testo libero non può spezzare i file dei task e i controlli di team.tsv e re
 - 2026-12-09T13:58Z — luca/claude@mac — preflight ok
 - 2026-12-09T14:15Z — luca/orchestratore@mac — deliver aa4170b614e66a2c516a2c7570b226ba4d99b208 — owner luca/claude@mac — Suite: 650 ok, 3 falliti godot4 (fix su branch separato). AC-1, AC-2, AC-3 verificati con test dedicati. — persona=luca — membro=n/d — modello=n/d
 - 2026-12-09T14:25Z — luca/orchestratore@mac — review approve aa4170b614e66a2c516a2c7570b226ba4d99b208 — giro 1 — revisore revisore/claude@mac — reviews/T-010-03/round-1.json — persona=revisore — membro=n/d — modello=n/d
+- 2026-12-09T14:30Z — luca/orchestratore@mac — done

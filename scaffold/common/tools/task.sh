@@ -110,7 +110,7 @@ fm_set() {
   ' "$1" > "$tmp"
   cat "$tmp" > "$1"; rm -f "$tmp"
 }
-log_line() { printf -- '- %s — %s — %s\n' "$(now)" "$(me)" "$2" >> "$1"; }
+log_line() { local msg; msg="$(printf '%s' "$2" | tr '[:cntrl:]' ' ')"; printf -- '- %s — %s — %s\n' "$(now)" "$(me)" "$msg" >> "$1"; }
 
 spec_file() { local f; f="$(find "$SPECS_DIR" -maxdepth 1 \( -name "$1-*.md" -o -name "$1.md" \) 2>/dev/null | head -1)"; [ -n "$f" ] || die "Spec $1 non trovata"; echo "$f"; }
 task_file() { local f; f="$(find "$TASKS_DIR" -mindepth 2 -maxdepth 2 \( -name "$1-*.md" -o -name "$1.md" \) 2>/dev/null | head -1)"; [ -n "$f" ] || die "Task $1 non trovato"; echo "$f"; }
@@ -1222,9 +1222,11 @@ cmd_check() {
     case "$(fm_get "$f" level)" in ""|base|forte) ;; *) e "$id: level '$(fm_get "$f" level)' non valido (base o forte)" ;; esac
     # Ambiente richiesto: ogni capacità deve avere una sonda. Senza requires: solo git e shell.
     local cap
+    set -f
     for cap in $(fm_get "$f" requires | tr ',' ' '); do
       known_capability "$cap" || e "$id: capacità sconosciuta '$cap' in requires (catalogo: $CAPABILITIES, network:<host>, jdk<N>, oppure tools/probes.local/${cap%%:*}.sh)"
     done
+    set +f
     # Corsie: un task dipende solo dalla corrente o dalla propria corsia, mai da un'altra corsia.
     local dep df dsp dspf deps
     deps="$(fm_get "$f" depends_on | tr ',' ' ')"
@@ -1279,6 +1281,9 @@ cmd_check() {
            done
            printf '%s' "$trow" | cut -f7 | grep -Eq '^[A-Za-z0-9._-]+@[A-Za-z0-9._-]+$' ||
              e "team.tsv: ${trow%%	*} ha persona@macchina non valido '$(printf '%s' "$trow" | cut -f7)' (es. andrea@mac)"
+           if [ "$(printf '%s' "$trow" | cut -f7)" = tu@macchina ] && team_confirmed; then
+             e "team.tsv: $(printf '%s' "$trow" | cut -f1) ha ancora il segnaposto tu@macchina: sostituiscilo con persona@macchina"
+           fi
            # Client: "-" o vuoto = nessun client agente; altrimenti deve essere nella mappa (SPEC-014 RF-3).
            tcl="$(printf '%s' "$trow" | cut -f4)"
            if [ -n "$tcl" ] && [ "$tcl" != - ] && ! client_known "$tcl"; then

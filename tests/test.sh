@@ -895,7 +895,7 @@ t "who-can elenca chi copre requires" bash -c "o=\"\$(bash tools/task.sh who-can
 t "who-can con requires vuoto elenca tutta la squadra" bash -c "test \"\$(bash tools/task.sh who-can T-000-02 | grep -c '^  [a-z]')\" = 4"
 t "who-can per un task iOS" bash -c "bash tools/task.sh who-can T-000-03 | grep -q '^  sviluppatore-ios .*mobile-dev'"
 sed -i.bak 's/^# confermato:$/# confermato: alice 2026-12-06/' team.tsv && rm -f team.tsv.bak
-awk -F'\t' -v OFS='\t' '$1 == "sviluppatore" { $2 = "alice@mac" } { print }' team.tsv > team.new && mv team.new team.tsv
+awk -F'\t' -v OFS='\t' '$1 == "sviluppatore" { $2 = "alice@mac" } $2 == "tu@macchina" { $2 = "carla@mac" } { print }' team.tsv > team.new && mv team.new team.tsv
 t "confermata la squadra, check passa" bash tools/task.sh check
 g "$QX" commit -qam "squadra confermata"; g "$QX" push -q
 t "confermata la squadra, la modalità agentica assegna" bash tools/task.sh claim T-000-02
@@ -941,7 +941,7 @@ t "team.tsv con fine riga Windows funziona" bash -c "bash tools/task.sh check >/
 cp team.ok team.tsv; rm -f team.ok
 for preset in generic godot web kmp; do
   PD="$T/team-$preset"; git init -q "$PD"; g "$PD" config user.name p; g "$PD" config user.email p@x.it
-  t "preset $preset installato da confermare" bash -c "bash '$HERE/install.sh' --local --team $preset --ci none '$PD' >/dev/null 2>&1; grep -qx '# confermato:' '$PD/team.tsv' && sed 's/^# confermato:\$/# confermato: prova/' '$PD/team.tsv' > '$PD/t' && mv '$PD/t' '$PD/team.tsv' && (cd '$PD' && bash tools/task.sh check >/dev/null)"
+  t "preset $preset installato da confermare" bash -c "bash '$HERE/install.sh' --local --team $preset --ci none '$PD' >/dev/null 2>&1; grep -qx '# confermato:' '$PD/team.tsv' && sed -e 's/^# confermato:\$/# confermato: prova/' -e 's/tu@macchina/prova@mac/' '$PD/team.tsv' > '$PD/t' && mv '$PD/t' '$PD/team.tsv' && (cd '$PD' && bash tools/task.sh check >/dev/null)"
 done
 nt "preset sconosciuto rifiutato" bash "$HERE/install.sh" --local --team boh --ci none "$T/team-generic"
 t "senza --team nessuna squadra" test ! -e "$L2/team.tsv"
@@ -3013,7 +3013,7 @@ t "--update non tocca tools/clients.local.sh del progetto" bash -c '
 ' _ "$HERE" "$T"
 CK="$T/squadra-client"; mkrepo "$CK"; commit_on "$CK" develop
 bash "$HERE/install.sh" --ci none --team generic "$CK" >/dev/null 2>&1
-awk -F'\t' 'BEGIN{OFS="\t"} /^# confermato:/{print "# confermato: test"; next} /^#/{print; next} $1=="specialista"{$5="aider"} {print}' "$CK/team.tsv" > "$CK/team.new" && mv "$CK/team.new" "$CK/team.tsv"
+awk -F'\t' 'BEGIN{OFS="\t"} /^# confermato:/{print "# confermato: test"; next} /^#/{print; next} $1=="specialista"{$5="aider"} $2=="tu@macchina"{$2="ana@mac"} {print}' "$CK/team.tsv" > "$CK/team.new" && mv "$CK/team.new" "$CK/team.tsv"
 t "check rifiuta in team.tsv un client assente dalla mappa, indicando dove aggiungerlo" bash -c '
   cd "$1" && ! bash tools/task.sh check > "$2" 2>&1 && grep -Fq "'aider'" "$2" && grep -Fq "tools/clients.local.sh" "$2"
 ' _ "$CK" "$T/check-client"
@@ -3040,5 +3040,26 @@ t "guida: le frasi corrette su spec esterne, percorso dell'installer e hook ci s
   grep -Fq "Oppure rilancia con --hooks-path tools/hooks per forzare il cambio." "$f"
 ' _ "$HERE"
 t "README: i client aggiuntivi sono citati accanto al launcher" bash -c 'grep -Fq "tools/clients.local.sh" "$1/README.md"' _ "$HERE"
+
+# T-010-03 — input sicuri nel log, glob in requires, segnaposto in team.tsv
+echo "Input sicuri: log, requires e segnaposto"
+cat > "$T/ac1.sh" <<'AC1'
+now() { echo T; }; me() { echo luca; }
+eval "$(sed -n '/^log_line()/p' "$1")"
+log_line "$2" "$(printf 'motivo\n---\nstatus: done')"
+test "$(wc -l < "$2" | tr -d ' ')" = 1 && grep -Fq -- '- T — luca — motivo --- status: done' "$2"
+AC1
+t "AC-1 motivo con a capo resta una riga nel log, senza toccare il front matter" bash "$T/ac1.sh" "$HERE/tools/task.sh" "$T/ac1.log"
+AC_DIR="$T/ac-input"; rm -rf "$AC_DIR"; mkdir -p "$AC_DIR"
+git init -q "$AC_DIR"; g "$AC_DIR" config user.name luca; g "$AC_DIR" config user.email luca@x.it
+t "AC-2 e AC-3: installazione per i test di input" bash "$HERE/install.sh" --ci none "$AC_DIR"
+cd "$AC_DIR"
+bash tools/task.sh new-spec "Input" >/dev/null 2>&1 && bash tools/task.sh new-task SPEC-000 "Glob" >/dev/null 2>&1
+AC_TASK="$(ls tasks/SPEC-000/T-000-01-*.md)"
+awk '/^depends_on:/ { print; print "requires: *"; next } { print }' "$AC_TASK" > "$AC_TASK.new" && mv "$AC_TASK.new" "$AC_TASK"
+t "AC-2 requires con * è rifiutato come capacità, senza espansione dei nomi di file" bash -c "bash tools/task.sh check 2>&1 | grep -Fq \"capacità sconosciuta '*' in requires\" && ! bash tools/task.sh check 2>&1 | grep -q 'capacità sconosciuta .AGENTIC.md.'"
+cp "$HERE/scaffold/common/team.tsv" team.tsv && sed -i.bak 's/^# confermato:$/# confermato: test 2026-12-09/' team.tsv && rm -f team.tsv.bak
+t "AC-3 squadra confermata con tu@macchina: check indica il membro" bash -c "bash tools/task.sh check 2>&1 | grep -Fq 'specialista ha ancora il segnaposto tu@macchina'"
+cd "$HERE"
 
 echo "Risultato: $PASS ok, $FAILN falliti"; [ "$FAILN" = 0 ]

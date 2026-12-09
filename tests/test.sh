@@ -256,8 +256,24 @@ printf '#!/usr/bin/env bash\necho "manca: cluster — kubectl config use-context
 t "una sonda di progetto aggiunge una capacità al catalogo" bash -c "$(declare -f probe); PRB='$PRB' FB='$FB' NOH='$NOH'; ! probe kubectl >/dev/null && probe kubectl | grep -qx 'manca: cluster — kubectl config use-context dev'"
 printf '#!/usr/bin/env bash\nsleep 30\necho "ok: troppo tardi"\n' > "$L2/tools/probes.local/lenta.sh"
 t "una sonda oltre il limite di tempo risulta mancante" bash -c "s=\$(date +%s); o=\"\$(PROBE_TIMEOUT=1 bash '$PRB' lenta)\"; rc=\$?; test \$rc = 1 && test \$((\$(date +%s) - s)) -le 5 && printf '%s' \"\$o\" | grep -q 'entro 1s'"
-printf '#!/usr/bin/env bash\nsleep 37 &\nwait\n' > "$L2/tools/probes.local/figli.sh"
-t "al timeout si fermano anche i processi lanciati dalla sonda" bash -c "PROBE_TIMEOUT=1 bash '$PRB' figli >/dev/null; sleep 0.5; ! pgrep -f '^sleep 37$' >/dev/null"
+cat > "$L2/tools/probes.local/figli.sh" <<'CHILD_PROBE'
+#!/usr/bin/env bash
+sleep 37 &
+printf '%s\n' "$!" > "$TASKFLOW_TEST_CHILD_PID"
+wait
+CHILD_PROBE
+t "al timeout si fermano i figli della sonda e resta attivo un sleep estraneo" bash -c '
+  set -e
+  sleep 37 &
+  outside=$!
+  trap '"'"'kill "$outside" 2>/dev/null || true; wait "$outside" 2>/dev/null || true'"'"' EXIT
+  if TASKFLOW_TEST_CHILD_PID="$2" PROBE_TIMEOUT=1 bash "$1" figli >/dev/null; then exit 1; fi
+  read -r child < "$2"
+  test "$child" != "$outside"
+  kill -0 "$outside"
+  state="$(ps -p "$child" -o stat= 2>/dev/null || true)"
+  case "$state" in ""|*Z*) ;; *) printf "Figlio %s ancora attivo (%s)\n" "$child" "$state"; exit 1 ;; esac
+' _ "$PRB" "$T/probe-child.pid"
 rm -f "$L2/tools/probes.local/figli.sh"
 nt "PROBE_TIMEOUT non numerico rifiutato" env PROBE_TIMEOUT=abc bash "$PRB" git
 nt "nome di capacità con percorso rifiutato" bash "$PRB" "../../etc/passwd"
@@ -1680,6 +1696,127 @@ t "corsia futura remota: integrazione atomica, lane-sync, conflitto e divergenza
 t "corsia futura locale: integrazione dedicata, lane-sync, conflitto e divergenza" \
   bash "$T/corsia-futura.sh" "$HERE" "$T/corsia-locale" locale
 
+echo "Corsie: promozione con gate umano"
+cat > "$T/promote.sh" <<'PROMOTE_TEST'
+#!/usr/bin/env bash
+set -euo pipefail
+here="$1"; sandbox="$2"; mode="$3"
+repo="$sandbox/repo"; bare="$sandbox/remote"
+mkdir "$sandbox"
+if [ "$mode" = remoto ]; then
+  git init -q --bare "$bare"
+  git -C "$bare" symbolic-ref HEAD refs/heads/develop
+  git clone -q "$bare" "$repo" 2>/dev/null
+  install_args=(--agentic --ci none)
+  destination=release/2.0
+  prefix=refs/remotes/origin
+else
+  git init -q "$repo"
+  git -C "$repo" symbolic-ref HEAD refs/heads/develop
+  install_args=(--local --agentic --ci none)
+  destination=develop
+  prefix=refs/heads
+fi
+cd "$repo"
+git config user.name "Collaudo promozione"
+git config user.email collaudo@example.invalid
+bash "$here/install.sh" "${install_args[@]}" "$repo" >/dev/null
+printf '\nHUMAN_ID=andrea@fixture\n' >> .taskflow
+printf 'base\n' > app.txt
+git add .
+git commit -qm init
+if [ "$mode" = remoto ]; then git push -qu origin develop; fi
+human() { TASKFLOW_ME=andrea@fixture bash tools/task.sh "$@"; }
+rejects() { if "$@" > "$sandbox/rejected" 2>&1; then echo "Doveva essere rifiutato: $*" >&2; exit 1; fi; }
+human new-spec "Promozione" >/dev/null
+human new-task SPEC-000 "Lavoro futuro" >/dev/null
+git add -- specs tasks
+git commit -qm spec
+if [ "$mode" = remoto ]; then git push -q; fi
+human freeze SPEC-000 --target futura >/dev/null
+lane=lane/SPEC-000-promozione
+spec=specs/SPEC-000-promozione.md
+task=tasks/SPEC-000/T-000-01-lavoro-futuro.md
+if [ "$mode" = remoto ]; then
+  git push -q origin "HEAD:refs/heads/$destination"
+fi
+rejects env TASKFLOW_ME=andrea/codex@fixture bash tools/task.sh promote SPEC-000 --into "$destination"
+grep -Fq 'persona senza /agente' "$sandbox/rejected"
+rejects env TASKFLOW_ME=altra@fixture bash tools/task.sh promote SPEC-000 --into "$destination"
+grep -Fq 'riservata al ruolo persona' "$sandbox/rejected"
+rejects human promote SPEC-000 --into main
+grep -Fq 'Destinazione' "$sandbox/rejected"
+rejects human promote SPEC-000 --into "$destination"
+grep -Fq 'deve essere done' "$sandbox/rejected"
+sed -i.bak 's/^status: todo$/status: done/' "$task"
+sed -i.bak 's/^status: frozen$/status: ready/' "$spec"
+rm -f "$task.bak" "$spec.bak"
+git add -- "$task" "$spec"
+git commit -qm 'Task pronto nella fixture'
+if [ "$mode" = remoto ]; then git push -q; fi
+rejects human promote SPEC-000 --into "$destination"
+grep -Fq 'è indietro' "$sandbox/rejected"
+human lane-sync SPEC-000 >/dev/null
+git worktree add -q --detach "$sandbox/lane" "$prefix/$lane"
+printf 'evolutiva\n' > "$sandbox/lane/futura.txt"
+git -C "$sandbox/lane" add -- futura.txt
+git -C "$sandbox/lane" commit -qm 'Codice della corsia'
+lane_tip="$(git -C "$sandbox/lane" rev-parse HEAD)"
+git worktree remove "$sandbox/lane"
+if [ "$mode" = remoto ]; then
+  git push -q origin "$lane_tip:refs/heads/$lane"
+  # Il ramo di rilascio parte da una spec ancora frozen e ha lavoro proprio.
+  git worktree add -q --detach "$sandbox/release" "$prefix/$destination"
+  printf 'rilascio\n' > "$sandbox/release/release.txt"
+  git -C "$sandbox/release" add -- release.txt
+  git -C "$sandbox/release" commit -qm 'Codice proprio del rilascio'
+  git -C "$sandbox/release" push -q origin "HEAD:refs/heads/$destination"
+  git worktree remove "$sandbox/release"
+else
+  git update-ref "$prefix/$lane" "$lane_tip"
+fi
+develop_before="$(git rev-parse HEAD)"
+target_before="$(git rev-parse "$prefix/$destination")"
+checkouts="$(git worktree list --porcelain)"
+if [ "$mode" = remoto ]; then
+  cat > "$bare/hooks/pre-receive" <<'REJECT'
+#!/usr/bin/env bash
+while read -r old new ref; do
+  if [ "${REJECT_RELEASE:-0}:$ref" = "1:refs/heads/release/2.0" ]; then exit 1; fi
+done
+REJECT
+  chmod +x "$bare/hooks/pre-receive"
+  REJECT_RELEASE=1 rejects human promote SPEC-000 --into "$destination"
+  grep -Fq 'Pubblicazione della promozione rifiutata' "$sandbox/rejected"
+  [ "$(git -C "$bare" rev-parse refs/heads/develop)" = "$develop_before" ]
+  [ "$(git -C "$bare" rev-parse "refs/heads/$destination")" = "$target_before" ]
+fi
+human promote SPEC-000 --into "$destination"
+result="$(git rev-parse "$prefix/$destination")"
+[ "$(git rev-parse "$result^1")" = "$target_before" ]
+[ "$(git rev-parse "$result^2")" = "$lane_tip" ]
+[ "$(git rev-parse "$prefix/$lane")" = "$lane_tip" ]
+git show "$result:futura.txt" | grep -Fxq evolutiva
+git show "$result:$spec" | grep -Fxq 'target: corrente'
+grep -Fxq 'target: corrente' "$spec"
+grep -Fxq 'status: done' "$spec"
+grep -Fq "promote $lane verso $destination" "$spec"
+if [ "$mode" = remoto ]; then
+  test ! -e futura.txt
+  git show "$result:release.txt" | grep -Fxq rilascio
+  [ "$(git rev-parse HEAD^1)" = "$develop_before" ]
+else
+  grep -Fxq evolutiva futura.txt
+fi
+[ "$(git worktree list --porcelain | sed '/^HEAD /d')" = "$(printf '%s\n' "$checkouts" | sed '/^HEAD /d')" ]
+[ -z "$(git status --porcelain)" ]
+rejects human promote SPEC-000 --into "$destination"
+PROMOTE_TEST
+t "promote locale integra sul ramo base e conserva la corsia" \
+  bash "$T/promote.sh" "$HERE" "$T/promote-locale" locale
+t "promote remoto integra su release e pubblica i metadati in modo atomico" \
+  bash "$T/promote.sh" "$HERE" "$T/promote-remoto" remoto
+
 echo "Metriche della retrospettiva"
 RETRO="$T/retro"
 RETRO_FIXTURE="$HERE/tests/fixtures/retro-log"
@@ -1811,5 +1948,19 @@ t "una decisione esplicita compare nella scheda senza essere applicata" bash -c 
 printf '# Scheda curata a mano\n' > "$draft"
 nt "retro conserva una scheda curata a mano" bash "$HERE/tools/task.sh" retro SPEC-900
 t "la scheda curata a mano conserva il contenuto" grep -Fxq '# Scheda curata a mano' "$draft"
+
+echo "Allineamento delle copie e suite collegate"
+t "motore, launcher, board, sonde e guida sono identici allo scaffold" bash -c '
+  cd "$1" || exit 1
+  for file in tools/task.sh tools/task-herdr.sh tools/board-view.py AGENTIC.md; do
+    cmp "scaffold/common/$file" "$file" || exit 1
+  done
+  diff -qr scaffold/common/tools/probes tools/probes
+' _ "$HERE"
+suite_timeout="$TO"
+TO=""
+t "contratto del launcher Herdr" bash "$HERE/tests/test-herdr.sh"
+t "prove di blocco e riuso delle evidenze" bash "$HERE/tests/test-block-checks.sh"
+TO="$suite_timeout"
 
 echo "Risultato: $PASS ok, $FAILN falliti"; [ "$FAILN" = 0 ]

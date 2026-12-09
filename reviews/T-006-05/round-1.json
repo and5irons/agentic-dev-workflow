@@ -1,0 +1,12 @@
+{
+  "task": "T-006-05",
+  "round": 1,
+  "sha": "a495f249c43f5f0b34e9edeacc9f87ec809b3210",
+  "reviewer": "andrea/revisore@cloud",
+  "criteria": [
+    {"id": "AC-1", "outcome": "passato", "evidence": "categoria=misure-livello-modello; retro --metrics aggiunge colonne livello/modello e righe LIVELLO_MODELLO. Conti rifatti a mano sulla fixture T-901-01: base/mini attivo 120 (00:00-00:02) token 100 respinti 1; base/revisore token 10; forte/max attivo 60 token 50; forte/n/d per review approve senza token; con TSV modelli.tsv base/mini token 101 (sessione giro 1). Modello dai campi modello= dei log deliver/review (formato di T-006-03, riga 1488), livello da level: + riga 'risalita livello' (riga 1682), n/d dove manca, nessuna stima. Su SPEC-006 reale: forte/n/d coerente coi log (modello=n/d). Modello revisore: claude-opus-5-5."},
+    {"id": "AC-2", "outcome": "passato", "evidence": "categoria=soglia-livello-base; la bozza aggiunge '## Soglia del livello base' come 'Decisione aperta' solo se i task iniziati a base hanno attivo_s fattoria > baseline in coppie totale_task comparabili (fase, caso, ambiente, cache, base=SHA, criteri= come in tests/fixtures/pilota-metriche.tsv e docs/pilota-metriche.md). Fixture: 300 vs 180 in 1 confronto, riga cache calda (900) esclusa; senza --pilot nessuna proposta; level del task non modificato."},
+    {"id": "AC-3", "outcome": "passato", "evidence": "categoria=suite-verde; worktree a495f24: bash tests/test.sh -> Risultato: 502 ok, 0 falliti; bash -n ok su tools/task.sh, scaffold/common/tools/task.sh, tests/test.sh; cmp tools/task.sh scaffold/common/tools/task.sh identici (task-herdr.sh differisce già alla base f627ef2, non toccato dal diff)."}
+  ],
+  "verdict": "approve"
+}

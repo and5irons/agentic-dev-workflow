@@ -1,0 +1,44 @@
+{
+  "task": "T-014-02",
+  "round": 2,
+  "sha": "fdfdd227c45279ecc83f723a3e9d37e052f68896",
+  "reviewer": "andrea/revisore@cloud",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Prova mia: claim con task.sh del giro 2 senza BRANCH_TEMPLATE -> ramo 'task/T-000-01-uno-due', identico a quello prodotto da origin/develop. task.sh non toccato nel giro 2; test dei segnaposto verdi. modello effettivo: claude-sonnet-5-5"
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Prova mia con BRANCH_TEMPLATE={date}-{slug}: claim -> ramo 20261209-uno-due; mine lo risolve dal campo branch:; pause riesce e libera il task; board lo mostra tra i lavorabili. Giro completo (worktree, submit, deliver, review, finish) verde nella suite."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "task.sh invariato nel giro 2; test di check su template senza {id}/{slug} e nomi non validi verdi nella suite (594 ok)."
+    },
+    {
+      "id": "AC-4",
+      "outcome": "passato",
+      "evidence": "Invariato dal giro 1; i template di spec e task hanno external_spec/external_id; test su valori vuoti e valorizzati verdi."
+    },
+    {
+      "id": "AC-5",
+      "outcome": "passato",
+      "evidence": "Rilievo del giro 1 risolto. AGENTIC.md (radice e scaffold) ha nel formato del brief la riga 'Specifica esterna collegata (external_spec / external_id di spec e task, se presenti)' e cita `bash tools/task.sh brief T-NNN-NN [worker|revisore]`. Prove mie con `task.sh brief`: con campi su spec e task stampa 'Specifica esterna della spec: WAL-1 ...' e 'del task: ...'; con solo la spec stampa solo la riga della spec; senza campi nessuna riga. Il testo corrisponde al comportamento. board --json e postazione verificati al giro 1; nuovo test sul formato del brief verde."
+    },
+    {
+      "id": "AC-6",
+      "outcome": "passato",
+      "evidence": "Invariato dal giro 1; test di freeze di una spec con soli criteri e tabella dei task verde."
+    },
+    {
+      "id": "AC-7",
+      "outcome": "passato",
+      "evidence": "`bash tests/test.sh` intero su fdfdd227: 'Risultato: 594 ok, 0 falliti', exit 0 (/tmp/rev-T-014-02-r2-test.out). AGENTIC.md e scaffold/common/AGENTIC.md identici, tools/task.sh e scaffold/common/tools/task.sh identici; test di allineamento verde. Diff 0375e99..fdfdd22 solo AGENTIC.md x2 e tests/test.sh: nessuna regressione. File toccati: il diff complessivo sta nella lista del task; AGENTIC.md e la copia scaffold sono state aggiunte con 2184d94, giustificato da RF-4 (brief mostra il collegamento) e dalla riga AGENTIC.md nella tabella d'impatto della spec."
+    }
+  ],
+  "verdict": "approve"
+}

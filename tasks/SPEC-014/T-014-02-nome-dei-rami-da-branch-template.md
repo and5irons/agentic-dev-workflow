@@ -10,12 +10,12 @@ depends_on:
 level: forte
 requires:
 created_at: 2026-12-09T07:57Z
-approved_commit: 
+approved_commit: fdfdd227c45279ecc83f723a3e9d37e052f68896
 review_mode: report
 delivered_commit: fdfdd227c45279ecc83f723a3e9d37e052f68896
 delivery_base: b098bc558472b9c998a4bbc0732969b1f2d54464
-review_round: 1
-review_report: reviews/T-014-02/round-1.json
+review_round: 2
+review_report: reviews/T-014-02/round-2.json
 ---
 
 # T-014-02 — Nome dei rami da BRANCH_TEMPLATE e collegamento a spec esterne
@@ -52,3 +52,4 @@ I rami seguono BRANCH_TEMPLATE senza ricavare il task dal nome; spec e task poss
 - 2026-12-09T10:48Z — andrea/sonnet@cloud — claim (era changes-requested)
 - 2026-12-09T10:48Z — andrea/sonnet@cloud — preflight ok
 - 2026-12-09T10:53Z — andrea/orchestratore@cloud — deliver fdfdd227c45279ecc83f723a3e9d37e052f68896 — owner andrea/sonnet@cloud — Giro 2: riga della specifica esterna nel brief portabile di AGENTIC.md e scaffold, comando task.sh brief citato, test di presenza; suite 594 ok 0 falliti — modello=claude-sonnet-5-5 — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-09T10:59Z — andrea/orchestratore@cloud — review approve fdfdd227c45279ecc83f723a3e9d37e052f68896 — giro 2 — revisore andrea/revisore@cloud — reviews/T-014-02/round-2.json — persona=andrea — membro=n/d — modello=sonnet

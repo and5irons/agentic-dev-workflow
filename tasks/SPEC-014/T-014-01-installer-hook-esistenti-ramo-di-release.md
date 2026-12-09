@@ -2,14 +2,15 @@
 id: T-014-01
 spec: SPEC-014
 title: Installer: hook esistenti, ramo di release, AGENTS.md e CLAUDE.md
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/haiku@cloud
+claimed_at: 2026-12-09T08:08Z
+branch: task/T-014-01-installer-hook-esistenti-ramo-di-release
 depends_on: 
 level: base
 requires:
 created_at: 2026-12-09T07:57Z
+approved_commit: 
 ---
 
 # T-014-01 — Installer: hook esistenti, ramo di release, AGENTS.md e CLAUDE.md
@@ -33,3 +34,4 @@ L'installer non disattiva più hook esistenti, usa il ramo di release reale e tr
 ## Note
 
 ## Log
+- 2026-12-09T08:08Z — andrea/haiku@cloud — claim (era todo)

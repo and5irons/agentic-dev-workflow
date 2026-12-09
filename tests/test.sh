@@ -1511,7 +1511,7 @@ cat > "$T/corsia-futura.sh" <<'LANE_TEST'
 #!/usr/bin/env bash
 set -euo pipefail
 here="$1"; sandbox="$2"; mode="$3"
-repo="$sandbox/repo"; bare="$sandbox/remote"
+repo="$sandbox/repo"; bare="$sandbox/remote"; peer="$sandbox/peer"
 mkdir "$sandbox"
 if [ "$mode" = remoto ]; then
   git init -q --bare "$bare"
@@ -1527,13 +1527,14 @@ cd "$repo"
 git config user.name "Collaudo corsia"
 git config user.email corsia@example.invalid
 bash "$here/install.sh" "${install_args[@]}" "$repo" >/dev/null
-printf '\nORCHESTRATOR_ID=org@fixture\n' >> .taskflow
+printf '\nORCHESTRATOR_ID=org@fixture\nHUMAN_ID=andrea@fixture\n' >> .taskflow
 printf 'base\n' > app.txt
 git add .
 git commit -qm init
 if [ "$mode" = remoto ]; then git push -qu origin develop; fi
 worker() { TASKFLOW_ME=worker@fixture bash tools/task.sh "$@"; }
 control() { TASKFLOW_ME=org@fixture bash tools/task.sh "$@"; }
+human() { TASKFLOW_ME=andrea@fixture bash tools/task.sh "$@"; }
 rejects() { if "$@" >"$sandbox/rejected" 2>&1; then echo "Doveva essere rifiutato: $*" >&2; exit 1; fi; }
 worker new-spec "Evolutiva" >/dev/null
 worker new-task SPEC-000 "Prima parte" >/dev/null
@@ -1541,7 +1542,7 @@ worker new-task SPEC-000 "Seconda parte" --depends T-000-01 >/dev/null
 git add specs tasks
 git commit -qm spec
 if [ "$mode" = remoto ]; then git push -q; fi
-control freeze SPEC-000 --target futura >/dev/null
+human freeze SPEC-000 --target futura >/dev/null
 lane=lane/SPEC-000-evolutiva
 lane_ref="refs/heads/$lane"
 if [ "$mode" = remoto ]; then
@@ -1560,9 +1561,27 @@ lane_edit() {
   else git update-ref "$lane_ref" "$ref"; fi
 }
 lane_edit base-di-corsia.txt "solo corsia"
-printf 'corrente\n' > develop-only.txt
-git add develop-only.txt; git commit -qm "Evoluzione corrente"
-if [ "$mode" = remoto ]; then git push -q; fi
+if [ "$mode" = remoto ]; then
+  git clone -q "$bare" "$peer"
+  git -C "$peer" config user.name "Collaudo corrente"
+  git -C "$peer" config user.email corrente@example.invalid
+  (
+    cd "$peer"
+    ordinary="$(bash tools/task.sh available)"
+    ! grep -q '^T-000-01 ' <<<"$ordinary" || exit 1
+    future="$(bash tools/task.sh available --lane futura)"
+    grep -q '^T-000-01 .*\[corsia: futura\]' <<<"$future"
+    printf 'corrente\n' > develop-only.txt
+    git add -- develop-only.txt
+    git commit -qm "Evoluzione corrente dal secondo clone"
+    git push -q origin develop
+  )
+  git pull -q --ff-only origin develop
+else
+  printf 'corrente\n' > develop-only.txt
+  git add -- develop-only.txt
+  git commit -qm "Evoluzione corrente"
+fi
 develop_before="$(git rev-parse HEAD)"
 lane_before="$(git rev-parse "$lane_ref")"
 worker claim T-000-01 >/dev/null
@@ -1570,6 +1589,21 @@ worker worktree T-000-01 "$sandbox/prima" >/dev/null
 [ "$(git -C "$sandbox/prima" rev-parse HEAD)" = "$lane_before" ]
 test -f "$sandbox/prima/base-di-corsia.txt"
 test ! -e "$sandbox/prima/develop-only.txt"
+
+if [ "$mode" = remoto ]; then
+  (
+    cd "$peer"
+    git pull -q --ff-only origin develop
+    printf 'avanzamento concorrente\n' > durante-lavoro.txt
+    git add -- durante-lavoro.txt
+    git commit -qm "Develop avanza dopo l'apertura della worktree"
+    git push -q origin develop
+  )
+  git pull -q --ff-only origin develop
+  develop_before="$(git rev-parse HEAD)"
+  test ! -e "$sandbox/prima/durante-lavoro.txt"
+fi
+
 
 ship() {
   local id="$1" alt="$2" filename="$3" sha
@@ -1669,13 +1703,48 @@ grep -Fq 'merge non riuscito' "$sandbox/rejected"
 if [ "$mode" = remoto ]; then
   [ "$(git -C "$bare" rev-parse "refs/heads/$lane")" = "$previous_lane" ]
   [ "$(git -C "$bare" rev-parse refs/heads/develop)" = "$source" ]
+  (
+    cd "$peer"
+    git pull -q --ff-only origin develop
+    grep -Fxq 'status: ready' specs/SPEC-000-evolutiva.md
+    grep -Fxq 'status: done' tasks/SPEC-000/T-000-01-prima-parte.md
+    grep -Fxq 'status: done' tasks/SPEC-000/T-000-02-seconda-parte.md
+    test ! -e futuro.txt && test ! -e altro.txt
+  )
+  rejects human promote SPEC-000 --into develop
+  grep -Fq 'è indietro' "$sandbox/rejected"
+
+  # Risolvi la modifica concorrente sulla corsia e riallinea il suo ramo.
+  lane_edit app.txt "modifica corrente"
+  control lane-sync SPEC-000 >/dev/null
+  promotion_tip="$(git rev-parse "$lane_ref")"
+  human promote SPEC-000 --into develop >/dev/null
+  promoted="$(git rev-parse HEAD)"
+  [ "$(git rev-parse "$promoted^1")" = "$source" ]
+  [ "$(git rev-parse "$promoted^2")" = "$promotion_tip" ]
+  (
+    cd "$peer"
+    git pull -q --ff-only origin develop
+    [ "$(git rev-parse HEAD)" = "$promoted" ]
+    grep -Fxq 'status: done' specs/SPEC-000-evolutiva.md
+    grep -Fxq 'target: corrente' specs/SPEC-000-evolutiva.md
+    grep -Fxq corrente develop-only.txt
+    grep -Fxq 'avanzamento concorrente' durante-lavoro.txt
+    grep -Fxq 'modifica corrente' app.txt
+    grep -Fxq evolutiva futuro.txt
+    grep -Fxq evolutiva altro.txt
+  )
 fi
 
 LANE_TEST
+# Queste fixture eseguono l’intero ciclo Git di più task e cloni.
+lane_timeout="$TO"
+if [ -n "$TO" ]; then TO="${TO% *} 90"; fi
 t "corsia futura remota: integrazione atomica, lane-sync, conflitto e divergenza" \
   bash "$T/corsia-futura.sh" "$HERE" "$T/corsia-remota" remoto
 t "corsia futura locale: integrazione dedicata, lane-sync, conflitto e divergenza" \
   bash "$T/corsia-futura.sh" "$HERE" "$T/corsia-locale" locale
+TO="$lane_timeout"
 
 echo "Corsie: promozione con gate umano"
 cat > "$T/promote.sh" <<'PROMOTE_TEST'

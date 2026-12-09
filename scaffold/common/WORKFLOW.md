@@ -44,6 +44,24 @@ Se `.taskflow` ha `PUSH=0` e `BRANCHES=0` (installazione con `--local`):
     Quando tutti i task sono done la spec passa da sola a `done`.
 ```
 
+## Evolutive per una versione futura
+
+In modalità agentica, congela con `bash tools/task.sh freeze SPEC-NNN --target futura`
+quando l’analisi è pronta e la versione è ancora da decidere. Per una versione
+già identificata usa il suo nome come target. Dal ramo base, `available --lane futura`
+mostra i task parcheggiati. Quando decidi di svilupparli, prenotazione e revisione
+seguono il flusso agentico. `finish` integra il codice approvato in `lane/…` e
+aggiorna lo stato dei task su `develop`. Chiusi tutti i task, la spec è `ready`.
+
+Quando la versione è decisa, l’orchestratore esegue
+`bash tools/task.sh lane-sync SPEC-NNN` dal ramo base aggiornato. Se il merge
+segnala conflitti, risolvili sulla corsia e ripeti il controllo. Una persona
+abilitata esegue `bash tools/task.sh promote SPEC-NNN --into develop` (oppure
+`--into release/<versione>`). Con tutti i task chiusi e la corsia allineata,
+il comando integra l’intera evolutiva in un merge e registra la spec come
+`done` con target `corrente`. La promozione verso un ramo `release/…` lascia
+il codice su quel ramo e aggiorna in `develop` lo stato della spec.
+
 ## Stati
 | Spec | significato | Task | significato |
 |---|---|---|---|

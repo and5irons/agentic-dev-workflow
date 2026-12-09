@@ -1603,6 +1603,12 @@ t "nessun codice o done entra dopo un fallimento" bash -c '
   [ "$(git rev-parse HEAD)" = "$1" ] && [ -z "$(git status --porcelain)" ] &&
   [ ! -e feature.txt ] && grep -qx "status: in-review" tasks/SPEC-000/T-000-01-*.md
 ' _ "$GATE_BEFORE"
+t "T-010-04 AC-2: finish elenca i file non tracciati lasciati da --verify" env TASKFLOW_ME=orchestratore@fixture TASKFLOW_TEST_CREDENTIAL=orchestratore bash -c '
+  output="$(bash tools/task.sh finish T-000-01 --verify bash -c "touch scarto-uno.tmp scarto-due.tmp" 2>&1)" && { rm -f scarto-*.tmp; exit 1; }
+  rm -f scarto-*.tmp
+  grep -Fq "file non tracciati" <<<"$output" && grep -Fq "scarto-uno.tmp" <<<"$output" && grep -Fq "scarto-due.tmp" <<<"$output" &&
+  [ -z "$(git status --porcelain)" ]
+'
 
 git clone -q "$GR" "$GP"
 g "$GP" config user.name concorrente; g "$GP" config user.email concorrente@x.it
@@ -3040,5 +3046,27 @@ t "guida: le frasi corrette su spec esterne, percorso dell'installer e hook ci s
   grep -Fq "Oppure rilancia con --hooks-path tools/hooks per forzare il cambio." "$f"
 ' _ "$HERE"
 t "README: i client aggiuntivi sono citati accanto al launcher" bash -c 'grep -Fq "tools/clients.local.sh" "$1/README.md"' _ "$HERE"
+
+# SPEC-010 RF-5 / T-010-04 AC-1 · progetto nuovo: ogni percorso citato esiste o la guida dice cosa fare
+t "T-010-04 AC-1: in un progetto nuovo i percorsi citati da AGENTIC.md esistono o hanno una regola per il caso assente" bash -c '
+  P="$2/nuovo-guida"; mkdir -p "$P"; git init -q "$P"; git -C "$P" config user.name c; git -C "$P" config user.email c@x.it
+  git -C "$P" symbolic-ref HEAD refs/heads/develop; git -C "$P" commit -q --allow-empty -m init
+  bash "$1/install.sh" --ci none --agentic "$P" >/dev/null 2>&1 || exit 1
+  cd "$P" || exit 1
+  # percorsi che la guida stessa spiega: sorgente della skill, esempi, ramo, opzioni, file creati a runtime
+  ok_missing="|.claude/agents/|.codex/agents/|/percorso/agentic-dev-workflow/install.sh|agents/reviewer.md|feat/T-000-01-checkout-carta|install.sh|origin/HEAD|reviews/<task>/|scaffold/common/review-report.schema.json|scaffold/common/tools/task-herdr.sh|team.tsv|tools/clients.local.sh|"
+  bad=0
+  while IFS= read -r p; do
+    [ -e "${p%%[<\[]*}" ] && continue
+    case "$ok_missing" in *"|$p|"*) continue ;; esac
+    case "$p" in docs/decisioni.md|docs/retrospettive/|docs/retrospettive/README.md) continue ;; esac
+    echo "percorso senza regola: $p"; bad=1
+  done < <(grep -o "\`[^\` ]*\`" AGENTIC.md | tr -d "\`" | grep -E "/|\.(md|sh|py|tsv|json)$" | sort -u)
+  [ "$bad" = 0 ] || exit 1
+  [ ! -e docs/decisioni.md ] && [ ! -e docs/retrospettive ] || exit 1
+  grep -Fq "non ha \`docs/decisioni.md\` né \`docs/retrospettive/\`" AGENTIC.md &&
+  grep -Fq "se mancano, saltali" AGENTIC.md &&
+  grep -Fq "se il file manca, crealo" AGENTIC.md
+' _ "$HERE" "$T"
 
 echo "Risultato: $PASS ok, $FAILN falliti"; [ "$FAILN" = 0 ]

@@ -2254,7 +2254,7 @@ verify_approved_report() {
 
 # Prepara il merge sul checkout d’integrazione effettivo e ripete le prove richieste.
 _finish_prepare_merge() {
-  local approved="$1" tree
+  local approved="$1" tree left
   shift
   if ! git merge -q --no-ff --no-commit "$approved"; then
     git merge --abort
@@ -2267,10 +2267,15 @@ _finish_prepare_merge() {
         ! git diff --quiet || [ -n "$(git ls-files --others --exclude-standard)" ]; then
       # Il merge è partito da un checkout pulito. Annulla eventuali modifiche
       # del verificatore ai file tracciati prima di ripristinare il ramo base.
+      left="$(git ls-files --others --exclude-standard)"
       git restore --source="$tree" --staged --worktree -- . ||
         { echo "✗ $ID: ripristino dei file tracciati dopo la verifica non riuscito." >&2; return 1; }
       if git rev-parse -q --verify MERGE_HEAD >/dev/null; then git merge --abort; fi
       echo "✗ $ID: prove mirate fallite o checkout modificato durante la verifica." >&2
+      if [ -n "$left" ]; then
+        echo "✗ $ID: la verifica ha lasciato file non tracciati (restano nel checkout, rimuovili o ignorali):" >&2
+        printf '    %s\n' $left >&2
+      fi
       return 1
     fi
   fi

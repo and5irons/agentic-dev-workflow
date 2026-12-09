@@ -69,7 +69,5 @@ pronti per client diversi da Claude Code e Codex (si documenta come aggiungerli)
 | Task | Titolo | Dipende da |
 |---|---|---|
 | T-014-01 | Installer: hook esistenti, ramo di release, AGENTS.md e CLAUDE.md | — |
-| T-014-02 | Nome dei rami da BRANCH_TEMPLATE | — |
-| T-014-03 | Mappa estensibile dei client | — |
-| T-014-04 | Spec e task collegati a fonti esterne | T-014-02 |
-| T-014-05 | Guida e README per l'adozione in progetti esistenti | T-014-01, T-014-02, T-014-03, T-014-04 |
+| T-014-02 | Nome dei rami da BRANCH_TEMPLATE e collegamento a spec esterne | — |
+| T-014-03 | Mappa estensibile dei client e guida all'adozione in progetti esistenti | T-014-01, T-014-02 |

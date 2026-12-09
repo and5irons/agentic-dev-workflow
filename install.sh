@@ -14,13 +14,14 @@
 #   --hooks-path <percorso>  forza core.hooksPath (senza: non tocca un hook già configurato altrove)
 #   --release-branch <nome>  ramo di release nella CI (default: origin/HEAD, poi main o master)
 #   --claude-md              crea CLAUDE.md anche senza una squadra che usa il client claude
+#   --state-branch <nome>    stato del flusso (spec, task, referti) su un ramo separato dal ramo base
 #
 # Non fa commit e non fa push: li fai tu. Compatibile con bash 3.2 (macOS).
 set -euo pipefail
 
 SRC="$(cd "$(dirname "$0")" && pwd)/scaffold"
 TEAM=""; STACK=generic; BASE=develop; CI=github; UPDATE=0; FORCE=0; LOCAL=0; AGENTIC=0; TARGET=""
-HOOKS_PATH=""; RELEASE_BRANCH=""; CLAUDE_MD=0
+HOOKS_PATH=""; RELEASE_BRANCH=""; CLAUDE_MD=0; STATE_BRANCH=""
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -35,7 +36,8 @@ while [ $# -gt 0 ]; do
     --hooks-path) HOOKS_PATH="${2:-}"; [ -n "$HOOKS_PATH" ] || { echo "✗ --hooks-path: percorso richiesto" >&2; exit 1; }; shift ;;
     --release-branch) RELEASE_BRANCH="${2:-}"; [ -n "$RELEASE_BRANCH" ] || { echo "✗ --release-branch: nome richiesto" >&2; exit 1; }; shift ;;
     --claude-md) CLAUDE_MD=1 ;;
-    -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
+    --state-branch) STATE_BRANCH="${2:-}"; [ -n "$STATE_BRANCH" ] || { echo "✗ --state-branch: nome richiesto" >&2; exit 1; }; shift ;;
+    -h|--help) sed -n '2,19p' "$0"; exit 0 ;;
     -*) echo "✗ Opzione sconosciuta: $1" >&2; exit 1 ;;
     *) TARGET="$1" ;;
   esac
@@ -50,6 +52,11 @@ case "$STACK" in godot|generic) ;; *) die "--stack: godot oppure generic" ;; esa
 case "$CI" in github|gitlab|none) ;; *) die "--ci: github, gitlab oppure none" ;; esac
 case "$TEAM" in ""|kmp|godot|web|generic) ;; *) die "--team: kmp, godot, web oppure generic" ;; esac
 if [ -n "$RELEASE_BRANCH" ]; then git check-ref-format --branch "$RELEASE_BRANCH" >/dev/null 2>&1 || die "--release-branch: nome di ramo non valido"; fi
+if [ -n "$STATE_BRANCH" ]; then
+  git check-ref-format --branch "$STATE_BRANCH" >/dev/null 2>&1 || die "--state-branch: nome di ramo non valido"
+  case "$STATE_BRANCH" in main|master|lane/*) die "--state-branch: evita main, master e lane/" ;; esac
+  [ "$LOCAL:$AGENTIC" != 1:0 ] || die "--state-branch richiede i rami: non si combina con --local senza --agentic"
+fi
 [ -d "$SRC" ] || die "Cartella scaffold/ non trovata accanto a install.sh"
 
 TARGET="${TARGET:-$PWD}"
@@ -116,10 +123,20 @@ chmod +x tools/task.sh tools/task-herdr.sh tools/board-view.py tools/avvia.sh to
 set_taskflow_option() {
   local key="$1" value="$2"
   if grep -q "^$key=" .taskflow; then
-    sed -i.bak "s/^$key=.*/$key=$value/" .taskflow && rm -f .taskflow.bak
+    sed -i.bak "s/^$key=.*/$key=$(printf '%s' "$value" | sed 's/[\/&|]/\\&/g')/" .taskflow && rm -f .taskflow.bak
   else
     printf '\n%s=%s\n' "$key" "$value" >> .taskflow
   fi
+}
+# Ramo di stato (SPEC-015 RF-1): il primo comando di stato lo crea dal ramo base.
+enable_state_branch() {
+  [ -n "$STATE_BRANCH" ] || return 0
+  local base
+  base="$(sed -n 's/^BASE_BRANCH=//p' .taskflow | tail -1)"
+  [ "$STATE_BRANCH" != "${base:-develop}" ] || die "--state-branch deve essere diverso dal ramo base (${base:-develop})"
+  if grep -q '^BRANCHES=0' .taskflow; then die "--state-branch richiede BRANCHES=1"; fi
+  set_taskflow_option STATE_BRANCH "$STATE_BRANCH"
+  ok ".taskflow: STATE_BRANCH=$STATE_BRANCH (stato separato da ${base:-develop}: lo crea il primo comando di stato)"
 }
 enable_agentic() {
   [ "$AGENTIC" = 1 ] || return 0
@@ -150,6 +167,7 @@ if [ "$UPDATE" = 1 ]; then
   # In aggiornamento la squadra si aggiunge solo se la chiedi con --team.
   install_team
   enable_agentic
+  enable_state_branch
   bash tools/task.sh check || true
   ok "Aggiornato. Controlla con: git diff tools/ WORKFLOW.md"
   exit 0
@@ -165,6 +183,7 @@ else
   info "Esiste già, lo lascio: .taskflow"
 fi
 enable_agentic
+enable_state_branch
 
 install_team
 
@@ -233,7 +252,17 @@ else
   echo "    bash tools/hooks/pre-commit || exit \$?" >&2
   echo "  Oppure rilancia con --hooks-path tools/hooks per forzare il cambio." >&2
 fi
-if ! bash tools/task.sh check; then
+if [ -n "$STATE_BRANCH" ]; then
+  # Il ramo di stato nasce al primo comando di stato: fino ad allora check lo segnala come mancante, ed è voluto.
+  if ! check_out="$(bash tools/task.sh check 2>&1)"; then
+    printf '%s\n' "$check_out" >&2
+    if [ "$TEAM_WRITTEN" = 0 ] && printf '%s\n' "$check_out" | grep '^✗' | grep -vq "Ramo di stato $STATE_BRANCH mancante"; then exit 1; fi
+    info "check segnala il ramo di stato $STATE_BRANCH finché il primo comando di stato non lo crea dal ramo base."
+    [ "$TEAM_WRITTEN" = 0 ] || info "check fallisce finché non confermi team.tsv: è voluto, la squadra proposta va rivista da una persona."
+  else
+    printf '%s\n' "$check_out"
+  fi
+elif ! bash tools/task.sh check; then
   [ "$TEAM_WRITTEN" = 1 ] || exit 1
   info "check fallisce finché non confermi team.tsv: è voluto, la squadra proposta va rivista da una persona."
 fi

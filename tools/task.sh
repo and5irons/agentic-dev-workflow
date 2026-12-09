@@ -709,6 +709,7 @@ cmd_claim() {
   if [ "$AGENTIC" = 1 ] && [ -f team.tsv ] && ! team_confirmed; then
     die "team.tsv non è confermato: rivedi la squadra e scrivi chi e quando dopo '# confermato:'. Fino ad allora niente assegnazioni."
   fi
+  _claim_level_check
   require_base; transact "task($ID): claim by $(me)" _claim_apply
   local tf br; tf="$(task_file "$ID")"; br="$(fm_get "$tf" branch)"
   [ "$(fm_get "$tf" status)" = in-progress ] ||
@@ -1522,6 +1523,24 @@ _preflight_who() {
     if [ -n "$who" ]; then echo "  $cap: $who"; else echo "  $cap: nessun membro di team.tsv la dichiara"; fi
   done
 }
+# Capacità richieste dal task (requires:), senza espandere glob, separate da spazi.
+task_requires() {
+  local r; set -f; r="$(fm_get "$1" requires | tr ',' ' ')"; set +f
+  # shellcheck disable=SC2086
+  echo $r
+}
+# Claim di un task forte (SPEC-010 RF-3): serve un membro forte della persona corrente con le capacità richieste.
+# Senza team.tsv, senza modalità agentica o con task base non cambia nulla (team_confirmed è già garantito dal chiamante).
+_claim_level_check() {
+  local tf lvl reqs person
+  [ "$AGENTIC" = 1 ] && [ -f team.tsv ] || return 0
+  tf="$(task_file "$ID")" || return 0
+  lvl="$(fm_get "$tf" level)"; [ "${lvl:-forte}" = forte ] || return 0
+  reqs="$(task_requires "$tf")"; person="$(me_person)"
+  # shellcheck disable=SC2086
+  [ -n "$(TEAM_LEVEL=forte TEAM_PERSON="$person" team_cover $reqs)" ] && return 0
+  die "$ID è un task forte${reqs:+ (requires: $reqs)} e la squadra di $person non ha un membro forte con queste capacità. Chi può farlo: task.sh who-can $ID"
+}
 cmd_who_can() {
   local id="${1:-}" tf reqs lvl mine=""
   [ -n "$id" ] || die "Uso: task.sh who-can T-NNN-NN [--mine]"
@@ -1529,9 +1548,7 @@ cmd_who_can() {
   tf="$(task_file "$id")"; lvl="$(fm_get "$tf" level)"; lvl="${lvl:-forte}"
   [ -f team.tsv ] || die "Nessun team.tsv: la squadra si sceglie con install.sh --team kmp|godot|web|generic."
   team_confirmed || info "team.tsv non è ancora confermato: è una proposta."
-  set -f; reqs="$(fm_get "$tf" requires | tr ',' ' ')"; set +f
-  # shellcheck disable=SC2086
-  reqs="$(echo $reqs)"
+  reqs="$(task_requires "$tf")"
   echo "Chi può fare $id (level: $lvl; requires: ${reqs:-nessuno, bastano git e shell}${mine:+; squadra di $mine}):"
   # Un task forte non va a un membro solo base (SPEC-006 RF-2).
   # shellcheck disable=SC2086

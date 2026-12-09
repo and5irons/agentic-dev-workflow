@@ -2,7 +2,7 @@
 id: T-010-02
 spec: SPEC-010
 title: Livello anche al claim
-status: in-review
+status: done
 owner: andrea/sonnet@cloud
 claimed_at: 2026-12-09T06:44Z
 branch: task/T-010-02-livello-anche-al-claim
@@ -37,3 +37,4 @@ Un worker senza membro forte non può prenotare un task forte.
 - 2026-12-09T06:44Z — andrea/sonnet@cloud — preflight ok
 - 2026-12-09T06:58Z — andrea/orchestratore@cloud — deliver 02c84c29ec114455c92c9108020f078915199ed9 — owner andrea/sonnet@cloud — livello al claim, 524 verdi — persona=andrea — membro=n/d — modello=sonnet
 - 2026-12-09T07:01Z — andrea/orchestratore@cloud — review approve 02c84c29ec114455c92c9108020f078915199ed9 — giro 1 — revisore andrea/revisore@cloud — reviews/T-010-02/round-1.json — persona=andrea — membro=n/d — modello=sonnet
+- 2026-12-09T07:03Z — andrea/orchestratore@cloud — done

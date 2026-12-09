@@ -753,7 +753,7 @@ t "le metriche registrano i KO senza stimare il lavoro evitato" bash -c '
   set -o pipefail
   bash tools/task.sh retro SPEC-000 --metrics | python3 -c "
 import csv, sys
-rows = csv.DictReader(sys.stdin, delimiter=\"\t\")
+rows = list(csv.DictReader(sys.stdin, delimiter=\"\t\"))
 work = next(r for r in rows if r[\"task\"] == \"T-000-01\")
 assert int(work[\"preflight_falliti\"]) >= 2
 assert work[\"preflight_falliti_s\"].isdecimal()

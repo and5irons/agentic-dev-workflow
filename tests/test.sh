@@ -2473,6 +2473,31 @@ t "hooks già tools/hooks: reinstallazione senza avvisi" bash -c '
   ! grep -Fq "non lo cambio" <<<"$out"
 ' _ "$HERE" "$HV"
 
+# T-016-01 AC-3 · install-hooks rispetta un core.hooksPath impostato altrove
+t "install-hooks: hooksPath altrove non viene sovrascritto, avviso con riga da aggiungere" bash -c '
+  cd "$1" || exit 1
+  git config core.hooksPath .githooks
+  out="$(bash tools/task.sh install-hooks 2>&1)" || exit 1
+  test "$(git config --get core.hooksPath)" = .githooks || exit 1
+  grep -Fq "bash tools/hooks/pre-commit || exit" <<<"$out" && grep -Fq "install-hooks --force" <<<"$out"
+' _ "$HK"
+t "install-hooks --force forza tools/hooks" bash -c '
+  cd "$1" && bash tools/task.sh install-hooks --force >/dev/null 2>&1 || exit 1
+  test "$(git config --get core.hooksPath)" = tools/hooks
+' _ "$HK"
+HX="$T/hooks-install-vuoto"; mkrepo "$HX"; cp -R "$HV/tools" "$HX/"
+t "install-hooks senza hooksPath: imposta tools/hooks senza avvisi" bash -c '
+  cd "$1" || exit 1
+  out="$(bash tools/task.sh install-hooks 2>&1)" || exit 1
+  test "$(git config --get core.hooksPath)" = tools/hooks || exit 1
+  ! grep -Fq "non lo cambio" <<<"$out"
+' _ "$HX"
+t "install-hooks con hooksPath già tools/hooks: nessun avviso" bash -c '
+  cd "$1" || exit 1
+  out="$(bash tools/task.sh install-hooks 2>&1)" || exit 1
+  ! grep -Fq "non lo cambio" <<<"$out"
+' _ "$HX"
+
 # AC-2 · ramo di release nella CI installata
 RM="$T/release-master"; mkrepo "$RM"; commit_on "$RM" master
 t "ramo master rilevato: la CI installata non contiene main" bash -c '
@@ -2509,7 +2534,7 @@ t "AGENTS.md esistente: sezione aggiunta una sola volta, anche alla reinstallazi
   test "$(grep -c "<!-- taskflow -->" "$F")" = 1 || exit 1
   grep -Fq "Rispondi in italiano." "$F" && grep -Fq "tools/task.sh" "$F"
 ' _ "$HERE" "$AE"
-t "CLAUDE.md non creato senza squadra claude né --claude-md" bash -c 'test ! -e "$1/CLAUDE.md"' _ "$AE"
+t "CLAUDE.md creato di default anche senza squadra claude (SPEC-016 RF-1)" bash -c 'test -f "$1/CLAUDE.md"' _ "$AE"
 AN="$T/agents-nuovo"; mkrepo "$AN"; commit_on "$AN" develop
 t "AGENTS.md nuovo: copia dello scaffold, invariata alla reinstallazione" bash -c '
   bash "$1/install.sh" --ci none "$2" >/dev/null 2>&1 || exit 1
@@ -2533,6 +2558,35 @@ t "squadra che usa il client claude: CLAUDE.md creato" bash -c '
   bash "$1/install.sh" --ci none --team generic "$2" >/dev/null 2>&1 || exit 1
   test -f "$2/CLAUDE.md"
 ' _ "$HERE" "$CT"
+
+# T-016-01 AC-1 · CLAUDE.md di default, con o senza squadra, senza duplicare la sezione
+CD="$T/claude-default"; mkrepo "$CD"; commit_on "$CD" develop
+t "installazione senza opzioni: CLAUDE.md creato con la sezione una sola volta, anche reinstallando" bash -c '
+  bash "$1/install.sh" --ci none "$2" >/dev/null 2>&1 || exit 1
+  bash "$1/install.sh" --ci none "$2" >/dev/null 2>&1 || exit 1
+  test -f "$2/CLAUDE.md" && test "$(grep -c "<!-- taskflow -->" "$2/CLAUDE.md")" = 1
+' _ "$HERE" "$CD"
+CG="$T/claude-default-team"; mkrepo "$CG"; commit_on "$CG" develop
+t "installazione con --team generic: CLAUDE.md creato di default" bash -c '
+  bash "$1/install.sh" --ci none --team generic "$2" >/dev/null 2>&1 || exit 1
+  test "$(grep -c "<!-- taskflow -->" "$2/CLAUDE.md")" = 1
+' _ "$HERE" "$CG"
+
+# T-016-01 AC-2 · --no-claude-md
+NA="$T/no-claude-agents"; mkrepo "$NA"; commit_on "$NA" develop
+printf '# Regole del progetto\n\nRispondi in italiano.\n' > "$NA/AGENTS.md"
+t "--no-claude-md: niente CLAUDE.md, AGENTS.md riceve la sezione una sola volta (anche reinstallando)" bash -c '
+  bash "$1/install.sh" --ci none --no-claude-md "$2" >/dev/null 2>&1 || exit 1
+  bash "$1/install.sh" --ci none --no-claude-md "$2" >/dev/null 2>&1 || exit 1
+  test ! -e "$2/CLAUDE.md" || exit 1
+  test "$(grep -c "<!-- taskflow -->" "$2/AGENTS.md")" = 1 && grep -Fq "Rispondi in italiano." "$2/AGENTS.md"
+' _ "$HERE" "$NA"
+NE="$T/no-claude-esistente"; mkrepo "$NE"; commit_on "$NE" develop
+printf '# CLAUDE del progetto\n' > "$NE/CLAUDE.md"
+t "--no-claude-md non modifica un CLAUDE.md esistente" bash -c '
+  bash "$1/install.sh" --ci none --no-claude-md "$2" >/dev/null 2>&1 || exit 1
+  test "$(cat "$2/CLAUDE.md")" = "# CLAUDE del progetto" && test "$(grep -c "<!-- taskflow -->" "$2/CLAUDE.md")" = 0
+' _ "$HERE" "$NE"
 
 # AC-4 · prompt guidato del README
 t "README: il prompt guidato propone --team accanto a --stack" bash -c '

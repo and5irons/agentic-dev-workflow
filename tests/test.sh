@@ -2195,6 +2195,237 @@ t "retro propone una decisione sulla soglia solo da una baseline comparabile" ba
   test "$(git show HEAD:tasks/SPEC-901/T-901-01-cache.md | grep "^level:")" = "level: forte"
 ' _ "$HERE/tools/task.sh" "$RETRO_FIXTURE/modelli.tsv"
 
+echo "Nome dei rami da BRANCH_TEMPLATE e spec esterne (SPEC-014 RF-2, RF-4)"
+TR="$T/tpl.git"; TA="$T/tpl-alice"; TB="$T/tpl-bob"
+TW1="$T/tpl wt 1"; TW2="$T/tpl wt 2"; TW3="$T/tpl wt 3"
+DAY="$(date -u +%Y%m%d)"
+git init -q --bare "$TR"
+git -C "$TR" symbolic-ref HEAD refs/heads/develop
+git clone -q "$TR" "$TA" 2>/dev/null
+g "$TA" config user.name alice; g "$TA" config user.email alice@x.it
+t "template rami: install agentico" bash "$HERE/install.sh" --agentic --ci none "$TA"
+t "il .taskflow dello scaffold documenta BRANCH_TEMPLATE e i segnaposto" bash -c '
+  for k in "{prefix}" "{id}" "{slug}" "{spec}" "{date}"; do grep -Fq "$k" "$1/.taskflow" || exit 1; done
+  grep -q "^# BRANCH_TEMPLATE=" "$1/.taskflow"
+' _ "$TA"
+t "i template installati hanno external_spec ed external_id" bash -c '
+  cd "$1" && for f in specs/_TEMPLATE.md tasks/_TEMPLATE.md; do grep -qx "external_spec:" $f && grep -qx "external_id:" $f || exit 1; done
+' _ "$TA"
+cd "$TA"
+g "$TA" add -A; g "$TA" commit -qm setup; g "$TA" push -q -u origin develop
+bash tools/task.sh new-spec "Rami" >/dev/null
+bash tools/task.sh new-task SPEC-000 "Giro di default" >/dev/null
+bash tools/task.sh new-task SPEC-000 "Senza prefisso" >/dev/null
+bash tools/task.sh new-task SPEC-000 "Con spec e id" >/dev/null
+g "$TA" add specs tasks; g "$TA" commit -qm spec; g "$TA" push -q
+t "freeze della spec dei rami" bash tools/task.sh freeze SPEC-000
+git clone -q "$TR" "$TB" 2>/dev/null
+g "$TB" config user.name bob; g "$TB" config user.email bob@x.it
+
+echo "  Default invariato (AC-1)"
+t "senza BRANCH_TEMPLATE check passa" bash tools/task.sh check
+t "claim senza template" bash tools/task.sh claim T-000-01
+t "il nome resta {prefix}{id}-{slug}: identico a oggi" bash -c '
+  tf="$(ls tasks/SPEC-000/T-000-01-*.md)"
+  test "$(sed -n "s/^branch: //p" "$tf")" = "task/$(basename "$tf" .md)" &&
+  test "$(sed -n "s/^branch: //p" "$tf")" = task/T-000-01-giro-di-default
+'
+t "worktree sul ramo di default" bash tools/task.sh worktree T-000-01 "$TW1"
+echo uno > "$TW1/uno.txt"; g "$TW1" add uno.txt; g "$TW1" commit -qm uno
+t "submit senza id: il task si ritrova dal campo branch" bash -c 'cd "$1" && bash tools/task.sh submit' _ "$TW1"
+t "pause con il ramo di default" bash tools/task.sh pause T-000-01 "giro di prova"
+
+echo "  Template senza prefisso, giro completo (AC-2)"
+sed -i.bak 's/^BRANCH_PREFIX=.*/&\nBRANCH_TEMPLATE='"'"'{date}-{slug}'"'"'/' .taskflow && rm -f .taskflow.bak
+g "$TA" add .taskflow; g "$TA" commit -qm "template rami"; g "$TA" push -q
+t "check accetta {date}-{slug}" bash tools/task.sh check
+t "claim con template senza prefisso" bash tools/task.sh claim T-000-02
+t "il ramo si chiama {date}-{slug} e non ha prefisso" bash -c '
+  tf="$(ls tasks/SPEC-000/T-000-02-*.md)"
+  test "$(sed -n "s/^branch: //p" "$tf")" = "$1-senza-prefisso"
+' _ "$DAY"
+t "worktree sul ramo senza prefisso" bash tools/task.sh worktree T-000-02 "$TW2"
+t "la worktree è sul ramo del campo branch" test "$(g "$TW2" branch --show-current)" = "$DAY-senza-prefisso"
+echo due > "$TW2/due.txt"; g "$TW2" add due.txt; g "$TW2" commit -qm due
+t "submit senza id dalla worktree con ramo senza prefisso" bash -c 'cd "$1" && bash tools/task.sh submit' _ "$TW2"
+TPL_SHA="$(g "$TW2" rev-parse HEAD)"
+TPL_OWNER="$(git -C "$TR" show develop:tasks/SPEC-000/T-000-02-senza-prefisso.md | sed -n 's/^owner: //p')"
+t "il ramo senza prefisso è pubblicato sul remoto" git -C "$TR" rev-parse --verify "refs/heads/$DAY-senza-prefisso"
+t "deliver sul ramo senza prefisso" env TASKFLOW_ME=orchestrator bash tools/task.sh deliver T-000-02 "$TPL_SHA" "$TPL_OWNER" "Prove verdi"
+t "board --json: il ramo del task non è lavoro non collegato" bash -c '
+  bash tools/task.sh board --json | python3 -c "
+import json, sys
+d = json.load(sys.stdin)
+t = {x[\"id\"]: x for x in d[\"tasks\"]}
+assert t[\"T-000-02\"][\"branch\"] == sys.argv[1] + \"-senza-prefisso\", t[\"T-000-02\"]
+assert t[\"T-000-02\"][\"section\"] == \"in_revisione\", t[\"T-000-02\"]
+assert t[\"T-000-01\"][\"branch\"] == \"task/T-000-01-giro-di-default\"
+assert d[\"non_collegati\"] == [], d[\"non_collegati\"]
+" "$1"
+' _ "$DAY"
+t "board a testo elenca il task in revisione" bash -c 'bash tools/task.sh board | grep -q "T-000-02"'
+TPL_REPORT="$T/tpl-review.json"
+write_review_report "$TPL_REPORT" T-000-02 1 "$TPL_SHA" reviewer passato
+t "review del task con ramo senza prefisso" bash -c 'cd "$1" && bash tools/task.sh review T-000-02 --report "$2"' _ "$TB" "$TPL_REPORT"
+t "finish del task con ramo senza prefisso" bash tools/task.sh finish T-000-02
+t "il task è done sul remoto e il codice è su develop" bash -c '
+  git -C "$1" show develop:tasks/SPEC-000/T-000-02-senza-prefisso.md | grep -qx "status: done" &&
+  git -C "$1" merge-base --is-ancestor "$2" develop && git -C "$1" show develop:due.txt | grep -qx due
+' _ "$TR" "$TPL_SHA"
+
+echo "  Tutti i segnaposto"
+sed -i.bak "s#^BRANCH_TEMPLATE=.*#BRANCH_TEMPLATE='feat/{spec}/{date}-{id}-{slug}'#" .taskflow && rm -f .taskflow.bak
+g "$TA" add .taskflow; g "$TA" commit -qm "template con tutti i segnaposto"; g "$TA" push -q
+t "check accetta un template con {spec}, {date}, {id} e {slug}" bash tools/task.sh check
+t "claim con tutti i segnaposto" bash tools/task.sh claim T-000-03
+t "il nome contiene prefisso fisso, spec, data, id e slug" bash -c '
+  tf="$(ls tasks/SPEC-000/T-000-03-*.md)"
+  test "$(sed -n "s/^branch: //p" "$tf")" = "feat/SPEC-000/$1-T-000-03-con-spec-e-id"
+' _ "$DAY"
+t "worktree sul ramo con segnaposto" bash tools/task.sh worktree T-000-03 "$TW3"
+echo tre > "$TW3/tre.txt"; g "$TW3" add tre.txt; g "$TW3" commit -qm tre
+t "submit senza id con un ramo a più livelli" bash -c 'cd "$1" && bash tools/task.sh submit' _ "$TW3"
+t "pause con un ramo a più livelli" bash tools/task.sh pause T-000-03 "ripreso più tardi"
+t "board --json dopo pause: i rami restano collegati ai task" bash -c '
+  bash tools/task.sh board --json | python3 -c "
+import json, sys
+d = json.load(sys.stdin)
+t = {x[\"id\"]: x for x in d[\"tasks\"]}
+assert t[\"T-000-03\"][\"branch\"] == \"feat/SPEC-000/\" + sys.argv[1] + \"-T-000-03-con-spec-e-id\"
+assert t[\"T-000-03\"][\"status\"] == \"suspended\"
+assert d[\"non_collegati\"] == [], d[\"non_collegati\"]
+" "$1"
+' _ "$DAY"
+t "riprendere un task sospeso mantiene il ramo registrato" bash -c '
+  before="$(sed -n "s/^branch: //p" tasks/SPEC-000/T-000-03-*.md)"
+  bash tools/task.sh claim T-000-03 >/dev/null || exit 1
+  test "$(sed -n "s/^branch: //p" tasks/SPEC-000/T-000-03-*.md)" = "$before"
+'
+
+echo "  check rifiuta i template non validi (AC-3)"
+cp .taskflow "$T/taskflow.ok"
+set_tpl() { sed "s#^BRANCH_TEMPLATE=.*#BRANCH_TEMPLATE='$1'#" "$T/taskflow.ok" > .taskflow; }
+for bad in '{date}' '{prefix}fisso' '{prefix}{date}-{spec}' '{id}-{ignoto}' '{id} {slug}' '{slug}.lock' '{id}..{slug}' 'lane/{id}' '{slug}~x' 'develop'; do
+  set_tpl "$bad"
+  nt "check rifiuta il template $bad" bash tools/task.sh check
+done
+set_tpl '{date}'
+t "il messaggio dice che servono {id} o {slug}" bash -c 'bash tools/task.sh check 2>&1 | grep -Fq "deve contenere {id} oppure {slug}"'
+set_tpl '{id}-{ignoto}'
+t "il messaggio nomina il segnaposto sconosciuto" bash -c 'bash tools/task.sh check 2>&1 | grep -Fq "segnaposto sconosciuto"'
+set_tpl '{slug}.lock'
+t "il messaggio spiega che git rifiuta il nome" bash -c 'bash tools/task.sh check 2>&1 | grep -Fq "non valido per git"'
+set_tpl '{id}..{slug}'
+g "$TA" add .taskflow; g "$TA" commit -q --no-verify -m "template non valido"
+t "claim con un template non valido è rifiutato per il template" bash -c '
+  out="$(bash tools/task.sh claim T-000-01 2>&1)" && exit 1
+  grep -Fq "non valido per git" <<<"$out"
+'
+t "il task resta sospeso dopo il claim rifiutato" bash -c 'grep -qx "status: suspended" tasks/SPEC-000/T-000-01-*.md'
+g "$TA" reset -q --hard HEAD~1
+for good in '{slug}' '{id}' '{prefix}{id}-{slug}' 'wip/{id}' '{date}-{slug}' '{spec}-{id}'; do
+  set_tpl "$good"
+  t "check accetta il template $good" bash tools/task.sh check
+done
+cp "$T/taskflow.ok" .taskflow
+g "$TA" checkout -q -- .taskflow
+
+echo "  Spec esterne collegate (AC-4, AC-5, AC-6)"
+bash tools/task.sh new-spec "Spec esterna" >/dev/null
+EXT_SPEC_FILE="$(ls specs/SPEC-001-*.md)"
+awk 'BEGIN{n=0} /^---[ \t]*$/{n++; print; if(n==2){exit}; next} {print}' "$EXT_SPEC_FILE" > "$T/ext-head"
+sed -e 's#^external_spec:.*#external_spec: .walden/specs/pagamenti.md#' -e 's#^external_id:.*#external_id: WAL-12#' "$T/ext-head" > "$EXT_SPEC_FILE"
+cat >> "$EXT_SPEC_FILE" <<'EXTBODY'
+
+# SPEC-001 — Spec esterna
+
+Il resto della specifica vive in `.walden/specs/pagamenti.md`.
+
+## Criteri di accettazione
+- [ ] AC-1: il pagamento viene registrato.
+- [ ] AC-2: il pagamento fallito si può ripetere.
+
+## 5. Task
+| Task | Titolo | Dipende da |
+|---|---|---|
+| T-001-01 | Registra | — |
+| T-001-02 | Ripeti | T-001-01 |
+EXTBODY
+bash tools/task.sh new-task SPEC-001 "Registra" >/dev/null
+bash tools/task.sh new-task SPEC-001 "Ripeti" --depends T-001-01 >/dev/null
+EXT_TASK1="$(ls tasks/SPEC-001/T-001-01-*.md)"
+sed -i.bak -e 's#^external_spec:.*#external_spec: https://example.org/ticket/PAY-7#' -e 's#^external_id:.*#external_id: PAY-7#' "$EXT_TASK1" && rm -f "$EXT_TASK1.bak"
+t "check accetta campi esterni vuoti e valorizzati, in spec e task" bash tools/task.sh check
+t "i campi esterni di un task nuovo sono vuoti e accettati" bash -c 'grep -qx "external_spec:" tasks/SPEC-001/T-001-02-*.md && grep -qx "external_id:" tasks/SPEC-001/T-001-02-*.md'
+g "$TA" add specs tasks; g "$TA" commit -qm "spec esterna"; g "$TA" push -q
+t "una spec con soli criteri e tabella dei task si congela" bash tools/task.sh freeze SPEC-001
+t "check dopo il freeze della spec esterna" bash tools/task.sh check
+t "il freeze ha congelato la spec" bash -c 'git -C "$1" show develop:specs/SPEC-001-spec-esterna.md | grep -qx "status: frozen"' _ "$TR"
+nt "una spec congelata non cambia il collegamento esterno" bash -c '
+  sed -i.bak "s#^external_id:.*#external_id: ALTRO#" specs/SPEC-001-spec-esterna.md && rm -f specs/SPEC-001-spec-esterna.md.bak &&
+  git add specs && bash tools/task.sh check --staged
+'
+g "$TA" reset -q; g "$TA" checkout -q -- specs
+t "il brief del worker riporta il collegamento del task e della spec" bash -c '
+  out="$(bash tools/task.sh brief T-001-01 worker)" || exit 1
+  grep -Fxq "Ruolo: worker" <<<"$out" &&
+  grep -Fq "Specifica esterna del task: PAY-7 https://example.org/ticket/PAY-7" <<<"$out" &&
+  grep -Fq "Specifica esterna della spec: WAL-12 .walden/specs/pagamenti.md" <<<"$out" &&
+  grep -Fq "AC-1" <<<"$out" && grep -Fq "File autorizzati:" <<<"$out"
+'
+t "il brief del revisore riporta il collegamento" bash -c '
+  out="$(bash tools/task.sh brief T-001-01 revisore)" || exit 1
+  grep -Fxq "Ruolo: revisore" <<<"$out" &&
+  grep -Fq "PAY-7 https://example.org/ticket/PAY-7" <<<"$out" && grep -Fq "WAL-12 .walden/specs/pagamenti.md" <<<"$out"
+'
+t "il brief di un task senza campi propri mostra quelli della spec" bash -c '
+  out="$(bash tools/task.sh brief T-001-02 worker)" || exit 1
+  grep -Fq "Specifica esterna della spec: WAL-12" <<<"$out" && ! grep -Fq "del task:" <<<"$out"
+'
+t "il brief di un task senza alcun collegamento non ne inventa" bash -c '
+  out="$(bash tools/task.sh brief T-000-02 worker)" || exit 1
+  ! grep -Fq "Specifica esterna" <<<"$out"
+'
+nt "brief rifiuta un ruolo sconosciuto" bash tools/task.sh brief T-001-01 curioso
+t "board --json ha external_spec ed external_id di spec e task" bash -c '
+  bash tools/task.sh board --json | python3 -c "
+import json, sys
+d = json.load(sys.stdin)
+t = {x[\"id\"]: x for x in d[\"tasks\"]}
+s = {x[\"id\"]: x for x in d[\"specs\"]}
+assert t[\"T-001-01\"][\"external_spec\"] == \"https://example.org/ticket/PAY-7\", t[\"T-001-01\"]
+assert t[\"T-001-01\"][\"external_id\"] == \"PAY-7\"
+assert t[\"T-001-02\"][\"external_spec\"] == \"\" and t[\"T-001-02\"][\"external_id\"] == \"\"
+assert s[\"SPEC-001\"][\"external_spec\"] == \".walden/specs/pagamenti.md\", s[\"SPEC-001\"]
+assert s[\"SPEC-001\"][\"external_id\"] == \"WAL-12\"
+assert s[\"SPEC-000\"][\"external_spec\"] == \"\" and s[\"SPEC-000\"][\"external_id\"] == \"\"
+"
+'
+t "la postazione a testo mostra il collegamento del task e quello ereditato dalla spec" bash -c '
+  out="$(bash tools/task.sh board)" || exit 1
+  grep -F "T-001-01" <<<"$out" | grep -Fq "[spec esterna: PAY-7 https://example.org/ticket/PAY-7]" &&
+  grep -F "T-001-02" <<<"$out" | grep -Fq "[spec esterna: WAL-12 .walden/specs/pagamenti.md]" &&
+  ! grep -F "T-000-01" <<<"$out" | grep -Fq "spec esterna"
+'
+
+echo "  Modalità classica con template (task dal campo branch)"
+CR="$T/tplc.git"; CA="$T/tplc-alice"
+git init -q --bare "$CR"; git -C "$CR" symbolic-ref HEAD refs/heads/develop
+git clone -q "$CR" "$CA" 2>/dev/null
+g "$CA" config user.name alice; g "$CA" config user.email alice@x.it
+t "classica: install" bash "$HERE/install.sh" "$CA"
+cd "$CA"
+printf "BRANCH_TEMPLATE='%s'\n" '{date}-{slug}' >> .taskflow
+g "$CA" add -A; g "$CA" commit -qm setup; g "$CA" push -q -u origin develop
+bash tools/task.sh new-spec "Classica" >/dev/null; bash tools/task.sh new-task SPEC-000 "Rami liberi" >/dev/null
+g "$CA" add specs tasks; g "$CA" commit -qm spec; g "$CA" push -q
+bash tools/task.sh freeze SPEC-000 >/dev/null
+t "classica: claim porta sul ramo del template" bash -c 'bash tools/task.sh claim T-000-01 && test "$(git branch --show-current)" = "$1-rami-liberi"' _ "$DAY"
+echo liberi > liberi.txt
+t "classica: finish senza id risolve il task dal campo branch" bash tools/task.sh finish
+t "classica: task done e codice integrato" bash -c 'grep -qx "status: done" tasks/SPEC-000/T-000-01-*.md && test -f liberi.txt && test "$(git branch --show-current)" = develop'
+cd "$HERE"
+
 echo "Allineamento delle copie e suite collegate"
 t "motore, launcher, board, sonde e guida sono identici allo scaffold" bash -c '
   cd "$1" || exit 1

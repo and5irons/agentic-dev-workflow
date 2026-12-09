@@ -1,0 +1,12 @@
+{
+  "task": "T-006-05",
+  "round": 2,
+  "sha": "aebafbf3598330beadcfa93b0f81e5a770ed8333",
+  "reviewer": "andrea/revisore@cloud",
+  "criteria": [
+    {"id": "AC-1", "outcome": "passato", "evidence": "categoria=misure-livello-modello; il merge di develop (aebafbf, base e16fbc3) non altera la logica del giro 1: diff verso il merge-base identico a a495f24 (4 file, +286/-24). Prova indipendente su repo nuovo con dati miei (SPEC-950: task base haiku/opus e task forte con un rifiuto): retro --metrics produce righe LIVELLO_MODELLO base/haiku attivo 600 token 1000 respinti 0; base/opus attivo n/d token 200; forte/opus attivo 2400 token 7400 respinti 1, conti rifatti a mano e corretti. Colonne livello e modello presenti. Le 4 prove della sezione 'misure per livello e modello' sono verdi nella suite completa."},
+    {"id": "AC-2", "outcome": "passato", "evidence": "categoria=soglia-livello-base; la prova 'retro propone una decisione sulla soglia solo da una baseline comparabile' è verde dopo il merge: senza --pilot nessuna sezione 'Soglia del livello base'; con modelli.tsv compare '300 s attivi contro 180 s della baseline in 1 confronti comparabili' come 'Decisione aperta', la riga a cache calda è esclusa e il level del task resta invariato. Il rilievo del giro 1 è confermato: approvato senza rilievi aperti."},
+    {"id": "AC-3", "outcome": "passato", "evidence": "categoria=suite-verde; clone isolato su aebafbf, Linux: bash tests/test.sh -> 'Risultato: 507 ok, 0 falliti', exit 0, nessun FAIL (comprese le suite collegate test-herdr.sh e test-block-checks.sh). bash -n ok su tools/task.sh e tests/test.sh. cmp tools/task.sh scaffold/common/tools/task.sh: identici; la prova di allineamento (task.sh, task-herdr.sh, board-view.py, AGENTIC.md, probes) è verde. .taskflow, AGENTS.md e tasks/_TEMPLATE.md differiscono dallo scaffold, ma il diff del task non li tocca (differenza voluta, già presente alla base). Nota: un primo lancio scriveva su un log /tmp condiviso con altri processi e dava output mescolato; rilanciato su file univoco."}
+  ],
+  "verdict": "approve"
+}

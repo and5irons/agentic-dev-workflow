@@ -1,0 +1,37 @@
+---
+id: T-015-02
+spec: SPEC-015
+title: Finish con pull request (FINISH_MODE=pr)
+status: todo
+owner:
+claimed_at:
+branch:
+depends_on: T-015-01
+level: forte
+requires:
+created_at: 2026-12-09T07:57Z
+---
+
+# T-015-02 — Finish con pull request (FINISH_MODE=pr)
+
+## Obiettivo
+Con FINISH_MODE=pr il finish apre o aggiorna una PR invece di fare push sul ramo base.
+
+## File toccati
+- `scaffold/common/tools/task.sh`
+- `tools/task.sh`
+- `scaffold/common/tools/board-view.py`
+- `tools/board-view.py`
+- `install.sh`
+- `tests/test.sh`
+
+## Criteri di accettazione
+- [ ] AC-1: senza `FINISH_MODE` o con `merge` il finish resta quello di oggi (suite invariata).
+- [ ] AC-2: con `pr` il finish prepara il ramo di integrazione dello SHA approvato, ripete `--verify` sul merge, lo pubblica e apre o aggiorna la PR via REST (`gh api`/`glab api`), senza alcun push su `$BASE_BRANCH`; il task passa a `integrating` con il link (test con `gh` simulato).
+- [ ] AC-3: PR unita → task `done` (rilevato da `block-check`, `board` o `task.sh sync`); PR chiusa senza merge → `in-review` e decisione in postazione (test).
+- [ ] AC-4: senza `gh`/`glab` stampa l'URL di creazione della PR e lascia il task `integrating` (test).
+- [ ] Build e test passano, nessuna regressione
+
+## Note
+
+## Log

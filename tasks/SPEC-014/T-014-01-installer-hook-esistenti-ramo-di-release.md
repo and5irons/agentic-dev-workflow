@@ -1,0 +1,35 @@
+---
+id: T-014-01
+spec: SPEC-014
+title: Installer: hook esistenti, ramo di release, AGENTS.md e CLAUDE.md
+status: todo
+owner:
+claimed_at:
+branch:
+depends_on: 
+level: base
+requires:
+created_at: 2026-12-09T07:57Z
+---
+
+# T-014-01 — Installer: hook esistenti, ramo di release, AGENTS.md e CLAUDE.md
+
+## Obiettivo
+L'installer non disattiva più hook esistenti, usa il ramo di release reale e tratta AGENTS.md come CLAUDE.md.
+
+## File toccati
+- `install.sh`
+- `scaffold/ci/github/.github/workflows/taskflow.yml`
+- `README.md`
+- `tests/test.sh`
+
+## Criteri di accettazione
+- [ ] AC-1: con `core.hooksPath` già impostato su un altro percorso, `install.sh` non lo cambia, avvisa e stampa la riga da aggiungere al pre-commit esistente; `--hooks-path tools/hooks` lo forza; vuoto o già `tools/hooks` → come oggi (test).
+- [ ] AC-2: `--release-branch <nome>` o il rilevamento (`origin/HEAD`, poi `main`/`master`) determinano il ramo di release nella CI installata; in un repo con `master` la CI non contiene `main` (test).
+- [ ] AC-3: un `AGENTS.md` esistente riceve la sezione del flusso una sola volta (marcatore); `CLAUDE.md` si crea solo se esiste già, se la squadra usa `claude` o con `--claude-md` (test, anche reinstallazione).
+- [ ] AC-4: il prompt guidato del README propone `--team kmp|godot|web|generic` accanto a `--stack`.
+- [ ] Build e test passano, nessuna regressione
+
+## Note
+
+## Log

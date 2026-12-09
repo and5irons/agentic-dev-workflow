@@ -256,8 +256,24 @@ printf '#!/usr/bin/env bash\necho "manca: cluster — kubectl config use-context
 t "una sonda di progetto aggiunge una capacità al catalogo" bash -c "$(declare -f probe); PRB='$PRB' FB='$FB' NOH='$NOH'; ! probe kubectl >/dev/null && probe kubectl | grep -qx 'manca: cluster — kubectl config use-context dev'"
 printf '#!/usr/bin/env bash\nsleep 30\necho "ok: troppo tardi"\n' > "$L2/tools/probes.local/lenta.sh"
 t "una sonda oltre il limite di tempo risulta mancante" bash -c "s=\$(date +%s); o=\"\$(PROBE_TIMEOUT=1 bash '$PRB' lenta)\"; rc=\$?; test \$rc = 1 && test \$((\$(date +%s) - s)) -le 5 && printf '%s' \"\$o\" | grep -q 'entro 1s'"
-printf '#!/usr/bin/env bash\nsleep 37 &\nwait\n' > "$L2/tools/probes.local/figli.sh"
-t "al timeout si fermano anche i processi lanciati dalla sonda" bash -c "PROBE_TIMEOUT=1 bash '$PRB' figli >/dev/null; sleep 0.5; ! pgrep -f '^sleep 37$' >/dev/null"
+cat > "$L2/tools/probes.local/figli.sh" <<'CHILD_PROBE'
+#!/usr/bin/env bash
+sleep 37 &
+printf '%s\n' "$!" > "$TASKFLOW_TEST_CHILD_PID"
+wait
+CHILD_PROBE
+t "al timeout si fermano i figli della sonda e resta attivo un sleep estraneo" bash -c '
+  set -e
+  sleep 37 &
+  outside=$!
+  trap '"'"'kill "$outside" 2>/dev/null || true; wait "$outside" 2>/dev/null || true'"'"' EXIT
+  if TASKFLOW_TEST_CHILD_PID="$2" PROBE_TIMEOUT=1 bash "$1" figli >/dev/null; then exit 1; fi
+  read -r child < "$2"
+  test "$child" != "$outside"
+  kill -0 "$outside"
+  state="$(ps -p "$child" -o stat= 2>/dev/null || true)"
+  case "$state" in ""|*Z*) ;; *) printf "Figlio %s ancora attivo (%s)\n" "$child" "$state"; exit 1 ;; esac
+' _ "$PRB" "$T/probe-child.pid"
 rm -f "$L2/tools/probes.local/figli.sh"
 nt "PROBE_TIMEOUT non numerico rifiutato" env PROBE_TIMEOUT=abc bash "$PRB" git
 nt "nome di capacità con percorso rifiutato" bash "$PRB" "../../etc/passwd"
@@ -1913,5 +1929,19 @@ t "una decisione esplicita compare nella scheda senza essere applicata" bash -c 
 printf '# Scheda curata a mano\n' > "$draft"
 nt "retro conserva una scheda curata a mano" bash "$HERE/tools/task.sh" retro SPEC-900
 t "la scheda curata a mano conserva il contenuto" grep -Fxq '# Scheda curata a mano' "$draft"
+
+echo "Allineamento delle copie e suite collegate"
+t "motore, launcher, board, sonde e guida sono identici allo scaffold" bash -c '
+  cd "$1" || exit 1
+  for file in tools/task.sh tools/task-herdr.sh tools/board-view.py AGENTIC.md; do
+    cmp "scaffold/common/$file" "$file" || exit 1
+  done
+  diff -qr scaffold/common/tools/probes tools/probes
+' _ "$HERE"
+suite_timeout="$TO"
+TO=""
+t "contratto del launcher Herdr" bash "$HERE/tests/test-herdr.sh"
+t "prove di blocco e riuso delle evidenze" bash "$HERE/tests/test-block-checks.sh"
+TO="$suite_timeout"
 
 echo "Risultato: $PASS ok, $FAILN falliti"; [ "$FAILN" = 0 ]

@@ -2,12 +2,13 @@
 id: T-002-06
 spec: SPEC-002
 title: Corsia futura end-to-end e documentazione
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/codex@mac
+claimed_at: 2026-12-09T06:17Z
+branch: task/T-002-06-collaudo-e-documentazione
 depends_on: T-002-03,T-002-05
 created_at: 2026-12-06
+approved_commit: 
 ---
 
 # T-002-06 — Corsia futura end-to-end e documentazione
@@ -30,3 +31,4 @@ Un test e la guida coprono il ciclo: analisi → parcheggio → sviluppo in cors
 
 
 ## Log
+- 2026-12-09T06:17Z — andrea/codex@mac — claim (era todo)

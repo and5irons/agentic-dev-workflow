@@ -6,7 +6,7 @@ status: done
 owner: andrea/claude@mac
 claimed_at: 2026-12-06T08:21Z
 branch: task/T-007-02-note-di-release-v0-1-0
-depends_on: 
+depends_on: T-007-01
 created_at: 2026-12-06T08:09Z
 approved_commit: 038d91413a70685511fc7f2fa7ddf90b1b4c6581
 ---

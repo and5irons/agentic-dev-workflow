@@ -29,3 +29,4 @@ Un worker senza membro forte non può prenotare un task forte.
 
 ## Log
 - 2026-12-09T06:44Z — andrea/sonnet@cloud — claim (era todo)
+- 2026-12-09T06:44Z — andrea/sonnet@cloud — preflight ok

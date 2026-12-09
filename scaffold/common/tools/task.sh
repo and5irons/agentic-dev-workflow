@@ -780,8 +780,8 @@ cmd_freeze() {
 
 validate_worker_cap() {
   case "$MAX_WORKERS" in
-    1|2|3) ;;
-    *) die "MAX_WORKERS deve essere 1, 2 o 3 (valore: '$MAX_WORKERS')." ;;
+    [1-9]|[1-9][0-9]|100) ;;
+    *) die "MAX_WORKERS deve essere un numero da 1 a 100 (valore: '$MAX_WORKERS')." ;;
   esac
 }
 

@@ -696,13 +696,15 @@ t "revisore locale registra lo SHA del ramo condiviso" env TASKFLOW_ME=reviewer 
 t "il flusso locale integra lo SHA approvato" env TASKFLOW_ME=bob/worker@mac bash tools/task.sh finish T-000-01
 t "lo SHA approvato è nella storia di develop locale" git merge-base --is-ancestor "$LOCAL_SHA" develop
 
-for cap in 0 4 02 ''; do
+for cap in 0 101 02 ''; do
   sed -i.bak "s/^MAX_WORKERS=.*/MAX_WORKERS=$cap/" .taskflow && rm -f .taskflow.bak
   t "rifiuta MAX_WORKERS='$cap'" bash -c '
     output="$(bash tools/task.sh check 2>&1)" && exit 1
-    printf "%s\n" "$output" | grep -Fq "MAX_WORKERS deve essere 1, 2 o 3"
+    printf "%s\n" "$output" | grep -Fq "MAX_WORKERS deve essere un numero da 1 a 100"
   '
 done
+sed -i.bak 's/^MAX_WORKERS=.*/MAX_WORKERS=100/' .taskflow && rm -f .taskflow.bak
+t "accetta MAX_WORKERS=100" bash tools/task.sh check
 sed -i.bak 's/^MAX_WORKERS=.*/MAX_WORKERS=1/' .taskflow && rm -f .taskflow.bak
 t "accetta MAX_WORKERS=1" bash tools/task.sh check
 git add .taskflow; git commit -qm "cap a uno"

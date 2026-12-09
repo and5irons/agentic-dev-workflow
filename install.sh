@@ -11,12 +11,18 @@
 #   --team  kmp|godot|web|generic  squadra proposta per la tecnologia in team.tsv, da confermare (senza: nessuna squadra)
 #   --update                 aggiorna gli strumenti; con --local --agentic attiva le worktree locali
 #   --force                  sovrascrive anche i file già presenti
+#   --hooks-path <percorso>  forza core.hooksPath (senza: non tocca un hook già configurato altrove)
+#   --release-branch <nome>  ramo di release nella CI (default: origin/HEAD, poi main o master)
+#   --no-claude-md           non crea né modifica CLAUDE.md (per chi non usa Claude Code); AGENTS.md riceve comunque la sezione
+#                            (--claude-md è accettato: CLAUDE.md è già il default)
+#   --state-branch <nome>    stato del flusso (spec, task, referti) su un ramo separato dal ramo base
 #
 # Non fa commit e non fa push: li fai tu. Compatibile con bash 3.2 (macOS).
 set -euo pipefail
 
 SRC="$(cd "$(dirname "$0")" && pwd)/scaffold"
 TEAM=""; STACK=generic; BASE=develop; CI=github; UPDATE=0; FORCE=0; LOCAL=0; AGENTIC=0; TARGET=""
+HOOKS_PATH=""; RELEASE_BRANCH=""; NO_CLAUDE_MD=0; STATE_BRANCH=""
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -28,7 +34,12 @@ while [ $# -gt 0 ]; do
     --local) LOCAL=1 ;;
     --agentic) AGENTIC=1 ;;
     --force) FORCE=1 ;;
-    -h|--help) sed -n '2,15p' "$0"; exit 0 ;;
+    --hooks-path) HOOKS_PATH="${2:-}"; [ -n "$HOOKS_PATH" ] || { echo "✗ --hooks-path: percorso richiesto" >&2; exit 1; }; shift ;;
+    --release-branch) RELEASE_BRANCH="${2:-}"; [ -n "$RELEASE_BRANCH" ] || { echo "✗ --release-branch: nome richiesto" >&2; exit 1; }; shift ;;
+    --no-claude-md) NO_CLAUDE_MD=1 ;;
+    --claude-md) ;; # compatibilità: CLAUDE.md è già creato di default
+    --state-branch) STATE_BRANCH="${2:-}"; [ -n "$STATE_BRANCH" ] || { echo "✗ --state-branch: nome richiesto" >&2; exit 1; }; shift ;;
+    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
     -*) echo "✗ Opzione sconosciuta: $1" >&2; exit 1 ;;
     *) TARGET="$1" ;;
   esac
@@ -42,6 +53,12 @@ info(){ echo "→ $*"; }
 case "$STACK" in godot|generic) ;; *) die "--stack: godot oppure generic" ;; esac
 case "$CI" in github|gitlab|none) ;; *) die "--ci: github, gitlab oppure none" ;; esac
 case "$TEAM" in ""|kmp|godot|web|generic) ;; *) die "--team: kmp, godot, web oppure generic" ;; esac
+if [ -n "$RELEASE_BRANCH" ]; then git check-ref-format --branch "$RELEASE_BRANCH" >/dev/null 2>&1 || die "--release-branch: nome di ramo non valido"; fi
+if [ -n "$STATE_BRANCH" ]; then
+  git check-ref-format --branch "$STATE_BRANCH" >/dev/null 2>&1 || die "--state-branch: nome di ramo non valido"
+  case "$STATE_BRANCH" in main|master|lane/*) die "--state-branch: evita main, master e lane/" ;; esac
+  [ "$LOCAL:$AGENTIC" != 1:0 ] || die "--state-branch richiede i rami: non si combina con --local senza --agentic"
+fi
 [ -d "$SRC" ] || die "Cartella scaffold/ non trovata accanto a install.sh"
 
 TARGET="${TARGET:-$PWD}"
@@ -50,6 +67,22 @@ TARGET="$(cd "$TARGET" && pwd)"
 git -C "$TARGET" rev-parse --show-toplevel >/dev/null 2>&1 || die "$TARGET non è un repository git (esegui prima: git init)"
 ROOT="$(git -C "$TARGET" rev-parse --show-toplevel)"
 cd "$ROOT"
+
+# Ramo di release: da --release-branch, poi origin/HEAD, poi main o master (diverso dal ramo di integrazione).
+detect_release_branch() {
+  local ref name
+  ref="$(git symbolic-ref -q refs/remotes/origin/HEAD 2>/dev/null || true)"
+  name="${ref#refs/remotes/origin/}"
+  if [ -n "$name" ] && [ "$name" != "$BASE" ]; then echo "$name"; return 0; fi
+  for name in main master; do
+    [ "$name" != "$BASE" ] || continue
+    if git rev-parse --verify -q "$name" >/dev/null 2>&1 || git rev-parse --verify -q "origin/$name" >/dev/null 2>&1; then
+      echo "$name"; return 0
+    fi
+  done
+  echo main
+}
+RELEASE="${RELEASE_BRANCH:-$(detect_release_branch)}"
 if [ "$AGENTIC:$UPDATE" = 1:1 ] && [ ! -f .taskflow ]; then
   die "Manca .taskflow: usa --agentic senza --update per la prima installazione."
 fi
@@ -76,6 +109,7 @@ put() { # put <origine> <destinazione-relativa> [always]
 put "$SRC/common/tools/task.sh" tools/task.sh always
 put "$SRC/common/review-report.schema.json" review-report.schema.json always
 put "$SRC/common/tools/task-herdr.sh" tools/task-herdr.sh always
+put "$SRC/common/tools/clients.sh" tools/clients.sh always
 put "$SRC/common/tools/board-view.py" tools/board-view.py always
 put "$SRC/common/tools/avvia.sh" tools/avvia.sh always
 # Sonde dell'ambiente (SPEC-003): il catalogo di base si aggiorna sempre; tools/probes.local/ è del progetto.
@@ -92,10 +126,20 @@ chmod +x tools/task.sh tools/task-herdr.sh tools/board-view.py tools/avvia.sh to
 set_taskflow_option() {
   local key="$1" value="$2"
   if grep -q "^$key=" .taskflow; then
-    sed -i.bak "s/^$key=.*/$key=$value/" .taskflow && rm -f .taskflow.bak
+    sed -i.bak "s/^$key=.*/$key=$(printf '%s' "$value" | sed 's/[\/&|]/\\&/g')/" .taskflow && rm -f .taskflow.bak
   else
     printf '\n%s=%s\n' "$key" "$value" >> .taskflow
   fi
+}
+# Ramo di stato (SPEC-015 RF-1): il primo comando di stato lo crea dal ramo base.
+enable_state_branch() {
+  [ -n "$STATE_BRANCH" ] || return 0
+  local base
+  base="$(sed -n 's/^BASE_BRANCH=//p' .taskflow | tail -1)"
+  [ "$STATE_BRANCH" != "${base:-develop}" ] || die "--state-branch deve essere diverso dal ramo base (${base:-develop})"
+  if grep -q '^BRANCHES=0' .taskflow; then die "--state-branch richiede BRANCHES=1"; fi
+  set_taskflow_option STATE_BRANCH "$STATE_BRANCH"
+  ok ".taskflow: STATE_BRANCH=$STATE_BRANCH (stato separato da ${base:-develop}: lo crea il primo comando di stato)"
 }
 enable_agentic() {
   [ "$AGENTIC" = 1 ] || return 0
@@ -126,6 +170,7 @@ if [ "$UPDATE" = 1 ]; then
   # In aggiornamento la squadra si aggiunge solo se la chiedi con --team.
   install_team
   enable_agentic
+  enable_state_branch
   bash tools/task.sh check || true
   ok "Aggiornato. Controlla con: git diff tools/ WORKFLOW.md"
   exit 0
@@ -141,6 +186,7 @@ else
   info "Esiste già, lo lascio: .taskflow"
 fi
 enable_agentic
+enable_state_branch
 
 install_team
 
@@ -158,18 +204,25 @@ case "$CI" in
   github) put "$SRC/ci/github/.github/workflows/taskflow.yml" .github/workflows/taskflow.yml ;;
   gitlab) put "$SRC/ci/gitlab/.gitlab-ci.yml" .gitlab-ci.yml ;;
 esac
-if [ "$CI" = github ] && [ -f .github/workflows/taskflow.yml ] && [ "$BASE" != develop ]; then
-  sed -i.bak "s/\[develop, main\]/[$BASE, main]/" .github/workflows/taskflow.yml && rm -f .github/workflows/taskflow.yml.bak
+if [ "$CI" = github ] && [ -f .github/workflows/taskflow.yml ] && { [ "$BASE" != develop ] || [ "$RELEASE" != main ]; }; then
+  sed -i.bak "s|\[develop, main\]|[$BASE, $RELEASE]|" .github/workflows/taskflow.yml && rm -f .github/workflows/taskflow.yml.bak
 fi
 
-# --- 5. CLAUDE.md (se esiste, aggiunge la sezione una sola volta)
+# --- 5. CLAUDE.md e AGENTS.md (la sezione del flusso una sola volta, col marcatore)
 MARK="<!-- taskflow -->"
-if [ -f CLAUDE.md ] && ! grep -q "$MARK" CLAUDE.md; then
+# CLAUDE.md si crea sempre, come prima di SPEC-014; con --no-claude-md non si tocca. Se esiste, riceve la sezione.
+if [ "$NO_CLAUDE_MD" = 1 ]; then
+  info "CLAUDE.md non toccato (--no-claude-md)"
+elif [ -f CLAUDE.md ] && ! grep -q "$MARK" CLAUDE.md; then
   { echo; echo "$MARK"; cat "$SRC/stacks/$STACK/CLAUDE.md"; } >> CLAUDE.md; ok "CLAUDE.md (sezione aggiunta)"
-elif [ ! -f CLAUDE.md ]; then
-  { echo "$MARK"; cat "$SRC/stacks/$STACK/CLAUDE.md"; } > CLAUDE.md; ok "CLAUDE.md"
-else
+elif [ -f CLAUDE.md ]; then
   info "CLAUDE.md contiene già la sezione del flusso"
+else
+  { echo "$MARK"; cat "$SRC/stacks/$STACK/CLAUDE.md"; } > CLAUDE.md; ok "CLAUDE.md"
+fi
+# AGENTS.md esistente riceve la stessa sezione una sola volta. Quello appena copiato dallo scaffold è già a posto.
+if [ -f AGENTS.md ] && ! grep -q "$MARK" AGENTS.md && ! cmp -s "$SRC/common/AGENTS.md" AGENTS.md; then
+  { echo; echo "$MARK"; cat "$SRC/stacks/$STACK/CLAUDE.md"; } >> AGENTS.md; ok "AGENTS.md (sezione aggiunta)"
 fi
 
 # --- 6. .gitattributes: fine riga LF per gli script (team misto Windows/Mac/Linux)
@@ -188,8 +241,28 @@ if [ "$STACK" = godot ]; then
 fi
 
 # --- 8. hook e verifica
-git config core.hooksPath tools/hooks; ok "Hook attivi (core.hooksPath=tools/hooks)"
-if ! bash tools/task.sh check; then
+HOOKS_CUR="$(git config --get core.hooksPath || true)"
+if [ -n "$HOOKS_PATH" ]; then
+  git config core.hooksPath "$HOOKS_PATH"; ok "Hook attivi (core.hooksPath=$HOOKS_PATH, forzato con --hooks-path)"
+elif [ -z "$HOOKS_CUR" ] || [ "$HOOKS_CUR" = tools/hooks ]; then
+  git config core.hooksPath tools/hooks; ok "Hook attivi (core.hooksPath=tools/hooks)"
+else
+  echo "⚠ core.hooksPath è già \"$HOOKS_CUR\": non lo cambio, per non disattivare i hook esistenti." >&2
+  echo "  Aggiungi questa riga al pre-commit già in uso in $HOOKS_CUR:" >&2
+  echo "    bash tools/hooks/pre-commit || exit \$?" >&2
+  echo "  Oppure rilancia con --hooks-path tools/hooks per forzare il cambio." >&2
+fi
+if [ -n "$STATE_BRANCH" ]; then
+  # Il ramo di stato nasce al primo comando di stato: fino ad allora check lo segnala come mancante, ed è voluto.
+  if ! check_out="$(bash tools/task.sh check 2>&1)"; then
+    printf '%s\n' "$check_out" >&2
+    if [ "$TEAM_WRITTEN" = 0 ] && printf '%s\n' "$check_out" | grep '^✗' | grep -vq "Ramo di stato $STATE_BRANCH mancante"; then exit 1; fi
+    info "check segnala il ramo di stato $STATE_BRANCH finché il primo comando di stato non lo crea dal ramo base."
+    [ "$TEAM_WRITTEN" = 0 ] || info "check fallisce finché non confermi team.tsv: è voluto, la squadra proposta va rivista da una persona."
+  else
+    printf '%s\n' "$check_out"
+  fi
+elif ! bash tools/task.sh check; then
   [ "$TEAM_WRITTEN" = 1 ] || exit 1
   info "check fallisce finché non confermi team.tsv: è voluto, la squadra proposta va rivista da una persona."
 fi

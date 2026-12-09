@@ -36,7 +36,7 @@ I rami seguono BRANCH_TEMPLATE senza ricavare il task dal nome; spec e task poss
 - [ ] AC-4: `external_spec:` ed `external_id:` opzionali in spec e task; `check` li accetta vuoti o valorizzati e non richiede altro (test).
 - [ ] AC-5: il brief del worker e quello del revisore riportano il collegamento; `board --json` ha i campi e la postazione li mostra (test).
 - [ ] AC-6: una spec che rimanda all'esterno con solo criteri e tabella dei task supera `check` e `freeze` (test).
-- [ ] Build e test passano, nessuna regressione
+- [ ] AC-7: Build e test passano, nessuna regressione
 
 ## Note
 

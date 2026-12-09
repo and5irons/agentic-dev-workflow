@@ -28,7 +28,7 @@ Consegna, revisione e integrazione operano sul repo fratello; lo stato resta nel
 - [ ] AC-1: `submit`, `deliver`, `review --report` e `finish` di un task con `repo:` verificano e integrano SHA e rami del repo fratello, con merge o PR secondo `FINISH_MODE_<nome>`; i commit di stato restano nell'hub (test del giro completo con due fratelli).
 - [ ] AC-2: dipendenze tra task di repo diversi bloccano e sbloccano come oggi (test).
 - [ ] AC-3: `list`, `board`, `board --json` e postazione mostrano il repo di ogni task e, se disponibili, PR e CI per repo (test).
-- [ ] Build e test passano, nessuna regressione
+- [ ] AC-4: Build e test passano, nessuna regressione
 
 ## Note
 

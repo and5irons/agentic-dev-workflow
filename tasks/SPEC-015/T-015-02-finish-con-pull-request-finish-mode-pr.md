@@ -30,7 +30,7 @@ Con FINISH_MODE=pr il finish apre o aggiorna una PR invece di fare push sul ramo
 - [ ] AC-2: con `pr` il finish prepara il ramo di integrazione dello SHA approvato, ripete `--verify` sul merge, lo pubblica e apre o aggiorna la PR via REST (`gh api`/`glab api`), senza alcun push su `$BASE_BRANCH`; il task passa a `integrating` con il link (test con `gh` simulato).
 - [ ] AC-3: PR unita → task `done` (rilevato da `block-check`, `board` o `task.sh sync`); PR chiusa senza merge → `in-review` e decisione in postazione (test).
 - [ ] AC-4: senza `gh`/`glab` stampa l'URL di creazione della PR e lascia il task `integrating` (test).
-- [ ] Build e test passano, nessuna regressione
+- [ ] AC-5: Build e test passano, nessuna regressione
 
 ## Note
 

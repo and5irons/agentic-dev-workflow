@@ -32,7 +32,7 @@ L'installer non disattiva più hook esistenti, usa il ramo di release reale e tr
 - [ ] AC-2: `--release-branch <nome>` o il rilevamento (`origin/HEAD`, poi `main`/`master`) determinano il ramo di release nella CI installata; in un repo con `master` la CI non contiene `main` (test).
 - [ ] AC-3: un `AGENTS.md` esistente riceve la sezione del flusso una sola volta (marcatore); `CLAUDE.md` si crea solo se esiste già, se la squadra usa `claude` o con `--claude-md` (test, anche reinstallazione).
 - [ ] AC-4: il prompt guidato del README propone `--team kmp|godot|web|generic` accanto a `--stack`.
-- [ ] Build e test passano, nessuna regressione
+- [ ] AC-5: Build e test passano, nessuna regressione
 
 ## Note
 

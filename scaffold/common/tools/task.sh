@@ -2,9 +2,11 @@
 # task.sh — flusso Spec → Freeze → Task con prenotazione via git.
 # Funziona su macOS, Linux e Windows (Git Bash). Nessuna dipendenza oltre git/awk/sed.
 #
-# Il "lock" di un task è un commit pushato sul ramo di integrazione (BASE_BRANCH):
+# Il "lock" di un task è un commit pushato sul ramo di stato (STATE_BRANCH, di default BASE_BRANCH):
 # se due persone prenotano lo stesso task, il secondo push viene rifiutato
 # (non fast-forward), lo script riallinea, vede il task già preso e si ferma.
+# Con STATE_BRANCH diverso da BASE_BRANCH lo stato (spec, task, referti) vive sul ramo di stato
+# e il codice si integra in BASE_BRANCH: i due rami non si mescolano.
 #
 # Con PUSH=0 i commit su BASE_BRANCH restano locali e sono serializzati da un mutex nel Git comune.
 # BRANCHES=0 usa un checkout condiviso. AGENTIC=1 BRANCHES=1 usa rami e worktree separati.
@@ -18,8 +20,10 @@ cd "$ROOT"
 
 BASE_BRANCH=develop; REMOTE=origin; BRANCH_PREFIX=task/; PUSH=1; BRANCHES=1; AGENTIC=0; MAX_WORKERS=2
 ORCHESTRATOR_ID=""; HUMAN_ID=""
-BRANCH_TEMPLATE=""
+BRANCH_TEMPLATE=""; STATE_BRANCH=""
 [ -f .taskflow ] && . ./.taskflow
+# Ramo di stato (SPEC-015 RF-1): senza STATE_BRANCH lo stato resta su BASE_BRANCH, come sempre.
+[ -n "$STATE_BRANCH" ] || STATE_BRANCH="$BASE_BRANCH"
 # Nome dei rami: senza BRANCH_TEMPLATE vale {prefix}{id}-{slug}, cioè il nome di sempre.
 [ -n "$BRANCH_TEMPLATE" ] || BRANCH_TEMPLATE="{prefix}{id}-{slug}"
 FINISH_AS_ORCHESTRATOR=0
@@ -79,7 +83,7 @@ branch_template_error() {
   if [ -z "$sample" ] || ! git check-ref-format --branch "$sample" >/dev/null 2>&1; then
     echo "BRANCH_TEMPLATE '$BRANCH_TEMPLATE' produce un nome non valido per git (es. '$sample')"; return 0
   fi
-  case "$sample" in "$BASE_BRANCH"|main|master|lane/*)
+  case "$sample" in "$BASE_BRANCH"|"$STATE_BRANCH"|main|master|lane/*)
     echo "BRANCH_TEMPLATE '$BRANCH_TEMPLATE' produce nomi riservati (es. '$sample'): evita $BASE_BRANCH, main, master e lane/"; return 0 ;; esac
   return 1
 }
@@ -113,22 +117,143 @@ task_file() { local f; f="$(find "$TASKS_DIR" -mindepth 2 -maxdepth 2 \( -name "
 all_specs() { find "$SPECS_DIR" -maxdepth 1 -name 'SPEC-*.md' 2>/dev/null | sort; }
 all_tasks() { find "$TASKS_DIR" -mindepth 2 -maxdepth 2 -name 'T-*.md' 2>/dev/null | sort; }
 
+# ---------- ramo di stato (SPEC-015 RF-1) ----------
+# Lo STATO (spec, task, referti, prenotazioni) vive su STATE_BRANCH; il CODICE si integra in BASE_BRANCH.
+# Di default coincidono e tutto funziona come sempre.
+state_split() { [ "$STATE_BRANCH" != "$BASE_BRANCH" ]; }
+state_branch_error() {
+  case "$STATE_BRANCH" in main|master|lane/*)
+    echo "STATE_BRANCH '$STATE_BRANCH' è un nome riservato: evita main, master e lane/"; return 0 ;; esac
+  git check-ref-format --branch "$STATE_BRANCH" >/dev/null 2>&1 ||
+    { echo "STATE_BRANCH '$STATE_BRANCH' non è un nome di ramo valido"; return 0; }
+  return 1
+}
+# Ref da cui leggere lo stato senza checkout: quella remota se PUSH=1, altrimenti la locale. Vuota se manca.
+state_ref() {
+  if [ "$PUSH" = 1 ] && git rev-parse -q --verify "refs/remotes/$REMOTE/$STATE_BRANCH^{commit}" >/dev/null; then
+    echo "refs/remotes/$REMOTE/$STATE_BRANCH"
+  elif git rev-parse -q --verify "refs/heads/$STATE_BRANCH^{commit}" >/dev/null; then
+    echo "refs/heads/$STATE_BRANCH"
+  fi
+  return 0
+}
+# Punta del codice integrato. Con lo stato separato è BASE_BRANCH (remoto se PUSH=1), mai il checkout di stato.
+code_tip() {
+  if ! state_split; then git rev-parse HEAD; return; fi
+  if [ "$PUSH" = 1 ]; then
+    git fetch -q "$REMOTE" "refs/heads/$BASE_BRANCH:refs/remotes/$REMOTE/$BASE_BRANCH" ||
+      die "Il ramo $BASE_BRANCH non è disponibile sul remoto."
+    git rev-parse --verify "refs/remotes/$REMOTE/$BASE_BRANCH^{commit}"
+  else
+    git rev-parse --verify "refs/heads/$BASE_BRANCH^{commit}" || die "Il ramo $BASE_BRANCH non esiste."
+  fi
+}
+# Primo uso: crea il ramo di stato dalla punta di BASE_BRANCH (STATE_CREATED=1). Se esiste non fa nulla.
+STATE_CREATED=0
+ensure_state_branch() {
+  state_split || return 0
+  local base rc=0
+  if [ "$PUSH" = 1 ]; then
+    git ls-remote --exit-code --heads "$REMOTE" "refs/heads/$STATE_BRANCH" >/dev/null 2>&1 || rc=$?
+    if [ "$rc" != 0 ]; then
+      [ "$rc" = 2 ] || die "Remoto non raggiungibile: non posso verificare il ramo di stato $STATE_BRANCH."
+      if base="$(git rev-parse -q --verify "refs/heads/$STATE_BRANCH^{commit}")"; then
+        # Un ramo di stato solo locale si pubblica così com'è: non si riparte dal base perdendone la storia.
+        git push -q "$REMOTE" "$base:refs/heads/$STATE_BRANCH" 2>/dev/null ||
+          die "Pubblicazione del ramo di stato locale $STATE_BRANCH non riuscita."
+        info "Pubblicato il ramo di stato locale $STATE_BRANCH."
+      else
+        base="$(code_tip)" || exit 1
+        if git push -q "$REMOTE" "$base:refs/heads/$STATE_BRANCH" 2>/dev/null; then STATE_CREATED=1
+        else
+          # Un collega può averlo creato un attimo prima: si usa il suo.
+          git ls-remote --exit-code --heads "$REMOTE" "refs/heads/$STATE_BRANCH" >/dev/null 2>&1 ||
+            die "Creazione del ramo di stato $STATE_BRANCH non riuscita."
+        fi
+      fi
+    fi
+    git fetch -q "$REMOTE" "refs/heads/$STATE_BRANCH:refs/remotes/$REMOTE/$STATE_BRANCH" ||
+      die "Non riesco a leggere il ramo di stato $STATE_BRANCH."
+  else
+    git rev-parse -q --verify "refs/heads/$STATE_BRANCH" >/dev/null && return 0
+    base="$(code_tip)" || exit 1
+    git branch "$STATE_BRANCH" "$base" >/dev/null || die "Creazione del ramo di stato $STATE_BRANCH non riuscita."
+    STATE_CREATED=1
+  fi
+  if [ "$STATE_CREATED" = 1 ]; then info "Creato il ramo di stato $STATE_BRANCH da $BASE_BRANCH (${base:0:12})."; fi
+  return 0
+}
+# Fuori dal checkout di stato (worktree, ramo task, BASE_BRANCH) i comandi in lettura vedono spec e task
+# del ramo di stato tramite una copia temporanea: SPECS_DIR e TASKS_DIR puntano lì.
+STATE_VIEW=""
+_exit_cleanup() {
+  [ "$BASH_SUBSHELL" -eq 0 ] || return 0
+  if [ "$LOCK_HELD" = 1 ]; then rmdir "$LOCKDIR" 2>/dev/null || true; fi
+  if [ -n "$STATE_VIEW" ]; then rm -rf "$STATE_VIEW"; fi
+  return 0
+}
+state_view() {
+  state_split || return 0
+  [ -z "$STATE_VIEW" ] || return 0
+  [ "$(git rev-parse --abbrev-ref HEAD)" != "$STATE_BRANCH" ] || return 0
+  local ref dir
+  if [ "$PUSH" = 1 ]; then
+    git fetch -q "$REMOTE" "refs/heads/$STATE_BRANCH:refs/remotes/$REMOTE/$STATE_BRANCH" 2>/dev/null || true
+  fi
+  ref="$(state_ref)"
+  # Ramo di stato non ancora creato: lo stato è ancora quello del checkout.
+  [ -n "$ref" ] || return 0
+  STATE_VIEW="$(mktemp -d "${TMPDIR:-/tmp}/taskflow-state.XXXXXXXX")" || die "Copia del ramo di stato non riuscita."
+  trap _exit_cleanup EXIT
+  for dir in "$SPECS_DIR" "$TASKS_DIR"; do
+    mkdir -p "$STATE_VIEW/$dir"
+    if [ -n "$(git ls-tree --name-only "$ref" -- "$dir")" ]; then
+      git archive --format=tar "$ref" -- "$dir" | tar -xf - -C "$STATE_VIEW" ||
+        die "Lettura di $dir dal ramo di stato non riuscita."
+    fi
+  done
+  SPECS_DIR="$STATE_VIEW/$SPECS_DIR"; TASKS_DIR="$STATE_VIEW/$TASKS_DIR"
+}
+state_view_off() {
+  [ -n "$STATE_VIEW" ] || return 0
+  rm -rf "$STATE_VIEW"; STATE_VIEW=""; SPECS_DIR=specs; TASKS_DIR=tasks
+}
+# Percorso di un file di stato nel repository (senza il prefisso della copia temporanea).
+state_path() { if [ -n "$STATE_VIEW" ]; then printf '%s\n' "${1#"$STATE_VIEW"/}"; else printf '%s\n' "$1"; fi; }
+# Corsie future e ramo di stato separato non sono ancora combinabili.
+require_no_lane_split() {
+  state_split || return 0
+  die "Le corsie future non sono disponibili con STATE_BRANCH ($STATE_BRANCH): usa la corsia corrente."
+}
+
 require_base() {
   local cur; cur="$(git rev-parse --abbrev-ref HEAD)"
-  [ "$cur" = "$BASE_BRANCH" ] || die "Operazione da fare su '$BASE_BRANCH' (sei su '$cur').
-  Committa/pusha il lavoro sul tuo ramo, poi: git switch $BASE_BRANCH"
+  if state_split && [ "$cur" != "$STATE_BRANCH" ]; then
+    ensure_state_branch
+    if [ "$cur" = "$BASE_BRANCH" ] && [ "$STATE_CREATED" = 1 ]; then
+      if [ "$PUSH" = 1 ]; then git switch -q -c "$STATE_BRANCH" --track "$REMOTE/$STATE_BRANCH"
+      else git switch -q "$STATE_BRANCH"; fi ||
+        die "Ramo di stato creato: passa al suo checkout con git switch $STATE_BRANCH"
+      cur="$STATE_BRANCH"
+      ok "Sei sul ramo di stato $STATE_BRANCH: da qui si gestiscono spec e task."
+    fi
+  fi
+  [ "$cur" = "$STATE_BRANCH" ] || die "Operazione da fare su '$STATE_BRANCH' (sei su '$cur').
+  Committa/pusha il lavoro sul tuo ramo, poi: git switch $STATE_BRANCH"
   git diff --cached --quiet || die "Hai modifiche in stage: committale o toglile prima."
   # Modalità locale classica: un task file modificato da un altro agente (es. spunte) non deve
   # bloccare tutti. Ogni operazione committa solo i propri file (pathspec), quindi basta l'assenza di stage.
   [ "$PUSH:$AGENTIC" = 0:0 ] && return 0
   if [ "$AGENTIC" = 1 ]; then
     git ls-files --error-unmatch .taskflow >/dev/null 2>&1 && git diff --quiet -- .taskflow ||
-      die "Committa .taskflow sul ramo $BASE_BRANCH prima di proseguire."
+      die "Committa .taskflow sul ramo $STATE_BRANCH prima di proseguire."
   fi
   git diff --quiet -- "$SPECS_DIR" "$TASKS_DIR" || die "Modifiche non committate in $SPECS_DIR/ o $TASKS_DIR/: sistemale prima."
   [ -z "$(git ls-files --others --exclude-standard -- "$SPECS_DIR" "$TASKS_DIR")" ] || die "File nuovi non committati in $SPECS_DIR/ o $TASKS_DIR/: committali prima."
 }
-sync_base() { [ "$PUSH" = 0 ] && return 0; git pull -q --rebase --autostash "$REMOTE" "$BASE_BRANCH" || die "Pull fallito: risolvi e riprova."; }
+sync_base() { [ "$PUSH" = 0 ] && return 0; git pull -q --rebase --autostash "$REMOTE" "$STATE_BRANCH" || die "Pull fallito: risolvi e riprova."; }
+# Allinea il checkout di BASE_BRANCH (integrazione del codice). Senza STATE_BRANCH è sync_base.
+sync_code() { [ "$PUSH" = 0 ] && return 0; git pull -q --rebase --autostash "$REMOTE" "$BASE_BRANCH" || die "Pull fallito: risolvi e riprova."; }
 
 # Mutex di cartella: due task.sh nella stessa cartella non modificano spec/task insieme.
 # I checkout collegati condividono il mutex con il clone principale.
@@ -141,7 +266,7 @@ lock() {
     if mkdir "$LOCKDIR" 2>/dev/null; then
       LOCK_HELD=1
       # Il mutex resta alla shell principale anche quando l'operazione usa sostituzioni di comando.
-      trap '[ "$BASH_SUBSHELL" -ne 0 ] || [ "$LOCK_HELD" != 1 ] || rmdir "$LOCKDIR" 2>/dev/null || true' EXIT
+      trap _exit_cleanup EXIT
       return 0
     fi
     sleep 0.2
@@ -179,12 +304,12 @@ transact() {
     [ -n "$files" ] || return 0
     # shellcheck disable=SC2086
     # Evita la CI soltanto se il push contiene il solo commit di metadati.
-    if [ "${SKIP_CI_META:-1}" = 1 ] && [ "$(git rev-list --count "$REMOTE/$BASE_BRANCH..HEAD" 2>/dev/null || echo 1)" = 0 ]; then
+    if [ "${SKIP_CI_META:-1}" = 1 ] && [ "$(git rev-list --count "$REMOTE/$STATE_BRANCH..HEAD" 2>/dev/null || echo 1)" = 0 ]; then
       commit_transition "$msg [skip ci]" $files
     else
       commit_transition "$msg" $files
     fi
-    if git push -q "$REMOTE" "HEAD:$BASE_BRANCH" 2>/dev/null; then
+    if git push -q "$REMOTE" "HEAD:$STATE_BRANCH" 2>/dev/null; then
       TRANSACTION_CHANGED=1
       return 0
     fi
@@ -222,6 +347,9 @@ block_check_context() {
     [ -n "$lane" ] && git check-ref-format --branch "$lane" >/dev/null ||
       { echo "✗ $ID: corsia di integrazione mancante." >&2; return 1; }
     if [ "$PUSH" = 1 ]; then lane="refs/remotes/$REMOTE/$lane"; else lane="refs/heads/$lane"; fi
+  elif state_split; then
+    # Il codice da verificare è quello integrato in BASE_BRANCH, non il ramo di stato.
+    if [ "$PUSH" = 1 ]; then lane="refs/remotes/$REMOTE/$BASE_BRANCH"; else lane="refs/heads/$BASE_BRANCH"; fi
   else
     lane=HEAD
   fi
@@ -292,7 +420,7 @@ block_check_sync() {
   if [ "$PUSH" = 1 ]; then
     git fetch -q --prune "$REMOTE" "+refs/heads/*:refs/remotes/$REMOTE/*" ||
       die "Remoto non raggiungibile: non si può confermare la prova di blocco."
-    [ "$1" != status ] || [ "$(git rev-parse HEAD)" = "$(git rev-parse "$REMOTE/$BASE_BRANCH")" ] ||
+    [ "$1" != status ] || [ "$(git rev-parse HEAD)" = "$(git rev-parse "$REMOTE/$STATE_BRANCH")" ] ||
       die "Aggiorna il checkout del ramo base prima di verificare il blocco."
   fi
 }
@@ -426,7 +554,7 @@ task_lane() {
 
 integration_tip() {
   local lane="$1"
-  if [ -z "$lane" ]; then git rev-parse HEAD; return; fi
+  if [ -z "$lane" ]; then code_tip; return; fi
   if [ "$PUSH" = 1 ]; then
     git fetch -q "$REMOTE" "refs/heads/$lane:refs/remotes/$REMOTE/$lane" ||
       die "Il ramo di corsia non è disponibile sul remoto: $lane"
@@ -470,6 +598,7 @@ _lane_sync_merge() (
 cmd_lane_sync() {
   local id="${1:-}" spec lane source previous result
   [ "$#" = 1 ] && [[ "$id" =~ ^SPEC-[0-9]+$ ]] || die "Uso: task.sh lane-sync SPEC-NNN"
+  require_no_lane_split
   lock; require_base; require_clean
   require_operator orchestratore
   source="$(git rev-parse HEAD)"
@@ -575,6 +704,7 @@ cmd_promote() {
   [ "$#" = 3 ] && [[ "$id" =~ ^SPEC-[0-9]+$ ]] && [ "$2" = --into ] ||
     die "Uso: task.sh promote SPEC-NNN --into $BASE_BRANCH|release/<versione>"
   case "$into" in "$BASE_BRANCH"|release/?*) ;; *) die "Destinazione di promozione non valida: $into." ;; esac
+  require_no_lane_split
   [ "$into" != main ] && git check-ref-format --branch "$into" >/dev/null ||
     die "Destinazione di promozione non valida: $into."
   lock; require_base; require_clean
@@ -616,6 +746,10 @@ _freeze_apply() {
   [ -n "$(find "$TASKS_DIR/$ID" -name 'T-*.md' 2>/dev/null)" ] || { echo "✗ $ID non ha task: scomponila prima di congelarla" >&2; return 1; }
   tg="${FREEZE_TARGET:-$(fm_get "$sf" target)}"
   valid_target "$tg" || { echo "✗ target '$tg' sconosciuto: corrente, futura o un nome di versione (es. 2.0)" >&2; return 1; }
+  # Rifiuto prima di toccare la spec: nessuna modifica resta nel checkout.
+  if is_lane_target "$tg" && state_split; then
+    echo "✗ Le corsie future non sono disponibili con STATE_BRANCH ($STATE_BRANCH): usa la corsia corrente." >&2; return 1
+  fi
   [ -z "$FREEZE_TARGET" ] || fm_set "$sf" target "$FREEZE_TARGET"
   # Il target si decide al freeze: una spec non corrente ha un ramo di integrazione proprio.
   if is_lane_target "$tg"; then fm_set "$sf" lane_branch "lane/$(basename "$sf" .md)"; fi
@@ -767,7 +901,13 @@ cmd_claim() {
       git fetch -q "$REMOTE" "$br" && git switch -q -c "$br" --track "$REMOTE/$br" 2>/dev/null || git switch -q "$br"
       ok "Ripreso il ramo esistente $br (task sospeso in precedenza)."
     else
-      git switch -q -c "$br"; ok "Sei sul ramo $br — buon lavoro."
+      if state_split; then
+        # Il ramo del task parte dal codice integrato, non dal ramo di stato.
+        git switch -q -c "$br" "$(code_tip)" || die "Creazione del ramo $br non riuscita."
+      else
+        git switch -q -c "$br"
+      fi
+      ok "Sei sul ramo $br — buon lavoro."
     fi
   fi
 }
@@ -1005,12 +1145,61 @@ spec_task_dependencies() {
   ' "$1"
 }
 
+# Spec e task si scrivono solo sul ramo di stato. BASE_BRANCH ne conserva la copia del momento in cui
+# il ramo di stato è nato: è incoerente un file di spec/task cambiato su BASE_BRANCH dopo quel punto
+# e diverso dalla versione del ramo di stato (stato scritto sul ramo sbagliato, o perso).
+check_state_branch() {
+  local msg sref bref mb f rc=0
+  if msg="$(state_branch_error)"; then e "$msg"; return 0; fi
+  [ "$BRANCHES" = 1 ] || e "STATE_BRANCH richiede BRANCHES=1: con un checkout condiviso stato e codice stanno sullo stesso ramo."
+  sref="$(state_ref)"
+  if [ -z "$sref" ] && [ "$PUSH" = 1 ]; then
+    git ls-remote --exit-code --heads "$REMOTE" "refs/heads/$STATE_BRANCH" >/dev/null 2>&1 || rc=$?
+    case "$rc" in
+      0) git fetch -q "$REMOTE" "refs/heads/$STATE_BRANCH:refs/remotes/$REMOTE/$STATE_BRANCH" 2>/dev/null || true
+         sref="$(state_ref)" ;;
+      2) ;;
+      *) info "Remoto non raggiungibile: non verifico il ramo di stato $STATE_BRANCH."; return 0 ;;
+    esac
+  fi
+  if [ -z "$sref" ]; then
+    e "Ramo di stato $STATE_BRANCH mancante: lo crea dal ramo $BASE_BRANCH il primo comando di stato (es. claim) dal checkout di $BASE_BRANCH."
+    return 0
+  fi
+  if [ "$PUSH" = 1 ] && git rev-parse -q --verify "refs/remotes/$REMOTE/$BASE_BRANCH^{commit}" >/dev/null; then bref="refs/remotes/$REMOTE/$BASE_BRANCH"
+  elif git rev-parse -q --verify "refs/heads/$BASE_BRANCH^{commit}" >/dev/null; then bref="refs/heads/$BASE_BRANCH"
+  else return 0; fi
+  # Configurazione e squadra si leggono dal checkout di stato: se differiscono da BASE_BRANCH è solo un avviso.
+  for f in .taskflow team.tsv; do
+    git diff --quiet "$bref" "$sref" -- "$f" ||
+      info "Avviso: $f è diverso tra $BASE_BRANCH e $STATE_BRANCH; i comandi di stato usano quello di $STATE_BRANCH."
+  done
+  # In un clone superficiale la base comune può mancare: il confronto non è affidabile e si salta.
+  if [ "$(git rev-parse --is-shallow-repository 2>/dev/null)" = true ]; then
+    info "Clone superficiale: salto il controllo di divergenza tra $STATE_BRANCH e $BASE_BRANCH (serve la storia completa)."
+    return 0
+  fi
+  mb="$(git merge-base "$bref" "$sref" 2>/dev/null)" ||
+    { e "$STATE_BRANCH e $BASE_BRANCH non hanno una storia comune: il ramo di stato deve nascere da $BASE_BRANCH."; return 0; }
+  while IFS= read -r f; do
+    [ -n "$f" ] || continue
+    git diff --quiet "$bref" "$sref" -- "$f" ||
+      e "$f: modificato su $BASE_BRANCH dopo la nascita di $STATE_BRANCH e diverso dal ramo di stato. Spec e task si scrivono solo su $STATE_BRANCH."
+  done <<EOF
+$(git diff --name-only "$mb" "$bref" -- "$SPECS_DIR" "$TASKS_DIR")
+EOF
+  return 0
+}
+
 cmd_check() {
   local err=0 f mode="${1:-}" ref="${2:-}"
   e() { echo "✗ $*" >&2; err=1; }
   local ids="" tplmsg
   # Nome dei rami (SPEC-014 RF-2): il template deve essere valido prima che qualcuno prenoti un task.
   if tplmsg="$(branch_template_error)"; then e "$tplmsg"; fi
+  # Ramo di stato (SPEC-015 RF-1): deve esistere e spec/task non devono divergere da BASE_BRANCH in modo
+  # incoerente. Il pre-commit (--staged) non lo ripete: serve la rete e riguarda i rami, non il commit.
+  if state_split && [ "$mode" != --staged ]; then check_state_branch; fi
   for f in $(all_specs); do
     local id st; id="$(fm_get "$f" id)"; st="$(fm_get "$f" status)"
     case "$(basename "$f")" in "$id"-*|"$id".md) ;; *) e "$f: id '$id' non coerente col nome file";; esac
@@ -1113,7 +1302,7 @@ EOF
 }
 
 # ---------- board: la postazione, in sola lettura ----------
-# Legge spec e task dalla ref remota del ramo di integrazione (non dal checkout, che può essere
+# Legge spec e task dalla ref remota del ramo di stato (non dal checkout, che può essere
 # indietro o su un altro ramo). Senza rete usa l'ultima ref nota e lo dichiara.
 BOARD_SCHEMA=1
 _BOARD_FM_AWK='
@@ -1130,12 +1319,12 @@ END { printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s", kind, f["
 # Una riga per spec (S) e per task (T); i task hanno in coda sha, ora e pubblicazione del ramo
 # e i commit propri del ramo rispetto al ramo di integrazione. Poi una riga per corsia (L).
 _board_rows() {
-  local ref="$1" path row br head pub own lref level xspec xid
-  git ls-tree -r --name-only "$ref" -- "$SPECS_DIR" "$TASKS_DIR" 2>/dev/null | while IFS= read -r path; do
+  local ref="$1" sref="${2:-$1}" path row br head pub own lref level xspec xid
+  git ls-tree -r --name-only "$sref" -- "$SPECS_DIR" "$TASKS_DIR" 2>/dev/null | while IFS= read -r path; do
     case "$path" in
-      "$SPECS_DIR"/SPEC-*.md) git show "$ref:$path" | awk -v kind=S "$_BOARD_FM_AWK"; printf '\t\t\t\t\n' ;;
+      "$SPECS_DIR"/SPEC-*.md) git show "$sref:$path" | awk -v kind=S "$_BOARD_FM_AWK"; printf '\t\t\t\t\n' ;;
       "$TASKS_DIR"/SPEC-*/T-*.md)
-        row="$(git show "$ref:$path" | awk -v kind=T "$_BOARD_FM_AWK")"
+        row="$(git show "$sref:$path" | awk -v kind=T "$_BOARD_FM_AWK")"
         xid="${row##*	}"; row="${row%	*}"
         xspec="${row##*	}"; row="${row%	*}"
         level="${row##*	}"; row="${row%	*}"
@@ -1165,7 +1354,7 @@ _board_branches() {
   git for-each-ref --format='%(refname)%09%(objectname)%09%(committerdate:iso-strict)' "$pfx" 2>/dev/null |
     while IFS="$(printf '\t')" read -r r sha t; do
       name="${r#"$pfx"}"
-      case "$name" in HEAD|"$BASE_BRANCH"|main|master|lane/*) continue ;; esac
+      case "$name" in HEAD|"$BASE_BRANCH"|"$STATE_BRANCH"|main|master|lane/*) continue ;; esac
       printf 'B\t%s\t%s\t%s\n' "$name" "$sha" "$t"
     done
 }
@@ -1284,8 +1473,8 @@ END {
     }
   }
   for (i = 1; i <= nlb; i++) {
-    if (L_behind[i] > 0) attn("corsia_indietro", "", L_spec[i], sprintf("%s indietro di %d commit rispetto a %s", L_br[i], L_behind[i], ref))
-    if (L_conf[i]) attn("corsia_in_conflitto", "", L_spec[i], sprintf("%s andrebbe in conflitto con %s", L_br[i], ref))
+    if (L_behind[i] > 0) attn("corsia_indietro", "", L_spec[i], sprintf("%s indietro di %d commit rispetto a %s", L_br[i], L_behind[i], base))
+    if (L_conf[i]) attn("corsia_in_conflitto", "", L_spec[i], sprintf("%s andrebbe in conflitto con %s", L_br[i], base))
   }
   # lavoro non collegato (RF-5): rami che nessun task dichiara, con la proposta di collegamento
   for (k = 1; k <= nt; k++) { if (T[k, 7] != "") linked[T[k, 7]] = 1; tidx[T[k, 2]] = k }
@@ -1298,7 +1487,7 @@ END {
     else U_cmd[nu] = "task.sh new-task SPEC-NNN \"Titolo\", poi task.sh adopt " B_name[i] " T-NNN-NN"
   }
   if (mode == "text") {
-    printf "Postazione — %s (%s)%s\n", ref, kind, (offline == "true" ? ", OFFLINE: ultima ref nota" : "")
+    printf "Postazione — %s (%s)%s%s\n", ref, kind, (base != ref ? ", codice su " base : ""), (offline == "true" ? ", OFFLINE: ultima ref nota" : "")
     printf "Aggiornato: %s\n", (fetched == "" ? "mai" : fetched)
     printf "Strati: PR/CI %s · Herdr locale %s\n", (layer["prs"] == "" ? "non disponibile" : layer["prs"]),
       (layer["herdr"] == "" ? "non disponibile" : "disponibile")
@@ -1329,7 +1518,7 @@ END {
     }
     exit
   }
-  printf "{\"schema\":%d,\"source\":{\"ref\":%s,\"kind\":%s,\"commit\":%s,\"commit_time\":%s},", schema, esc(ref), esc(kind), esc(commit), esc(ctime)
+  printf "{\"schema\":%d,\"source\":{\"ref\":%s,\"kind\":%s,\"commit\":%s,\"commit_time\":%s,\"base_ref\":%s},", schema, esc(ref), esc(kind), esc(commit), esc(ctime), esc(base)
   printf "\"fetched_at\":%s,\"offline\":%s,", (fetched == "" ? "null" : esc(fetched)), offline
   printf "\"layers\":{\"prs\":{\"available\":%s,\"provider\":%s},\"herdr\":{\"available\":%s,\"scope\":\"locale\"}},",
     (layer["prs"] == "" ? "false" : "true"), (layer["prs"] == "" ? "null" : esc(layer["prs"])),
@@ -1416,9 +1605,17 @@ cmd_board() {
     ref="$BASE_BRANCH"; kind=local
   fi
   git rev-parse -q --verify "$ref^{commit}" >/dev/null || die "Ramo $ref inesistente: niente da mostrare."
-  # La configurazione che conta è quella pubblicata sul ramo di integrazione, non quella locale.
+  # Lo stato si legge dal ramo di stato (SPEC-015 RF-1); i confronti dei rami restano sul codice ($ref).
+  # Finché il ramo di stato non esiste, lo stato è ancora quello di BASE_BRANCH.
+  local sref="$ref"
+  if state_split; then
+    if [ "$kind" = remote ] && git rev-parse -q --verify "refs/remotes/$REMOTE/$STATE_BRANCH" >/dev/null; then sref="$REMOTE/$STATE_BRANCH"
+    elif [ "$kind" = local ] && git rev-parse -q --verify "refs/heads/$STATE_BRANCH" >/dev/null; then sref="$STATE_BRANCH"
+    fi
+  fi
+  # La configurazione che conta è quella pubblicata sul ramo di stato, non quella locale.
   local cfg agentic maxw main ahead=0
-  cfg="$(git show "$ref:.taskflow" 2>/dev/null || true)"
+  cfg="$(git show "$sref:.taskflow" 2>/dev/null || true)"
   agentic="$(printf '%s\n' "$cfg" | awk -F= '/^AGENTIC=/{v=$2} END{print v+0}')"
   maxw="$(printf '%s\n' "$cfg" | awk -F= '/^MAX_WORKERS=/{v=$2} END{print (v=="" ? 2 : v+0)}')"
   # Soglie di attenzione in ore (default 4, 8, 24).
@@ -1430,8 +1627,8 @@ cmd_board() {
   if [ "$BASE_BRANCH" != main ] && git rev-parse -q --verify "$main" >/dev/null; then
     ahead="$(git rev-list --count "$main..$ref" 2>/dev/null || echo 0)"
   fi
-  { _board_rows "$ref"; _board_layers "$offline"; } | awk -v mode="$mode" -v schema="$BOARD_SCHEMA" -v ref="$ref" -v kind="$kind" \
-    -v commit="$(git rev-parse "$ref")" -v ctime="$(git log -1 --format=%cI "$ref")" \
+  { _board_rows "$ref" "$sref"; _board_layers "$offline"; } | awk -v mode="$mode" -v schema="$BOARD_SCHEMA" -v ref="$sref" -v base="$ref" -v kind="$kind" \
+    -v commit="$(git rev-parse "$sref")" -v ctime="$(git log -1 --format=%cI "$sref")" \
     -v fetched="$fetched" -v offline="$offline" -v agentic="$agentic" -v maxw="$maxw" \
     -v ahead="$ahead" -v budget=2 -v claimh="$claimh" -v pubh="$pubh" -v idleh="$idleh" \
     -v nowe="${TASKFLOW_NOW_EPOCH:-$(date +%s)}" "$_BOARD_OUT_AWK"
@@ -1464,8 +1661,8 @@ _task_id_for_branch() {
     [ -n "$fallback" ] || fallback="$(fm_get "$f" id)"
   done
   if [ -z "$found" ]; then
-    if [ "$PUSH" = 1 ] && git rev-parse -q --verify "refs/remotes/$REMOTE/$BASE_BRANCH" >/dev/null; then ref="refs/remotes/$REMOTE/$BASE_BRANCH"
-    else ref="refs/heads/$BASE_BRANCH"; fi
+    if [ "$PUSH" = 1 ] && git rev-parse -q --verify "refs/remotes/$REMOTE/$STATE_BRANCH" >/dev/null; then ref="refs/remotes/$REMOTE/$STATE_BRANCH"
+    else ref="refs/heads/$STATE_BRANCH"; fi
     if git rev-parse -q --verify "$ref" >/dev/null; then
       tmp="$(mktemp)"
       while IFS= read -r path; do
@@ -1495,16 +1692,16 @@ _cur_task_id() {
 # Prima di toccare rami e develop: il task dev'essere in-progress e mio (o --force).
 # Il ramo di integrazione è autorevole: sul ramo task il file può essere vecchio.
 _assert_mine() {
-  local tf="$1" id="$2" expected_branch="${3:-}" allow_review="${4:-0}" st owner br tmp
-  tmp="$(mktemp)"
+  local tf="$1" id="$2" expected_branch="${3:-}" allow_review="${4:-0}" st owner br tmp rel
+  tmp="$(mktemp)"; rel="$(state_path "$tf")"
   if [ "$PUSH:$AGENTIC" = 0:1 ]; then
-    if ! git show "refs/heads/$BASE_BRANCH:$tf" > "$tmp"; then
+    if ! git show "refs/heads/$STATE_BRANCH:$rel" > "$tmp"; then
       rm -f "$tmp"
-      die "$id non è registrato su $BASE_BRANCH."
+      die "$id non è registrato su $STATE_BRANCH."
     fi
   elif [ "$PUSH" = 0 ]; then cat "$tf" > "$tmp"; else
-    git fetch -q "$REMOTE" "$BASE_BRANCH" 2>/dev/null || true
-    git show "$REMOTE/$BASE_BRANCH:$tf" > "$tmp" 2>/dev/null || cat "$tf" > "$tmp"
+    git fetch -q "$REMOTE" "$STATE_BRANCH" 2>/dev/null || true
+    git show "$REMOTE/$STATE_BRANCH:$rel" > "$tmp" 2>/dev/null || cat "$tf" > "$tmp"
   fi
   st="$(fm_get "$tmp" status)"; owner="$(fm_get "$tmp" owner)"; br="$(fm_get "$tmp" branch)"; rm -f "$tmp"
   if [ "$st" != in-progress ] && [ "$allow_review:$st" != 1:in-review ]; then
@@ -2123,15 +2320,15 @@ _finish_lane() {
     return 1
   fi
   if [ "$PUSH" = 1 ]; then
-    git push -q --atomic "$REMOTE" "$lane_commit:refs/heads/$lane" "$base_commit:refs/heads/$BASE_BRANCH" || return 2
+    git push -q --atomic "$REMOTE" "$lane_commit:refs/heads/$lane" "$base_commit:refs/heads/$STATE_BRANCH" || return 2
     git merge -q --ff-only "$base_commit" ||
-      die "Il remoto è aggiornato. Riallinea il checkout locale di $BASE_BRANCH."
+      die "Il remoto è aggiornato. Riallinea il checkout locale di $STATE_BRANCH."
   else
     printf 'update refs/heads/%s %s %s\nupdate refs/heads/%s %s %s\n' \
-      "$lane" "$lane_commit" "$lane_start" "$BASE_BRANCH" "$base_commit" "$base_start" |
+      "$lane" "$lane_commit" "$lane_start" "$STATE_BRANCH" "$base_commit" "$base_start" |
       git update-ref --stdin || return 2
     git read-tree -u -m "$base_start" "$base_commit" ||
-      die "I riferimenti locali sono aggiornati. Riallinea indice e checkout di $BASE_BRANCH."
+      die "I riferimenti locali sono aggiornati. Riallinea indice e checkout di $STATE_BRANCH."
   fi
   ok "$ID chiuso: integrato il commit approvato $approved in $lane."
 }
@@ -2184,7 +2381,7 @@ _finish_agentic() {
       [ "$state" = in-review ] || die "$ID non è in-review."
       FINISH_AS_ORCHESTRATOR=1
       if [ "$PUSH" = 1 ]; then
-        [ "$start" = "$(git rev-parse "$REMOTE/$BASE_BRANCH")" ] ||
+        [ "$start" = "$(git rev-parse "$REMOTE/$STATE_BRANCH")" ] ||
           die "Il ramo base contiene commit non pubblicati."
       fi
     else
@@ -2219,9 +2416,11 @@ _finish_agentic() {
     elif [ "$FINISH_AS_ORCHESTRATOR" = 1 ]; then
       [ "$#" -gt 0 ] || die "$ID: base della consegna assente. Usa finish $ID --verify con le prove mirate."
     fi
-    if [ -n "$lane" ]; then
+    # Con il ramo di stato separato il codice va in BASE_BRANCH e lo stato done in STATE_BRANCH:
+    # due commit pubblicati insieme, come per le corsie.
+    if [ -n "$lane" ] || state_split; then
       rc=0
-      _finish_lane "$lane" "$integration" "$start" "$approved" "$br" "$@" || rc=$?
+      _finish_lane "${lane:-$BASE_BRANCH}" "$integration" "$start" "$approved" "$br" "$@" || rc=$?
       case "$rc" in
         0) _finish_remove_worktree "$br"; return 0 ;;
         2) info "Pubblicazione atomica rifiutata, ricontrollo la corsia ($try/3)."; continue ;;
@@ -2279,6 +2478,7 @@ cmd_finish() {
     case "$a" in --) rest=1 ;; --force) FORCE=1 ;; *) id="$a" ;; esac
   done
   if [ "$BRANCHES" = 0 ]; then id="$(_cur_task_id "$id")"; _finish_local "$id" ${files[@]+"${files[@]}"}; return; fi
+  state_view
   id="$(_cur_task_id "$id")"; tf="$(task_file "$id")"; br="$(fm_get "$tf" branch)"
   local lane
   lane="$(task_lane "$tf")" || return 1
@@ -2286,19 +2486,37 @@ cmd_finish() {
   _assert_mine "$tf" "$id"
   [ -n "$br" ] || die "$id non ha un ramo registrato."
   title="$(fm_get "$tf" title)"
+  if state_split; then
+    # Come nel finish agentico: con lo stato separato il ramo del task porta solo codice.
+    # Spec, task (spunte comprese) e referti si scrivono sul ramo di stato.
+    local tip_code
+    tip_code="$(code_tip)" || exit 1
+    if [ -n "$(git status --porcelain -- specs tasks reviews .taskflow 2>/dev/null)" ] ||
+       ! git diff --quiet "$tip_code...$br" -- specs tasks reviews .taskflow; then
+      die "Il ramo $br modifica spec, task, referti o configurazione: con STATE_BRANCH vanno solo su $STATE_BRANCH.
+  Togli le modifiche dal ramo (es. git checkout $tip_code -- tasks specs, poi commit), lancia di nuovo finish,
+  e spunta i criteri nel file del task dal checkout di $STATE_BRANCH (commit e push lì)."
+    fi
+  fi
   info "Salvo e pusho ${br}..."; _save_branch "$br" "$id: $title"
   git fetch -q "$REMOTE" "$BASE_BRANCH"
-  git switch -q "$BASE_BRANCH"; sync_base
+  git switch -q "$BASE_BRANCH"; sync_code
   for try in 1 2 3; do
     git merge -q --no-ff -m "Merge $id: $title" "$br" || { git merge --abort 2>/dev/null; git switch -q "$br"; die "Conflitto nel merge con $BASE_BRANCH: sul ramo $br esegui 'git merge $BASE_BRANCH', risolvi, poi rilancia finish."; }
     git push -q "$REMOTE" "$BASE_BRANCH" 2>/dev/null && break
     [ "$try" = 3 ] && die "Push su $BASE_BRANCH non riuscito."
-    info "Push rifiutato: riallineo… ($try/3)"; git reset -q --hard "$REMOTE/$BASE_BRANCH"; sync_base
+    info "Push rifiutato: riallineo… ($try/3)"; git reset -q --hard "$REMOTE/$BASE_BRANCH"; sync_code
   done
+  if state_split; then
+    # Il codice è in BASE_BRANCH: lo stato done si registra sul ramo di stato.
+    state_view_off
+    git switch -q "$STATE_BRANCH" || die "$id integrato in $BASE_BRANCH. Passa a $STATE_BRANCH e chiudi con: task.sh release $id --done"
+    sync_base
+  fi
   ID="$id"; MODE=done; REASON=""
   transact "task($id): done" _release_apply
   git push -q "$REMOTE" --delete "$br" 2>/dev/null || true; git branch -q -D "$br" 2>/dev/null || true
-  ok "$id chiuso: mergiato su $BASE_BRANCH e pushato. Sei su $BASE_BRANCH."
+  ok "$id chiuso: mergiato su $BASE_BRANCH e pushato. Sei su $STATE_BRANCH."
   info "Prossimo: task.sh available  →  task.sh claim T-NNN-NN"
 }
 # Sospende: salva+pusha il ramo e libera il task.
@@ -2312,14 +2530,16 @@ cmd_pause() {
   done
   [ -n "$reason" ] || die "Uso: task.sh pause [T-NNN-NN] \"motivo\" [--force] [-- file…]"
   if [ "$BRANCHES" = 0 ]; then id="$(_cur_task_id "$id")"; _pause_local "$id" "$reason" ${files[@]+"${files[@]}"}; return; fi
+  state_view
   id="$(_cur_task_id "$id")"; tf="$(task_file "$id")"; br="$(fm_get "$tf" branch)"
   _assert_mine "$tf" "$id"
   [ -n "$br" ] || die "$id non ha un ramo registrato."
   _save_branch "$br" "$id: WIP ($reason)"
-  git switch -q "$BASE_BRANCH"; sync_base
+  state_view_off
+  git switch -q "$STATE_BRANCH"; sync_base
   ID="$id"; MODE=suspend; REASON="$reason"
   transact "task($id): suspend" _release_apply
-  ok "$id sospeso, ramo $br salvato. Sei su $BASE_BRANCH."
+  ok "$id sospeso, ramo $br salvato. Sei su $STATE_BRANCH."
 }
 
 # adopt: collega a un task un ramo nato fuori dal flusso (RF-5). Registra solo il nome nel task:
@@ -2339,7 +2559,7 @@ _adopt_apply() {
 cmd_adopt() {
   ADOPT_BR="${1:-}"; ID="${2:-}"
   [ -n "$ADOPT_BR" ] && [ -n "$ID" ] || die "Uso: task.sh adopt <ramo> T-NNN-NN"
-  case "$ADOPT_BR" in "$BASE_BRANCH"|main|master|lane/*) die "$ADOPT_BR non è un ramo di task." ;; esac
+  case "$ADOPT_BR" in "$BASE_BRANCH"|"$STATE_BRANCH"|main|master|lane/*) die "$ADOPT_BR non è un ramo di task." ;; esac
   if [ "$PUSH" = 1 ]; then
     git ls-remote --exit-code --heads "$REMOTE" "$ADOPT_BR" >/dev/null 2>&1 || die "Il ramo $ADOPT_BR non è su $REMOTE: pubblicalo prima, così i colleghi lo vedono."
   else
@@ -2362,7 +2582,7 @@ cmd_retro() {
     case "$2" in /*) pilot="$2" ;; *) pilot="$CALLER_DIR/$2" ;; esac
     [ -f "$pilot" ] || die "File TSV non trovato: $pilot."
   fi
-  snapshot="$(git rev-parse --verify "refs/heads/$BASE_BRANCH")" || die "Il ramo locale $BASE_BRANCH non esiste."
+  snapshot="$(git rev-parse --verify "refs/heads/$STATE_BRANCH")" || die "Il ramo locale $STATE_BRANCH non esiste."
   command -v python3 >/dev/null 2>&1 || die "retro richiede python3."
   python3 - "$mode" "$snapshot" "$id" "$pilot" "$SPECS_DIR" "$TASKS_DIR" <<'PYRETRO'
 import csv
@@ -2849,7 +3069,7 @@ cmd_brief() {
   tf="$(task_file "$id")"; sid="$(fm_get "$tf" spec)"; sf="$(spec_file "$sid")"
   echo "Ruolo: $role"
   echo "Task: $id — $(fm_get "$tf" title) (stato: $(fm_get "$tf" status))"
-  echo "Spec congelata: $sid — $(fm_get "$sf" title) ($sf)"
+  echo "Spec congelata: $sid — $(fm_get "$sf" title) ($(state_path "$sf")${STATE_VIEW:+ sul ramo $STATE_BRANCH})"
   echo "Ramo: $(fm_get "$tf" branch)"
   echo "File autorizzati: $(awk '/^##[ \t]/{s=($0 ~ /^##[ \t]+File toccati/); next} s && /^- `/{x=$0; sub(/^- `/,"",x); sub(/`.*$/,"",x); printf "%s%s", (n++ ? ", " : ""), x}' "$tf")"
   xs="$(fm_get "$sf" external_spec)"; xi="$(fm_get "$sf" external_id)"
@@ -2902,6 +3122,7 @@ Modalità agentica (AGENTIC=1):
   finish T-NNN-NN [--verify comando argomenti...]  integra lo SHA approvato sul ramo base; ripete le prove mirate sul merge
 
 Modalità (.taskflow): PUSH=$PUSH BRANCHES=$BRANCHES AGENTIC=$AGENTIC MAX_WORKERS=$MAX_WORKERS
+Rami: stato su STATE_BRANCH=$STATE_BRANCH, codice integrato in BASE_BRANCH=$BASE_BRANCH (STATE_BRANCH vuoto = BASE_BRANCH)
 Rami: BRANCH_TEMPLATE=$BRANCH_TEMPLATE (segnaposto {prefix} {id} {slug} {spec} {date}; il task si ritrova dal campo branch:)
 Owner: \$TASKFLOW_ME oppure persona/agente@macchina (TASKFLOW_PERSON, TASKFLOW_AGENT, TASKFLOW_MACHINE)
 EOF
@@ -2912,6 +3133,12 @@ validate_worker_cap
 if [ "$AGENTIC" = 1 ]; then
   [ "$BRANCHES" = 1 ] || die "AGENTIC=1 richiede BRANCHES=1."
   case "$PUSH" in 0|1) ;; *) die "AGENTIC=1 richiede PUSH=0 o PUSH=1." ;; esac
+fi
+if state_split && [ "$cmd" != check ]; then
+  if msg="$(state_branch_error)"; then die "$msg"; fi
+  [ "$BRANCHES" = 1 ] || die "STATE_BRANCH richiede BRANCHES=1: con un checkout condiviso stato e codice stanno sullo stesso ramo."
+  # I comandi in lettura vedono lo stato del ramo di stato anche da worktree e rami di task.
+  case "$cmd" in list|available|mine|submit|brief|who-can) state_view ;; esac
 fi
 case "$cmd" in
   block-check) cmd_block_check "$@";;

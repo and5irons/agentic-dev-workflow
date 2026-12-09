@@ -33,3 +33,4 @@ Avviare un ruolo apre anche la postazione, e il README lo racconta.
 
 ## Log
 - 2026-12-09T06:45Z — andrea/sonnet2@cloud — claim (era todo)
+- 2026-12-09T06:45Z — andrea/sonnet2@cloud — preflight ok

@@ -35,3 +35,4 @@ L'installer non disattiva più hook esistenti, usa il ramo di release reale e tr
 
 ## Log
 - 2026-12-09T08:08Z — andrea/haiku@cloud — claim (era todo)
+- 2026-12-09T08:08Z — andrea/haiku@cloud — preflight ok

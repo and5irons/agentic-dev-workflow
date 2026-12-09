@@ -40,3 +40,4 @@ Si installa una squadra che usa solo Claude, con il modello giusto per ruolo.
 - 2026-12-09T06:48Z — andrea/orchestratore@cloud — review approve a6adf45fb2edf8a9ac57889d5883bf0580e6bb3e — giro 1 — revisore andrea/revisore@cloud — reviews/T-013-02/round-1.json — persona=andrea — membro=n/d — modello=sonnet
 - 2026-12-09T10:58Z — andrea/haiku@cloud — suspended: ramo ripulito dal file del task, nuovo SHA da consegnare
 - 2026-12-09T10:59Z — andrea/haiku@cloud — claim (era suspended)
+- 2026-12-09T10:59Z — andrea/haiku@cloud — preflight ok

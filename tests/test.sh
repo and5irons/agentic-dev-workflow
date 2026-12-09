@@ -312,7 +312,7 @@ echo "Sonde dell'ambiente: catalogo di base e sonde di progetto"
 PRB="$L2/tools/probes/run.sh"; FB="$T/fakebin"; NOH="$T/nohome"; mkdir -p "$FB" "$NOH"
 fake() { printf '#!/bin/sh\n%s\n' "$2" > "$FB/$1"; chmod +x "$FB/$1"; }
 unfake() { rm -f "$FB/$1"; }
-probe() { env -u ANDROID_HOME -u ANDROID_SDK_ROOT -u JAVA_HOME HOME="$NOH" PATH="$FB:/usr/bin:/bin" bash "$PRB" "$@"; }
+probe() { env -u ANDROID_HOME -u ANDROID_SDK_ROOT -u JAVA_HOME HOME="$NOH" PATH="$FB:/usr/bin:/bin" TASKFLOW_GODOT_APP=/nonexistent/Godot bash "$PRB" "$@"; }
 t "install copia le sonde eseguibili" bash -c "test -x '$L2/tools/probes/run.sh' && test -x '$L2/tools/probes/android-emulator.sh' && test -f '$L2/tools/probes/_lib.sh'"
 t "c'è una sonda per ogni capacità di RF-2" bash -c "cd '$L2/tools/probes' && test -f param/network.sh && test -f param/jdk.sh && for c in git python3 node android-sdk android-emulator adb-device xcode ios-simulator godot4 gh glab herdr; do test -f \$c.sh || exit 1; done"
 fake emulator 'case "$1" in -list-avds) echo Pixel_8_API_35 ;; esac'

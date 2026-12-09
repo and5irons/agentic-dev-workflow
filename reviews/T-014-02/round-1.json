@@ -1,0 +1,44 @@
+{
+  "task": "T-014-02",
+  "round": 1,
+  "sha": "0375e992bb557aa0b6dcaee9de05465d6e9dc5d6",
+  "reviewer": "andrea/revisore@cloud",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Copia del checkout in /tmp/rev-T-014-02-run, `bash tests/test.sh` -> 'Risultato: 593 ok, 0 falliti' (/tmp/rev-T-014-02-test.out). Prova mia in repo /tmp/rp: senza BRANCH_TEMPLATE il claim di T-000-01 scrive branch: task/T-000-01-uno (identico a oggi). La sezione di test 'Tutti i segnaposto' copre feat/{spec}/{date}-{id}-{slug}. modello effettivo: claude-sonnet-5-5"
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "I test eseguono con '{date}-{slug}' claim, worktree, submit senza id, deliver, review, finish, pause e board --json (ramo non prefissato, non_collegati vuoto) e anche la modalità classica (finish senza id); tutti verdi. _cur_task_id usa il campo branch: (copia locale poi develop remoto), non il nome del ramo."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "Prove mie con `task.sh check`: '{date}' e '{prefix}x' -> 'deve contenere {id} oppure {slug}'; '{id}..{slug}' e 'x/{slug}~' -> 'non valido per git'; '{date}-{slug}' e template vuoto -> 'Controlli superati'. I test coprono anche segnaposto sconosciuti e nomi riservati; il claim con template non valido è rifiutato e il task resta invariato."
+    },
+    {
+      "id": "AC-4",
+      "outcome": "passato",
+      "evidence": "Test verdi: check accetta external_spec/external_id vuoti e valorizzati in spec e task; _TEMPLATE.md di spec e task li contengono; il check non richiede altro (diff di cmd_check senza nuove regole sui campi)."
+    },
+    {
+      "id": "AC-5",
+      "outcome": "fallito",
+      "evidence": "categoria=brief-non-collegato. board --json (campi external_spec/external_id su specs e tasks) e postazione a testo ('[spec esterna: ...]', con ereditarietà dalla spec) funzionano e sono testati. Però il 'brief' del worker e del revisore del flusso è il formato portabile di AGENTIC.md ('Brief portabile fra client'), prodotto dall'orchestratore: il diff non lo tocca. Quel formato non ha nessun campo per la specifica esterna e nessun file di documentazione cita il nuovo comando `task.sh brief` (grep su AGENTIC.md, README.md, WORKFLOW.md, SKILL.md: nessun riferimento a external_spec né a 'task.sh brief'). Il collegamento compare solo se qualcuno lancia a mano un comando nuovo; il brief reale (come questo che ho ricevuto) non lo riporta. RF-4 richiede 'Brief del worker, revisore e postazione mostrano il collegamento'. Serve: aggiungere al formato del brief in AGENTIC.md (scaffold/common/AGENTIC.md e copia) una riga 'Specifica esterna collegata (external_spec/external_id di spec e task)' e indicare che l'orchestratore compila il brief con `task.sh brief`; aggiornare l'elenco dei file toccati del task se serve."
+    },
+    {
+      "id": "AC-6",
+      "outcome": "passato",
+      "evidence": "Test verdi: spec SPEC-001 con soli criteri e tabella dei task e external_spec valorizzato supera check e freeze (status: frozen su develop) e check successivo; il collegamento congelato non è modificabile (check --staged fallisce)."
+    },
+    {
+      "id": "AC-7",
+      "outcome": "passato",
+      "evidence": "Criterio AC-7 (Build e test passano, nessuna regressione). `bash tests/test.sh` sul checkout copiato: 593 ok, 0 falliti; copie tools/ e scaffold/common/ identiche (test di allineamento verde)."
+    }
+  ],
+  "verdict": "changes"
+}

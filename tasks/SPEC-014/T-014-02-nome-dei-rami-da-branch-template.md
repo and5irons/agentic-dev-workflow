@@ -2,14 +2,15 @@
 id: T-014-02
 spec: SPEC-014
 title: Nome dei rami da BRANCH_TEMPLATE e collegamento a spec esterne
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/sonnet@cloud
+claimed_at: 2026-12-09T08:09Z
+branch: task/T-014-02-nome-dei-rami-da-branch-template
 depends_on: 
 level: forte
 requires:
 created_at: 2026-12-09T07:57Z
+approved_commit: 
 ---
 
 # T-014-02 — Nome dei rami da BRANCH_TEMPLATE e collegamento a spec esterne
@@ -37,3 +38,4 @@ I rami seguono BRANCH_TEMPLATE senza ricavare il task dal nome; spec e task poss
 ## Note
 
 ## Log
+- 2026-12-09T08:09Z — andrea/sonnet@cloud — claim (era todo)

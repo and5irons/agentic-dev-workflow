@@ -4,7 +4,7 @@ set -euo pipefail
 
 die() { printf '✗ %s\n' "$*" >&2; exit 1; }
 usage() {
-  printf '%s\n' 'Uso: task-herdr.sh <checkout> <nome-sessione> {codex|claude|cursor|grok [--model <modello>] | --member <membro>} [prompt | --brief <file>] [--direct]'
+  printf '%s\n' 'Uso: task-herdr.sh <checkout> <nome-sessione> {codex|claude|cursor|grok [--model <modello>] | --member <membro>} [prompt | --brief <file>] [--direct] [--no-board]'
 }
 if [ "${1:-}" = --help ]; then usage; exit 0; fi
 if [ "$#" -lt 3 ]; then usage >&2; exit 1; fi
@@ -41,10 +41,11 @@ member_settings() {
   ' "$team"
 }
 
-MODE=herdr; MODEL=""; MEMBER=""; PROMPT=""; PROMPT_SET=0
+BOARD=1; MODE=herdr; MODEL=""; MEMBER=""; PROMPT=""; PROMPT_SET=0
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --direct) MODE=direct; shift ;;
+    --no-board) BOARD=0; shift ;;
     --member)
       [ "$#" -ge 2 ] && [ -n "$2" ] && [[ "$2" != --* ]] || die 'Indica un membro dopo --member.'
       [ -z "$MEMBER" ] || die 'Indica un solo membro.'
@@ -84,6 +85,22 @@ case "$KIND" in
   grok) CLIENT=grok; MODEL_FLAG=-m ;;
   *) die "Agente sconosciuto o mancante: $KIND" ;;
 esac
+
+# Apre la postazione se non è già attiva. Un problema qui non blocca l'agente.
+if [ "$BOARD" = 1 ]; then
+  HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+  PROJECT="$(git -C "$CHECKOUT" rev-parse --show-toplevel)"
+  COMMON="$(git -C "$CHECKOUT" rev-parse --path-format=absolute --git-common-dir)"
+  if [ "$(basename "$COMMON")" = .git ]; then PROJECT="$(dirname "$COMMON")"; fi
+  if [ -f "$HERE/avvia.sh" ]; then
+    if ! (cd "$PROJECT" && bash "$HERE/avvia.sh" --port "${TASKFLOW_BOARD_PORT:-4790}" --stato) | grep -Fq 'Postazione attiva'; then
+      (cd "$PROJECT" && bash "$HERE/avvia.sh" --port "${TASKFLOW_BOARD_PORT:-4790}" "$PROJECT") ||
+        printf '%s\n' "Postazione non aperta: l'agente parte comunque. Usa --no-board per saltarla." >&2
+    fi
+  else
+    printf '%s\n' 'Postazione non aperta: manca avvia.sh accanto al launcher.' >&2
+  fi
+fi
 
 MODEL_ARGS=()
 if [ -n "$MODEL" ]; then MODEL_ARGS=("$MODEL_FLAG" "$MODEL"); fi

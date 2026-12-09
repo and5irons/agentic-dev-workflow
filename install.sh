@@ -11,12 +11,16 @@
 #   --team  kmp|godot|web|generic  squadra proposta per la tecnologia in team.tsv, da confermare (senza: nessuna squadra)
 #   --update                 aggiorna gli strumenti; con --local --agentic attiva le worktree locali
 #   --force                  sovrascrive anche i file già presenti
+#   --hooks-path <percorso>  forza core.hooksPath (senza: non tocca un hook già configurato altrove)
+#   --release-branch <nome>  ramo di release nella CI (default: origin/HEAD, poi main o master)
+#   --claude-md              crea CLAUDE.md anche senza una squadra che usa il client claude
 #
 # Non fa commit e non fa push: li fai tu. Compatibile con bash 3.2 (macOS).
 set -euo pipefail
 
 SRC="$(cd "$(dirname "$0")" && pwd)/scaffold"
 TEAM=""; STACK=generic; BASE=develop; CI=github; UPDATE=0; FORCE=0; LOCAL=0; AGENTIC=0; TARGET=""
+HOOKS_PATH=""; RELEASE_BRANCH=""; CLAUDE_MD=0
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -28,7 +32,10 @@ while [ $# -gt 0 ]; do
     --local) LOCAL=1 ;;
     --agentic) AGENTIC=1 ;;
     --force) FORCE=1 ;;
-    -h|--help) sed -n '2,15p' "$0"; exit 0 ;;
+    --hooks-path) HOOKS_PATH="${2:-}"; [ -n "$HOOKS_PATH" ] || { echo "✗ --hooks-path: percorso richiesto" >&2; exit 1; }; shift ;;
+    --release-branch) RELEASE_BRANCH="${2:-}"; [ -n "$RELEASE_BRANCH" ] || { echo "✗ --release-branch: nome richiesto" >&2; exit 1; }; shift ;;
+    --claude-md) CLAUDE_MD=1 ;;
+    -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
     -*) echo "✗ Opzione sconosciuta: $1" >&2; exit 1 ;;
     *) TARGET="$1" ;;
   esac
@@ -42,6 +49,7 @@ info(){ echo "→ $*"; }
 case "$STACK" in godot|generic) ;; *) die "--stack: godot oppure generic" ;; esac
 case "$CI" in github|gitlab|none) ;; *) die "--ci: github, gitlab oppure none" ;; esac
 case "$TEAM" in ""|kmp|godot|web|generic) ;; *) die "--team: kmp, godot, web oppure generic" ;; esac
+if [ -n "$RELEASE_BRANCH" ]; then git check-ref-format --branch "$RELEASE_BRANCH" >/dev/null 2>&1 || die "--release-branch: nome di ramo non valido"; fi
 [ -d "$SRC" ] || die "Cartella scaffold/ non trovata accanto a install.sh"
 
 TARGET="${TARGET:-$PWD}"
@@ -50,6 +58,22 @@ TARGET="$(cd "$TARGET" && pwd)"
 git -C "$TARGET" rev-parse --show-toplevel >/dev/null 2>&1 || die "$TARGET non è un repository git (esegui prima: git init)"
 ROOT="$(git -C "$TARGET" rev-parse --show-toplevel)"
 cd "$ROOT"
+
+# Ramo di release: da --release-branch, poi origin/HEAD, poi main o master (diverso dal ramo di integrazione).
+detect_release_branch() {
+  local ref name
+  ref="$(git symbolic-ref -q refs/remotes/origin/HEAD 2>/dev/null || true)"
+  name="${ref#refs/remotes/origin/}"
+  if [ -n "$name" ] && [ "$name" != "$BASE" ]; then echo "$name"; return 0; fi
+  for name in main master; do
+    [ "$name" != "$BASE" ] || continue
+    if git rev-parse --verify -q "$name" >/dev/null 2>&1 || git rev-parse --verify -q "origin/$name" >/dev/null 2>&1; then
+      echo "$name"; return 0
+    fi
+  done
+  echo main
+}
+RELEASE="${RELEASE_BRANCH:-$(detect_release_branch)}"
 if [ "$AGENTIC:$UPDATE" = 1:1 ] && [ ! -f .taskflow ]; then
   die "Manca .taskflow: usa --agentic senza --update per la prima installazione."
 fi
@@ -158,18 +182,28 @@ case "$CI" in
   github) put "$SRC/ci/github/.github/workflows/taskflow.yml" .github/workflows/taskflow.yml ;;
   gitlab) put "$SRC/ci/gitlab/.gitlab-ci.yml" .gitlab-ci.yml ;;
 esac
-if [ "$CI" = github ] && [ -f .github/workflows/taskflow.yml ] && [ "$BASE" != develop ]; then
-  sed -i.bak "s/\[develop, main\]/[$BASE, main]/" .github/workflows/taskflow.yml && rm -f .github/workflows/taskflow.yml.bak
+if [ "$CI" = github ] && [ -f .github/workflows/taskflow.yml ] && { [ "$BASE" != develop ] || [ "$RELEASE" != main ]; }; then
+  sed -i.bak "s|\[develop, main\]|[$BASE, $RELEASE]|" .github/workflows/taskflow.yml && rm -f .github/workflows/taskflow.yml.bak
 fi
 
-# --- 5. CLAUDE.md (se esiste, aggiunge la sezione una sola volta)
+# --- 5. CLAUDE.md e AGENTS.md (la sezione del flusso una sola volta, col marcatore)
 MARK="<!-- taskflow -->"
+# CLAUDE.md si crea solo se la squadra usa il client claude o con --claude-md; se esiste, riceve la sezione.
+team_uses_claude() {
+  [ -f team.tsv ] && awk -F'\t' '!/^#/ && $1 != "membro" && $5 == "claude" { found = 1 } END { exit found ? 0 : 1 }' team.tsv
+}
 if [ -f CLAUDE.md ] && ! grep -q "$MARK" CLAUDE.md; then
   { echo; echo "$MARK"; cat "$SRC/stacks/$STACK/CLAUDE.md"; } >> CLAUDE.md; ok "CLAUDE.md (sezione aggiunta)"
-elif [ ! -f CLAUDE.md ]; then
+elif [ -f CLAUDE.md ]; then
+  info "CLAUDE.md contiene già la sezione del flusso"
+elif [ "$CLAUDE_MD" = 1 ] || team_uses_claude; then
   { echo "$MARK"; cat "$SRC/stacks/$STACK/CLAUDE.md"; } > CLAUDE.md; ok "CLAUDE.md"
 else
-  info "CLAUDE.md contiene già la sezione del flusso"
+  info "CLAUDE.md non creato (usa --claude-md o una squadra con il client claude)"
+fi
+# AGENTS.md esistente riceve la stessa sezione una sola volta. Quello appena copiato dallo scaffold è già a posto.
+if [ -f AGENTS.md ] && ! grep -q "$MARK" AGENTS.md && ! cmp -s "$SRC/common/AGENTS.md" AGENTS.md; then
+  { echo; echo "$MARK"; cat "$SRC/stacks/$STACK/CLAUDE.md"; } >> AGENTS.md; ok "AGENTS.md (sezione aggiunta)"
 fi
 
 # --- 6. .gitattributes: fine riga LF per gli script (team misto Windows/Mac/Linux)
@@ -188,7 +222,17 @@ if [ "$STACK" = godot ]; then
 fi
 
 # --- 8. hook e verifica
-git config core.hooksPath tools/hooks; ok "Hook attivi (core.hooksPath=tools/hooks)"
+HOOKS_CUR="$(git config --get core.hooksPath || true)"
+if [ -n "$HOOKS_PATH" ]; then
+  git config core.hooksPath "$HOOKS_PATH"; ok "Hook attivi (core.hooksPath=$HOOKS_PATH, forzato con --hooks-path)"
+elif [ -z "$HOOKS_CUR" ] || [ "$HOOKS_CUR" = tools/hooks ]; then
+  git config core.hooksPath tools/hooks; ok "Hook attivi (core.hooksPath=tools/hooks)"
+else
+  echo "⚠ core.hooksPath è già \"$HOOKS_CUR\": non lo cambio, per non disattivare i hook esistenti." >&2
+  echo "  Aggiungi questa riga al pre-commit già in uso in $HOOKS_CUR:" >&2
+  echo "    bash tools/hooks/pre-commit || exit \$?" >&2
+  echo "  Oppure rilancia con --hooks-path tools/hooks per forzare il cambio." >&2
+fi
 if ! bash tools/task.sh check; then
   [ "$TEAM_WRITTEN" = 1 ] || exit 1
   info "check fallisce finché non confermi team.tsv: è voluto, la squadra proposta va rivista da una persona."

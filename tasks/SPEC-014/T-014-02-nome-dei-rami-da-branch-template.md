@@ -50,3 +50,4 @@ I rami seguono BRANCH_TEMPLATE senza ricavare il task dal nome; spec e task poss
 - 2026-12-09T08:21Z — andrea/orchestratore@cloud — deliver 0375e992bb557aa0b6dcaee9de05465d6e9dc5d6 — owner andrea/sonnet@cloud — BRANCH_TEMPLATE e spec esterne, 593 verdi — persona=andrea — membro=n/d — modello=sonnet
 - 2026-12-09T10:48Z — andrea/orchestratore@cloud — review changes 0375e992bb557aa0b6dcaee9de05465d6e9dc5d6 — giro 1 — revisore andrea/revisore@cloud — reviews/T-014-02/round-1.json — persona=andrea — membro=n/d — modello=n/d
 - 2026-12-09T10:48Z — andrea/sonnet@cloud — claim (era changes-requested)
+- 2026-12-09T10:48Z — andrea/sonnet@cloud — preflight ok

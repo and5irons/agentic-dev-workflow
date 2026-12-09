@@ -2,7 +2,7 @@
 id: T-015-01
 spec: SPEC-015
 title: Ramo di stato separato (STATE_BRANCH)
-status: in-review
+status: changes-requested
 owner: andrea/opus@cloud
 claimed_at: 2026-12-09T11:30Z
 branch: task/T-015-01-ramo-di-stato-separato-state-branch
@@ -14,6 +14,8 @@ approved_commit:
 review_mode: report
 delivered_commit: 90ed7aa522a57aa56a3f05e17a88b057617dc46b
 delivery_base: 90c5a4cb10302599cdc2596232ccf1962092b3c7
+review_round: 1
+review_report: reviews/T-015-01/round-1.json
 ---
 
 # T-015-01 — Ramo di stato separato (STATE_BRANCH)
@@ -46,3 +48,4 @@ Lo stato del flusso può vivere su un ramo separato dal ramo di integrazione del
 - 2026-12-09T11:30Z — andrea/opus@cloud — claim (era suspended)
 - 2026-12-09T11:30Z — andrea/opus@cloud — preflight ok
 - 2026-12-09T11:39Z — andrea/orchestratore@cloud — deliver 90ed7aa522a57aa56a3f05e17a88b057617dc46b — owner andrea/opus@cloud — STATE_BRANCH aggiornato con develop, 638 verdi — persona=andrea — membro=n/d — modello=opus
+- 2026-12-09T11:47Z — andrea/orchestratore@cloud — review changes 90ed7aa522a57aa56a3f05e17a88b057617dc46b — giro 1 — revisore andrea/revisore@cloud — reviews/T-015-01/round-1.json — persona=andrea — membro=n/d — modello=opus

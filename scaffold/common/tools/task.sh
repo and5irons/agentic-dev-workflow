@@ -466,6 +466,113 @@ cmd_lane_sync() {
   ok "$lane sincronizzato con $BASE_BRANCH a $result."
 }
 
+# Tutti i commit sono preparati in checkout temporanei prima di spostare riferimenti.
+_promote_commit() {
+  local checkout="$1" base="$2" lane_tip="$3" spec="$4" destination="$5"
+  git worktree add -q --detach "$checkout" "$base" >&2 || return 1
+  (
+    cd "$checkout" || exit 1
+    if [ -n "$lane_tip" ]; then
+      git merge -q --no-ff --no-commit "$lane_tip" >&2 ||
+        die "Conflitto nella promozione verso $destination."
+      git rev-parse -q --verify MERGE_HEAD >/dev/null ||
+        die "La corsia è già contenuta in $destination."
+    fi
+    [ "$(fm_get "$spec" status)" = ready ] ||
+      die "I metadati della spec sul merge non consentono la promozione."
+    fm_set "$spec" target corrente
+    fm_set "$spec" status done
+    {
+      printf '\n## Promozione\n'
+      printf -- '- %s — %s — promote %s verso %s\n' "$(now)" "$(me)" "$(fm_get "$spec" lane_branch)" "$destination"
+    } >> "$spec"
+    git add -- "$spec" && git commit -qm "promote $(fm_get "$spec" id) verso $destination" >&2 &&
+      git rev-parse HEAD
+  )
+}
+
+_promote_publish() (
+  local spec="$1" lane="$2" lane_tip="$3" base_tip="$4" into="$5" into_tip="$6"
+  local result control
+  stage="$(mktemp -d "${TMPDIR:-/tmp}/taskflow-promote.XXXXXXXX")" || return 1
+  trap '
+    for checkout in "$stage/target" "$stage/control"; do
+      if [ -d "$checkout" ]; then git worktree remove --force "$checkout" >&2; fi
+    done
+    rmdir "$stage" 2>/dev/null || true
+  ' EXIT
+  result="$(_promote_commit "$stage/target" "$into_tip" "$lane_tip" "$spec" "$into")" || return 1
+  control="$result"
+  if [ "$into" != "$BASE_BRANCH" ]; then
+    control="$(_promote_commit "$stage/control" "$base_tip" "" "$spec" "$into")" || return 1
+  fi
+  if [ "$PUSH" = 1 ]; then
+    [ "$(published_commit "$lane")" = "$lane_tip" ] ||
+      die "$lane è cambiato durante la promozione. Riprova."
+    local updates=("$control:refs/heads/$BASE_BRANCH")
+    local leases=("--force-with-lease=refs/heads/$BASE_BRANCH:$base_tip")
+    if [ "$into" != "$BASE_BRANCH" ]; then
+      updates+=("$result:refs/heads/$into")
+      leases+=("--force-with-lease=refs/heads/$into:$into_tip")
+    fi
+    git push -q --atomic "${leases[@]}" "$REMOTE" "${updates[@]}" ||
+      die "Pubblicazione della promozione rifiutata. Controlla i rami e riprova."
+    git merge -q --ff-only "$control" ||
+      die "Promozione pubblicata. Riallinea il checkout locale di $BASE_BRANCH."
+  else
+    {
+      printf 'verify refs/heads/%s %s\n' "$lane" "$lane_tip"
+      printf 'update refs/heads/%s %s %s\n' "$BASE_BRANCH" "$control" "$base_tip"
+      if [ "$into" != "$BASE_BRANCH" ]; then
+        printf 'update refs/heads/%s %s %s\n' "$into" "$result" "$into_tip"
+      fi
+    } | git update-ref --stdin ||
+      die "Un ramo è cambiato durante la promozione. Riprova."
+    git read-tree -u -m "$base_tip" "$control" ||
+      die "Promozione pubblicata nei riferimenti locali. Riallinea il checkout di $BASE_BRANCH."
+  fi
+  ok "$(fm_get "$spec" id) promossa in $into a $result."
+)
+
+cmd_promote() {
+  local id="${1:-}" into="${3:-}" spec lane lane_tip base_tip into_tip actor task count=0
+  [ "$#" = 3 ] && [[ "$id" =~ ^SPEC-[0-9]+$ ]] && [ "$2" = --into ] ||
+    die "Uso: task.sh promote SPEC-NNN --into $BASE_BRANCH|release/<versione>"
+  case "$into" in "$BASE_BRANCH"|release/?*) ;; *) die "Destinazione di promozione non valida: $into." ;; esac
+  [ "$into" != main ] && git check-ref-format --branch "$into" >/dev/null ||
+    die "Destinazione di promozione non valida: $into."
+  lock; require_base; require_clean
+  actor="$(me)"
+  case "$actor" in ""|*/*|*[[:cntrl:]]*) die "La promozione richiede una persona senza /agente." ;; esac
+  require_operator persona
+  base_tip="$(git rev-parse HEAD)"
+  if [ "$PUSH" = 1 ]; then
+    [ "$(integration_tip "$BASE_BRANCH")" = "$base_tip" ] ||
+      die "Aggiorna il checkout locale di $BASE_BRANCH prima della promozione."
+  fi
+  spec="$(spec_file "$id")" || return 1
+  lane="$(spec_lane "$spec")" || return 1
+  [ -n "$lane" ] || die "$id appartiene alla corsia corrente."
+  for task in "$TASKS_DIR/$id"/T-*.md; do
+    [ -f "$task" ] || continue
+    count=$((count + 1))
+    [ "$(fm_get "$task" status)" = done ] || die "$(fm_get "$task" id) deve essere done prima della promozione."
+  done
+  [ "$count" -gt 0 ] && [ "$(fm_get "$spec" status)" = ready ] ||
+    die "$id deve avere tutti i task chiusi e lo stato ready."
+  lane_tip="$(integration_tip "$lane")" || return 1
+  git merge-base --is-ancestor "$base_tip" "$lane_tip" ||
+    die "$lane è indietro rispetto a $BASE_BRANCH. Usa lane-sync $id."
+  into_tip="$base_tip"
+  if [ "$into" != "$BASE_BRANCH" ]; then
+    if [ "$PUSH" = 0 ] && git worktree list --porcelain | grep -Fxq "branch refs/heads/$into"; then
+      die "Libera il checkout di $into prima della promozione."
+    fi
+    into_tip="$(integration_tip "$into")" || return 1
+  fi
+  _promote_publish "$spec" "$lane" "$lane_tip" "$base_tip" "$into" "$into_tip"
+}
+
 _freeze_apply() {
   require_operator persona || return 1
   local sf tg; sf="$(spec_file "$ID")" || return 1
@@ -719,7 +826,37 @@ cmd_available() {
 cmd_mine() { local f; for f in $(all_tasks); do owner_is_me "$(fm_get "$f" owner)" && [ "$(fm_get "$f" status)" = in-progress ] && echo "$(fm_get "$f" id)  $(fm_get "$f" title)  [$(fm_get "$f" branch)]"; done; return 0; }
 
 # Corpo della spec senza la riga 'status:' e 'frozen_at:' (che possono cambiare dopo il freeze)
-spec_frozen_part() { awk '/^---[[:space:]]*$/{n++} n==1 && (/^status:/ || /^frozen_at:/) {next} {sub(/\r$/,""); print}'; }
+spec_frozen_part() {
+  awk -v promotion="${1:-0}" '
+    /^---[[:space:]]*$/{n++}
+    n==1 && (/^status:/ || /^frozen_at:/ || (promotion && /^target:/)) {next}
+    {sub(/\r$/,""); print}
+  '
+}
+
+spec_transition_field() {
+  awk -v key="$1:" '/^---[[:space:]]*$/{n++;next} n==1 && $1==key {print $2;exit}'
+}
+
+valid_spec_promotion() {
+  local old="$1" new="$2" old_target old_lane line prefix
+  [ "$(printf '%s\n' "$old" | spec_transition_field status)" = ready ] &&
+    [ "$(printf '%s\n' "$new" | spec_transition_field status)" = done ] &&
+    [ "$(printf '%s\n' "$new" | spec_transition_field target)" = corrente ] || return 1
+  old_target="$(printf '%s\n' "$old" | spec_transition_field target)"
+  is_lane_target "$old_target" || return 1
+  old_lane="$(printf '%s\n' "$old" | spec_transition_field lane_branch)"
+  case "$old_lane" in lane/?*) ;; *) return 1 ;; esac
+  line="${new##*$'\n'}"
+  prefix="${new%$'\n'*}"
+  case "$line" in "- "*" — promote $old_lane verso $BASE_BRANCH"|"- "*" — promote $old_lane verso release/"?*) ;; *) return 1 ;; esac
+  case "$prefix" in
+    *$'\n\n## Promozione') prefix="${prefix%$'\n\n## Promozione'}" ;;
+    *) return 1 ;;
+  esac
+  prefix="$(printf '%s\n' "$prefix")"
+  [ "$(printf '%s\n' "$old" | spec_frozen_part 1)" = "$(printf '%s\n' "$prefix" | spec_frozen_part 1)" ]
+}
 
 is_commit_id() { [[ "$1" =~ ^([[:xdigit:]]{40}|[[:xdigit:]]{64})$ ]]; }
 
@@ -852,8 +989,14 @@ cmd_check() {
       oldst="$(printf '%s\n' "$old" | awk '/^---/{n++;next} n==1&&/^status:/{print $2;exit}')"
       [ "$oldst" = draft ] && continue
       if [ "$mode" = --staged ]; then new="$(git show ":$f")"; else new="$(cat "$f")"; fi
-      [ "$(printf '%s\n' "$old" | spec_frozen_part)" = "$(printf '%s\n' "$new" | spec_frozen_part)" ] \
-        || e "$f è congelata ($oldst): non si modifica. Crea una nuova spec con 'amends: $(basename "$f" .md | cut -c1-8)'."
+      if [ "$(printf '%s\n' "$old" | spec_frozen_part)" = "$(printf '%s\n' "$new" | spec_frozen_part)" ] ||
+         valid_spec_promotion "$old" "$new"; then continue; fi
+      local lane_version="" merge_parent=""
+      if [ "$mode" = --staged ]; then merge_parent="$(git rev-parse -q --verify MERGE_HEAD || true)"
+      else merge_parent="$(git rev-parse -q --verify HEAD^2 || true)"; fi
+      if [ -n "$merge_parent" ]; then lane_version="$(git show "$merge_parent:$f" 2>/dev/null || true)"; fi
+      { [ -n "$lane_version" ] && valid_spec_promotion "$lane_version" "$new" &&
+        [ "$(printf '%s\n' "$old" | spec_frozen_part)" = "$(printf '%s\n' "$lane_version" | spec_frozen_part)" ]; } || e "$f è congelata ($oldst): non si modifica. Crea una nuova spec con 'amends: $(basename "$f" .md | cut -c1-8)'."
     done
   fi
   # Squadra: se c'è team.tsv deve essere confermato da una persona e coerente con il catalogo delle sonde.
@@ -2523,6 +2666,7 @@ Uso: tools/task.sh <comando>
   release T-NNN-NN --done               (basso livello) chiude il task (dopo il merge su $BASE_BRANCH)
   release T-NNN-NN --suspend "motivo"   libera il task, il ramo resta per chi riprende
   lane-sync SPEC-NNN                    integra il ramo base nella corsia della spec
+  promote SPEC-NNN --into <ramo>        promuove una corsia pronta in develop o release/*
   list [stato]  |  mine                 panoramica / i miei task
   board [--json]                        postazione: stato letto dal remoto (sola lettura)
   retro SPEC-NNN [--metrics] [--pilot <TSV>]  bozza di retrospettiva o metriche TSV
@@ -2562,6 +2706,7 @@ case "$cmd" in
   new-spec) cmd_new_spec "$@";; new-task) cmd_new_task "$@";; freeze) cmd_freeze "$@";;
   claim) cmd_claim "$@";; finish) cmd_finish "$@";; pause) cmd_pause "$@";; release) cmd_release "$@";; list) cmd_list "$@";; available) cmd_available "$@";;
   lane-sync) cmd_lane_sync "$@";;
+  promote) cmd_promote "$@";;
   worktree) cmd_worktree "$@";; preflight) cmd_preflight "$@";; submit) cmd_submit "$@";; deliver) cmd_deliver "$@";; review) cmd_review "$@";; authorize-review) cmd_authorize_review "$@";;
   retro) cmd_retro "$@";;
   board) cmd_board "$@";; who-can) cmd_who_can "$@";; adopt) cmd_adopt "$@";; mine) cmd_mine;; check) cmd_check "$@";; install-hooks) cmd_install_hooks;; *) usage;;

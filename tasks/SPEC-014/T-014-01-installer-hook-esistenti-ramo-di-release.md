@@ -10,10 +10,12 @@ depends_on:
 level: base
 requires:
 created_at: 2026-12-09T07:57Z
-approved_commit: 
+approved_commit: 69091f5f36c35c231375b47b44e4a52df25068c6
 review_mode: report
 delivered_commit: 69091f5f36c35c231375b47b44e4a52df25068c6
 delivery_base: 6590349b22d360b676ca092e9ca768dbc783ca6a
+review_round: 1
+review_report: reviews/T-014-01/round-1.json
 ---
 
 # T-014-01 — Installer: hook esistenti, ramo di release, AGENTS.md e CLAUDE.md
@@ -40,3 +42,4 @@ L'installer non disattiva più hook esistenti, usa il ramo di release reale e tr
 - 2026-12-09T08:08Z — andrea/haiku@cloud — claim (era todo)
 - 2026-12-09T08:08Z — andrea/haiku@cloud — preflight ok
 - 2026-12-09T08:18Z — andrea/orchestratore@cloud — deliver 69091f5f36c35c231375b47b44e4a52df25068c6 — owner andrea/haiku@cloud — installer: hook, ramo di release, AGENTS/CLAUDE.md, 540 verdi — persona=andrea — membro=n/d — modello=haiku
+- 2026-12-09T08:23Z — andrea/orchestratore@cloud — review approve 69091f5f36c35c231375b47b44e4a52df25068c6 — giro 1 — revisore andrea/revisore@cloud — reviews/T-014-01/round-1.json — persona=andrea — membro=n/d — modello=sonnet

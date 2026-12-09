@@ -102,6 +102,7 @@ put() { # put <origine> <destinazione-relativa> [always]
 put "$SRC/common/tools/task.sh" tools/task.sh always
 put "$SRC/common/review-report.schema.json" review-report.schema.json always
 put "$SRC/common/tools/task-herdr.sh" tools/task-herdr.sh always
+put "$SRC/common/tools/clients.sh" tools/clients.sh always
 put "$SRC/common/tools/board-view.py" tools/board-view.py always
 put "$SRC/common/tools/avvia.sh" tools/avvia.sh always
 # Sonde dell'ambiente (SPEC-003): il catalogo di base si aggiorna sempre; tools/probes.local/ è del progetto.

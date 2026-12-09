@@ -2593,4 +2593,51 @@ t "README: il prompt guidato propone --team accanto a --stack" bash -c '
   grep -Fq "stack (godot o generic, con \`--stack\`), squadra (\`--team kmp|godot|web|generic\`)" "$1/README.md"
 ' _ "$HERE"
 
+# SPEC-014 RF-3 · mappa dei client (AC-2, AC-3, AC-6)
+t "installer copia la mappa dei client, identica allo scaffold" bash -c '
+  cmp "$1/scaffold/common/tools/clients.sh" "$2/tools/clients.sh" && cmp "$1/scaffold/common/tools/clients.sh" "$1/tools/clients.sh"
+' _ "$HERE" "$AE"
+t "le copie in radice di clients, task.sh e task-herdr.sh coincidono con lo scaffold" bash -c '
+  cd "$1" || exit 1
+  for file in tools/clients.sh tools/task.sh tools/task-herdr.sh; do cmp "scaffold/common/$file" "$file" || exit 1; done
+' _ "$HERE"
+t "--update non tocca tools/clients.local.sh del progetto" bash -c '
+  CL="$2/clients-locali"; mkdir -p "$CL"; git init -q "$CL"; git -C "$CL" config user.name c; git -C "$CL" config user.email c@x.it
+  git -C "$CL" symbolic-ref HEAD refs/heads/develop; git -C "$CL" commit -q --allow-empty -m init
+  bash "$1/install.sh" --ci none "$CL" >/dev/null 2>&1 || exit 1
+  printf "%s\n" "client_define aider aider-cli --model arg" > "$CL/tools/clients.local.sh"
+  before="$(cksum < "$CL/tools/clients.local.sh")"
+  bash "$1/install.sh" --update "$CL" >/dev/null 2>&1 || exit 1
+  test "$before" = "$(cksum < "$CL/tools/clients.local.sh")" && test -f "$CL/tools/clients.sh"
+' _ "$HERE" "$T"
+CK="$T/squadra-client"; mkrepo "$CK"; commit_on "$CK" develop
+bash "$HERE/install.sh" --ci none --team generic "$CK" >/dev/null 2>&1
+awk -F'\t' 'BEGIN{OFS="\t"} /^# confermato:/{print "# confermato: test"; next} /^#/{print; next} $1=="specialista"{$5="aider"} {print}' "$CK/team.tsv" > "$CK/team.new" && mv "$CK/team.new" "$CK/team.tsv"
+t "check rifiuta in team.tsv un client assente dalla mappa, indicando dove aggiungerlo" bash -c '
+  cd "$1" && ! bash tools/task.sh check > "$2" 2>&1 && grep -Fq "'aider'" "$2" && grep -Fq "tools/clients.local.sh" "$2"
+' _ "$CK" "$T/check-client"
+printf '%s\n' '# Client del progetto' 'client_define aider aider-cli --model arg' > "$CK/tools/clients.local.sh"
+t "check accetta il client aggiunto in tools/clients.local.sh" bash -c 'cd "$1" && bash tools/task.sh check >/dev/null 2>&1' _ "$CK"
+awk -F'\t' 'BEGIN{OFS="\t"} $1=="specialista"{$5="-"} {print}' "$CK/team.tsv" > "$CK/team.trattino"
+t "check accetta un membro senza client (trattino)" bash -c '
+  cd "$1" && cp team.tsv team.aider.bak && cp team.trattino team.tsv && rc=0; bash tools/task.sh check >/dev/null 2>&1 || rc=$?; cp team.aider.bak team.tsv; exit $rc
+' _ "$CK"
+
+# SPEC-014 AC-4 · guida all'adozione (esempi verificati a mano sul progetto di prova)
+t "guida: la sezione copre hook, rami, client aggiuntivi, spec esterne e CLAUDE.md" bash -c '
+  f="$1/scaffold/common/AGENTIC.md"
+  for h in "## Adottare il flusso in un progetto esistente" "### Hook già configurati" "### Convenzioni dei rami" "### Client aggiuntivi" "### Spec esterne collegate" "### CLAUDE.md"; do grep -Fxq "$h" "$f" || exit 1; done
+  grep -Fq "BRANCH_TEMPLATE='"'"'feat/{id}-{slug}'"'"'" "$f" && grep -Fq "client_define aider aider-cli --model arg" "$f" && grep -Fq "bash tools/task.sh brief T-000-01 worker" "$f"
+' _ "$HERE"
+
+t "guida: le frasi corrette su spec esterne, percorso dell'installer e hook ci sono, quelle sbagliate no" bash -c '
+  f="$1/scaffold/common/AGENTIC.md"
+  grep -Fq "Li scrivi nella spec del flusso e nel task del flusso, non nella fonte esterna" "$f" || exit 1
+  ! grep -Fq "Nella spec della fonte esterna:" "$f" || exit 1
+  grep -Fq "bash /percorso/agentic-dev-workflow/install.sh" "$f" || exit 1
+  ! grep -Fq "bash install.sh" "$f" || exit 1
+  grep -Fq "Oppure rilancia con --hooks-path tools/hooks per forzare il cambio." "$f"
+' _ "$HERE"
+t "README: i client aggiuntivi sono citati accanto al launcher" bash -c 'grep -Fq "tools/clients.local.sh" "$1/README.md"' _ "$HERE"
+
 echo "Risultato: $PASS ok, $FAILN falliti"; [ "$FAILN" = 0 ]

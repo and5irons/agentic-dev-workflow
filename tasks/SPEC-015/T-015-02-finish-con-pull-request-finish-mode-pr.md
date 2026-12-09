@@ -2,14 +2,15 @@
 id: T-015-02
 spec: SPEC-015
 title: Finish con pull request (FINISH_MODE=pr)
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/opus2@cloud
+claimed_at: 2026-12-09T12:04Z
+branch: task/T-015-02-finish-con-pull-request-finish-mode-pr
 depends_on: T-015-01
 level: forte
 requires:
 created_at: 2026-12-09T07:57Z
+approved_commit: 
 ---
 
 # T-015-02 — Finish con pull request (FINISH_MODE=pr)
@@ -35,3 +36,4 @@ Con FINISH_MODE=pr il finish apre o aggiorna una PR invece di fare push sul ramo
 ## Note
 
 ## Log
+- 2026-12-09T12:04Z — andrea/opus2@cloud — claim (era todo)

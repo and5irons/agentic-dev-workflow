@@ -30,6 +30,8 @@ I rami seguono BRANCH_TEMPLATE senza ricavare il task dal nome; spec e task poss
 - `tests/test.sh`
 - `scaffold/common/specs/_TEMPLATE.md`
 - `scaffold/common/tasks/_TEMPLATE.md`
+- `AGENTIC.md`
+- `scaffold/common/AGENTIC.md`
 
 ## Criteri di accettazione
 - [ ] AC-1: `BRANCH_TEMPLATE` con `{prefix}`, `{id}`, `{slug}`, `{spec}`, `{date}` genera il nome del ramo al claim; senza impostazione il nome resta `{prefix}{id}-{slug}` (test: nomi identici a oggi).

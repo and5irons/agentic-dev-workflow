@@ -1,7 +1,7 @@
 ---
 id: SPEC-016
 title: CLAUDE.md creato di default dall'installer
-status: frozen
+status: done
 author: andrea/claude@cloud
 created_at: 2026-12-09T08:26Z
 frozen_at: 2026-12-09T08:35Z

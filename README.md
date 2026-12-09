@@ -184,6 +184,8 @@ bash install.sh --update --agentic /percorso/del/progetto
 ```
 
 L'installer copia gli strumenti nel progetto e abilita la modalità agentica in `.taskflow`.
+Crea `CLAUDE.md` con la sezione del flusso anche senza squadra; per chi non usa Claude Code c'è `--no-claude-md`, che non crea né tocca `CLAUDE.md` mentre `AGENTS.md` riceve comunque la sezione.
+`task.sh install-hooks` non sovrascrive un `core.hooksPath` già impostato altrove: stampa la riga da aggiungere al pre-commit esistente, e `--force` forza il cambio.
 L'aggiornamento diventa disponibile agli altri cloni quando viene pubblicato sul ramo di integrazione.
 Usa `--base` per scegliere quel ramo e `--ci gitlab` o `--ci none` quando appropriato.
 La modalità richiede che gli operatori possano scrivere sul ramo di integrazione.

@@ -2,7 +2,7 @@
 id: T-006-05
 spec: SPEC-006
 title: Misure per livello e modello nella retrospettiva
-status: in-review
+status: suspended
 owner: andrea/codex@mac
 claimed_at: 2026-12-08T23:05Z
 branch: task/T-006-05-misure-per-livello
@@ -39,3 +39,4 @@ La retrospettiva dice se i task base convengono davvero.
 - 2026-12-08T23:05Z — andrea/codex@mac — preflight ok
 - 2026-12-08T23:09Z — andrea/codex@mac — deliver a495f249c43f5f0b34e9edeacc9f87ec809b3210 — owner andrea/codex@mac — Suite macOS Bash 3.2: 502 ok. Misure per modello e livello del giro, token dal TSV e proposta aperta soltanto con baseline comparabile. — persona=andrea — membro=n/d — modello=n/d
 - 2026-12-09T05:46Z — andrea/revisore@cloud — review approve a495f249c43f5f0b34e9edeacc9f87ec809b3210 — giro 1 — revisore andrea/revisore@cloud — reviews/T-006-05/round-1.json — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-09T05:59Z — andrea/codex@mac — suspended: Riallineamento a develop dopo T-010-01; nuova revisione dello SHA risultante.

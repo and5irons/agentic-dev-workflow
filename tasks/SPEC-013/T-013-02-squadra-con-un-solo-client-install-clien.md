@@ -2,12 +2,13 @@
 id: T-013-02
 spec: SPEC-013
 title: Squadra con un solo client: install --client claude
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/haiku@cloud
+claimed_at: 2026-12-09T06:34Z
+branch: task/T-013-02-squadra-con-un-solo-client-install-clien
 depends_on: 
 created_at: 2026-12-08T22:53Z
+approved_commit: 
 ---
 
 # T-013-02 — Squadra con un solo client: install --client claude
@@ -28,3 +29,4 @@ Si installa una squadra che usa solo Claude, con il modello giusto per ruolo.
 ## Note
 
 ## Log
+- 2026-12-09T06:34Z — andrea/haiku@cloud — claim (era todo)

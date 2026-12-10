@@ -39,3 +39,4 @@ Atomico: 1–2 file applicativi logici, disgiunti dagli altri task paralleli; te
 
 ## Log
 - 2026-12-10T14:28Z — andrea/opus@mac — claim (era todo)
+- 2026-12-10T14:29Z — andrea/opus@mac — preflight ok

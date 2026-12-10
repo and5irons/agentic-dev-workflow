@@ -2,14 +2,14 @@
 id: T-030-01
 spec: SPEC-030
 title: Prenotazione atomica ID con transact in new-spec/new-task e check ID duplicati
-status: todo
+status: in-progress
 level: base
 estimate: 20m
-owner:
-claimed_at:
-branch:
+owner: andrea/sonnet2@mac
+claimed_at: 2026-12-10T15:35Z
+branch: task/T-030-01-prenotazione-atomica-id-con-transact-in
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-029-01
@@ -37,3 +37,5 @@ Rendere `new-spec` e `new-task` prenotabili atomicamente sul remoto via `transac
 ## Note
 
 ## Log
+- 2026-12-10T15:35Z — andrea/sonnet2@mac — claim (era todo)
+- 2026-12-10T15:35Z — andrea/sonnet2@mac — preflight ok

@@ -1,7 +1,7 @@
 ---
 id: SPEC-028
 title: Postazione: sezioni richiudibili e filtro multi-autore
-status: frozen
+status: done
 author: gentili76/pi@mac
 created_at: 2026-12-10T15:13Z
 frozen_at: 2026-12-10T15:15Z

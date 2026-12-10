@@ -2,12 +2,14 @@
 id: T-000-10
 spec: SPEC-000
 title: Retrospettiva e azioni di miglioramento
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/sonnet@mac
+claimed_at: 2026-12-10T15:06Z
+branch: task/T-000-10-retrospettiva-e-azioni-di-miglioramento
 depends_on: T-000-09
 created_at: 2026-12-04T13:05Z
+estimate: 15m
+approved_commit: 
 ---
 
 # T-000-10 — Retrospettiva e azioni di miglioramento
@@ -32,3 +34,4 @@ quei dati e le osservazioni già raccolte, quindi decidi quali azioni fare entra
 nella prossima evolutiva.
 
 ## Log
+- 2026-12-10T15:06Z — andrea/sonnet@mac — claim (era todo)

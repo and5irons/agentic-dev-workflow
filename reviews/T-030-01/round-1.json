@@ -1,0 +1,24 @@
+{
+  "task": "T-030-01",
+  "round": 1,
+  "sha": "2dd10e4d3c87168a33b438c1d28df3f3e2c7ea6d",
+  "reviewer": "andrea/codex@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Verificato nel diff e nel codice: `cmd_new_spec` e `cmd_new_task` usano `transact` con `PUSH_META=1` (`tools/task.sh` ~622-668, speculare in `scaffold/common/tools/task.sh`), mentre con `PUSH_META=0` eseguono solo `_new_spec_apply`/`_new_task_apply` in locale senza push/commit automatico. `transact` (`tools/task.sh` ~348-381) fa `sync_base` (pull), calcolo/creazione via apply, commit metadati (con `[skip ci]` quando applicabile), push e retry su push rifiutato fino a 3 tentativi. Test concorrenti e modalità locale coperti da `tests/test-atomic-spec-id.sh` (sezioni `new-spec con PUSH=1`, `new-task con PUSH=1`, `PUSH=0`), con esito orchestratore: `Totale: 23, falliti: 0`."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Verificato nel codice: `cmd_check` introduce controllo duplicati separato per spec e task (`tools/task.sh` ~1460-1469, idem in `scaffold/common/tools/task.sh`) tramite `all_specs`/`all_tasks`, `uniq -d` e messaggio esplicito `ID duplicato: <ID> in <file1> <file2>...`. Il test `tests/test-atomic-spec-id.sh` (sezione `check ID duplicati`) crea duplicati reali in `specs/` e `tasks/`, verifica exit non-zero e presenza di ID + entrambi i nomi file nel messaggio; suite passata (23/23)."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "Conferme orchestratore sullo SHA richiesto: `diff -u tools/task.sh scaffold/common/tools/task.sh` exit 0 (identici byte-per-byte); `bash -n tools/task.sh` exit 0; `bash tools/task.sh check` => `✓ Controlli superati.` (exit 0); `bash tests/test-atomic-spec-id.sh` => `Totale: 23, falliti: 0` (exit 0)."
+    }
+  ],
+  "verdict": "approve"
+}

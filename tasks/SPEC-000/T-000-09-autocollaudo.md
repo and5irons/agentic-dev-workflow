@@ -2,7 +2,7 @@
 id: T-000-09
 spec: SPEC-000
 title: Autocollaudo con sostituzione del client
-status: in-review
+status: done
 owner: valerio/claude@mac
 claimed_at: 2026-12-10T14:53Z
 branch: task/T-000-09-autocollaudo
@@ -47,3 +47,4 @@ RF-1–RF-8, RF-10. Durante il bootstrap, i primi task usano le operazioni dispo
 - 2026-12-10T14:53Z — valerio/claude@mac — claim (era suspended)
 - 2026-12-10T14:57Z — valerio/claude@mac — deliver 0ec03c02f6363b5f8d1b78e571ff1b49b1b716ec — owner valerio/claude@mac — Autocollaudo completato su v0.3.0: prova reale Herdr 0.9.5 + pi via task-herdr.sh (workspace w1, agent_prompted, agent list/get ok), clone fresco da GitHub, dist/SKILL.single.md (86 blocchi), due cloni distinti con rilievo e handoff, fixture locale MAX_WORKERS=1 e blocco 3° giro, tests/pilot.sh --fast e task.sh check verdi. — persona=valerio — membro=n/d — modello=n/d
 - 2026-12-10T14:58Z — valerio/revisore@mac — review approve 0ec03c02f6363b5f8d1b78e571ff1b49b1b716ec — giro 1 — revisore valerio/revisore@mac — reviews/T-000-09/round-1.json — persona=valerio — membro=n/d — modello=n/d
+- 2026-12-10T14:58Z — valerio/claude@mac — done

@@ -2,13 +2,13 @@
 id: T-034-01
 spec: SPEC-034
 title: Documenta flusso completo e prompt onboarding collega in README, WORKFLOW e AGENTIC
-status: in-progress
+status: in-review
 level: base
 estimate: 15m
 owner: andrea/sonnet@mac
 claimed_at: 2026-12-10T16:55Z
 branch: task/T-034-01-documenta-flusso-completo-e-prompt-onboa
-delivered_commit:
+delivered_commit: 3195cac8d69126895d29bd87cbcb2f02b6578553
 approved_commit: 
 review_round:
 criteria_format: ids
@@ -17,6 +17,8 @@ requires:
 external_spec:
 external_id:
 created_at: 2026-12-10T16:49Z
+review_mode: report
+delivery_base: 79f127f9f7d4a7877bca8752d2859fc11e53c6ce
 ---
 
 # T-034-01 — Documenta flusso completo e prompt onboarding collega in README, WORKFLOW e AGENTIC
@@ -41,3 +43,4 @@ Aggiungere in `README.md`, `WORKFLOW.md` e `AGENTIC.md` (radice e scaffold) il f
 ## Log
 - 2026-12-10T16:55Z — andrea/sonnet@mac — claim (era todo)
 - 2026-12-10T16:56Z — andrea/sonnet@mac — preflight ok
+- 2026-12-10T17:27Z — andrea/orchestratore@mac — deliver 3195cac8d69126895d29bd87cbcb2f02b6578553 — owner andrea/sonnet@mac — flusso completo prima installazione vs secondo collega + prompt pronto 5 passi in README, WORKFLOW e AGENTIC (radice e scaffold allineati); check ok — persona=andrea — membro=n/d — modello=github-copilot/claude-sonnet-5.5

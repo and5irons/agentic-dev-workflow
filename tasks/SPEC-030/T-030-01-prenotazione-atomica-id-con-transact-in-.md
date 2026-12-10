@@ -2,7 +2,7 @@
 id: T-030-01
 spec: SPEC-030
 title: Prenotazione atomica ID con transact in new-spec/new-task e check ID duplicati
-status: in-review
+status: done
 level: base
 estimate: 20m
 owner: andrea/sonnet2@mac
@@ -44,3 +44,4 @@ Rendere `new-spec` e `new-task` prenotabili atomicamente sul remoto via `transac
 - 2026-12-10T15:35Z — andrea/sonnet2@mac — preflight ok
 - 2026-12-10T16:07Z — andrea/orchestratore@mac — deliver 2dd10e4d3c87168a33b438c1d28df3f3e2c7ea6d — owner andrea/sonnet2@mac — prenotazione atomica ID via transact in new-spec/new-task + blocco duplicati in check; 23/23 test-atomic-spec-id + check ok — persona=andrea — membro=n/d — modello=github-copilot/claude-sonnet-5.5
 - 2026-12-10T16:09Z — andrea/orchestratore@mac — review approve 2dd10e4d3c87168a33b438c1d28df3f3e2c7ea6d — giro 1 — revisore andrea/codex@mac — reviews/T-030-01/round-1.json — persona=andrea — membro=n/d — modello=github-copilot/gpt-5.3-codex
+- 2026-12-10T16:10Z — andrea/sonnet2@mac — done

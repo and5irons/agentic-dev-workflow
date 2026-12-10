@@ -33,3 +33,4 @@ Tocca la sezione `board` di `tools/task.sh`. Test isolati in `tests/test-ignore-
 
 ## Log
 - 2026-12-10T09:09Z — gentili76/pi@mac — claim (era todo)
+- 2026-12-10T09:09Z — gentili76/pi@mac — preflight ok

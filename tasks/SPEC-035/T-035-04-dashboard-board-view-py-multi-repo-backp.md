@@ -44,3 +44,4 @@ Estendere la dashboard (`board-view.py`) per mostrare il dettaglio per repositor
 
 ## Log
 - 2026-12-10T18:21Z — valerio-svg/pi@mac — claim (era todo)
+- 2026-12-10T18:21Z — valerio-svg/pi@mac — preflight ok: git python3

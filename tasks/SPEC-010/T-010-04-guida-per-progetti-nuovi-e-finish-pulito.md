@@ -2,7 +2,7 @@
 id: T-010-04
 spec: SPEC-010
 title: Guida per progetti nuovi e finish pulito dopo --verify
-status: in-progress
+status: in-review
 owner: andrea/sonnet2@mac
 claimed_at: 2026-12-10T15:07Z
 branch: task/T-010-04-guida-per-progetti-nuovi-e-finish-pulito
@@ -10,8 +10,8 @@ depends_on: T-010-01
 created_at: 2026-12-08T11:21Z
 approved_commit: 
 review_mode: report
-delivered_commit: 
-delivery_base: 72d4ea7d1733a31019eb05971066669a6cd63428
+delivered_commit: bc029ea29b7a93726a217173627b2c5bd053cfbe
+delivery_base: 0f141ca4ea47b0be647936d4faab350888bd923e
 review_round: 1
 review_report: reviews/T-010-04/round-1.json
 estimate: 10m
@@ -44,3 +44,4 @@ Un progetto appena installato non rimanda a file assenti e finish dice cosa ha l
 - 2026-12-10T15:06Z — andrea/sonnet3@cloud — suspended: riallineamento conflitto tests/test.sh con develop
 - 2026-12-10T15:07Z — andrea/sonnet2@mac — claim (era suspended)
 - 2026-12-10T15:07Z — andrea/sonnet2@mac — preflight ok
+- 2026-12-10T15:22Z — andrea/orchestratore@mac — deliver bc029ea29b7a93726a217173627b2c5bd053cfbe — owner andrea/sonnet2@mac — riallineamento merge origin/develop + aggiornamento ok_missing in test AC-1; AC-1 e AC-2 ok, copie allineate, check ok — persona=andrea — membro=n/d — modello=github-copilot/claude-sonnet-5.5

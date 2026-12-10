@@ -1,0 +1,24 @@
+{
+  "task": "T-031-01",
+  "round": 1,
+  "sha": "71474e1c08bb6c4cf34cac65987fc7d3f13212d8",
+  "reviewer": "valerio/revisore@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "scaffold/common/agents/ios-dev.md contiene tutte le sezioni richieste (SwiftUI/UIKit, MVVM, Networking/KMP/.yml, Build/dispositivi medici, Accessibilità VoiceOver/44x44 pt) e codex/ios-dev.toml coincide con l'output di build-codex.py."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "install.sh --team ios e --team ios --client claude generano team.tsv da scaffold/stacks/ios/team.tsv e copiano .claude/agents/ios-dev.md e .codex/agents/ios-dev.toml; dopo conferma team.tsv, task.sh check passa."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "diff -q conferma tools/init-wizard.sh == scaffold/common/tools/init-wizard.sh con preset ios e auto-rilevamento; tests/test-team-ios.sh (19 ok, 0 falliti), tests/test-init-wizard.sh e tools/task.sh check tutti verdi."
+    }
+  ],
+  "verdict": "approve"
+}

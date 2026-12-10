@@ -1,7 +1,7 @@
 ---
 id: SPEC-027
 title: Tipi di specifica e politica rami per spec (base_branch, merge_into, standalone, backport)
-status: frozen
+status: done
 author: andrea/orchestratore@mac
 created_at: 2026-12-10T14:15Z
 frozen_at: 2026-12-10T14:15Z

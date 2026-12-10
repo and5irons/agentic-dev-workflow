@@ -1,0 +1,12 @@
+# Squadra del progetto (SPEC-003 RF-4), preset "ios". È una proposta: rivedi membri, client, modelli e capacità
+# dichiarate, poi conferma scrivendo chi e quando dopo "confermato:" (es. "# confermato: valerio 2026-12-10").
+# Finché non è confermata, task.sh check fallisce e la modalità agentica non assegna task.
+# Colonne separate da TAB. persona@macchina: di chi è il membro (sostituisci tu@macchina, es. valerio@mac).
+# capacità: nomi del catalogo delle sonde (tools/probes/), separati da virgole. livelli: base, forte o entrambi;
+# specialista e revisore devono avere forte, un membro solo base prende solo task level: base.
+# confermato:
+membro	persona@macchina	ruolo	profilo	client	modello	effort	skill	capacità	livelli
+specialista	tu@macchina	specialista	-	claude	opus	high	-	git	forte
+sviluppatore-ios	tu@macchina	worker	ios-dev	claude	sonnet	medium	-	git, xcode, ios-simulator	base, forte
+sviluppatore-ios-base	tu@macchina	worker	ios-dev	claude	haiku	low	-	git, xcode, ios-simulator	base
+revisore	tu@macchina	revisore	ios-dev	codex	default	high	-	git, xcode	forte

@@ -2,7 +2,7 @@
 id: T-000-10
 spec: SPEC-000
 title: Retrospettiva e azioni di miglioramento
-status: in-progress
+status: in-review
 owner: andrea/sonnet@mac
 claimed_at: 2026-12-10T15:06Z
 branch: task/T-000-10-retrospettiva-e-azioni-di-miglioramento
@@ -10,6 +10,9 @@ depends_on: T-000-09
 created_at: 2026-12-04T13:05Z
 estimate: 15m
 approved_commit: 
+review_mode: report
+delivered_commit: e8f77b44c4171264961f96d24f3af1d077ff37b5
+delivery_base: 2c71ad7ee17d149121e7e08c9ec3fa2629dedc42
 ---
 
 # T-000-10 — Retrospettiva e azioni di miglioramento
@@ -36,3 +39,4 @@ nella prossima evolutiva.
 ## Log
 - 2026-12-10T15:06Z — andrea/sonnet@mac — claim (era todo)
 - 2026-12-10T15:06Z — andrea/sonnet@mac — preflight ok
+- 2026-12-10T15:12Z — andrea/orchestratore@mac — deliver e8f77b44c4171264961f96d24f3af1d077ff37b5 — owner andrea/sonnet@mac — retrospettiva SPEC-000 curata a mano + indice docs/retrospettive/README.md; task.sh check ok — persona=andrea — membro=n/d — modello=github-copilot/claude-sonnet-5.5

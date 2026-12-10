@@ -43,3 +43,4 @@ Permettere a una singola macro-spec su hub di coordinare task su repo fratelli c
 
 ## Log
 - 2026-12-10T17:50Z — valerio-svg/pi@mac — claim (era todo)
+- 2026-12-10T17:50Z — valerio-svg/pi@mac — preflight ok: git

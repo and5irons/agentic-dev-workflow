@@ -1,0 +1,24 @@
+{
+  "task": "T-034-01",
+  "round": 1,
+  "sha": "3195cac8d69126895d29bd87cbcb2f02b6578553",
+  "reviewer": "andrea/opus-revisore@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "In README.md, dentro '## Per la tua AI', c'è la nuova sottosezione '### Prima installazione e ingresso di un collega' (righe 26-30). Separa (1) la prima installazione, in cui una sola persona usa `install.sh --wizard` o i flag manuali e pubblica su `develop`, da (2) il collega che 'Non deve rilanciare `install.sh`'. Il prompt '#### Per un collega che si unisce a un progetto già configurato' (righe 32-43) usa i parametri <REPO-O-HUB> e <VERSIONE> e vieta in modo esplicito 'commit, push, freeze né claim'. Contiene tutti e 5 i passi: 1) controllo di develop pulito + git pull; 2) bash tools/task.sh install-hooks + check; 3) solo per hub, controllo di REPOS in .taskflow con segnalazione e senza modifiche; 4) bash tools/avvia.sh + URL locale; 5) bash tools/task.sh list + domanda su team.tsv. I comandi citati esistono: install-hooks e check in tools/task.sh:4521, list in tools/task.sh:4505, porta 4790 in tools/avvia.sh:12."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Il diff aggiunge a WORKFLOW.md (riga 18) e AGENTIC.md (righe 8-11) il richiamo: chi si unisce non riesegue `install.sh` e fa git pull, install-hooks, check, controllo di REPOS in .taskflow e avvia.sh. La stessa frase compare anche in scaffold/common/WORKFLOW.md:18 e scaffold/common/AGENTIC.md:8 (verificato con grep). Secondo l'orchestratore, sullo SHA consegnato `diff -u WORKFLOW.md scaffold/common/WORKFLOW.md` e `diff -u AGENTIC.md scaffold/common/AGENTIC.md` escono con 0."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "Secondo l'orchestratore, `bash tools/task.sh check` sullo SHA consegnato stampa '✓ Controlli superati.' ed esce con 0. Per il test T-010-04 AC-1 (tests/test.sh:3792-3811), l'estrazione `grep -o \"\\`[^\\` ]*\\`\"` scarta i comandi tra backtick che contengono spazi (`git pull`, `bash tools/task.sh install-hooks`, `bash tools/task.sh check`, `bash tools/avvia.sh`). Il filtro `grep -E \"/|\\.(md|sh|py|tsv|json)$\"` scarta `.taskflow` e `REPOS`. Restano solo `install.sh` e `team.tsv`, che sono già in ok_missing (riga 3798). Nessun nuovo percorso senza regola."
+    }
+  ],
+  "verdict": "approve"
+}

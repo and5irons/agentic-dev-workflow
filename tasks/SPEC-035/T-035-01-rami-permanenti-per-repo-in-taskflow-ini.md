@@ -2,11 +2,11 @@
 id: T-035-01
 spec: SPEC-035
 title: Rami permanenti per-repo in .taskflow, init-wizard e task.sh check
-status: changes-requested
+status: in-progress
 owner: valerio-svg/pi@mac
-claimed_at: 2026-12-10T17:21Z
+claimed_at: 2026-12-10T17:33Z
 branch: task/T-035-01-rami-permanenti-per-repo-in-taskflow-ini
-delivered_commit: 2c1d162c770e42e9a7dbb79b7727312a81106307
+delivered_commit: 
 approved_commit: 
 review_round: 2
 criteria_format: ids
@@ -57,3 +57,4 @@ Supportare la configurazione e la validazione dei rami permanenti per singolo re
 - 2026-12-10T17:26Z — valerio-svg/opus-reviewer@mac — review changes 2c1d162c770e42e9a7dbb79b7727312a81106307 — giro 2 — revisore valerio-svg/opus-reviewer@mac — reviews/T-035-01/round-2.json — persona=valerio-svg — membro=n/d — modello=n/d
 - 2026-12-10T17:26Z — valerio-svg/opus-reviewer@mac — escalation: serve una decisione umana per un nuovo giro
 - 2026-12-10T17:33Z — valerio-svg@mac — decisione umana: autorizzato giro 3 — Autorizzato giro 3: confronto tests/test.sh base (3375510d) vs SHA per verificare assenza di regressioni su AC-4
+- 2026-12-10T17:33Z — valerio-svg/pi@mac — claim (era changes-requested)

@@ -2,12 +2,12 @@
 id: T-035-03
 spec: SPEC-035
 title: Comando task.sh backport e conferma chiusura spec su hub
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: valerio-svg/pi@mac
+claimed_at: 2026-12-10T18:04Z
+branch: task/T-035-03-comando-task-sh-backport-e-conferma-chiu
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-035-02
@@ -42,3 +42,4 @@ Implementare `task.sh backport` per eseguire e tracciare i merge secondari sui r
 ## Note
 
 ## Log
+- 2026-12-10T18:04Z — valerio-svg/pi@mac — claim (era todo)

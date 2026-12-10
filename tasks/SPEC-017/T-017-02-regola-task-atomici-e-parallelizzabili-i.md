@@ -2,7 +2,7 @@
 id: T-017-02
 spec: SPEC-017
 title: Regola task atomici e parallelizzabili in template e WORKFLOW
-status: in-progress
+status: in-review
 level: base
 owner: andrea/sonnet2@mac
 claimed_at: 2026-12-10T08:14Z
@@ -10,6 +10,9 @@ branch: task/T-017-02-regola-task-atomici-e-parallelizzabili-i
 depends_on:
 created_at: 2026-12-10T08:12Z
 approved_commit: 
+review_mode: report
+delivered_commit: ce2bb47d95d8e1027e81e3221bc91d0de9cf94ea
+delivery_base: 575bf082973184af83cc282606e64a1750143935
 ---
 
 # T-017-02 — Regola task atomici e parallelizzabili in template e WORKFLOW
@@ -34,3 +37,4 @@ Task completamente disgiunto da `tools/task.sh`: lavorabile in parallelo a quals
 ## Log
 - 2026-12-10T08:14Z — andrea/sonnet2@mac — claim (era todo)
 - 2026-12-10T08:14Z — andrea/sonnet2@mac — preflight ok
+- 2026-12-10T08:26Z — andrea/orchestratore@mac — deliver ce2bb47d95d8e1027e81e3221bc91d0de9cf94ea — owner andrea/sonnet2@mac — WORKFLOW.md + _TEMPLATE.md radice e scaffold allineati; task.sh check ok; tests/test.sh 654 ok 0 fail — persona=andrea — membro=n/d — modello=github-copilot/claude-sonnet-5.5

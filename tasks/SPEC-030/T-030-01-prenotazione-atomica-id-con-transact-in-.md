@@ -38,3 +38,4 @@ Rendere `new-spec` e `new-task` prenotabili atomicamente sul remoto via `transac
 
 ## Log
 - 2026-12-10T15:35Z — andrea/sonnet2@mac — claim (era todo)
+- 2026-12-10T15:35Z — andrea/sonnet2@mac — preflight ok

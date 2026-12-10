@@ -1,0 +1,24 @@
+{
+  "task": "T-018-01",
+  "round": 1,
+  "sha": "2ba5302b354229821fab95a907fd1e9a23cead1a",
+  "reviewer": "andrea/codex@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Nel diff di tools/task.sh sono presenti: parser/normalizzazione estimate (funzioni estimate_minutes, estimate_normalize, estimate_error; hunk ~122-154), supporto a claim --estimate/--estimate= con rifiuto formati invalidi e >2h (hunk ~937-966), scrittura opzionale in front matter solo quando --estimate è fornito (_claim_apply, hunk ~923), e validazione in task.sh check sui task non done (hunk ~1348-1355). I messaggi di errore includono l’invito a spezzare il task in sotto-task per durate >120m."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Nel diff di tools/task.sh la pipeline board aggiunge estimate nei row fields (_BOARD_FM_AWK/_board_rows, hunk ~1430-1469), calcola estimate normalizzata e estimated_end=claimed_at+estimate in UTC se entrambi validi (_BOARD_OUT_AWK con est_min/est_fmt/iso_utc, hunk ~1565-1641), espone claimed_at/estimate/estimated_end in board --json (hunk ~1767-1772) e arricchisce la riga testuale della sezione in_corso con preso/stima/fine~ (hunk ~1712-1719). Il test dedicato tests/test-board-estimate.sh verifica JSON valido, campi valorizzati/vuoti nei casi limite e rendering testuale in_corso."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "Conferme fornite dall’orchestratore sullo SHA indicato: modificati solo i 3 file autorizzati; tools/task.sh e scaffold/common/tools/task.sh identici (diff -u exit 0); bash -n tools/task.sh OK; bash tools/task.sh check OK; bash tests/test-board-estimate.sh OK. Inoltre il contenuto letto di scaffold/common/tools/task.sh replica le stesse modifiche di tools/task.sh nelle sezioni claim/check/board."
+    }
+  ],
+  "verdict": "approve"
+}

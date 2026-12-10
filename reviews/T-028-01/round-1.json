@@ -1,0 +1,29 @@
+{
+  "task": "T-028-01",
+  "round": 1,
+  "sha": "97d7ae33f0e918e5b3534e303c0ef088a39c6280",
+  "reviewer": "gentili76/pi-review@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Diff di tools/board-view.py (cfa475f..97d7ae3): tutte le sezioni informative (main, Decisioni tue, Repo fratelli, Chi lavora, Spec) e le sezioni laterali usano open_board_section() con <details class=\"board-details\" open><summary><h2>titolo + contatore</summary>; il titolo e il contatore restano nel summary. Grafo e Sviluppi futuri non sono modificati. `bash tests/test-board-sections-and-authors.sh` eseguito: exit 0, output \"OK: sezioni richiudibili e filtro multi-autore, inclusi link e refresh\"."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Diff: done_url() accetta una tupla di autori; selected_authors() deduplica e filtra i valori sconosciuti; done_controls() aggiunge o rimuove un autore per link, marca attivi tutti gli autori selezionati e il link Tutti azzera la selezione (link(\"Tutti\", view, ()) quando la selezione non è vuota). Coperto da asserzioni in tests/test-board-sections-and-authors.sh (righe 75-88). Eseguito: exit 0."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "done_url() conserva repo e done_sort nei link; repo_controls() passa authors_selected; known_authors è calcolato su tutti i progetti in render_page, quindi la selezione sopravvive al cambio di vista/repo. Il filtro si applica solo alla sezione Fatti (ids filtrati solo lì). Un solo done_author resta valido (la tupla da query). Coperto dai test eseguiti: exit 0 per test-board-sections-and-authors.sh e test-board-filters.sh (\"OK: test-board-filters\")."
+    },
+    {
+      "id": "AC-4",
+      "outcome": "passato",
+      "evidence": "cmp scaffold/common/tools/board-view.py tools/board-view.py: identici (CMP_OK). Eseguiti: bash tests/test-board-sections-and-authors.sh → exit 0; bash tests/test-board-filters.sh → exit 0 (\"OK: test-board-filters\"); bash tools/task.sh check → exit 0 (\"✓ Controlli superati.\"). git status pulito: nessun commit, push o accesso al remoto."
+    }
+  ],
+  "verdict": "approve"
+}

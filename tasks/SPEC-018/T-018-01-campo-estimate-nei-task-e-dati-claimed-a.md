@@ -2,13 +2,13 @@
 id: T-018-01
 spec: SPEC-018
 title: Campo estimate nei task e dati claimed_at/estimate in board --json
-status: todo
+status: in-progress
 level: base
-owner:
-claimed_at:
-branch:
+owner: andrea/sonnet@mac
+claimed_at: 2026-12-10T10:13Z
+branch: task/T-018-01-campo-estimate-nei-task-e-dati-claimed-a
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-015-04
@@ -37,3 +37,4 @@ Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri 
 ## Note
 
 ## Log
+- 2026-12-10T10:13Z — andrea/sonnet@mac — claim (era todo)

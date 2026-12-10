@@ -2,13 +2,13 @@
 id: T-036-01
 spec: SPEC-036
 title: UI board-view.py: dialog leggibile per spec e freeze asincrono non bloccante
-status: in-progress
+status: in-review
 level: forte
 estimate: 25m
 owner: andrea/opus@mac
 claimed_at: 2026-12-10T17:06Z
 branch: task/T-036-01-ui-board-view-py-dialog-leggibile-per-sp
-delivered_commit:
+delivered_commit: cf609ab444d616c8ffaa43e6cf32403012313c74
 approved_commit: 
 review_round:
 criteria_format: ids
@@ -17,6 +17,8 @@ requires:
 external_spec:
 external_id:
 created_at: 2026-12-10T17:04Z
+review_mode: report
+delivery_base: 0ed82d215a2c213fb8309c0d666d66ff1bdf4189
 ---
 
 # T-036-01 — UI board-view.py: dialog leggibile per spec e freeze asincrono non bloccante
@@ -39,3 +41,4 @@ Sostituire il dettaglio stretto in colonna laterale con un dialog CSS `:target` 
 ## Log
 - 2026-12-10T17:06Z — andrea/opus@mac — claim (era todo)
 - 2026-12-10T17:06Z — andrea/opus@mac — preflight ok
+- 2026-12-10T17:16Z — andrea/orchestratore@mac — deliver cf609ab444d616c8ffaa43e6cf32403012313c74 — owner andrea/opus@mac — dialog CSS :target ampio per spec + freeze asincrono non bloccante con badge In congelamento e gestione BrokenPipeError; test-board-freeze-action + check ok — persona=andrea — membro=n/d — modello=github-copilot/claude-opus-5.5

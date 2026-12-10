@@ -10,12 +10,12 @@ depends_on: T-015-03
 level: forte
 requires:
 created_at: 2026-12-09T07:57Z
-approved_commit: 
+approved_commit: 90a198f6ff1f1c8cb7865f66847599d3ae0e132b
 review_mode: report
 delivered_commit: 90a198f6ff1f1c8cb7865f66847599d3ae0e132b
 delivery_base: 886e50ff3fc3820f15a194593c48ee18d033c912
-review_round: 1
-review_report: reviews/T-015-04/round-1.json
+review_round: 2
+review_report: reviews/T-015-04/round-2.json
 ---
 
 # T-015-04 — Consegna, revisione e finish su repo fratelli; postazione per repo
@@ -46,3 +46,4 @@ Consegna, revisione e integrazione operano sul repo fratello; lo stato resta nel
 - 2026-12-10T10:11Z — andrea/opus@mac — suspended: riallineamento merge develop
 - 2026-12-10T10:11Z — andrea/opus@mac — claim (era suspended)
 - 2026-12-10T10:11Z — andrea/orchestratore@mac — deliver 90a198f6ff1f1c8cb7865f66847599d3ae0e132b — owner andrea/opus@mac — riallineamento merge origin/develop (1 riga conflitto awk con T-013-01/T-017-03); test-ignore-branches + check ok — persona=andrea — membro=n/d — modello=github-copilot/claude-opus-5.5
+- 2026-12-10T10:12Z — andrea/orchestratore@mac — review approve 90a198f6ff1f1c8cb7865f66847599d3ae0e132b — giro 2 — revisore andrea/codex@mac — reviews/T-015-04/round-2.json — persona=andrea — membro=n/d — modello=github-copilot/gpt-5.3-codex

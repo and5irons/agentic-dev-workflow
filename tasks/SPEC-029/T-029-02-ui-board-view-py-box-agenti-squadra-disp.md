@@ -38,3 +38,4 @@ Mostrare nella dashboard `board-view.py` gli agenti disponibili della squadra (`
 
 ## Log
 - 2026-12-10T15:35Z — andrea/sonnet@mac — claim (era todo)
+- 2026-12-10T15:35Z — andrea/sonnet@mac — preflight ok

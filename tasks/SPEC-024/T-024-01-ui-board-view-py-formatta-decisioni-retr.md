@@ -1,0 +1,40 @@
+---
+id: T-024-01
+spec: SPEC-024
+title: UI board-view.py: formatta decisioni retro e mostra presa/da quanto/stima in Chi lavora
+status: todo
+level: base
+estimate: 10m
+owner:
+claimed_at:
+branch:
+delivered_commit:
+approved_commit:
+review_round:
+criteria_format: ids
+depends_on:
+requires:
+external_spec:
+external_id:
+created_at: 2026-12-10T14:01Z
+---
+
+# T-024-01 — UI board-view.py: formatta decisioni retro e mostra presa/da quanto/stima in Chi lavora
+
+## Obiettivo
+Formattare in italiano leggibile le decisioni `kind == "retro"` e mostrare presa in carico, tempo trascorso (`da Xm`) e stima/fine stimata anche nel box laterale `Chi lavora` (e `da Xm` in `In corso`).
+
+## File toccati
+Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri task paralleli; test nuovi in file dedicati.
+- `tools/board-view.py`
+- `scaffold/common/tools/board-view.py`
+- `tests/test-board-ui-polish.sh`
+
+## Criteri di accettazione
+- [ ] AC-1: `DECISION_TEXT` in `tools/board-view.py` gestisce `kind == "retro"` stampando un testo leggibile in italiano con l'ID spec e il percorso `docs/retrospettive/<SPEC>.md` (nessun JSON grezzo `{"kind": "retro"...}`).
+- [ ] AC-2: Il box laterale `Chi lavora` mostra per ogni task attivo: `preso DD/MM HH:MM`, tempo trascorso `da Xm` (o `da Xh Ym`), e se presente `estimate`, `stima ...` + `fine ~HH:MM` (con `.late` se superata); anche `In corso` include il tempo trascorso `da ...`. Nessun `None`/`NaN`/`undefined` se `claimed_at` o `estimate` mancano.
+- [ ] AC-3: `tools/board-view.py` e `scaffold/common/tools/board-view.py` sono identici byte per byte; `python3 -m py_compile tools/board-view.py`, `bash tests/test-board-ui-polish.sh`, `bash tests/test-board-estimate.sh`, `bash tests/test-board-filters.sh` e `bash tools/task.sh check` passano.
+
+## Note
+
+## Log

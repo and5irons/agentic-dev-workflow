@@ -32,3 +32,4 @@ Tocca la sezione `worktree` di `tools/task.sh`. Test isolati in `tests/test-post
 
 ## Log
 - 2026-12-10T10:11Z — luca/claude@mac — claim (era todo)
+- 2026-12-10T10:11Z — luca/claude@mac — preflight ok

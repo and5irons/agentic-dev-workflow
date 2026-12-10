@@ -2,13 +2,14 @@
 id: T-017-04
 spec: SPEC-017
 title: Hook opzionale post-worktree.sh alla creazione della worktree
-status: todo
+status: in-progress
 level: base
-owner:
-claimed_at:
-branch:
+owner: luca/claude@mac
+claimed_at: 2026-12-10T10:11Z
+branch: task/T-017-04-hook-opzionale-post-worktree-sh-alla-cre
 depends_on:
 created_at: 2026-12-10T08:12Z
+approved_commit: 
 ---
 
 # T-017-04 — Hook opzionale post-worktree.sh alla creazione della worktree
@@ -30,3 +31,4 @@ Eseguire automaticamente un hook locale opzionale `tools/hooks.local/post-worktr
 Tocca la sezione `worktree` di `tools/task.sh`. Test isolati in `tests/test-post-worktree.sh`.
 
 ## Log
+- 2026-12-10T10:11Z — luca/claude@mac — claim (era todo)

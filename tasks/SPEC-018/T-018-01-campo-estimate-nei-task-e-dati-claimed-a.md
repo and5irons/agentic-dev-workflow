@@ -8,8 +8,8 @@ owner: andrea/sonnet@mac
 claimed_at: 2026-12-10T10:44Z
 branch: task/T-018-01-campo-estimate-nei-task-e-dati-claimed-a
 delivered_commit: d2625c42ddc92bf8db7bf95716a2921882d262f8
-approved_commit: 
-review_round: 1
+approved_commit: d2625c42ddc92bf8db7bf95716a2921882d262f8
+review_round: 2
 criteria_format: ids
 depends_on: T-015-04
 requires:
@@ -18,7 +18,7 @@ external_id:
 created_at: 2026-12-10T09:44Z
 review_mode: report
 delivery_base: 62719db202c22f134bd1e57afe929fb8fa77f955
-review_report: reviews/T-018-01/round-1.json
+review_report: reviews/T-018-01/round-2.json
 ---
 
 # T-018-01 — Campo estimate nei task e dati claimed_at/estimate in board --json
@@ -49,3 +49,4 @@ Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri 
 - 2026-12-10T10:40Z — andrea/orchestratore@mac — deliver 1b7cb073c7d019354544bb41aa791e6aa0919f98 — owner andrea/sonnet@mac — riallineamento merge T-017-05 (--member + --estimate); test-clients-pi + test-board-estimate + check ok — persona=andrea — membro=n/d — modello=github-copilot/claude-sonnet-5.5
 - 2026-12-10T10:44Z — andrea/sonnet@mac — claim (era in-review)
 - 2026-12-10T10:44Z — andrea/orchestratore@mac — deliver d2625c42ddc92bf8db7bf95716a2921882d262f8 — owner andrea/sonnet@mac — rimosso marker conflitto residuo in usage(); 0 marker residui, task.sh identico a scaffold, test-clients-pi + test-board-estimate + check ok — persona=andrea — membro=n/d — modello=github-copilot/claude-sonnet-5.5
+- 2026-12-10T10:45Z — andrea/orchestratore@mac — review approve d2625c42ddc92bf8db7bf95716a2921882d262f8 — giro 2 — revisore andrea/codex@mac — reviews/T-018-01/round-2.json — persona=andrea — membro=n/d — modello=github-copilot/gpt-5.3-codex

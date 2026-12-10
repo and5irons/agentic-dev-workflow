@@ -1,0 +1,40 @@
+---
+id: T-026-01
+spec: SPEC-026
+title: UI board-view.py: dettaglio Repo fratelli, pill repo su Spec, Chi lavora e filtro ?repo=
+status: todo
+level: base
+estimate: 25m
+owner:
+claimed_at:
+branch:
+delivered_commit:
+approved_commit:
+review_round:
+criteria_format: ids
+depends_on:
+requires:
+external_spec:
+external_id:
+created_at: 2026-12-10T14:15Z
+---
+
+# T-026-01 — UI board-view.py: dettaglio Repo fratelli, pill repo su Spec, Chi lavora e filtro ?repo=
+
+## Obiettivo
+Arricchire la vista multi-repo di `board-view.py` mostrando branch e worker attivi nei `Repo fratelli`, repo impattati su ogni `Spec`, repo/branch in `Chi lavora` e filtro rapido `?repo=` persistente al refresh.
+
+## File toccati
+Atomico: 1–2 file applicativi logici, disgiunti dagli altri task paralleli; test nuovi in file dedicati.
+- `tools/board-view.py`
+- `scaffold/common/tools/board-view.py`
+- `tests/test-board-multirepo-view.sh`
+
+## Criteri di accettazione
+- [ ] AC-1: Nel box `Repo fratelli`, ogni repo mostra conteggi task (`in corso`, `in revisione`, `lavorabili`, `bloccati`) e i branch attivi con relativo `owner`; nel box `Spec` compaiono le pill dei repo impattati; in `Chi lavora` compaiono anche `repo` e `branch` del task quando presenti.
+- [ ] AC-2: Quando `repos` non è vuoto, una barra di filtro `?repo=` (`Tutti`, `hub`, e ciascun repo) filtra le sezioni dei task mantenendo i parametri `done_sort`/`done_author` nei link e preservandosi al meta-refresh (HTML puro, nessun `<script>`, valori invalidi ignorati in sicurezza).
+- [ ] AC-3: `tools/board-view.py` e `scaffold/common/tools/board-view.py` identici byte per byte; `python3 -m py_compile tools/board-view.py`, `bash tests/test-board-multirepo-view.sh` e `bash tools/task.sh check` passano.
+
+## Note
+
+## Log

@@ -617,6 +617,207 @@ def task_line(t, now=None):
     return "".join(bits)
 
 
+GRAPH_STATES = [
+    ("fatti", "done", "#4ADE80"),
+    ("in_corso", "in corso", "#60A5FA"),
+    ("in_revisione", "in revisione", "#C084FC"),
+    ("lavorabili", "lavorabili", "#22D3EE"),
+    ("bloccati", "bloccati", "#6B7280"),
+    ("in_integrazione", "in integrazione", "#A78BFA"),
+    ("da_correggere", "da correggere", "#FBBF24"),
+    ("parcheggiati", "parcheggiati", "#4B5563"),
+]
+GRAPH_CORE_STATES = 5  # i primi cinque stati sono sempre in legenda, gli altri solo se presenti
+GRAPH_OTHER_STATE = ("altro", "stato non previsto", "#F87171")
+GRAPH_EDGE_COLOR, GRAPH_CROSS_COLOR = "#9AA3B2", "#F59E0B"
+GRAPH_OPEN_MAX = 40
+GRAPH_NODE_W, GRAPH_NODE_H, GRAPH_COL_GAP, GRAPH_ROW_GAP, GRAPH_PAD = 156, 44, 64, 14, 16
+GRAPH_FONT = "JetBrains Mono, ui-monospace, Menlo, monospace"
+
+
+def graph_id_key(tid):
+    """Ordine naturale degli id (T-2-10 dopo T-2-9) per un layout deterministico."""
+    return tuple(int(part) for part in re.findall(r"\d+", tid)), tid
+
+
+def graph_state(t):
+    section = t.get("section")
+    return next((s for s in GRAPH_STATES if s[0] == section), GRAPH_OTHER_STATE)
+
+
+def graph_clip(text, size):
+    return text if len(text) <= size else text[:size - 1] + "…"
+
+
+def task_deps(t, tid):
+    """Dipendenze dichiarate (depends_on) del task, senza vuoti, duplicati o il task stesso."""
+    raw = t.get("depends_on") or []
+    if isinstance(raw, str):
+        raw = re.split(r"[\s,]+", raw)
+    deps = []
+    for dep in raw if isinstance(raw, list) else []:
+        dep = dep.strip() if isinstance(dep, str) else ""
+        if dep and dep != tid and dep not in deps:
+            deps.append(dep)
+    return deps
+
+
+def graph_selection(tasks, specs, multi_repo, repo=""):
+    """(task per id, nodi, archi dipendenza->task, dipendenze verso id mancanti) del grafo.
+
+    Nodi: i task con un arco depends_on e, nei progetti multi-repo, i task con un repo; esclusi i task
+    delle spec done/parked, salvo che siano dipendenza diretta di un task incluso. Con ?repo= restano
+    i task del repo scelto più dipendenze e dipendenti diretti degli altri repo (i collegamenti cross-repo).
+    """
+    by_id = {t["id"]: t for t in tasks if isinstance(t, dict) and isinstance(t.get("id"), str) and t["id"]}
+    closed = {s.get("id") for s in specs if isinstance(s, dict) and s.get("id")
+              and s.get("status") in ("done", "parked")}
+    deps = {tid: task_deps(t, tid) for tid, t in by_id.items()}
+    edges = {(dep, tid) for tid in by_id for dep in deps[tid] if dep in by_id}
+    linked = {tid for edge in edges for tid in edge}
+    nodes = {tid for tid, t in by_id.items()
+             if (tid in linked or (multi_repo and t.get("repo"))) and t.get("spec") not in closed}
+    nodes |= {dep for tid in nodes for dep in deps[tid] if dep in by_id}
+    if repo:
+        chosen = {tid for tid in nodes if repo_matches(by_id[tid], repo)}
+        nodes = (chosen | {dep for tid in chosen for dep in deps[tid] if dep in by_id}
+                 | {tid for tid in nodes if any(dep in chosen for dep in deps[tid])})
+    edges = sorted(((a, b) for a, b in edges if a in nodes and b in nodes),
+                   key=lambda edge: (graph_id_key(edge[0]), graph_id_key(edge[1])))
+    missing = sorted(((tid, dep) for tid in nodes for dep in deps[tid] if dep not in by_id),
+                     key=lambda pair: (graph_id_key(pair[0]), pair[1]))
+    return by_id, nodes, edges, missing
+
+
+def graph_levels(nodes, edges):
+    """(colonna di ogni nodo, nodi in un ciclo o a valle di un ciclo): Kahn con il cammino più lungo.
+
+    Ogni nodo è visitato una volta sola, quindi un ciclo accidentale non fa girare all'infinito:
+    i nodi rimasti fuori prendono la colonna dopo i predecessori già piazzati.
+    """
+    preds = {tid: [] for tid in nodes}
+    succs = {tid: [] for tid in nodes}
+    for a, b in edges:
+        preds[b].append(a)
+        succs[a].append(b)
+    waiting = {tid: len(preds[tid]) for tid in nodes}
+    ready = sorted((tid for tid in nodes if not waiting[tid]), key=graph_id_key)
+    level = {}
+    while ready:
+        tid = ready.pop(0)
+        level[tid] = 1 + max((level[p] for p in preds[tid]), default=-1)
+        for succ in succs[tid]:
+            waiting[succ] -= 1
+            if not waiting[succ]:
+                ready.append(succ)
+        ready.sort(key=graph_id_key)
+    cyclic = sorted((tid for tid in nodes if tid not in level), key=graph_id_key)
+    for tid in cyclic:
+        level[tid] = 1 + max((level[p] for p in preds[tid] if p in level), default=-1)
+    return level, cyclic
+
+
+def render_dep_graph(tasks, specs, multi_repo, repo="", index=0):
+    """Sezione Grafo dipendenze: SVG inline (niente script) con colonne per livello topologico,
+    righe per (repo, id), colore per stato e frecce dipendenza -> task; tratteggiate se cross-repo."""
+    by_id, nodes, edges, missing = graph_selection(tasks, specs, multi_repo, repo)
+    if not nodes or not (edges or multi_repo):
+        return ""
+    level, cyclic = graph_levels(nodes, edges)
+
+    def repo_of(tid):
+        value = by_id[tid].get("repo")
+        return value if isinstance(value, str) else ""
+
+    columns = {}
+    for tid in sorted(nodes, key=lambda n: (repo_of(n), graph_id_key(n))):
+        columns.setdefault(level[tid], []).append(tid)
+    pos = {}
+    for col, ids in columns.items():
+        for row, tid in enumerate(ids):
+            pos[tid] = (GRAPH_PAD + col * (GRAPH_NODE_W + GRAPH_COL_GAP),
+                        GRAPH_PAD + row * (GRAPH_NODE_H + GRAPH_ROW_GAP))
+    ncols, nrows = max(columns) + 1, max(len(ids) for ids in columns.values())
+    width = 2 * GRAPH_PAD + ncols * GRAPH_NODE_W + (ncols - 1) * GRAPH_COL_GAP
+    height = 2 * GRAPH_PAD + nrows * GRAPH_NODE_H + (nrows - 1) * GRAPH_ROW_GAP
+    arrow, cross_arrow = "dg-arrow-{}".format(index), "dg-cross-{}".format(index)
+
+    svg = ['<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Grafo dipendenze" '
+           'width="{w}" height="{h}" viewBox="0 0 {w} {h}"><defs>'.format(w=width, h=height)]
+    for marker, color in ((arrow, GRAPH_EDGE_COLOR), (cross_arrow, GRAPH_CROSS_COLOR)):
+        svg.append('<marker id="{}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" '
+                   'orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="{}"/></marker>'.format(marker, color))
+    svg.append("</defs>")
+    crossing = 0
+    for a, b in edges:
+        (ax, ay), (bx, by) = pos[a], pos[b]
+        x1, y1 = ax + GRAPH_NODE_W, ay + GRAPH_NODE_H // 2
+        x2, y2 = bx - 2, by + GRAPH_NODE_H // 2
+        if level[b] - level[a] == 1:
+            bend = max(30, (x2 - x1) // 2)
+            route = "M{} {} C{} {} {} {} {} {}".format(x1, y1, x1 + bend, y1, x2 - bend, y2, x2, y2)
+        else:
+            # Archi lunghi o all'indietro (cicli): corrono nello spazio fra le righe, non sopra i nodi.
+            lane = y1 + (GRAPH_NODE_H + GRAPH_ROW_GAP) // 2
+            route = "M{} {} C{} {} {} {} {} {} L{} {} C{} {} {} {} {} {}".format(
+                x1, y1, x1 + 20, y1, x1 + 20, lane, x1 + 40, lane, x2 - 40, lane,
+                x2 - 20, lane, x2 - 20, y2, x2, y2)
+        cross = repo_of(a) != repo_of(b)
+        crossing += cross
+        what = "cross-repo {} → {}".format(repo_of(a) or HUB_REPO, repo_of(b) or HUB_REPO) if cross else "dipendenza"
+        svg.append('<path class="edge{}" data-from="{}" data-to="{}" d="{}" fill="none" '
+                   'stroke="{}" stroke-width="1.6"{} marker-end="url(#{})"><title>{} → {} · {}</title></path>'.format(
+                       " cross" if cross else "", e(a), e(b), route,
+                       GRAPH_CROSS_COLOR if cross else GRAPH_EDGE_COLOR,
+                       ' stroke-dasharray="6 4"' if cross else "", cross_arrow if cross else arrow,
+                       e(a), e(b), e(what)))
+    present = set()
+    for tid in sorted(nodes, key=graph_id_key):
+        t = by_id[tid]
+        key, label, color = graph_state(t)
+        present.add(key)
+        x, y = pos[tid]
+        tag = repo_of(tid) or (HUB_REPO if multi_repo else label)
+        svg.append('<g class="node" data-id="{id}" data-state="{key}"><title>{id} · {title} · {label}{repo}</title>'
+                   '<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="8" ry="8" fill="#171A21"/>'
+                   '<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="8" ry="8" fill="{c}" fill-opacity="0.16" '
+                   'stroke="{c}" stroke-width="1.5"/><circle cx="{cx}" cy="{cy}" r="4" fill="{c}"/>'
+                   '<text x="{tx}" y="{ty1}" fill="#E6E8EC" font-family="{f}" font-size="12" font-weight="600">{sid}</text>'
+                   '<text x="{tx}" y="{ty2}" fill="#9AA3B2" font-family="{f}" font-size="11">{tag}</text></g>'.format(
+                       id=e(tid), key=e(key), title=e(t.get("title")), label=e(label),
+                       repo=" · repo " + e(repo_of(tid)) if repo_of(tid) else "",
+                       x=x, y=y, w=GRAPH_NODE_W, h=GRAPH_NODE_H, c=color, cx=x + GRAPH_NODE_W - 12, cy=y + 12,
+                       tx=x + 10, ty1=y + 18, ty2=y + 35, f=GRAPH_FONT,
+                       sid=e(graph_clip(tid, 18)), tag=e(graph_clip(tag, 20))))
+    svg.append("</svg>")
+
+    legend = ['<div class="views small" style="margin:10px 0 8px">']
+    for i, (key, label, color) in enumerate(GRAPH_STATES + [GRAPH_OTHER_STATE]):
+        if i < GRAPH_CORE_STATES or key in present:
+            legend.append('<span><span class="dot" style="background:{}"></span>{}</span>'.format(color, e(label)))
+    legend.append('<span><span style="display:inline-block;width:22px;border-top:2px solid {};vertical-align:middle;'
+                  'margin:0 6px"></span>dipendenza → task</span>'.format(GRAPH_EDGE_COLOR))
+    legend.append('<span><span style="display:inline-block;width:22px;border-top:2px dashed {};vertical-align:middle;'
+                  'margin:0 6px"></span>cross-repo</span></div>'.format(GRAPH_CROSS_COLOR))
+
+    out = ['<details{} class="card" style="margin-top:12px"><summary><strong>Grafo dipendenze</strong> '
+           '<span class="muted small">· {} task · {} collegamenti · {} cross-repo</span></summary>'.format(
+               " open" if len(nodes) <= GRAPH_OPEN_MAX else "", len(nodes), len(edges), crossing)]
+    out.extend(legend)
+    if repo:
+        out.append('<div class="small muted">Filtro repo {}: con dipendenze e dipendenti diretti degli altri repo.</div>'.format(
+            e(repo)))
+    out.append('<div class="scroll">{}</div>'.format("".join(svg)))
+    if missing:
+        out.append('<div class="small muted" style="margin-top:6px">Dipendenze verso ID non trovati: {}</div>'.format(
+            e(", ".join("{} → {}".format(dep, tid) for tid, dep in missing))))
+    if cyclic:
+        out.append('<div class="small" style="margin-top:6px;color:#FBBF24">Dipendenze circolari '
+                   '(o a valle di un ciclo): {}</div>'.format(e(", ".join(cyclic))))
+    out.append("</details>")
+    return "".join(out)
+
+
 def render_develop(entry, index, token):
     state = entry.get("develop")
     result = entry.get("sync_result")
@@ -798,6 +999,7 @@ def render_project(entry, query=None, index=0, token=None):
                    '<i style="width:{}%"></i></div></div>'.format(
                        e(s.get("id")), e(s.get("title")), e(s.get("status")), e(s.get("lane")), done, total, impacted, pct))
     out.append("</section></div></div>")
+    out.append(render_dep_graph(tasks, d.get("specs") or [], bool(repos), repo, index))
     parked_tasks = visible(sections.get("parcheggiati", []))
     if parked_specs or parked_tasks:
         out.append('<details class="card" style="margin-top:12px">'

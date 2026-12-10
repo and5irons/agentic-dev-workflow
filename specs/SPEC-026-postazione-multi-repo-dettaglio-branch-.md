@@ -1,7 +1,7 @@
 ---
 id: SPEC-026
 title: Postazione multi-repo: dettaglio branch/worker, filtro per repo e grafo SVG dipendenze
-status: frozen
+status: done
 author: andrea/orchestratore@mac
 created_at: 2026-12-10T14:15Z
 frozen_at: 2026-12-10T14:15Z

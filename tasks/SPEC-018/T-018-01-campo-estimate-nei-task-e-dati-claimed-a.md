@@ -2,7 +2,7 @@
 id: T-018-01
 spec: SPEC-018
 title: Campo estimate nei task e dati claimed_at/estimate in board --json
-status: in-review
+status: done
 level: base
 owner: andrea/sonnet@mac
 claimed_at: 2026-12-10T10:44Z
@@ -50,3 +50,4 @@ Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri 
 - 2026-12-10T10:44Z — andrea/sonnet@mac — claim (era in-review)
 - 2026-12-10T10:44Z — andrea/orchestratore@mac — deliver d2625c42ddc92bf8db7bf95716a2921882d262f8 — owner andrea/sonnet@mac — rimosso marker conflitto residuo in usage(); 0 marker residui, task.sh identico a scaffold, test-clients-pi + test-board-estimate + check ok — persona=andrea — membro=n/d — modello=github-copilot/claude-sonnet-5.5
 - 2026-12-10T10:45Z — andrea/orchestratore@mac — review approve d2625c42ddc92bf8db7bf95716a2921882d262f8 — giro 2 — revisore andrea/codex@mac — reviews/T-018-01/round-2.json — persona=andrea — membro=n/d — modello=github-copilot/gpt-5.3-codex
+- 2026-12-10T10:46Z — andrea/sonnet@mac — done

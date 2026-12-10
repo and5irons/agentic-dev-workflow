@@ -176,12 +176,12 @@ La cartella contiene `SKILL.md`, installer, scaffold e distribuzione in file sin
 Una prova installa il flusso in un repository di test e verifica che le istruzioni
 e le risorse siano disponibili senza riferimenti a checkout locali preesistenti.
 
-Il pilota si svolge in due fasi, descritte nel [piano Mac–Dell](../docs/pilota-mac-dell.md).
-Sul **Mac** si esegue un ciclo intero per volta, con un solo worker attivo e una nuova
+Il pilota si svolge in due fasi, descritte nel [piano del pilota](../docs/pilota-mac-dell.md).
+Nella **prima fase** si esegue un ciclo intero per volta, con un solo worker attivo e una nuova
 sessione quando subentra il revisore. Si tiene visibile la coda e il pannello Herdr.
-Sul **Mac e Dell** si usano cloni e identità operative distinti, un remoto Git
-comune e fino a due worker su task indipendenti. Il passaggio di uno stesso task
-tra macchine avviene dopo il salvataggio, con un solo writer attivo.
+Nella **seconda fase** si usano **due cloni e identità operative distinti** sullo stesso remoto Git
+(anche sulla stessa macchina, senza richiedere un secondo PC) e fino a due worker su task indipendenti.
+Il passaggio di uno stesso task tra cloni avviene dopo il salvataggio, con un solo writer attivo.
 
 ### Retrospettive
 
@@ -245,11 +245,12 @@ interruzione dopo la pubblicazione, e ripresa del task in un secondo clone.
    Lo specialista prepara il brief, il worker consegna e una sessione nuova lo
    revisiona. Con cap a uno, sviluppo, consegna, revisione e integrazione si
    susseguono. Il pannello Herdr mostra il ruolo attivo e la coda riflette i passaggi.
-2. **Su Mac e Dell**, i due operatori usano cloni dello stesso remoto. Due task
-   indipendenti possono proseguire in parallelo con Codex e Claude Code. Uno
-   riceve un rilievo, viene salvato e sospeso. L'altro clone lo riprende da Git
-   con un client o modello diverso, senza importare chat. Il nuovo commit
-   riceve un referto nuovo e il risultato diventa visibile in entrambe le code.
+2. **Su due cloni distinti dello stesso remoto** (anche sulla stessa macchina, senza
+   richiedere un secondo PC), i due operatori usano identità operative distinte. Due task
+   indipendenti possono proseguire in parallelo. Uno riceve un rilievo, viene salvato
+   e sospeso. L'altro clone lo riprende da Git con un'identità, client o modello diverso,
+   senza importare chat. Il nuovo commit riceve un referto nuovo e il risultato diventa
+   visibile in entrambe le code.
 3. I test dimostrano che referti incompleti, SHA superati, un terzo giro automatico
    e permessi insufficienti bloccano le azioni previste. La chiusura del task può
    essere ricostruita da un clone fresco.

@@ -1,7 +1,7 @@
 ---
 id: SPEC-023
 title: Pulizia automatica branch al finish e comando prune-branches
-status: frozen
+status: done
 author: andrea/orchestratore@mac
 created_at: 2026-12-10T11:00Z
 frozen_at: 2026-12-10T11:01Z

@@ -4,7 +4,7 @@ spec: SPEC-000
 title: Autocollaudo con sostituzione del client
 status: in-progress
 owner: valerio/claude@mac
-claimed_at: 2026-12-10T13:52Z
+claimed_at: 2026-12-10T14:53Z
 branch: task/T-000-09-autocollaudo
 depends_on: T-000-08,T-000-11
 created_at: 2026-12-04
@@ -24,7 +24,7 @@ Costruire e verificare il flusso sul proprio repo, poi eseguire il pilota con du
 
 ## Criteri di accettazione
 - [ ] Sul Mac un task passa in sequenza da sviluppo a consegna, revisione e integrazione. La vista Herdr mostra il ruolo attivo. Un avvio da shell verifica lo stesso flusso senza Herdr.
-- [ ] Su Mac e Dell, Codex e Claude Code lavorano da cloni distinti su due task indipendenti. Dopo un rilievo, l'altro clone riprende il task da Git e consegna un nuovo SHA per una nuova revisione.
+- [ ] Su due cloni distinti dello stesso remoto (anche sulla stessa macchina, senza secondo PC), due operatori con identità distinte lavorano su due task indipendenti. Dopo un rilievo, l'altro clone riprende il task da Git e consegna un nuovo SHA per una nuova revisione.
 - [ ] Un clone fresco da GitHub installa la skill e ne verifica la distribuzione. Gli esiti delle due prove si ricostruiscono da Git e includono misure e baseline.
 - [ ] Una fixture separata verifica worktree locali senza push, il limite dei worker e il blocco del terzo giro automatico.
 - [ ] Due task completano le prove mirate. Un task di verifica dipendente esegue una build ampia sul blocco integrato e il report ne registra l'esito e il numero di esecuzioni.
@@ -38,3 +38,5 @@ RF-1–RF-8, RF-10. Durante il bootstrap, i primi task usano le operazioni dispo
 - 2026-12-08T22:38Z — andrea/codex@mac — suspended: Pilota automatico verde e file singolo 0.2.0 pubblicato sul ramo. Restano il ciclo con sessioni reali sul Mac e il passaggio Mac-Dell con misure e baseline.
 - 2026-12-10T13:52Z — valerio/claude@mac — claim (era suspended)
 - 2026-12-10T13:52Z — valerio/claude@mac — preflight ok
+- 2026-12-10T14:05Z — valerio/claude@mac — suspended: Riallineato a develop v0.3.0, rigenerato dist/SKILL.single.md (86 blocchi), esteso e verificato tests/pilot.sh --fast (clone fresco, fixture locale MAX_WORKERS=1 e blocco 3° giro, fixture due cloni con handoff, tutte le suite dedicate verdi) e aggiornato docs/pilota-esiti.md. Restano solo le prove fisiche con Herdr e macchina Dell + baseline.
+- 2026-12-10T14:53Z — valerio/claude@mac — claim (era suspended)

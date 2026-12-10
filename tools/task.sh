@@ -1577,18 +1577,19 @@ END { completed = ""
       f["review_round"], f["target"], files "\t" f["level"] "\t" f["external_spec"] "\t" f["external_id"] \
       "\t" f["pr_url"] "\t" f["integration_commit"] "\t" f["repo"] "\t" f["estimate"] "\t" completed
       if (kind == "S") printf "\t%s\t%s\t%s", f["spec_type"], f["base_branch"], f["merge_into"]
-      else printf "\t%s", f["backport_pending"] }'
+      else printf "\t%s\t%s", f["backport_pending"], f["skills"] }'
 
 # Una riga per spec (S) e per task (T); i task hanno in coda sha, ora e pubblicazione del ramo,
 # i commit propri del ramo rispetto al ramo di integrazione e, con FINISH_MODE=pr, PR, commit di
 # integrazione e se questo è già nel ramo di integrazione. Poi una riga per corsia (L).
 _board_rows() {
-  local ref="$1" sref="${2:-$1}" path row br head pub own lref level xspec xid pr ic merged trepo gd cref name est completed pending
+  local ref="$1" sref="${2:-$1}" path row br head pub own lref level xspec xid pr ic merged trepo gd cref name est completed pending skills
   git ls-tree -r --name-only "$sref" -- "$SPECS_DIR" "$TASKS_DIR" 2>/dev/null | while IFS= read -r path; do
     case "$path" in
       "$SPECS_DIR"/SPEC-*.md) git show "$sref:$path" | awk -v kind=S "$_BOARD_FM_AWK"; printf '\t\t\t\t\n' ;;
       "$TASKS_DIR"/SPEC-*/T-*.md)
         row="$(git show "$sref:$path" | awk -v kind=T "$_BOARD_FM_AWK")"
+        skills="${row##*	}"; row="${row%	*}"
         pending="${row##*	}"; row="${row%	*}"
         completed="${row##*	}"; row="${row%	*}"
         est="${row##*	}"; row="${row%	*}"
@@ -1618,7 +1619,7 @@ _board_rows() {
         [ -n "$head" ] || head="$(printf '\t')"
         merged=0
         if [ -n "$ic" ] && [ -n "$gd" ] && git -C "$gd" merge-base --is-ancestor "$ic" "$cref" 2>/dev/null; then merged=1; fi
-        printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$row" "$head" "$pub" "$own" "$level" "$xspec" "$xid" "$pr" "$ic" "$merged" "$trepo" "$est" "$completed" "$pending" ;;
+        printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$row" "$head" "$pub" "$own" "$level" "$xspec" "$xid" "$pr" "$ic" "$merged" "$trepo" "$est" "$completed" "$pending" "$skills" ;;
     esac
   done
   # Repo fratelli dichiarati: nome, ramo base e modalità di finish.
@@ -1627,6 +1628,33 @@ _board_rows() {
   done
   _board_lanes "$ref"
   _board_branches "$ref" "${3:-}"
+}
+# Squadra (SPEC-029 RF-1): team.tsv dalla ref di stato $1. Una riga C (presente, confermato, da chi, preset)
+# e una riga M per membro (membro, persona@macchina, ruolo, profilo, client, modello, effort, skill, capacità, livelli).
+# Nessun output se team.tsv manca.
+_board_team() {
+  git cat-file -e "$1:team.tsv" 2>/dev/null || return 0
+  git show "$1:team.tsv" | awk -F'\t' '
+    function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
+    function col(n) { return (n in idx ? trim($(idx[n])) : "") }
+    function csv(s) { gsub(/[ ,]+/, ",", s); gsub(/^,|,$/, "", s); return s }
+    function firstword(s) { s = trim(s); sub(/[ \t].*$/, "", s); gsub(/[".,;]/, "", s); return s }
+    { sub(/\r$/, "") }
+    /^#/ {
+      l = $0; sub(/^#[ \t]*/, "", l)
+      if (l ~ /^confermato:[ \t]*[^ \t]/) { by = l; sub(/^confermato:[ \t]*/, "", by); if (conf == "") conf = trim(by); next }
+      if (l ~ /^(preset|squadra)[ \t]*:/) { v = l; sub(/^[^:]*:/, "", v); if (p1 == "") p1 = firstword(v); next }
+      if (l ~ /^proposta/) { for (i = split("kmp web godot generic", kn, " "); i >= 1; i--) if (l ~ ("(^|[^[:alnum:]_-])" kn[i] "([^[:alnum:]_-]|$)")) if (p3 == "") p3 = kn[i]; next }
+      i = index(l, "preset \""); if (i) { v = substr(l, i + 8); sub(/".*$/, "", v); if (p2 == "") p2 = trim(v) }
+      next }
+    /^[ \t]*$/ { next }
+    !h { h = 1; nh = NF
+      for (i = 1; i <= NF; i++) { c = tolower(trim($i)); if (c == "capacita") c = "capacità"; idx[c] = i }
+      next }
+    { m = col("membro"); if (m == "") next
+      rows = rows sprintf("M\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", m, col("persona@macchina"), col("ruolo"), col("profilo"),
+        col("client"), col("modello"), col("effort"), csv(col("skill")), csv(col("capacità")), csv(col("livelli"))) }
+    END { printf "C\t%s\t%s\t%s\n", (conf != "" ? "1" : "0"), conf, (p1 != "" ? p1 : (p2 != "" ? p2 : p3)); printf "%s", rows }'
 }
 # Checkout locale del repo fratello $1, senza clonarlo: la postazione è in sola lettura. Vuoto se manca.
 repo_local_dir() {
@@ -1736,6 +1764,19 @@ function iso_utc(e,   z, era, doe, yoe, y, doy, mp, d, m, sod) {
 }
 function hours(t,   e) { e = epoch(t); return (e < 0 ? -1 : int((nowe - e) / 3600)) }
 function attn(rule, task, spec, reason) { na++; A_rule[na] = rule; A_task[na] = task; A_spec[na] = spec; A_why[na] = reason }
+# lista CSV senza duplicati, ordine mantenuto, scartando vuoti e "-" (segnaposto di team.tsv)
+function uniq(csv,   a, n, i, o, seen) { o = ""; n = split(csv, a, /[][ ,"]+/)
+  for (i = 1; i <= n; i++) if (a[i] != "" && a[i] != "-" && !(a[i] in seen)) { seen[a[i]] = 1; o = o (o == "" ? "" : ",") a[i] }
+  return o }
+# skill del task k: campo skills: del task più quelle dei membri di team.tsv che corrispondono all owner
+# (owner == membro, owner == persona@macchina del membro, o persona/membro@macchina)
+function task_skills(k,   o, sl, at, s, j, ag) { o = T[k, 6]; s = T[k, 29]
+  sl = index(o, "/"); at = 0; for (j = length(o); j > 0; j--) if (substr(o, j, 1) == "@") { at = j; break }
+  ag = (sl > 0 && at > sl ? substr(o, sl + 1, at - sl - 1) : "")
+  if (o != "") for (j = 1; j <= nm; j++)
+    if (o == M[j, 2] || o == M[j, 3] || (ag != "" && ag == M[j, 2] && substr(o, 1, sl - 1) "@" substr(o, at + 1) == M[j, 3]))
+      s = s "," M[j, 9]
+  return uniq(s) }
 function list(csv,   a, n, i, o) { o = ""; n = split(csv, a, /[ ,]+/)
   for (i = 1; i <= n; i++) if (a[i] != "") o = o (o == "" ? "" : ",") esc(a[i]); return "[" o "]" }
 # PR del task k nel suo repo (vuoto: l hub): quelle del ramo del task e, se c e, quella di integrazione.
@@ -1751,7 +1792,9 @@ function task_prs(k,   r, n, i, h, s) {
 $1 == "S" { ns++; S_id[ns] = $2; S_title[ns] = $4; S_st[ns] = $5; S_tg[ns] = ($13 == "" ? "corrente" : $13); S_xs[ns] = $16; S_xi[ns] = $17
             S_type[ns] = $23; S_base[ns] = $24; S_merge[ns] = $25
             spec_st[$2] = $5; spec_tg[$2] = S_tg[ns]; spec_xs[$2] = $16; spec_xi[$2] = $17; next }
-$1 == "T" { nt++; for (i = 2; i <= 28; i++) T[nt, i] = $i; task_st[$2] = $5; next }
+$1 == "T" { nt++; for (i = 2; i <= 29; i++) T[nt, i] = $i; task_st[$2] = $5; next }
+$1 == "C" { team_present = 1; team_conf = $2; team_by = $3; team_preset = $4; next }
+$1 == "M" { nm++; for (i = 2; i <= 11; i++) M[nm, i] = $i; next }
 $1 == "R" { nr++; R_name[nr] = $2; R_base[nr] = $3; R_mode[nr] = $4; repo_base[$2] = $3; next }
 $1 == "B" { nb++; B_name[nb] = $2; B_sha[nb] = $3; B_time[nb] = $4; next }
 $1 == "L" { nlb++; L_spec[nlb] = $2; L_br[nlb] = $3; L_behind[nlb] = $4 + 0; L_conf[nlb] = $5 + 0; next }
@@ -1900,6 +1943,13 @@ END {
     (i > 1 ? "," : ""), esc(R_name[i]), esc(R_base[i]), esc(R_mode[i]), (repo_layer[R_name[i]] == "" ? "false" : "true"),
     (repo_layer[R_name[i]] == "" ? "null" : esc(repo_layer[R_name[i]]))
   printf "],"
+  # squadra (SPEC-029): team.tsv dal ramo di stato; senza file present è false e members è vuoto
+  printf "\"team\":{\"present\":%s,\"confirmed\":%s,\"confirmed_by\":%s,\"preset\":%s,\"members\":[", (team_present ? "true" : "false"),
+    (team_conf == "1" ? "true" : "false"), esc(team_by), esc(team_preset)
+  for (i = 1; i <= nm; i++) printf "%s{\"member\":%s,\"person_machine\":%s,\"role\":%s,\"profile\":%s,\"client\":%s,\"model\":%s,\"effort\":%s,\"skills\":%s,\"capabilities\":%s,\"levels\":%s}",
+    (i > 1 ? "," : ""), esc(M[i, 2]), esc(M[i, 3]), esc(M[i, 4]), esc(M[i, 5]), esc(M[i, 6]), esc(M[i, 7]), esc(M[i, 8]),
+    list(uniq(M[i, 9])), list(M[i, 10]), list(M[i, 11])
+  printf "]},"
   # corsie: una per target (SPEC-002); senza target tutte nella corrente
   printf "\"lanes\":["; nl = 0
   for (i = 1; i <= ns; i++) if (!(S_tg[i] in seen_lane)) { seen_lane[S_tg[i]] = 1; lanes[++nl] = S_tg[i] }
@@ -1926,9 +1976,9 @@ END {
     printf "%s{\"id\":%s,\"spec\":%s,\"title\":%s,\"status\":%s,\"section\":%s,\"lane\":%s,\"owner\":%s,\"branch\":%s,\"claimed_at\":%s,\"estimate\":%s,\"estimated_end\":%s,\"completed_at\":%s,\"external_spec\":%s,\"external_id\":%s,",
       (k > 1 ? "," : ""), esc(T[k, 2]), esc(T[k, 3]), esc(T[k, 4]), esc(T[k, 5]), esc(T_sec[k]),
       esc(spec_tg[T[k, 3]] == "" ? "corrente" : spec_tg[T[k, 3]]), esc(T[k, 6]), esc(T[k, 7]), esc(T[k, 8]), esc(T_est[k]), esc(T_end[k]), esc(T[k, 27]), esc(T[k, 20]), esc(T[k, 21])
-    printf "\"depends_on\":%s,\"blocked_by\":%s,\"delivered_commit\":%s,\"approved_commit\":%s,\"review_round\":%s,\"files\":%s,\"level\":%s,\"repo\":%s,",
+    printf "\"depends_on\":%s,\"blocked_by\":%s,\"delivered_commit\":%s,\"approved_commit\":%s,\"review_round\":%s,\"files\":%s,\"level\":%s,\"skills\":%s,\"repo\":%s,",
       list(T[k, 9]), list(T_why[k]), esc(T[k, 10]), esc(T[k, 11]), esc(T[k, 12]), list(T[k, 14]), esc((T[k, 19] == "" ? "forte" : T[k, 19])),
-      (T[k, 25] == "" ? "null" : esc(T[k, 25]))
+      list(task_skills(k)), (T[k, 25] == "" ? "null" : esc(T[k, 25]))
     if (T[k, 23] == "") printf "\"integration\":null,"
     else printf "\"integration\":{\"commit\":%s,\"pr_url\":%s,\"merged\":%s},", esc(T[k, 23]), (T[k, 22] == "" ? "null" : esc(T[k, 22])), (T[k, 24] == "1" ? "true" : "false")
     if (T[k, 15] == "") printf "\"branch_head\":null"
@@ -2045,7 +2095,7 @@ cmd_board() {
   if [ "$BASE_BRANCH" != main ] && git rev-parse -q --verify "$main" >/dev/null; then
     ahead="$(git rev-list --count "$main..$ref" 2>/dev/null || echo 0)"
   fi
-  { _board_rows "$ref" "$sref" "$ignore_branches"; _board_layers "$offline"; } | awk -v mode="$mode" -v schema="$BOARD_SCHEMA" -v ref="$sref" -v base="$ref" -v kind="$kind" \
+  { _board_rows "$ref" "$sref" "$ignore_branches"; _board_team "$sref"; _board_layers "$offline"; } | awk -v mode="$mode" -v schema="$BOARD_SCHEMA" -v ref="$sref" -v base="$ref" -v kind="$kind" \
     -v commit="$(git rev-parse "$sref")" -v ctime="$(git log -1 --format=%cI "$sref")" \
     -v fetched="$fetched" -v offline="$offline" -v agentic="$agentic" -v maxw="$maxw" \
     -v ahead="$ahead" -v budget=2 -v claimh="$claimh" -v pubh="$pubh" -v idleh="$idleh" \

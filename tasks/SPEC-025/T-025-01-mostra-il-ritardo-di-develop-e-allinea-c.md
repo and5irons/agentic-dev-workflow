@@ -45,3 +45,4 @@ I test non devono pubblicare nulla né usare un repository di lavoro come fixtur
 
 ## Log
 - 2026-12-10T14:15Z — gentili76/pi@mac — claim (era todo)
+- 2026-12-10T14:16Z — gentili76/pi@mac — preflight ok

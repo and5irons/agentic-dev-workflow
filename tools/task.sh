@@ -890,7 +890,14 @@ _claim_apply() {
       fi
     done
   fi
-  fm_set "$tf" status in-progress; fm_set "$tf" owner "$(me)"; fm_set "$tf" claimed_at "$(now)"
+  local claim_identity
+  if [ -n "${CLAIM_MEMBER:-}" ]; then
+    claim_identity="$(_claim_member_identity "$tf" "$CLAIM_MEMBER")" || return 1
+  else
+    claim_identity="$(me)"
+  fi
+  local TASKFLOW_ME="$claim_identity"
+  fm_set "$tf" status in-progress; fm_set "$tf" owner "$claim_identity"; fm_set "$tf" claimed_at "$(now)"
   [ -z "$newbr" ] || fm_set "$tf" branch "$newbr"
   if [ "$AGENTIC" = 1 ]; then
     fm_set "$tf" approved_commit ""
@@ -902,20 +909,40 @@ _claim_apply() {
   echo "$tf"
 }
 cmd_claim() {
-  ID="${1:-}"; [ -n "$ID" ] || die "Uso: task.sh claim T-NNN-NN [--no-branch]"
+  local CLAIM_MEMBER="" no_branch=0 claim_msg usage="Uso: task.sh claim T-NNN-NN [--no-branch] [--member <membro>]"
+  ID="${1:-}"; [ -n "$ID" ] || die "$usage"
+  shift
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --no-branch) no_branch=1 ;;
+      --member)
+        [ -z "$CLAIM_MEMBER" ] && [ -n "${2:-}" ] && [[ "$2" != --* ]] || die "$usage"
+        CLAIM_MEMBER="$2"; shift ;;
+      *) die "$usage" ;;
+    esac
+    shift
+  done
   # Anche il controllo dell'indice va serializzato con il commit del collega.
   lock
   # La modalità agentica non assegna task finché la squadra proposta non è confermata da una persona.
   if [ "$AGENTIC" = 1 ] && [ -f team.tsv ] && ! team_confirmed; then
     die "team.tsv non è confermato: rivedi la squadra e scrivi chi e quando dopo '# confermato:'. Fino ad allora niente assegnazioni."
   fi
-  _claim_level_check
-  require_base; transact "task($ID): claim by $(me)" _claim_apply
-  local tf br; tf="$(task_file "$ID")"; br="$(fm_get "$tf" branch)"
+  claim_msg="task($ID): claim"
+  if [ -z "$CLAIM_MEMBER" ]; then
+    _claim_level_check
+    claim_msg="$claim_msg by $(me)"
+  fi
+  require_base; transact "$claim_msg" _claim_apply
+  local tf br owner; tf="$(task_file "$ID")"; br="$(fm_get "$tf" branch)"
   [ "$(fm_get "$tf" status)" = in-progress ] ||
     die "$ID: escalation registrata, serve authorize-review prima di prenotare."
-  ok "$ID prenotato da $(me)."
-  if [ "$BRANCHES" = 1 ] && [ "$AGENTIC" != 1 ] && [ "${2:-}" != "--no-branch" ]; then
+  owner="$(fm_get "$tf" owner)"
+  ok "$ID prenotato da $owner."
+  if [ "$owner" != "$(me)" ]; then
+    info "Per i prossimi comandi del task usa TASKFLOW_ME=$(printf '%q' "$owner")."
+  fi
+  if [ "$BRANCHES" = 1 ] && [ "$AGENTIC" != 1 ] && [ "$no_branch" = 0 ]; then
     if git ls-remote --exit-code --heads "$REMOTE" "$br" >/dev/null 2>&1; then
       git fetch -q "$REMOTE" "$br" && git switch -q -c "$br" --track "$REMOTE/$br" 2>/dev/null || git switch -q "$br"
       ok "Ripreso il ramo esistente $br (task sospeso in precedenza)."
@@ -2142,6 +2169,30 @@ _claim_level_check() {
   # shellcheck disable=SC2086
   [ -n "$(TEAM_LEVEL=forte TEAM_PERSON="$person" team_cover $reqs)" ] && return 0
   die "$ID è un task forte${reqs:+ (requires: $reqs)} e la squadra di $person non ha un membro forte con queste capacità. Chi può farlo: task.sh who-can $ID"
+}
+# Con --member il nome del modello diventa soltanto la componente agente dell'owner.
+# Risolvi il membro dentro la transazione: su un retry conta il team.tsv appena sincronizzato.
+_claim_member_identity() {
+  local tf="$1" member="$2" person lvl reqs row model agent identity machine actor
+  team_confirmed || die "--member richiede un team.tsv confermato."
+  person="$(me_person)"; person="${person%%[/@]*}"
+  lvl="$(fm_get "$tf" level)"; reqs="$(task_requires "$tf")"
+  # shellcheck disable=SC2086
+  row="$(TEAM_LEVEL="${lvl:-forte}" TEAM_PERSON="$person" team_cover $reqs | TASKFLOW_MEMBER="$member" awk -F '\t' '
+    $1 == ENVIRON["TASKFLOW_MEMBER"] { row=$0; n++ }
+    END { if (n == 1) print row }')"
+  [ -n "$row" ] || die "Membro '$member' non univoco o non compatibile con $ID nella squadra di $person. Usa task.sh who-can $ID --mine."
+  identity="$(me)"
+  model="$(printf '%s\n' "$row" | cut -f5)"
+  case "$model" in ''|default|-) printf '%s\n' "$identity"; return ;; esac
+  agent="$(printf '%s' "$model" | LC_ALL=C tr '[:upper:]' '[:lower:]' | LC_ALL=C sed 's/[^a-z0-9._-][^a-z0-9._-]*/-/g; s/^[._-]*//; s/[._-]*$//')"
+  [ -n "$agent" ] || die "Modello senza un nome utilizzabile per il membro '$member'."
+  case "$identity" in
+    *@?*) machine="${identity##*@}" ;;
+    *) actor="$(printf '%s\n' "$row" | cut -f7)"; machine="${actor##*@}" ;;
+  esac
+  [[ "$machine" =~ ^[A-Za-z0-9._-]+$ ]] || die "Macchina non valida per il membro '$member'."
+  printf '%s/%s@%s\n' "$person" "$agent" "$machine"
 }
 cmd_who_can() {
   local id="${1:-}" tf reqs lvl mine=""
@@ -3755,7 +3806,7 @@ Uso: tools/task.sh <comando>
   freeze SPEC-NNN [--target T]          congela la spec (commit su $BASE_BRANCH; push se PUSH=1);
                                         target futura o una versione: crea il ramo di corsia lane/SPEC-NNN-…
   available [--lane L | --all]          task prenotabili adesso (di default solo la corsia corrente)
-  claim T-NNN-NN [--no-branch]          prenota (commit = lock; push e ramo da BRANCH_TEMPLATE se PUSH/BRANCHES=1)
+  claim T-NNN-NN [--no-branch] [--member <membro>]  prenota; con --member usa il modello del membro nell'owner
   finish [T-NNN-NN] [--force]           CHIUDI TUTTO: commit+push, merge su $BASE_BRANCH, push, task done
   finish [T-NNN-NN] -- file…            (BRANCHES=0) committa solo quei file + spunte del task, task done
   pause [T-NNN-NN] "motivo" [--force]   sospendi: salva+pusha il ramo e libera il task

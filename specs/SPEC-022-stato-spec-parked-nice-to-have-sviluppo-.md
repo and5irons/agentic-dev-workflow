@@ -1,7 +1,7 @@
 ---
 id: SPEC-022
 title: Stato spec parked (nice to have / sviluppo futuro) e parcheggio SPEC-011
-status: frozen
+status: done
 author: andrea/orchestratore@mac
 created_at: 2026-12-10T11:00Z
 frozen_at: 2026-12-10T11:01Z

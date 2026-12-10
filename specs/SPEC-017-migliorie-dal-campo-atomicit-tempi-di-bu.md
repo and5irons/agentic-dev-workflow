@@ -1,7 +1,7 @@
 ---
 id: SPEC-017
 title: Migliorie dal campo: atomicità, tempi di build Android e parallelismo
-status: frozen
+status: done
 author: andrea/orchestratore@mac
 created_at: 2026-12-10T08:12Z
 frozen_at: 2026-12-10T08:13Z

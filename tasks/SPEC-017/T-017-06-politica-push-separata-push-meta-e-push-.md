@@ -2,7 +2,7 @@
 id: T-017-06
 spec: SPEC-017
 title: Politica push separata PUSH_META e PUSH_CODE
-status: in-review
+status: done
 level: forte
 owner: valerio/claude@mac
 claimed_at: 2026-12-10T11:30Z
@@ -41,3 +41,4 @@ Test isolati in `tests/test-push-policy.sh`.
 - 2026-12-10T11:30Z — valerio/claude@mac — preflight ok
 - 2026-12-10T11:43Z — valerio/claude@mac — deliver a373bf5edfba9b965971df9ffd073d7a620352f9 — owner valerio/claude@mac — Implementata politica push separata PUSH_META/PUSH_CODE con retrocompatibilità PUSH=0|1, documentazione in scaffold/common/.taskflow, suite tests/test-push-policy.sh (20 ok, 0 fail), check e test-herdr/ignore-branches/block-checks verdi. — persona=valerio — membro=n/d — modello=n/d
 - 2026-12-10T11:43Z — valerio/revisore@mac — review approve a373bf5edfba9b965971df9ffd073d7a620352f9 — giro 1 — revisore valerio/revisore@mac — reviews/T-017-06/round-1.json — persona=valerio — membro=n/d — modello=n/d
+- 2026-12-10T11:43Z — valerio/claude@mac — done

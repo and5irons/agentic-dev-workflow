@@ -1,7 +1,7 @@
 ---
 id: SPEC-021
 title: Questionario guidato di inizializzazione: multi-repo, team, rami e modelli
-status: frozen
+status: done
 author: andrea/orchestratore@mac
 created_at: 2026-12-10T10:29Z
 frozen_at: 2026-12-10T10:35Z

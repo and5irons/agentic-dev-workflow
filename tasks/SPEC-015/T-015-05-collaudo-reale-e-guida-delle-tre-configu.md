@@ -36,3 +36,4 @@ Le due configurazioni nuove sono collaudate su repository reali e documentate.
 
 ## Log
 - 2026-12-10T10:18Z — valerio/claude@mac — claim (era todo)
+- 2026-12-10T10:19Z — valerio/claude@mac — preflight ok

@@ -2,7 +2,7 @@
 id: T-013-01
 spec: SPEC-013
 title: Retrospettiva generata alla chiusura della spec e decisione in postazione
-status: in-progress
+status: in-review
 owner: luca/claude@mac
 claimed_at: 2026-12-10T09:36Z
 branch: task/T-013-01-retrospettiva-generata-alla-chiusura-del
@@ -10,7 +10,7 @@ depends_on:
 created_at: 2026-12-08T22:53Z
 approved_commit: 
 review_mode: report
-delivered_commit: 
+delivered_commit: 6d81232efa286724e37386a1c91c6113ec6076f6
 delivery_base: f1f5bd36b7d1b1899704f23290cd1a9a72e1ebcb
 review_round: 2
 review_report: reviews/T-013-01/round-2.json
@@ -45,3 +45,4 @@ Chiudere una spec produce da solo la bozza di retrospettiva e la postazione chie
 - 2026-12-10T09:35Z — luca/claude@mac — escalation: consegna superata e budget di revisione esaurito
 - 2026-12-10T09:36Z — luca/claude@mac — decisione umana: autorizzato giro 3 — Luca autorizza il giro 3: il ramo toglie solo il file del task, codice invariato
 - 2026-12-10T09:36Z — luca/claude@mac — claim (era changes-requested)
+- 2026-12-10T09:36Z — luca/orchestratore@mac — deliver 6d81232efa286724e37386a1c91c6113ec6076f6 — owner luca/claude@mac — giro 3: tolto il file del task dal ramo; codice identico al giro 2 approvato — persona=luca — membro=n/d — modello=n/d

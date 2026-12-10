@@ -2,12 +2,12 @@
 id: T-035-04
 spec: SPEC-035
 title: Dashboard board-view.py multi-repo, backport_pending e test E2E
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: valerio-svg/pi@mac
+claimed_at: 2026-12-10T18:21Z
+branch: task/T-035-04-dashboard-board-view-py-multi-repo-backp
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-035-03
@@ -43,3 +43,4 @@ Estendere la dashboard (`board-view.py`) per mostrare il dettaglio per repositor
 ## Note
 
 ## Log
+- 2026-12-10T18:21Z — valerio-svg/pi@mac — claim (era todo)

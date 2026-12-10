@@ -2600,7 +2600,7 @@ t "stato: finish integra il codice in develop e chiude il task solo sul ramo di 
   . "$1"; cd "$C1"
   sha="$(git -C "$SB/wt1" rev-parse HEAD)"; state_before="$(git -C "$R" rev-parse "$ST")"
   control finish T-000-01 >/dev/null
-  test "$(git -C "$R" rev-parse "develop^2")" = "$sha"
+  test "$(git -C "$R" rev-parse "$(git -C "$R" log --first-parent --merges -1 --format=%H develop)^2")" = "$sha"
   git -C "$R" show develop:codice.txt | grep -Fxq nuovo
   state_has tasks/SPEC-000/T-000-01-primo.md "status: done"
   test "$(git -C "$R" rev-parse "$ST~1")" = "$state_before"
@@ -2709,7 +2709,7 @@ t "stato: modalità locale (PUSH=0), stato e codice su rami locali distinti" bas
   report T-000-01 "$sha"; control review T-000-01 --report "$SB/report.json" >/dev/null
   test "$(git rev-parse develop)" = "$dev"
   control finish T-000-01 >/dev/null
-  test "$(git rev-parse "develop^2")" = "$sha"
+  test "$(git rev-parse "$(git log --first-parent --merges -1 --format=%H develop)^2")" = "$sha"
   git show develop:locale.txt | grep -Fxq x
   grep -Fxq "status: done" tasks/SPEC-000/T-000-01-uno.md
   grep -Fxq "status: done" specs/SPEC-000-locale.md
@@ -2838,7 +2838,7 @@ BRANCH_TEMPLATE='"'"'{date}-{slug}'"'"'"
   control deliver T-000-01 "$sha" worker@fixture "Prove" >/dev/null
   report T-000-01 "$sha"; control review T-000-01 --report "$SB/report.json" >/dev/null
   control finish T-000-01 >/dev/null
-  test "$(git -C "$P.git" rev-parse "develop^2")" = "$sha"
+  test "$(git -C "$P.git" rev-parse "$(git -C "$P.git" log --first-parent --merges -1 --format=%H develop)^2")" = "$sha"
   git -C "$P.git" show "$ST:tasks/SPEC-000/T-000-01-primo.md" | grep -Fxq "status: done"
   mb="$(git -C "$P.git" merge-base develop "$ST")"
   [ -z "$(git -C "$P.git" log --format=%H "$mb..develop" -- specs tasks reviews .taskflow)" ]
@@ -3093,7 +3093,7 @@ t "pr: FINISH_MODE=merge esplicito integra come oggi, senza ramo integra/" bash 
   control deliver T-000-01 "$sha" worker@fixture "Prove" >/dev/null
   report T-000-01 "$sha"; control review T-000-01 --report "$SB/report.json" >/dev/null
   control finish T-000-01 >/dev/null
-  test "$(git rev-parse "develop^2")" = "$sha"
+  test "$(git rev-parse "$(git log --first-parent --merges -1 --format=%H develop)^2")" = "$sha"
   grep -Fxq "status: done" tasks/SPEC-000/T-000-01-uno.md
   ! git rev-parse -q --verify refs/heads/integra/T-000-01
 ' _ "$T/pr-lib.sh" "$HERE"

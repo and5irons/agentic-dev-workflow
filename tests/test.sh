@@ -169,7 +169,7 @@ t "locale: develop remoto mai toccato" test "$(git -C $T/remote.git rev-parse de
 
 echo "Retrospettiva alla chiusura della spec"
 t "chiusura: l'ultimo task chiude la spec" env TASKFLOW_ME=agente-b bash tools/task.sh claim T-002-02
-t "chiusura: finish dell'ultimo task" env TASKFLOW_ME=agente-b bash tools/task.sh finish T-002-02
+t "chiusura: finish dell'ultimo task, senza id" env TASKFLOW_ME=agente-b bash tools/task.sh finish
 t "AC-1: la spec è chiusa e la bozza nasce senza comandi in più" bash -c "
   grep -Fxq 'status: done' $W/specs/SPEC-002-*.md &&
   head -1 $W/docs/retrospettive/SPEC-002.md | grep -Fq 'retrospettiva in bozza' &&

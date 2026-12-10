@@ -3085,12 +3085,17 @@ PYRETRO
 # Chiusa la spec (ultimo task integrato: done, o ready per una corsia futura) la bozza di retrospettiva
 # nasce da sola, in un commit di metadati. Non blocca mai la chiusura già avvenuta.
 _retro_apply() {
-  ( cmd_retro "$RETRO_SPEC" ) >&2 || return 0
+  if ! ( cmd_retro "$RETRO_SPEC" ) >&2; then
+    info "Retrospettiva di $RETRO_SPEC non generata: esegui task.sh retro $RETRO_SPEC." >&2
+    return 0
+  fi
   git status --porcelain -- docs/retrospettive | awk '{print $2}'
 }
 retro_alla_chiusura() {
   local arg tid="" tf sf
   for arg in "$@"; do case "$arg" in T-[0-9]*-[0-9]*) tid="$arg"; break ;; esac; done
+  # finish e release senza id risolvono il task corrente e lo lasciano in ID.
+  [ -n "$tid" ] || tid="${ID:-}"
   [ -n "$tid" ] || return 0
   command -v python3 >/dev/null 2>&1 || return 0
   tf="$(task_file "$tid" 2>/dev/null)" || return 0
@@ -3185,7 +3190,10 @@ if state_split && [ "$cmd" != check ]; then
   case "$cmd" in list|available|mine|submit|brief|who-can) state_view ;; esac
 fi
 case "$cmd" in
-  block-check) cmd_block_check "$@"; retro_alla_chiusura "$@";;
+  block-check)
+    cmd_block_check "$@"
+    # --status e --abandon non chiudono nulla: restano senza scritture.
+    case " $* " in *" --status "*|*" --abandon "*) ;; *) retro_alla_chiusura "$@" ;; esac ;;
   new-spec) cmd_new_spec "$@";; new-task) cmd_new_task "$@";; freeze) cmd_freeze "$@";;
   claim) cmd_claim "$@";; finish) cmd_finish "$@"; retro_alla_chiusura "$@";; pause) cmd_pause "$@";; release) cmd_release "$@"; retro_alla_chiusura "$@";; list) cmd_list "$@";; available) cmd_available "$@";;
   lane-sync) cmd_lane_sync "$@";;

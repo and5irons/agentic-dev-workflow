@@ -2,13 +2,14 @@
 id: T-017-06
 spec: SPEC-017
 title: Politica push separata PUSH_META e PUSH_CODE
-status: todo
+status: in-progress
 level: forte
-owner:
-claimed_at:
-branch:
+owner: valerio/claude@mac
+claimed_at: 2026-12-10T11:30Z
+branch: task/T-017-06-politica-push-separata-push-meta-e-push
 depends_on:
 created_at: 2026-12-10T08:12Z
+approved_commit: 
 ---
 
 # T-017-06 — Politica push separata PUSH_META e PUSH_CODE
@@ -31,3 +32,4 @@ Separare in `.taskflow` e `tools/task.sh` la politica di push dei metadati di co
 Test isolati in `tests/test-push-policy.sh`.
 
 ## Log
+- 2026-12-10T11:30Z — valerio/claude@mac — claim (era todo)

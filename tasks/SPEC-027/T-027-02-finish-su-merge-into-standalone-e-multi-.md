@@ -2,14 +2,14 @@
 id: T-027-02
 spec: SPEC-027
 title: finish su merge_into (standalone e multi-ramo) e comando task.sh backport
-status: todo
+status: in-progress
 level: forte
 estimate: 35m
-owner:
-claimed_at:
-branch:
+owner: gentili76/pi@mac
+claimed_at: 2026-12-10T14:40Z
+branch: task/T-027-02-finish-su-merge-into-standalone-e-multi
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-027-01
@@ -37,3 +37,4 @@ Adattare `finish` alla politica `merge_into` della spec (singolo ramo, `none`/st
 ## Note
 
 ## Log
+- 2026-12-10T14:40Z — gentili76/pi@mac — claim (era todo)

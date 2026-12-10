@@ -3,6 +3,7 @@
 #
 #   ./install.sh [opzioni] [cartella-del-progetto]      (default: cartella corrente)
 #
+#   --wizard <target> [--answers <file>] [--dry-run]  configurazione guidata
 #   --stack godot|generic    template e CLAUDE.md adatti al progetto (default: generic)
 #   --base  <ramo>           ramo di integrazione (default: develop)
 #   --ci    github|gitlab|none   workflow di controllo (default: github)
@@ -21,7 +22,12 @@
 # Non fa commit e non fa push: li fai tu. Compatibile con bash 3.2 (macOS).
 set -euo pipefail
 
-SRC="$(cd "$(dirname "$0")" && pwd)/scaffold"
+INSTALL_ROOT="$(cd "$(dirname "$0")" && pwd)"
+if [ "${1:-}" = --wizard ]; then
+  shift
+  exec bash "$INSTALL_ROOT/tools/init-wizard.sh" "$@"
+fi
+SRC="$INSTALL_ROOT/scaffold"
 TEAM=""; STACK=generic; BASE=develop; CI=github; UPDATE=0; FORCE=0; LOCAL=0; AGENTIC=0; TARGET=""
 HOOKS_PATH=""; RELEASE_BRANCH=""; NO_CLAUDE_MD=0; STATE_BRANCH=""; FINISH_MODE=""
 
@@ -41,7 +47,7 @@ while [ $# -gt 0 ]; do
     --claude-md) ;; # compatibilità: CLAUDE.md è già creato di default
     --state-branch) STATE_BRANCH="${2:-}"; [ -n "$STATE_BRANCH" ] || { echo "✗ --state-branch: nome richiesto" >&2; exit 1; }; shift ;;
     --finish-mode) FINISH_MODE="${2:-}"; [ -n "$FINISH_MODE" ] || { echo "✗ --finish-mode: merge oppure pr" >&2; exit 1; }; shift ;;
-    -h|--help) sed -n '2,21p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
     -*) echo "✗ Opzione sconosciuta: $1" >&2; exit 1 ;;
     *) TARGET="$1" ;;
   esac

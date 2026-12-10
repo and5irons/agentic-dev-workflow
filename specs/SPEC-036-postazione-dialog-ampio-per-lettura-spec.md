@@ -1,10 +1,10 @@
 ---
 id: SPEC-036
 title: Postazione: dialog ampio per lettura spec e freeze asincrono con stato In congelamento
-status: draft
+status: frozen
 author: andrea/orchestratore@mac
 created_at: 2026-12-10T17:04Z
-frozen_at:
+frozen_at: 2026-12-10T17:06Z
 amends: SPEC-033
 target: corrente
 lane_branch:

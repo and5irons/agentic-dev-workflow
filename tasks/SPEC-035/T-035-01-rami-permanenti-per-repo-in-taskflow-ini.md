@@ -10,9 +10,9 @@ delivered_commit:
 approved_commit:
 review_round:
 criteria_format: ids
-depends_on: 
+depends_on:
 level: forte
-requires:
+requires: git, python3
 external_spec:
 external_id:
 created_at: 2026-12-10T16:52Z
@@ -21,23 +21,25 @@ created_at: 2026-12-10T16:52Z
 # T-035-01 — Rami permanenti per-repo in .taskflow, init-wizard e task.sh check
 
 ## Obiettivo
-Una frase: cosa esiste/funziona alla fine di questo task.
+Supportare la configurazione e la validazione dei rami permanenti per singolo repository fratello (`BRANCH_STORE_<repo>`, `BRANCH_RELEASE_<repo>`, `BRANCH_DEV_<repo>`, `HOTFIX_MERGE_INTO_<repo>`) in `.taskflow`, `init-wizard.sh` e `task.sh check`.
 
 ## File toccati
-Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri task paralleli; test nuovi in file dedicati.
-- `path/del/file`
+- `tools/task.sh` e `scaffold/common/tools/task.sh`
+- `tools/init-wizard.sh` e `scaffold/common/tools/init-wizard.sh`
+- `tests/test-hub-multirepo-branches.sh` *(nuovo, parte config/check/wizard)*
 
 ## Ambiente richiesto
-Senza `requires:` il task chiede solo git e shell. Altrimenti una riga per capacità, con il motivo:
-- `android-emulator`: es. i test strumentali girano su un AVD.
+- `git`: operazioni repository e test isolati.
+- `python3`: esecuzione `init-wizard.sh`.
 
 ## Livello del modello
-- `forte`: perché serve un modello forte (es. area nuova, scelte di progetto). Scrivi `level: base` se il lavoro è
-  meccanico e i criteri bastano a guidarlo: costa meno token.
+- `forte`: estende lo schema `.taskflow`, la validazione in `task.sh check` e il questionario `init-wizard.sh` garantendo retrocompatibilità.
 
 ## Criteri di accettazione
-- [ ] AC-1: Comportamento osservabile da verificare.
-- [ ] AC-2: Build e test passano, nessuna regressione.
+- [ ] AC-1: `task.sh check` accetta e valida `BRANCH_STORE_<repo>`, `BRANCH_RELEASE_<repo>`, `BRANCH_DEV_<repo>` e `HOTFIX_MERGE_INTO_<repo>` per i repo dichiarati in `REPOS`, rifiutando nomi di ramo non validi, duplicati o repo non dichiarati.
+- [ ] AC-2: Helper in `task.sh` risolvono ciascuna chiave per `<repo>` con fallback ordinato alla chiave globale e a `BASE_BRANCH_<repo>` (retrocompatibilità completa se le chiavi `_<repo>` mancano).
+- [ ] AC-3: `init-wizard.sh` supporta le chiavi `_<repo>` (interattivo e `--answers`) in modalità `hub-multi-repo` e le mostra nell'anteprima `--dry-run`.
+- [ ] AC-4: Le copie in `tools/` e `scaffold/common/tools/` sono identiche; `bash tests/test.sh` e i nuovi test in `tests/test-hub-multirepo-branches.sh` passano.
 
 ## Note
 

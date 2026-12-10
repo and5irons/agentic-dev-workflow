@@ -1,0 +1,29 @@
+{
+  "task": "T-015-04",
+  "round": 2,
+  "sha": "90a198f6ff1f1c8cb7865f66847599d3ae0e132b",
+  "reviewer": "andrea/codex@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Il round 1 era già approvato su tutti gli AC (reviews/T-015-04/round-1.json). Nel round 2 il merge introduce solo il micro-fix in cmd_board e non tocca i percorsi funzionali di submit/deliver/review/finish già verificati nel round 1."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Il round 1 risultava passato per AC-2 (reviews/T-015-04/round-1.json). Nel round 2 la modifica è confinata alla riga awk di cmd_board, quindi la logica dipendenze/claim già validata non viene alterata."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "Verificata la riga richiesta in tools/task.sh:1804 con entrambi i flag awk combinati: `-v iprefix=\"$INTEGRATION_PREFIX\" -v retros=\"$(_board_retro_pending \"$sref\")\"`; stessa riga presente anche in scaffold/common/tools/task.sh:1804."
+    },
+    {
+      "id": "AC-4",
+      "outcome": "passato",
+      "evidence": "Artefatti orchestratore sullo SHA 90a198f6ff1f1c8cb7865f66847599d3ae0e132b tutti verdi: diff -u tra tools/task.sh e scaffold/common/tools/task.sh (exit 0), bash -n + py_compile (exit 0), `bash tools/task.sh check` (exit 0), `bash tests/test-ignore-branches.sh` (exit 0)."
+    }
+  ],
+  "verdict": "approve"
+}

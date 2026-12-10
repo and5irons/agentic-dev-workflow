@@ -2,13 +2,13 @@
 id: T-024-01
 spec: SPEC-024
 title: UI board-view.py: formatta decisioni retro e mostra presa/da quanto/stima in Chi lavora
-status: in-progress
+status: in-review
 level: base
 estimate: 10m
 owner: andrea/sonnet2@mac
 claimed_at: 2026-12-10T14:02Z
 branch: task/T-024-01-ui-board-view-py-formatta-decisioni-retr
-delivered_commit:
+delivered_commit: 8cca5048882efc29740d784ec7383dbe5ba3a58b
 approved_commit: 
 review_round:
 criteria_format: ids
@@ -17,6 +17,8 @@ requires:
 external_spec:
 external_id:
 created_at: 2026-12-10T14:01Z
+review_mode: report
+delivery_base: cb4a3b2ce627298f759ee04d11ea69528c26e481
 ---
 
 # T-024-01 — UI board-view.py: formatta decisioni retro e mostra presa/da quanto/stima in Chi lavora
@@ -40,3 +42,4 @@ Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri 
 ## Log
 - 2026-12-10T14:02Z — andrea/sonnet2@mac — claim (era todo)
 - 2026-12-10T14:02Z — andrea/sonnet2@mac — preflight ok
+- 2026-12-10T14:06Z — andrea/orchestratore@mac — deliver 8cca5048882efc29740d784ec7383dbe5ba3a58b — owner andrea/sonnet2@mac — DECISION_TEXT[retro] + elapsed_text da Xm + tempistiche in Chi lavora; test-board-ui-polish + test-board-estimate + test-board-filters + check ok — persona=andrea — membro=n/d — modello=github-copilot/claude-sonnet-5.5

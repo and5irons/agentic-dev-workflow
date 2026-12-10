@@ -37,3 +37,4 @@ RF-1–RF-8, RF-10. Durante il bootstrap, i primi task usano le operazioni dispo
 - 2026-12-08T11:52Z — andrea/codex@mac — preflight ok
 - 2026-12-08T22:38Z — andrea/codex@mac — suspended: Pilota automatico verde e file singolo 0.2.0 pubblicato sul ramo. Restano il ciclo con sessioni reali sul Mac e il passaggio Mac-Dell con misure e baseline.
 - 2026-12-10T13:52Z — valerio/claude@mac — claim (era suspended)
+- 2026-12-10T13:52Z — valerio/claude@mac — preflight ok

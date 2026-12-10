@@ -1,0 +1,34 @@
+{
+  "task": "T-015-02",
+  "round": 2,
+  "sha": "803c373ba1699e9ed299e6d852654906bdcc7017",
+  "reviewer": "andrea/codex@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Il diff incrementale r2 (/tmp/T-015-02-r2.diff) tocca solo guardie/configurazione di FINISH_MODE=pr (install.sh, tools/task.sh) e test correlati; non modifica il percorso merge. In tests/test.sh resta il caso esplicito FINISH_MODE=merge (linee ~3047+) e gli artefatti riportano suite completa del giro 1 664/664 senza regressioni."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "La regressione del giro 1 è chiusa: install.sh (enable_finish_mode, linee 149-158) rifiuta --finish-mode pr senza STATE_BRANCH separato dal BASE_BRANCH; tools/task.sh:3422-3424 impone a runtime AGENTIC=1, PUSH=1 e state_split. In percorso PR il push è sul ramo integra/* (tools/task.sh:2545), non su BASE_BRANCH. Nuovo test dedicato in tests/test.sh:3079-3102 verifica rifiuto installer+motore e che develop remoto resti invariato (linea 3102)."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "La logica PR merge/close resta corretta e invariata: tools/task.sh:2585-2626 gestisce PR unita -> done e PR chiusa senza merge -> in-review. Gli artefatti del giro 2 confermano la sezione FINISH_MODE=pr di tests/test.sh tutta verde (11/11), includendo i flussi di sync/stato."
+    },
+    {
+      "id": "AC-4",
+      "outcome": "passato",
+      "evidence": "Fallback senza gh/glab preservato: tools/task.sh:2485 stampa l'URL per apertura manuale PR; _integrating_apply mantiene il task in integrating (tools/task.sh:2564). Gli artefatti riportano 11/11 test PR passati, incluso il comportamento senza CLI PR."
+    },
+    {
+      "id": "AC-5",
+      "outcome": "passato",
+      "evidence": "Controlli qualità riportati sullo SHA: diff -u tools/task.sh vs scaffold/common/tools/task.sh = 0; diff -u tools/board-view.py vs scaffold/common/tools/board-view.py = 0; bash -n tools/task.sh && bash -n install.sh = 0; bash tools/task.sh check = '✓ Controlli superati.'; sezione test FINISH_MODE=pr = 11/11 ok."
+    }
+  ],
+  "verdict": "approve"
+}

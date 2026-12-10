@@ -2851,6 +2851,84 @@ _finish_remove_worktree() {
   fi
 }
 
+# ---------- pulizia rami dei task (SPEC-023) ----------
+# 0 se il commit $1 è antenato di uno dei riferimenti $2… (nel repo del codice del task).
+_commit_in_any() {
+  local tip="$1" r; shift
+  for r in "$@"; do code_git merge-base --is-ancestor "$tip" "$r" 2>/dev/null && return 0; done
+  return 1
+}
+# Elimina il branch locale e, con PUSH_CODE=1, quello remoto del task nel repo del codice del task.
+# Agisce solo se il tip è già antenato del ramo di integrazione $2 (default: ramo base del codice): niente va perso.
+# Un branch già assente non è un errore. Con BRANCH_PRUNE_DRY=1 elenca senza eliminare.
+# PRUNED_BRANCHES conta i rami eliminati (o da eliminare in dry-run).
+PRUNED_BRANCHES=0
+_delete_task_branch() {
+  local br="$1" base="${2:-$(code_base)}" tip rtip dry="${BRANCH_PRUNE_DRY:-0}"
+  local lrefs=() rrefs=()
+  [ -n "$br" ] || return 0
+  case "$br" in "$BASE_BRANCH"|"$STATE_BRANCH"|"$base"|"$(code_base)"|main|master|HEAD|lane/*|release/*) return 0 ;; esac
+  if [ "$PUSH_CODE" = 1 ]; then
+    code_git fetch -q "$REMOTE" "refs/heads/$base:refs/remotes/$REMOTE/$base" 2>/dev/null || true
+    if code_git rev-parse -q --verify "refs/remotes/$REMOTE/$base^{commit}" >/dev/null; then
+      lrefs+=("refs/remotes/$REMOTE/$base"); rrefs+=("refs/remotes/$REMOTE/$base")
+    fi
+  fi
+  if code_git rev-parse -q --verify "refs/heads/$base^{commit}" >/dev/null; then lrefs+=("refs/heads/$base"); fi
+  [ "${#lrefs[@]}" -gt 0 ] || return 0
+  if tip="$(code_git rev-parse -q --verify "refs/heads/$br^{commit}")" && _commit_in_any "$tip" "${lrefs[@]}"; then
+    PRUNED_BRANCHES=$((PRUNED_BRANCHES + 1))
+    if [ "$dry" = 1 ]; then
+      echo "  [dry-run] branch locale: $br"
+    elif code_git branch -q -d "$br" 2>/dev/null || code_git branch -q -D "$br" 2>/dev/null; then
+      # -D solo qui: il tip è già verificato antenato del ramo di integrazione.
+      ok "Branch locale eliminato: $br"
+    else
+      PRUNED_BRANCHES=$((PRUNED_BRANCHES - 1))
+      info "Branch locale conservato: $br (in uso in un checkout)."
+    fi
+  fi
+  [ "$PUSH_CODE" = 1 ] && [ "${#rrefs[@]}" -gt 0 ] || return 0
+  rtip="$(code_git ls-remote --heads "$REMOTE" "refs/heads/$br" 2>/dev/null | awk 'NR==1 {print $1}')" || rtip=""
+  [ -n "$rtip" ] || return 0
+  code_git fetch -q "$REMOTE" "refs/heads/$br" 2>/dev/null || true
+  code_git cat-file -e "$rtip^{commit}" 2>/dev/null && _commit_in_any "$rtip" "${rrefs[@]}" || return 0
+  PRUNED_BRANCHES=$((PRUNED_BRANCHES + 1))
+  if [ "$dry" = 1 ]; then
+    echo "  [dry-run] branch remoto: $REMOTE/$br"
+  elif code_git push -q "$REMOTE" --delete "$br" 2>/dev/null; then
+    ok "Branch remoto eliminato: $REMOTE/$br"
+  else
+    PRUNED_BRANCHES=$((PRUNED_BRANCHES - 1))
+    info "Branch remoto conservato: $REMOTE/$br (eliminazione non riuscita)."
+  fi
+  return 0
+}
+# prune-branches [--dry-run]: elimina i rami dei task done già integrati; non tocca altri rami.
+cmd_prune_branches() {
+  local dry=0 a f br active="" CODE_REPO="" CODE_DIR="" CODE_BASE=""
+  for a in "$@"; do
+    case "$a" in --dry-run) dry=1 ;; *) die "Uso: task.sh prune-branches [--dry-run]" ;; esac
+  done
+  [ "$BRANCHES" = 1 ] || die "prune-branches richiede BRANCHES=1."
+  state_view
+  # Un ramo condiviso con un task non done resta intatto.
+  for f in $(all_tasks); do
+    [ "$(fm_get "$f" status)" = done ] && continue
+    br="$(fm_get "$f" branch)"; [ -z "$br" ] || active="$active"$'\n'"$br"
+  done
+  PRUNED_BRANCHES=0
+  for f in $(all_tasks); do
+    [ "$(fm_get "$f" status)" = done ] || continue
+    br="$(fm_get "$f" branch)"; [ -n "$br" ] || continue
+    case "$active" in *$'\n'"$br"$'\n'*|*$'\n'"$br") continue ;; esac
+    task_code_context "$f" || continue
+    BRANCH_PRUNE_DRY="$dry" _delete_task_branch "$br"
+  done
+  if [ "$dry" = 1 ]; then info "Dry-run: $PRUNED_BRANCHES rami verrebbero eliminati."
+  else ok "prune-branches: $PRUNED_BRANCHES rami eliminati."; fi
+}
+
 # ---------- finish con pull request (SPEC-015 RF-2, FINISH_MODE=pr) ----------
 # Il merge dello SHA approvato su BASE_BRANCH va sul ramo integra/<task>, testa di una PR verso BASE_BRANCH.
 # Nessun push su BASE_BRANCH: il task resta integrating finché la PR non risulta unita (sync, block-check).
@@ -3120,6 +3198,7 @@ integration_sync() {
         if [ "$outcome" = merged ]; then
           ok "$id chiuso: integrazione unita in $(code_base)${CODE_REPO:+ del repo $CODE_REPO}."
           _finish_remove_worktree "$(fm_get "$f" branch)"
+          _delete_task_branch "$(fm_get "$f" branch)"
         else
           info "$id: PR chiusa senza merge, torna in-review. Decisione: finish $id per riaprirla, oppure una nuova consegna."
         fi ;;
@@ -3236,7 +3315,7 @@ _finish_agentic() {
       rc=0
       _finish_repo_merge "$approved" "$integration" "$br" "$@" || rc=$?
       case "$rc" in
-        0) _finish_remove_worktree "$br"; return 0 ;;
+        0) _finish_remove_worktree "$br"; _delete_task_branch "$br"; return 0 ;;
         2) info "Push su $CODE_BASE del repo $CODE_REPO rifiutato, ricontrollo la revisione ($try/3)."; continue ;;
         *) die "$ID: integrazione nel repo $CODE_REPO interrotta." ;;
       esac
@@ -3247,7 +3326,7 @@ _finish_agentic() {
       rc=0
       _finish_lane "${lane:-$BASE_BRANCH}" "$integration" "$start" "$approved" "$br" "$@" || rc=$?
       case "$rc" in
-        0) _finish_remove_worktree "$br"; return 0 ;;
+        0) _finish_remove_worktree "$br"; _delete_task_branch "$br" "${lane:-$BASE_BRANCH}"; return 0 ;;
         2) info "Pubblicazione atomica rifiutata, ricontrollo la corsia ($try/3)."; continue ;;
         *) die "$ID: integrazione di corsia interrotta." ;;
       esac
@@ -3269,11 +3348,13 @@ _finish_agentic() {
     if [ "$PUSH_CODE" = 0 ]; then
       ok "$ID chiuso: integrato il commit approvato $approved in $BASE_BRANCH in locale (push del codice disabilitato: PUSH_CODE=0)."
       _finish_remove_worktree "$br"
+      _delete_task_branch "$br"
       return
     fi
     if git push -q "$REMOTE" "HEAD:$BASE_BRANCH"; then
       ok "$ID chiuso: integrato il commit approvato $approved."
       _finish_remove_worktree "$br"
+      _delete_task_branch "$br"
       return
     fi
     git reset -q --keep "$start"
@@ -3355,8 +3436,7 @@ cmd_finish() {
   else
     transact "task($id): done" _release_apply
   fi
-  if [ "$PUSH_CODE" = 1 ]; then git push -q "$REMOTE" --delete "$br" 2>/dev/null || true; fi
-  git branch -q -D "$br" 2>/dev/null || true
+  _delete_task_branch "$br"
   if [ "$PUSH_CODE" = 1 ]; then
     ok "$id chiuso: mergiato su $BASE_BRANCH e pushato. Sei su $STATE_BRANCH."
   else
@@ -3973,6 +4053,7 @@ Uso: tools/task.sh <comando>
   release T-NNN-NN --suspend "motivo"   libera il task, il ramo resta per chi riprende
   lane-sync SPEC-NNN                    integra il ramo base nella corsia della spec
   promote SPEC-NNN --into <ramo>        promuove una corsia pronta in develop o release/*
+  prune-branches [--dry-run]            elimina i rami (locali e remoti) dei task done già integrati; --dry-run: solo elenco
   list [stato]  |  mine                 panoramica / i miei task
   board [--json]                        postazione: stato letto dal remoto (sola lettura)
   retro SPEC-NNN [--metrics] [--pilot <TSV>]  bozza di retrospettiva o metriche TSV
@@ -4043,6 +4124,7 @@ case "$cmd" in
   lane-sync) cmd_lane_sync "$@";;
   promote) cmd_promote "$@";;
   sync) cmd_sync "$@";;
+  prune-branches) cmd_prune_branches "$@";;
   worktree) cmd_worktree "$@";; preflight) cmd_preflight "$@";; submit) cmd_submit "$@";; deliver) cmd_deliver "$@";; review) cmd_review "$@";; authorize-review) cmd_authorize_review "$@";;
   retro) cmd_retro "$@";;
   board) cmd_board "$@";; who-can) cmd_who_can "$@";; adopt) cmd_adopt "$@";; brief) cmd_brief "$@";; mine) cmd_mine;; check) cmd_check "$@";; install-hooks) cmd_install_hooks "$@";; *) usage;;

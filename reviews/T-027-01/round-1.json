@@ -1,0 +1,24 @@
+{
+  "task": "T-027-01",
+  "round": 1,
+  "sha": "757ba5b55a810a177f21bb1c4f472d8f769abc66",
+  "reviewer": "gentili76/pi-review@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Comando: bash tests/test-spec-branches.sh → exit 0, stampa 'OK: campi, wizard, validazione e worktree da base_branch in mono-repo e hub'. Il test verifica nel front matter: spec legacy senza campi; new-spec --type hotfix --base release/qa --merge-into 'release/qa, develop' scrive spec_type/base_branch/merge_into; --wizard con input standalone/release/qa/vuoto scrive merge_into: none. Verifica che new-spec rifiuti spec_type sconosciuto, base '@{-1}', merge_into 'develop,,release/qa', 'develop,none', 'develop,', e --wizard senza stdin. Verifica che check rifiuti spec_type errata, base_branch 'bad branch', merge_into 'develop,bad branch'. Lettura del codice: spec_branch_policy_error valida tipo, nomi con git check-ref-format --branch, duplicati e none isolato; fm_set è awk senza regex, quindi nomi con '/' sono scritti correttamente."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Comando: bash tests/test-spec-branches.sh → exit 0. Mono-repo: il task con base_branch release/qa parte dal commit di release/qa (HEAD del worktree uguale a release); il task senza base resta su develop; base mancante 'release/inexistente' fallisce con messaggio atteso e senza creare la worktree. Repo fratello: checkout esistente (sibling su develop) e clone da file:// con PUSH_CODE=1 e BASE_BRANCH_rem inesistente; il worktree parte da release/qa remoto. Rilievo (categoria=precedenza-base-su-corsia, non riprodotto, da lettura del codice): in cmd_worktree spec_base ha precedenza su integration_tip(lane), quindi una spec con target futura/lane_branch e base_branch parte dal base_branch invece che dalla corsia; il test non copre questo caso e la spec non lo disciplina. Non bloccante per AC-2, da chiarire con l'orchestratore."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "Comandi eseguiti: cmp tools/task.sh scaffold/common/tools/task.sh → exit 0 (identici); bash -n tools/task.sh → exit 0; bash tools/task.sh check → '✓ Controlli superati.', exit 0; bash tests/test-spec-branches.sh → exit 0 (include cmp e bash -n). Diff bdf0638..757ba5b: 2 file sorgente da 98 righe modificate ciascuno, più tests/test-spec-branches.sh nuovo (+135). Ramo task/T-027-01 e origin/task/T-027-01 puntano a 757ba5b; consegna registrata in f497372 con delivered_commit 757ba5b, stato in-review, review_round vuoto (coerente con giro 1). Nessun commit, push o operazione remota eseguiti dal revisore; checkout in sola lettura, git status pulito. Modello effettivo comunicato dal client: PI_MODEL=claude-haiku-5.5, PI_PROVIDER=github-copilot."
+    }
+  ],
+  "verdict": "approve"
+}

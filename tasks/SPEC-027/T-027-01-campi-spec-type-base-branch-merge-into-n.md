@@ -9,8 +9,8 @@ owner: gentili76/pi@mac
 claimed_at: 2026-12-10T14:30Z
 branch: task/T-027-01-campi-spec-type-base-branch-merge-into-n
 delivered_commit: 757ba5b55a810a177f21bb1c4f472d8f769abc66
-approved_commit: 
-review_round:
+approved_commit: 757ba5b55a810a177f21bb1c4f472d8f769abc66
+review_round: 1
 criteria_format: ids
 depends_on:
 requires:
@@ -19,6 +19,7 @@ external_id:
 created_at: 2026-12-10T14:15Z
 review_mode: report
 delivery_base: bdf0638dc9b562a9079e5e37b0a35b0df60570db
+review_report: reviews/T-027-01/round-1.json
 ---
 
 # T-027-01 — Campi spec_type/base_branch/merge_into, new-spec --wizard e worktree su base_branch
@@ -42,3 +43,4 @@ Introdurre nelle spec i campi opzionali `spec_type:`, `base_branch:` e `merge_in
 - 2026-12-10T14:30Z — gentili76/pi@mac — claim (era todo)
 - 2026-12-10T14:30Z — gentili76/pi@mac — preflight ok
 - 2026-12-10T14:34Z — gentili76/pi@mac — deliver 757ba5b55a810a177f21bb1c4f472d8f769abc66 — owner gentili76/pi@mac — Passati test-spec-branches.sh (wizard, validazione, mono-repo, fratello locale e clone remoto con stato locale), bash -n, task.sh check; passati anche test-push-policy.sh (20), test-post-worktree.sh e test-init-wizard.sh sul checkout di lavoro. Finish/backport fuori perimetro. — persona=gentili76 — membro=n/d — modello=n/d
+- 2026-12-10T14:37Z — gentili76/pi-review@mac — review approve 757ba5b55a810a177f21bb1c4f472d8f769abc66 — giro 1 — revisore gentili76/pi-review@mac — reviews/T-027-01/round-1.json — persona=gentili76 — membro=n/d — modello=n/d

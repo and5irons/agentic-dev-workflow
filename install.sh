@@ -9,7 +9,7 @@
 #   --ci    github|gitlab|none   workflow di controllo (default: github)
 #   --local                  commit locali (PUSH=0); senza --agentic usa un checkout condiviso
 #   --agentic                abilita worktree e revisione indipendente (BRANCHES=1)
-#   --team  kmp|godot|web|generic  squadra proposta per la tecnologia in team.tsv, da confermare (senza: nessuna squadra)
+#   --team  kmp|ios|godot|web|generic  squadra proposta per la tecnologia in team.tsv, da confermare (senza: nessuna squadra)
 #   --client claude          con --team: tutti i membri su un solo client (specialista e revisore opus, worker sonnet,
 #                            un worker haiku solo base); senza --client la squadra resta quella del preset
 #   --update                 aggiorna gli strumenti; con --local --agentic attiva le worktree locali
@@ -36,7 +36,7 @@ HOOKS_PATH=""; RELEASE_BRANCH=""; NO_CLAUDE_MD=0; STATE_BRANCH=""; FINISH_MODE="
 while [ $# -gt 0 ]; do
   case "$1" in
     --stack) STACK="${2:-}"; shift ;;
-    --team)  TEAM="${2:-}"; [ -n "$TEAM" ] || { echo "✗ --team: kmp, godot, web oppure generic" >&2; exit 1; }; shift ;;
+    --team)  TEAM="${2:-}"; [ -n "$TEAM" ] || { echo "✗ --team: kmp, ios, godot, web oppure generic" >&2; exit 1; }; shift ;;
     --client) CLIENT="${2:-}"; [ -n "$CLIENT" ] || { echo "✗ --client: claude" >&2; exit 1; }; shift ;;
     --base)  BASE="${2:-}"; shift ;;
     --ci)    CI="${2:-}"; shift ;;
@@ -63,9 +63,9 @@ info(){ echo "→ $*"; }
 
 case "$STACK" in godot|generic) ;; *) die "--stack: godot oppure generic" ;; esac
 case "$CI" in github|gitlab|none) ;; *) die "--ci: github, gitlab oppure none" ;; esac
-case "$TEAM" in ""|kmp|godot|web|generic) ;; *) die "--team: kmp, godot, web oppure generic" ;; esac
+case "$TEAM" in ""|kmp|ios|godot|web|generic) ;; *) die "--team: kmp, ios, godot, web oppure generic" ;; esac
 case "$CLIENT" in ""|claude) ;; *) die "--client: client sconosciuto '$CLIENT' (supportato: claude)" ;; esac
-[ -z "$CLIENT" ] || [ -n "$TEAM" ] || die "--client richiede --team kmp|godot|web|generic"
+[ -z "$CLIENT" ] || [ -n "$TEAM" ] || die "--client richiede --team kmp|ios|godot|web|generic"
 if [ -n "$RELEASE_BRANCH" ]; then git check-ref-format --branch "$RELEASE_BRANCH" >/dev/null 2>&1 || die "--release-branch: nome di ramo non valido"; fi
 if [ -n "$STATE_BRANCH" ]; then
   git check-ref-format --branch "$STATE_BRANCH" >/dev/null 2>&1 || die "--state-branch: nome di ramo non valido"
@@ -206,6 +206,9 @@ install_team() {
   if [ "$TEAM" = kmp ]; then
     put "$SRC/common/agents/mobile-dev.md" .claude/agents/mobile-dev.md
     put "$SRC/common/agents/codex/mobile-dev.toml" .codex/agents/mobile-dev.toml
+  elif [ "$TEAM" = ios ]; then
+    put "$SRC/common/agents/ios-dev.md" .claude/agents/ios-dev.md
+    put "$SRC/common/agents/codex/ios-dev.toml" .codex/agents/ios-dev.toml
   fi
 }
 if [ "$UPDATE" = 1 ]; then
@@ -311,7 +314,7 @@ elif ! bash tools/task.sh check; then
   info "check fallisce finché non confermi team.tsv: è voluto, la squadra proposta va rivista da una persona."
 fi
 [ -n "$TEAM" ] || [ "$AGENTIC" != 1 ] ||
-  info "Nessuna squadra: per proporne una per la tecnologia del progetto usa install.sh --update --team kmp|godot|web|generic."
+  info "Nessuna squadra: per proporne una per la tecnologia del progetto usa install.sh --update --team kmp|ios|godot|web|generic."
 
 echo
 if ! git rev-parse --verify -q "$BASE" >/dev/null 2>&1 && ! git rev-parse --verify -q "origin/$BASE" >/dev/null 2>&1; then

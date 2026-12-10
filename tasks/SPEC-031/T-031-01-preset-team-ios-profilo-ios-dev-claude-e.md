@@ -2,7 +2,7 @@
 id: T-031-01
 spec: SPEC-031
 title: Preset --team ios, profilo ios-dev (Claude e Codex), init-wizard e test
-status: in-review
+status: done
 level: base
 estimate: 15m
 owner: valerio/claude@mac
@@ -46,3 +46,4 @@ Test isolati in `tests/test-team-ios.sh`.
 - 2026-12-10T15:26Z — valerio/claude@mac — preflight ok
 - 2026-12-10T15:33Z — valerio/claude@mac — deliver 71474e1c08bb6c4cf34cac65987fc7d3f13212d8 — owner valerio/claude@mac — Aggiunto preset --team ios (scaffold/stacks/ios/team.tsv), profilo ios-dev (Markdown Claude Code + TOML Codex generato da build-codex.py), supporto in install.sh e init-wizard.sh, suite tests/test-team-ios.sh (19/19 ok), test-init-wizard.sh e task.sh check verdi. — persona=valerio — membro=n/d — modello=n/d
 - 2026-12-10T15:33Z — valerio/revisore@mac — review approve 71474e1c08bb6c4cf34cac65987fc7d3f13212d8 — giro 1 — revisore valerio/revisore@mac — reviews/T-031-01/round-1.json — persona=valerio — membro=n/d — modello=n/d
+- 2026-12-10T15:33Z — valerio/claude@mac — done

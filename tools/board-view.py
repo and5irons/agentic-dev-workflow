@@ -326,6 +326,16 @@ def timing_bits(t, now=None):
     return bits
 
 
+def done_order(ids, by_id):
+    """Id dei task fatti dal più recente al più remoto: completed_at (poi claimed_at) decrescente, poi id decrescente; senza data in fondo."""
+    def key(tid):
+        t = by_id.get(tid) or {}
+        moment = parse_utc(t.get("completed_at")) or parse_utc(t.get("claimed_at"))
+        number = tuple(int(part) for part in re.findall(r"\d+", str(tid)))
+        return (moment is not None, moment.timestamp() if moment else 0, number, str(tid))
+    return sorted(ids, key=key, reverse=True)
+
+
 def task_line(t, now=None):
     bits = ['<div class="row"><div><span class="mono">{}</span> {}</div><div class="small muted">'.format(e(t.get("id")), e(t.get("title")))]
     extra = []
@@ -406,6 +416,8 @@ def render_project(entry):
                    '<span class="muted small">· {}</span></h2>'.format(color, e(label), len(ids)))
         if not ids:
             out.append('<div class="muted">Nessuno.</div>')
+        if key == "fatti":
+            ids = done_order(ids, by_id)
         for tid in ids:
             if tid in by_id:
                 out.append(task_line(by_id[tid]))

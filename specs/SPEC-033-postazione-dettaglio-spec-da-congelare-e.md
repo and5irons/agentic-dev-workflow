@@ -1,7 +1,7 @@
 ---
 id: SPEC-033
 title: Postazione: dettaglio spec da congelare e pulsante freeze in Decisioni tue
-status: frozen
+status: done
 author: andrea/orchestratore@mac
 created_at: 2026-12-10T15:39Z
 frozen_at: 2026-12-10T15:46Z

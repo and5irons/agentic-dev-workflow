@@ -48,7 +48,19 @@ SECTIONS = [
     ("altro", "Stato non previsto", "#F87171"),
     ("fatti", "Fatti", "#9AA3B2"),
 ]
+def backport_decision_text(decision):
+    spec = decision.get("spec")
+    target = decision.get("target")
+    task = decision.get("task")
+    return "Riallineare {}{}{}{}".format(
+        spec or task or "la consegna",
+        " su " + target if target else "",
+        " (task.sh backport {})".format(spec or task) if spec or task else "",
+        " · task " + task if spec and task else "")
+
+
 DECISION_TEXT = {
+    "backport": backport_decision_text,
     "freeze": lambda d: "Congelare {} — {}".format(d.get("spec", ""), d.get("title", "")),
     "promote": lambda d: "Promuovere la corsia {} — {}".format(d.get("spec", ""), d.get("title", "")),
     "escalation": lambda d: "Escalation {} — {} giri respinti".format(d.get("task", ""), d.get("review_round", "")),
@@ -841,6 +853,23 @@ def render_develop(entry, index, token):
     return "".join(parts) + '</section>'
 
 
+def spec_branch_label(spec, default_base):
+    base = (spec.get("base_branch") or "").strip()
+    targets = [branch.strip() for branch in (spec.get("merge_into") or "").split(",") if branch.strip()]
+    if targets == ["none"]:
+        return "standalone"
+    if not base and not targets:
+        return ""
+    if (spec.get("spec_type") or "standard") == "standard" and default_base and (
+            not base or base == default_base) and (not targets or targets == [default_base]):
+        return ""
+    if base and targets:
+        return "{} → {}".format(base, ", ".join(targets))
+    if base:
+        return "Base: " + base
+    return "Destinazione: " + ", ".join(targets)
+
+
 def render_project(entry, query=None, index=0, token=None):
     folder = entry["folder"]
     name = os.path.basename(os.path.abspath(folder)) or folder
@@ -981,6 +1010,11 @@ def render_project(entry, query=None, index=0, token=None):
     out.append("</section>")
 
     out.append('<section class="card"><h2>Spec</h2>')
+    hub_base = src.get("base_ref") or src.get("ref") or ""
+    if src.get("kind") == "remote" or hub_base.startswith("origin/"):
+        hub_base = hub_base.partition("/")[2]
+    bases_by_repo = {r.get("name"): r.get("base_branch") for r in repos}
+    bases_by_repo[HUB_REPO] = hub_base
     parked_specs = []
     for s in d.get("specs", []):
         if s.get("status") == "parked":
@@ -991,8 +1025,13 @@ def render_project(entry, query=None, index=0, token=None):
         spec_repos = sorted({t["repo"] for t in tasks if t.get("spec") == s.get("id") and t.get("repo")})
         if repos and any(t.get("spec") == s.get("id") and not t.get("repo") for t in tasks):
             spec_repos.insert(0, HUB_REPO)
-        impacted = ('<div class="views small" style="margin:6px 0 0">{}</div>'.format(
-            "".join('<span class="pill mono">repo {}</span>'.format(e(x)) for x in spec_repos))) if spec_repos else ""
+        spec_defaults = {bases_by_repo.get(name) for name in spec_repos or [HUB_REPO]}
+        default_base = next(iter(spec_defaults)) if len(spec_defaults) == 1 else ""
+        branch_label = spec_branch_label(s, default_base)
+        pills = ['<span class="pill mono">repo {}</span>'.format(e(name)) for name in spec_repos]
+        if branch_label:
+            pills.append('<span class="pill mono" title="Flusso rami">{}</span>'.format(e(branch_label)))
+        impacted = ('<div class="views small" style="margin:6px 0 0">{}</div>'.format("".join(pills))) if pills else ""
         out.append('<div class="row" style="display:block"><div style="display:flex;justify-content:space-between;gap:12px">'
                    '<span><span class="mono muted">{}</span> {} <span class="small muted">({}, {})</span></span>'
                    '<span class="mono muted" style="white-space:nowrap">{} / {}</span></div>{}<div class="bar" style="margin-top:6px">'

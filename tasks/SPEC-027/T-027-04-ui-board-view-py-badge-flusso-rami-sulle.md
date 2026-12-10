@@ -2,7 +2,7 @@
 id: T-027-04
 spec: SPEC-027
 title: UI board-view.py: badge flusso rami sulle Spec e decisione backport leggibile
-status: in-review
+status: done
 level: base
 estimate: 15m
 owner: gentili76/pi@mac
@@ -44,3 +44,4 @@ Mostrare in `board-view.py` il flusso rami di ciascuna spec (`release → releas
 - 2026-12-10T15:02Z — gentili76/pi@mac — preflight ok
 - 2026-12-10T15:05Z — gentili76/pi@mac — deliver 4fc04351d20a6f27b1b92e969ca0c1a553a2cb0f — owner gentili76/pi@mac — Passati test-board-spec-branches.sh (incl. py_compile), task.sh check, test-board-ui-polish.sh, test-board-dep-graph.sh, test-board-develop-sync.sh e test-spec-parked.sh. test-board-multirepo-view.sh fallisce già sul ramo base: confronto CSP esatto non aggiornato; riprodotto senza le modifiche del task. — persona=gentili76 — membro=n/d — modello=n/d
 - 2026-12-10T15:06Z — gentili76/pi-review@mac — review approve 4fc04351d20a6f27b1b92e969ca0c1a553a2cb0f — giro 1 — revisore gentili76/pi-review@mac — reviews/T-027-04/round-1.json — persona=gentili76 — membro=n/d — modello=n/d
+- 2026-12-10T15:07Z — gentili76/pi@mac — done

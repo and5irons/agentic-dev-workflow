@@ -587,6 +587,19 @@ spec_wizard_answer() {
   printf '%s\n' "${answer:-$default}"
 }
 
+# Primo ID SPEC-NNN libero sullo stato corrente: crea lo stub e stampa il file creato.
+_new_spec_apply() {
+  local n last f
+  last="$(all_specs | sed -n 's/.*SPEC-\([0-9]*\).*/\1/p' | sort -n | tail -1)"
+  if [ -z "$last" ]; then n=000; else n="$(printf '%03d' $((10#$last + 1)))"; fi
+  f="$SPECS_DIR/SPEC-$n-$(slug "$NEW_SPEC_TITLE").md"
+  sed -e "s/{{ID}}/SPEC-$n/g" -e "s/{{TITLE}}/$(esc "$NEW_SPEC_TITLE")/g" -e "s/{{AUTHOR}}/$(esc "$(me)")/g" -e "s/{{DATE}}/$(now)/g" "$SPECS_DIR/_TEMPLATE.md" > "$f"
+  [ -z "$NEW_SPEC_KIND" ] || fm_set "$f" spec_type "$NEW_SPEC_KIND"
+  [ -z "$NEW_SPEC_BASE" ] || fm_set "$f" base_branch "$NEW_SPEC_BASE"
+  [ -z "$NEW_SPEC_DESTINATIONS" ] || fm_set "$f" merge_into "$NEW_SPEC_DESTINATIONS"
+  echo "$f"
+}
+
 cmd_new_spec() {
   local usage='Uso: task.sh new-spec "Titolo" [--type standard|hotfix|standalone|custom] [--base <ramo>] [--merge-into <rami|none>] [--wizard]'
   local title="${1:-}" kind="" base="" destinations="" wizard=0 msg
@@ -609,31 +622,50 @@ cmd_new_spec() {
     destinations="$(spec_wizard_answer 'Rami di integrazione (virgole, oppure none)' "${destinations:-$target_default}")" || exit 1
   fi
   if msg="$(spec_branch_policy_error "$kind" "$base" "$destinations")"; then die "$msg"; fi
-  local n last; last="$(all_specs | sed -n 's/.*SPEC-\([0-9]*\).*/\1/p' | sort -n | tail -1)"
-  if [ -z "$last" ]; then n=000; else n="$(printf '%03d' $((10#$last + 1)))"; fi
-  local f="$SPECS_DIR/SPEC-$n-$(slug "$title").md"
-  sed -e "s/{{ID}}/SPEC-$n/g" -e "s/{{TITLE}}/$(esc "$title")/g" -e "s/{{AUTHOR}}/$(esc "$(me)")/g" -e "s/{{DATE}}/$(now)/g" "$SPECS_DIR/_TEMPLATE.md" > "$f"
-  [ -z "$kind" ] || fm_set "$f" spec_type "$kind"
-  [ -z "$base" ] || fm_set "$f" base_branch "$base"
-  [ -z "$destinations" ] || fm_set "$f" merge_into "$destinations"
+  NEW_SPEC_TITLE="$title"; NEW_SPEC_KIND="$kind"; NEW_SPEC_BASE="$base"; NEW_SPEC_DESTINATIONS="$destinations"
+  local f
+  if [ "$PUSH_META" = 1 ]; then
+    # Prenotazione atomica: pull → primo ID libero → stub → commit → push; se il push è rifiutato si ricalcola l'ID.
+    lock; require_base
+    transact "spec: nuova bozza \"$title\"" _new_spec_apply
+    f="$(git diff-tree --no-commit-id --name-only -r HEAD | head -1)"
+  else
+    f="$(_new_spec_apply)" || exit 1
+  fi
+  local n; n="$(basename "$f" | sed -n 's/^SPEC-\([0-9]*\).*/\1/p')"
   mkdir -p "$TASKS_DIR/SPEC-$n"
   ok "Creata $f — compilala, poi aggiungi i task con: task.sh new-task SPEC-$n \"Titolo\""
+}
+
+# Primo ID T-NNN-NN libero della spec sullo stato corrente: crea lo stub e stampa il file creato.
+_new_task_apply() {
+  local sf; sf="$(spec_file "$NEW_TASK_SPEC")" || return 1
+  local d; for d in $(echo "$NEW_TASK_DEPS" | tr ',' ' '); do task_file "$d" >/dev/null || return 1; done
+  local st; st="$(fm_get "$sf" status)"
+  [ "$st" = "done" ] && { echo "✗ $NEW_TASK_SPEC è chiusa: apri una nuova spec (amends: $NEW_TASK_SPEC)." >&2; return 1; }
+  [ "$st" = "frozen" ] && echo "→ Attenzione: $NEW_TASK_SPEC è congelata. Aggiungi solo task che non cambiano i requisiti." >&2
+  local num="${NEW_TASK_SPEC#SPEC-}" dir="$TASKS_DIR/$NEW_TASK_SPEC" last n
+  mkdir -p "$dir"
+  last="$(find "$dir" -name "T-$num-*.md" | sed -n "s/.*T-$num-\([0-9][0-9]*\).*/\1/p" | sort -n | tail -1)"
+  n="$(printf '%02d' $((10#${last:-0} + 1)))"
+  local id="T-$num-$n" f="$dir/T-$num-$n-$(slug "$NEW_TASK_TITLE").md"
+  sed -e "s/{{ID}}/$id/g" -e "s/{{SPEC}}/$NEW_TASK_SPEC/g" -e "s/{{TITLE}}/$(esc "$NEW_TASK_TITLE")/g" -e "s/{{DEPS}}/$NEW_TASK_DEPS/g" -e "s/{{DATE}}/$(now)/g" "$TASKS_DIR/_TEMPLATE.md" > "$f"
+  echo "$f"
 }
 
 cmd_new_task() {
   local spec="${1:-}" title="${2:-}" deps=""; shift 2 2>/dev/null || die "Uso: task.sh new-task SPEC-NNN \"Titolo\" [--depends T-..,T-..]"
   [ "${1:-}" = "--depends" ] && deps="${2:-}"
-  local sf; sf="$(spec_file "$spec")"
-  local d; for d in $(echo "$deps" | tr ',' ' '); do task_file "$d" >/dev/null; done
-  local st; st="$(fm_get "$sf" status)"
-  [ "$st" = "done" ] && die "$spec è chiusa: apri una nuova spec (amends: $spec)."
-  [ "$st" = "frozen" ] && info "Attenzione: $spec è congelata. Aggiungi solo task che non cambiano i requisiti."
-  local num="${spec#SPEC-}" dir="$TASKS_DIR/$spec" last n
-  mkdir -p "$dir"
-  last="$(find "$dir" -name "T-$num-*.md" | sed -n "s/.*T-$num-\([0-9][0-9]*\).*/\1/p" | sort -n | tail -1)"
-  n="$(printf '%02d' $((10#${last:-0} + 1)))"
-  local id="T-$num-$n" f="$dir/T-$num-$n-$(slug "$title").md"
-  sed -e "s/{{ID}}/$id/g" -e "s/{{SPEC}}/$spec/g" -e "s/{{TITLE}}/$(esc "$title")/g" -e "s/{{DEPS}}/$deps/g" -e "s/{{DATE}}/$(now)/g" "$TASKS_DIR/_TEMPLATE.md" > "$f"
+  NEW_TASK_SPEC="$spec"; NEW_TASK_TITLE="$title"; NEW_TASK_DEPS="$deps"
+  local f
+  if [ "$PUSH_META" = 1 ]; then
+    # Prenotazione atomica: pull → primo ID libero → stub → commit → push; se il push è rifiutato si ricalcola l'ID.
+    lock; require_base
+    transact "task($spec): nuovo task \"$title\"" _new_task_apply
+    f="$(git diff-tree --no-commit-id --name-only -r HEAD | head -1)"
+  else
+    f="$(_new_task_apply)" || exit 1
+  fi
   ok "Creato $f"
 }
 
@@ -1413,7 +1445,7 @@ EOF
 cmd_check() {
   local err=0 f mode="${1:-}" ref="${2:-}"
   e() { echo "✗ $*" >&2; err=1; }
-  local ids="" tplmsg
+  local tplmsg
   # Nome dei rami (SPEC-014 RF-2): il template deve essere valido prima che qualcuno prenoti un task.
   if tplmsg="$(branch_template_error)"; then e "$tplmsg"; fi
   # Ramo di stato (SPEC-015 RF-1): deve esistere e spec/task non devono divergere da BASE_BRANCH in modo
@@ -1425,6 +1457,17 @@ cmd_check() {
 $(repos_errors)
 EOF
   repo_names="$(repos_entries | sed 's/=.*//' | paste -sd' ' -)"
+  # ID unici (SPEC-030): due spec con lo stesso SPEC-NNN o due task con lo stesso T-NNN-NN si bloccano qui.
+  local dup dupfiles dupid
+  for dup in "$(all_specs)" "$(all_tasks)"; do
+    while IFS= read -r dupid; do
+      [ -n "$dupid" ] || continue
+      dupfiles="$(for f in $dup; do if [ "$(fm_get "$f" id)" = "$dupid" ]; then printf ' %s' "$f"; fi; done)"
+      e "ID duplicato: $dupid in${dupfiles}"
+    done <<DUP
+$(for f in $dup; do fm_get "$f" id; done | sort | uniq -d)
+DUP
+  done
   for f in $(all_specs); do
     local id st; id="$(fm_get "$f" id)"; st="$(fm_get "$f" status)"
     case "$(basename "$f")" in "$id"-*|"$id".md) ;; *) e "$f: id '$id' non coerente col nome file";; esac
@@ -1443,7 +1486,6 @@ EOF
   for f in $(all_tasks); do
     local id st sp; id="$(fm_get "$f" id)"; st="$(fm_get "$f" status)"; sp="$(fm_get "$f" spec)"
     case "$(basename "$f")" in "$id"-*|"$id".md) ;; *) e "$f: id '$id' non coerente col nome file";; esac
-    case " $ids " in *" $id "*) e "ID duplicato: $id";; esac; ids="$ids $id"
     in_list "$st" "$TASK_STATUSES" || { e "$f: stato task non valido '$st'"; continue; }
     local spf; spf="$(find "$SPECS_DIR" -maxdepth 1 -name "$sp-*.md" | head -1)"
     [ -n "$spf" ] || { e "$f: spec '$sp' inesistente"; continue; }

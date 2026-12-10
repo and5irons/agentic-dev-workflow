@@ -8,10 +8,12 @@ claimed_at: 2026-12-10T14:53Z
 branch: task/T-000-09-autocollaudo
 depends_on: T-000-08,T-000-11
 created_at: 2026-12-04
-approved_commit: 
+approved_commit: 0ec03c02f6363b5f8d1b78e571ff1b49b1b716ec
 review_mode: report
 delivered_commit: 0ec03c02f6363b5f8d1b78e571ff1b49b1b716ec
 delivery_base: bb8446088a5405b41ef483b9dab6466080f6f470
+review_round: 1
+review_report: reviews/T-000-09/round-1.json
 ---
 
 # T-000-09 — Autocollaudo con sostituzione del client
@@ -44,3 +46,4 @@ RF-1–RF-8, RF-10. Durante il bootstrap, i primi task usano le operazioni dispo
 - 2026-12-10T14:05Z — valerio/claude@mac — suspended: Riallineato a develop v0.3.0, rigenerato dist/SKILL.single.md (86 blocchi), esteso e verificato tests/pilot.sh --fast (clone fresco, fixture locale MAX_WORKERS=1 e blocco 3° giro, fixture due cloni con handoff, tutte le suite dedicate verdi) e aggiornato docs/pilota-esiti.md. Restano solo le prove fisiche con Herdr e macchina Dell + baseline.
 - 2026-12-10T14:53Z — valerio/claude@mac — claim (era suspended)
 - 2026-12-10T14:57Z — valerio/claude@mac — deliver 0ec03c02f6363b5f8d1b78e571ff1b49b1b716ec — owner valerio/claude@mac — Autocollaudo completato su v0.3.0: prova reale Herdr 0.9.5 + pi via task-herdr.sh (workspace w1, agent_prompted, agent list/get ok), clone fresco da GitHub, dist/SKILL.single.md (86 blocchi), due cloni distinti con rilievo e handoff, fixture locale MAX_WORKERS=1 e blocco 3° giro, tests/pilot.sh --fast e task.sh check verdi. — persona=valerio — membro=n/d — modello=n/d
+- 2026-12-10T14:58Z — valerio/revisore@mac — review approve 0ec03c02f6363b5f8d1b78e571ff1b49b1b716ec — giro 1 — revisore valerio/revisore@mac — reviews/T-000-09/round-1.json — persona=valerio — membro=n/d — modello=n/d

@@ -2,14 +2,14 @@
 id: T-021-02
 spec: SPEC-021
 title: Documentazione wizard in README e prompt di avvio AI
-status: todo
+status: in-progress
 level: base
 estimate: 15m
-owner:
-claimed_at:
-branch:
+owner: gentili76/pi@mac
+claimed_at: 2026-12-10T10:52Z
+branch: task/T-021-02-documentazione-wizard-in-readme-e-prompt
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-021-01
@@ -38,3 +38,4 @@ Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri 
 ## Note
 
 ## Log
+- 2026-12-10T10:52Z — gentili76/pi@mac — claim (era todo)

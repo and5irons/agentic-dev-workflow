@@ -2,11 +2,11 @@
 id: T-003-07
 spec: SPEC-003
 title: Collaudo su un task che richiede un emulatore
-status: changes-requested
-owner: andrea/codex@mac
-claimed_at: 2026-12-09T06:03Z
+status: in-progress
+owner: andrea/sonnet@mac
+claimed_at: 2026-12-10T09:51Z
 branch: task/T-003-07-collaudo-emulatore
-delivered_commit: 1af6ea8919bb138769a5b9ad17307bb083bd9603
+delivered_commit: 
 approved_commit: 
 review_round: 2
 criteria_format: ids
@@ -46,3 +46,4 @@ Un task che richiede un emulatore non fa partire un agente che non lo ha, e il g
 - 2026-12-09T06:29Z — andrea/revisore@cloud — review changes 1af6ea8919bb138769a5b9ad17307bb083bd9603 — giro 2 — revisore andrea/revisore@cloud — reviews/T-003-07/round-2.json — persona=andrea — membro=n/d — modello=n/d
 - 2026-12-09T06:29Z — andrea/revisore@cloud — escalation: serve una decisione umana per un nuovo giro
 - 2026-12-10T09:51Z — andrea/orchestratore@mac — decisione umana: autorizzato giro 3 — Autorizzato giro 3 da Andrea: riprendiamo in carico da agente fermo da ieri
+- 2026-12-10T09:51Z — andrea/sonnet@mac — claim (era changes-requested)

@@ -2,12 +2,12 @@
 id: T-035-02
 spec: SPEC-035
 title: Risoluzione base_branch e merge_into per-task da spec_type e repo
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: valerio-svg/pi@mac
+claimed_at: 2026-12-10T17:50Z
+branch: task/T-035-02-risoluzione-base-branch-e-merge-into-per
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-035-01
@@ -42,3 +42,4 @@ Permettere a una singola macro-spec su hub di coordinare task su repo fratelli c
 ## Note
 
 ## Log
+- 2026-12-10T17:50Z — valerio-svg/pi@mac — claim (era todo)

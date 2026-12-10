@@ -1,7 +1,7 @@
 ---
 id: SPEC-034
 title: README e guida: flusso completo e prompt di onboarding per il secondo collega
-status: frozen
+status: done
 author: andrea/orchestratore@mac
 created_at: 2026-12-10T16:49Z
 frozen_at: 2026-12-10T16:54Z

@@ -5,6 +5,11 @@ usa `install.sh --update --agentic`. Commit e push dell'aggiornamento sul ramo d
 lo rendono disponibile agli altri cloni. La modalità richiede `PUSH=1`, `BRANCHES=1` e
 l'accesso Git in scrittura al ramo di integrazione per chi prenota, registra i verdetti o integra.
 
+Un collega che si unisce a un progetto già configurato non riesegue `install.sh`: aggiorna il ramo base
+(`git pull`), esegue `bash tools/task.sh install-hooks` e `bash tools/task.sh check`, verifica gli eventuali
+percorsi dei repo fratelli in `.taskflow` (`REPOS`) e avvia `bash tools/avvia.sh`; poi decide se aggiungere il proprio
+membro in `team.tsv` prima di congelare o prenotare.
+
 ## Riprendere da Git
 
 Apri il repository al ramo di integrazione e allinea il clone quando lavori con un

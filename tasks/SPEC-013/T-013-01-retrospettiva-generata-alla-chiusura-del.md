@@ -2,7 +2,7 @@
 id: T-013-01
 spec: SPEC-013
 title: Retrospettiva generata alla chiusura della spec e decisione in postazione
-status: in-review
+status: done
 owner: luca/claude@mac
 claimed_at: 2026-12-10T09:50Z
 branch: task/T-013-01-retrospettiva-generata-alla-chiusura-del
@@ -52,3 +52,4 @@ Chiudere una spec produce da solo la bozza di retrospettiva e la postazione chie
 - 2026-12-10T09:50Z — luca/claude@mac — claim (era changes-requested)
 - 2026-12-10T09:50Z — luca/orchestratore@mac — deliver 1179ecab2f65f40e5498ebcbb8c2782d78199c4d — owner luca/claude@mac — giro 4: merge di develop e controlli develop^2 robusti; suite 683 ok — persona=luca — membro=n/d — modello=n/d
 - 2026-12-10T09:55Z — luca/orchestratore@mac — review approve 1179ecab2f65f40e5498ebcbb8c2782d78199c4d — giro 4 — revisore revisore4/claude@mac — reviews/T-013-01/round-4.json — persona=revisore4 — membro=n/d — modello=n/d
+- 2026-12-10T10:08Z — luca/claude@mac — done

@@ -1,0 +1,46 @@
+---
+id: T-028-01
+spec: SPEC-028
+title: Rendi le sezioni richiudibili e i Fatti filtrabili per più autori
+status: todo
+owner:
+claimed_at:
+branch:
+delivered_commit:
+approved_commit:
+review_round:
+criteria_format: ids
+depends_on:
+level: base
+estimate: 20m
+requires:
+external_spec:
+external_id:
+created_at: 2026-12-10T15:13Z
+---
+
+# T-028-01 — Rendi le sezioni richiudibili e i Fatti filtrabili per più autori
+
+## Obiettivo
+Rendere più facile consultare la dashboard: sezioni informative richiudibili e multiselezione di autori nella vista **Fatti**.
+
+## File toccati
+- `tools/board-view.py`
+- `scaffold/common/tools/board-view.py`
+- `tests/test-board-sections-and-authors.sh`
+
+## Ambiente richiesto
+Git e Python 3 per i test del renderer.
+
+## Livello del modello
+- `base`: modifica al renderer e ai filtri con scenari di verifica circoscritti.
+
+## Criteri di accettazione
+- [ ] AC-1: Ogni sezione informativa visibile, comprese le sezioni laterali, usa `<details>` e `<summary>`; il titolo e l’eventuale contatore sono visibili da chiusa. Le regole di visibilità e le impostazioni iniziali del Grafo e degli Sviluppi futuri non cambiano.
+- [ ] AC-2: In **Fatti**, selezionare due autori mostra l’unione dei risultati e indica entrambi come attivi; deselezionarne uno mantiene l’altro. **Tutti** non si combina con altri autori: azzera la selezione, come deselezionare l’ultimo autore.
+- [ ] AC-3: I link del filtro conservano vista e repository; cambiare vista o repository e ricaricare l’URL non azzera gli autori selezionati. Gli URL con un solo `done_author` restano validi. Il filtro non modifica le altre sezioni o i conteggi globali.
+- [ ] AC-4: Le due copie del renderer sono identiche. Passano `bash tests/test-board-sections-and-authors.sh`, i test esistenti dei filtri e `bash tools/task.sh check`.
+
+## Note
+
+## Log

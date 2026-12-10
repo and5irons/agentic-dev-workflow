@@ -2,14 +2,14 @@
 id: T-021-01
 spec: SPEC-021
 title: Wizard interattivo tools/init-wizard.sh e install.sh --wizard
-status: todo
+status: in-progress
 level: forte
 estimate: 45m
-owner:
-claimed_at:
-branch:
+owner: gentili76/pi@mac
+claimed_at: 2026-12-10T10:43Z
+branch: task/T-021-01-wizard-interattivo-tools-init-wizard-sh
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on:
@@ -39,3 +39,4 @@ Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri 
 ## Note
 
 ## Log
+- 2026-12-10T10:43Z — gentili76/pi@mac — claim (era todo)

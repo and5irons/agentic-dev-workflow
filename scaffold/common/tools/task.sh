@@ -124,6 +124,38 @@ fm_set() {
   ' "$1" > "$tmp"
   cat "$tmp" > "$1"; rm -f "$tmp"
 }
+# Macrostima (SPEC-018): `15m`, `1h`, `1h30m`, `2h` o minuti interi. Massimo ESTIMATE_MAX_MINUTES (2h).
+ESTIMATE_MAX_MINUTES=120
+# Minuti di una durata ($1); fallisce se il formato non è valido. Nessun limite sul massimo.
+estimate_minutes() {
+  local s="$1" h m
+  case "$s" in
+    ""|*[!0-9hm]*) return 1 ;;
+  esac
+  if [[ "$s" =~ ^[0-9]+$ ]]; then m=$((10#$s))
+  elif [[ "$s" =~ ^([0-9]+)m$ ]]; then m=$((10#${BASH_REMATCH[1]}))
+  elif [[ "$s" =~ ^([0-9]+)h$ ]]; then m=$((10#${BASH_REMATCH[1]} * 60))
+  elif [[ "$s" =~ ^([0-9]+)h([0-9]+)m$ ]]; then h=$((10#${BASH_REMATCH[1]})); m=$((10#${BASH_REMATCH[2]})); m=$((h * 60 + m))
+  else return 1; fi
+  printf '%s\n' "$m"
+}
+# Forma normalizzata di una durata in minuti: 20 → 20m, 60 → 1h, 90 → 1h30m.
+estimate_normalize() {
+  local m="$1" out=""
+  [ $((m / 60)) -eq 0 ] || out="$((m / 60))h"
+  [ $((m % 60)) -eq 0 ] || out="$out$((m % 60))m"
+  printf '%s\n' "$out"
+}
+# Errore (testo) se la macrostima $1 non è valida o supera 2h; niente se è valida.
+estimate_error() {
+  local m
+  m="$(estimate_minutes "$1")" || { printf "estimate '%s' non valido (usa 15m, 30m, 1h, 1h30m, 2h oppure minuti interi, es. 20)" "$1"; return 0; }
+  if [ "$m" -le 0 ]; then printf "estimate '%s' non valido: la durata deve essere maggiore di zero" "$1"; return 0; fi
+  if [ "$m" -gt "$ESTIMATE_MAX_MINUTES" ]; then
+    printf "estimate '%s' supera il massimo di 2h (120m): spezza il task in sotto-task più atomici" "$1"
+  fi
+  return 0
+}
 log_line() { local msg; msg="$(printf '%s' "$2" | tr '[:cntrl:]' ' ')"; printf -- '- %s — %s — %s\n' "$(now)" "$(me)" "$msg" >> "$1"; }
 
 spec_file() { local f; f="$(find "$SPECS_DIR" -maxdepth 1 \( -name "$1-*.md" -o -name "$1.md" \) 2>/dev/null | head -1)"; [ -n "$f" ] || die "Spec $1 non trovata"; echo "$f"; }
@@ -900,6 +932,7 @@ _claim_apply() {
   fi
   local TASKFLOW_ME="$claim_identity"
   fm_set "$tf" status in-progress; fm_set "$tf" owner "$claim_identity"; fm_set "$tf" claimed_at "$(now)"
+  [ -z "${CLAIM_ESTIMATE:-}" ] || fm_set "$tf" estimate "$CLAIM_ESTIMATE"
   [ -z "$newbr" ] || fm_set "$tf" branch "$newbr"
   if [ "$AGENTIC" = 1 ]; then
     fm_set "$tf" approved_commit ""
@@ -911,19 +944,28 @@ _claim_apply() {
   echo "$tf"
 }
 cmd_claim() {
-  local CLAIM_MEMBER="" no_branch=0 claim_msg usage="Uso: task.sh claim T-NNN-NN [--no-branch] [--member <membro>]"
+  local CLAIM_MEMBER="" no_branch=0 claim_msg est_set=0 est_arg="" est_err
+  local usage="Uso: task.sh claim T-NNN-NN [--no-branch] [--member <membro>] [--estimate <durata>]"
   ID="${1:-}"; [ -n "$ID" ] || die "$usage"
   shift
+  CLAIM_ESTIMATE=""
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --no-branch) no_branch=1 ;;
       --member)
         [ -z "$CLAIM_MEMBER" ] && [ -n "${2:-}" ] && [[ "$2" != --* ]] || die "$usage"
         CLAIM_MEMBER="$2"; shift ;;
-      *) die "$usage" ;;
+      --estimate) [ $# -ge 2 ] || die "--estimate richiede una durata (es. 15m, 1h30m, 2h). $usage"; est_set=1; est_arg="$2"; shift ;;
+      --estimate=*) est_set=1; est_arg="${1#--estimate=}" ;;
+      *) die "claim: opzione sconosciuta: $1. $usage" ;;
     esac
     shift
   done
+  if [ "$est_set" = 1 ]; then
+    est_err="$(estimate_error "$est_arg")"
+    [ -z "$est_err" ] || die "$ID: $est_err"
+    CLAIM_ESTIMATE="$(estimate_normalize "$(estimate_minutes "$est_arg")")"
+  fi
   # Anche il controllo dell'indice va serializzato con il commit del collega.
   lock
   # La modalità agentica non assegna task finché la squadra proposta non è confermata da una persona.
@@ -1327,6 +1369,11 @@ EOF
       fi
     done
     check_review_metadata "$f" "$id" "$st"
+    # Macrostima (SPEC-018): opzionale; se c'è, valida e al massimo 2h. Sui task chiusi non si controlla.
+    if [ "$st" != done ] && [ -n "$(fm_get "$f" estimate)" ]; then
+      local esterr; esterr="$(estimate_error "$(fm_get "$f" estimate)")"
+      [ -z "$esterr" ] || e "$id: $esterr"
+    fi
     if [ "$AGENTIC" = 1 ]; then check_criteria_ids "$f" "$id" || err=1; fi
   done
   # Spec congelate: il contenuto non deve cambiare (staged vs HEAD, oppure working tree vs ref)
@@ -1404,18 +1451,19 @@ n >= 2 && infiles && /^- `/ { s = $0; sub(/^- `/, "", s); sub(/`.*$/, "", s); fi
 END { printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s", kind, f["id"], f["spec"], f["title"], f["status"],
       f["owner"], f["branch"], f["claimed_at"], f["depends_on"], f["delivered_commit"], f["approved_commit"],
       f["review_round"], f["target"], files "\t" f["level"] "\t" f["external_spec"] "\t" f["external_id"] \
-      "\t" f["pr_url"] "\t" f["integration_commit"] "\t" f["repo"] }'
+      "\t" f["pr_url"] "\t" f["integration_commit"] "\t" f["repo"] "\t" f["estimate"] }'
 
 # Una riga per spec (S) e per task (T); i task hanno in coda sha, ora e pubblicazione del ramo,
 # i commit propri del ramo rispetto al ramo di integrazione e, con FINISH_MODE=pr, PR, commit di
 # integrazione e se questo è già nel ramo di integrazione. Poi una riga per corsia (L).
 _board_rows() {
-  local ref="$1" sref="${2:-$1}" path row br head pub own lref level xspec xid pr ic merged trepo gd cref name
+  local ref="$1" sref="${2:-$1}" path row br head pub own lref level xspec xid pr ic merged trepo gd cref name est
   git ls-tree -r --name-only "$sref" -- "$SPECS_DIR" "$TASKS_DIR" 2>/dev/null | while IFS= read -r path; do
     case "$path" in
       "$SPECS_DIR"/SPEC-*.md) git show "$sref:$path" | awk -v kind=S "$_BOARD_FM_AWK"; printf '\t\t\t\t\n' ;;
       "$TASKS_DIR"/SPEC-*/T-*.md)
         row="$(git show "$sref:$path" | awk -v kind=T "$_BOARD_FM_AWK")"
+        est="${row##*	}"; row="${row%	*}"
         trepo="${row##*	}"; row="${row%	*}"
         ic="${row##*	}"; row="${row%	*}"
         pr="${row##*	}"; row="${row%	*}"
@@ -1442,7 +1490,7 @@ _board_rows() {
         [ -n "$head" ] || head="$(printf '\t')"
         merged=0
         if [ -n "$ic" ] && [ -n "$gd" ] && git -C "$gd" merge-base --is-ancestor "$ic" "$cref" 2>/dev/null; then merged=1; fi
-        printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$row" "$head" "$pub" "$own" "$level" "$xspec" "$xid" "$pr" "$ic" "$merged" "$trepo" ;;
+        printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$row" "$head" "$pub" "$own" "$level" "$xspec" "$xid" "$pr" "$ic" "$merged" "$trepo" "$est" ;;
     esac
   done
   # Repo fratelli dichiarati: nome, ramo base e modalità di finish.
@@ -1538,6 +1586,26 @@ function epoch(s,   y, m, d, r, sec, off, sg) {
   return (365 * y + int(y / 4) - int(y / 100) + int(y / 400) + int((153 * (m - 3) + 2) / 5) + d - 719469) * 86400 \
     + substr(s, 12, 2) * 3600 + substr(s, 15, 2) * 60 + sec - off
 }
+# minuti di una macrostima (15m, 1h, 1h30m, 2h, 20); -1 se illeggibile, nulla o oltre 2h
+function est_min(s,   i, m) {
+  if (s ~ /^[0-9]+$/) m = s + 0
+  else if (s ~ /^[0-9]+m$/) m = substr(s, 1, length(s) - 1) + 0
+  else if (s ~ /^[0-9]+h$/) m = substr(s, 1, length(s) - 1) * 60
+  else if (s ~ /^[0-9]+h[0-9]+m$/) { i = index(s, "h"); m = substr(s, 1, i - 1) * 60 + substr(s, i + 1, length(s) - i - 1) }
+  else return -1
+  return (m > 0 && m <= 120 ? m : -1)
+}
+function est_fmt(m,   o) { o = ""; if (int(m / 60) > 0) o = int(m / 60) "h"; if (m % 60 > 0) o = o (m % 60) "m"; return o }
+# ISO UTC (AAAA-MM-GGTHH:MMZ) di un epoch positivo
+function iso_utc(e,   z, era, doe, yoe, y, doy, mp, d, m, sod) {
+  z = int(e / 86400) + 719468; sod = e - int(e / 86400) * 86400
+  era = int(z / 146097); doe = z - era * 146097
+  yoe = int((doe - int(doe / 1460) + int(doe / 36524) - int(doe / 146096)) / 365)
+  y = yoe + era * 400; doy = doe - (365 * yoe + int(yoe / 4) - int(yoe / 100))
+  mp = int((5 * doy + 2) / 153); d = doy - int((153 * mp + 2) / 5) + 1; m = (mp < 10 ? mp + 3 : mp - 9)
+  if (m <= 2) y++
+  return sprintf("%04d-%02d-%02dT%02d:%02dZ", y, m, d, int(sod / 3600), int((sod - int(sod / 3600) * 3600) / 60))
+}
 function hours(t,   e) { e = epoch(t); return (e < 0 ? -1 : int((nowe - e) / 3600)) }
 function attn(rule, task, spec, reason) { na++; A_rule[na] = rule; A_task[na] = task; A_spec[na] = spec; A_why[na] = reason }
 function list(csv,   a, n, i, o) { o = ""; n = split(csv, a, /[ ,]+/)
@@ -1554,7 +1622,7 @@ function task_prs(k,   r, n, i, h, s) {
 }
 $1 == "S" { ns++; S_id[ns] = $2; S_title[ns] = $4; S_st[ns] = $5; S_tg[ns] = ($13 == "" ? "corrente" : $13); S_xs[ns] = $16; S_xi[ns] = $17
             spec_st[$2] = $5; spec_tg[$2] = S_tg[ns]; spec_xs[$2] = $16; spec_xi[$2] = $17; next }
-$1 == "T" { nt++; for (i = 2; i <= 25; i++) T[nt, i] = $i; task_st[$2] = $5; next }
+$1 == "T" { nt++; for (i = 2; i <= 26; i++) T[nt, i] = $i; task_st[$2] = $5; next }
 $1 == "R" { nr++; R_name[nr] = $2; R_base[nr] = $3; R_mode[nr] = $4; repo_base[$2] = $3; next }
 $1 == "B" { nb++; B_name[nb] = $2; B_sha[nb] = $3; B_time[nb] = $4; next }
 $1 == "L" { nlb++; L_spec[nlb] = $2; L_br[nlb] = $3; L_behind[nlb] = $4 + 0; L_conf[nlb] = $5 + 0; next }
@@ -1587,6 +1655,11 @@ END {
     } else sec = "altro"
     T_sec[k] = sec; T_why[k] = why; ids[sec] = ids[sec] (ids[sec] == "" ? "" : ",") T[k, 2]
     tot[sp]++; if (st == "done") fatti[sp]++
+  }
+  # macrostima (SPEC-018): stringa normalizzata e fine stimata = claimed_at + estimate, "" se non validi
+  for (k = 1; k <= nt; k++) {
+    T_est[k] = ""; T_end[k] = ""; em = est_min(T[k, 26])
+    if (em > 0) { T_est[k] = est_fmt(em); ce = epoch(T[k, 8]); if (ce >= 0) T_end[k] = iso_utc(ce + em * 60) }
   }
   # attenzione (RF-4): segnalazioni calcolate, ognuna con il task e il motivo
   for (k = 1; k <= nt; k++) {
@@ -1660,6 +1733,12 @@ END {
       for (k = 1; k <= nt; k++) if (T_sec[k] == name) {
         printf "  %-10s %-18s %s", T[k, 2], T[k, 6], T[k, 4]
         if (T_why[k] != "") printf "  (aspetta %s)", T_why[k]
+        if (name == "in_corso" && (T[k, 8] != "" || T_est[k] != "")) {
+          printf "  [preso %s", (T[k, 8] == "" ? "?" : T[k, 8])
+          if (T_est[k] != "") printf " · stima %s", T_est[k]
+          if (T_end[k] != "") printf " · fine ~%s", T_end[k]
+          printf "]"
+        }
         if (T[k, 25] != "") printf "  [repo: %s]", T[k, 25]
         xs = T[k, 20]; xi = T[k, 21]
         if (xs == "" && xi == "") { xs = spec_xs[T[k, 3]]; xi = spec_xi[T[k, 3]] }
@@ -1709,9 +1788,9 @@ END {
     (i > 1 ? "," : ""), esc(S_id[i]), esc(S_title[i]), esc(S_st[i]), esc(S_tg[i]), esc(S_xs[i]), esc(S_xi[i]), tot[S_id[i]], fatti[S_id[i]]
   printf "],\"tasks\":["
   for (k = 1; k <= nt; k++) {
-    printf "%s{\"id\":%s,\"spec\":%s,\"title\":%s,\"status\":%s,\"section\":%s,\"lane\":%s,\"owner\":%s,\"branch\":%s,\"claimed_at\":%s,\"external_spec\":%s,\"external_id\":%s,",
+    printf "%s{\"id\":%s,\"spec\":%s,\"title\":%s,\"status\":%s,\"section\":%s,\"lane\":%s,\"owner\":%s,\"branch\":%s,\"claimed_at\":%s,\"estimate\":%s,\"estimated_end\":%s,\"external_spec\":%s,\"external_id\":%s,",
       (k > 1 ? "," : ""), esc(T[k, 2]), esc(T[k, 3]), esc(T[k, 4]), esc(T[k, 5]), esc(T_sec[k]),
-      esc(spec_tg[T[k, 3]] == "" ? "corrente" : spec_tg[T[k, 3]]), esc(T[k, 6]), esc(T[k, 7]), esc(T[k, 8]), esc(T[k, 20]), esc(T[k, 21])
+      esc(spec_tg[T[k, 3]] == "" ? "corrente" : spec_tg[T[k, 3]]), esc(T[k, 6]), esc(T[k, 7]), esc(T[k, 8]), esc(T_est[k]), esc(T_end[k]), esc(T[k, 20]), esc(T[k, 21])
     printf "\"depends_on\":%s,\"blocked_by\":%s,\"delivered_commit\":%s,\"approved_commit\":%s,\"review_round\":%s,\"files\":%s,\"level\":%s,\"repo\":%s,",
       list(T[k, 9]), list(T_why[k]), esc(T[k, 10]), esc(T[k, 11]), esc(T[k, 12]), list(T[k, 14]), esc((T[k, 19] == "" ? "forte" : T[k, 19])),
       (T[k, 25] == "" ? "null" : esc(T[k, 25]))
@@ -3808,7 +3887,7 @@ Uso: tools/task.sh <comando>
   freeze SPEC-NNN [--target T]          congela la spec (commit su $BASE_BRANCH; push se PUSH=1);
                                         target futura o una versione: crea il ramo di corsia lane/SPEC-NNN-…
   available [--lane L | --all]          task prenotabili adesso (di default solo la corsia corrente)
-  claim T-NNN-NN [--no-branch] [--member <membro>]  prenota; con --member usa il modello del membro nell'owner
+  claim T-NNN-NN [--no-branch] [--member <membro>] [--estimate <durata>]  prenota (--member: modello nell'owner; --estimate: max 2h)
   finish [T-NNN-NN] [--force]           CHIUDI TUTTO: commit+push, merge su $BASE_BRANCH, push, task done
   finish [T-NNN-NN] -- file…            (BRANCHES=0) committa solo quei file + spunte del task, task done
   pause [T-NNN-NN] "motivo" [--force]   sospendi: salva+pusha il ramo e libera il task

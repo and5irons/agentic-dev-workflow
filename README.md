@@ -23,6 +23,25 @@ Installa e avvia nel mio progetto il flusso Agentic Dev Workflow (spec → freez
 7. Non avviare agenti e non prenotare task. Chiudi con: cosa hai installato, la modalità scelta, cosa manca, e i comandi per partire (bash tools/task.sh board, available, claim, worktree).
 ```
 
+### Prima installazione e ingresso di un collega
+
+Sono due momenti diversi, con due prompt diversi:
+
+1. **Prima installazione sul progetto.** Una sola persona esegue `install.sh --wizard` (o `install.sh ...` con i flag manuali) con il prompt qui sopra, controlla `.taskflow`, `team.tsv`, `tools/` e `specs/`, e li pubblica sul ramo base (`develop`).
+2. **Un collega che si unisce a un progetto già configurato.** **Non deve rilanciare `install.sh`**: `.taskflow`, `team.tsv`, `tools/` e `specs/` sono già nel repository. Gli bastano `git pull`, gli hook locali, la verifica dei percorsi dei repo fratelli (solo per un hub multi-repo) e l'avvio della postazione. Usa il prompt seguente, aperto nella cartella del progetto (o dell'hub). Sostituisci `<REPO-O-HUB>` con il nome del repo o dell'hub e `<VERSIONE>` con la versione del flusso in uso (o `develop`).
+
+#### Per un collega che si unisce a un progetto già configurato
+
+```text
+Mi unisco al progetto <REPO-O-HUB>, già configurato con il flusso Agentic Dev Workflow <VERSIONE>. Non rieseguire install.sh: tutto è già nel repository. Non fare commit, push, freeze né claim, non avviare agenti e non modificare nessun file: esegui solo questi passi e fermati a ogni problema.
+
+1. Verifica di essere sul ramo base (develop) con l'albero pulito (git status, git branch --show-current) nel repo o nell'hub, poi aggiornalo con git pull. Se il ramo è un altro o ci sono modifiche, dimmelo e non cambiare nulla.
+2. Attiva gli hook locali con bash tools/task.sh install-hooks, poi verifica con bash tools/task.sh check. Riportami l'esito.
+3. (Solo se è un hub multi-repo.) Leggi REPOS in .taskflow e controlla che il percorso di ogni repo fratello corrisponda a una cartella locale esistente. Se uno manca o ha un percorso diverso dal mio, segnalamelo senza modificare nulla.
+4. Avvia la dashboard con bash tools/avvia.sh e restituiscimi l'URL locale (di norma http://127.0.0.1:4790/).
+5. Fai un breve riepilogo delle spec e dei task con bash tools/task.sh list, poi chiedimi se devo aggiungere il mio membro/client in team.tsv prima di congelare spec o prenotare task.
+```
+
 Repository: [github.com/and5irons/agentic-dev-workflow](https://github.com/and5irons/agentic-dev-workflow) (pubblico).
 Servono `git` 2.23 o successivo (per `git switch`) e `bash`, anche la 3.2 di macOS; su Windows Git Bash. Il wizard richiede anche `python3`. `gh`, `glab` e Herdr sono facoltativi.
 

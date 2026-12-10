@@ -2,11 +2,11 @@
 id: T-032-01
 spec: SPEC-032
 title: Aggiorna la dashboard da develop e riavviala con un pulsante
-status: in-progress
+status: in-review
 owner: gentili76/pi@mac
 claimed_at: 2026-12-10T15:44Z
 branch: task/T-032-01-aggiorna-la-dashboard-da-develop-e-riavv
-delivered_commit:
+delivered_commit: ce30407503ff76fa58a2ee723600808ff83bd236
 approved_commit: 
 review_round:
 criteria_format: ids
@@ -17,6 +17,8 @@ requires:
 external_spec:
 external_id:
 created_at: 2026-12-10T15:42Z
+review_mode: report
+delivery_base: b9d7c7e01b6c8ba1ba2b1378b1b08b45ecf10382
 ---
 
 # T-032-01 — Aggiorna la dashboard da develop e riavviala con un pulsante
@@ -48,3 +50,4 @@ Git, Bash e Python 3, con porta loopback e repository temporanei per le prove.
 ## Log
 - 2026-12-10T15:44Z — gentili76/pi@mac — claim (era todo)
 - 2026-12-10T15:45Z — gentili76/pi@mac — preflight ok
+- 2026-12-10T15:52Z — gentili76/pi@mac — deliver ce30407503ff76fa58a2ee723600808ff83bd236 — owner gentili76/pi@mac — Passati test-board-restart.sh (refresh, pull e cambio versione, concorrenza, mantenimento del servizio dopo errore), test-board-develop-sync.sh e task.sh check dopo il riallineamento. — persona=gentili76 — membro=n/d — modello=n/d

@@ -1,0 +1,33 @@
+---
+id: T-017-02
+spec: SPEC-017
+title: Regola task atomici e parallelizzabili in template e WORKFLOW
+status: todo
+level: base
+owner:
+claimed_at:
+branch:
+depends_on:
+created_at: 2026-12-10T08:12Z
+---
+
+# T-017-02 — Regola task atomici e parallelizzabili in template e WORKFLOW
+
+## Obiettivo
+Documentare in modo esplicito nel template dei task e in `WORKFLOW.md` (radice e scaffold) la regola di atomicità e parallelismo per ridurre tempi di lavorazione e conflitti tra colleghi.
+
+## File toccati
+- `tasks/_TEMPLATE.md`
+- `scaffold/common/tasks/_TEMPLATE.md`
+- `WORKFLOW.md`
+- `scaffold/common/WORKFLOW.md`
+
+## Criteri di accettazione
+- [ ] AC-1: `WORKFLOW.md` e `scaffold/common/WORKFLOW.md` contengono la regola di atomicità dei task (target 1–2 file applicativi logici, effort breve ≤ 10–15 min dove possibile, file disgiunti tra task paralleli e test nuovi in file dedicati per evitare conflitti su suite monolitiche) e sono identici tra loro.
+- [ ] AC-2: `tasks/_TEMPLATE.md` e `scaffold/common/tasks/_TEMPLATE.md` richiamano il criterio di atomicità in `## File toccati` e sono identici tra loro.
+- [ ] AC-3: `bash tools/task.sh check` e il test di allineamento radice↔scaffold in `tests/test.sh` passano senza regressioni.
+
+## Note
+Task completamente disgiunto da `tools/task.sh`: lavorabile in parallelo a qualsiasi altro task.
+
+## Log

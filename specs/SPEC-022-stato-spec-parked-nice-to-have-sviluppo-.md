@@ -1,10 +1,10 @@
 ---
 id: SPEC-022
 title: Stato spec parked (nice to have / sviluppo futuro) e parcheggio SPEC-011
-status: draft
+status: frozen
 author: andrea/orchestratore@mac
 created_at: 2026-12-10T11:00Z
-frozen_at:
+frozen_at: 2026-12-10T11:01Z
 amends:
 target: corrente
 lane_branch:

@@ -2,13 +2,13 @@
 id: T-018-02
 spec: SPEC-018
 title: UI board-view.py: orario presa in carico, macrostima e fine stimata
-status: todo
+status: in-progress
 level: base
-owner:
-claimed_at:
-branch:
+owner: andrea/sonnet@mac
+claimed_at: 2026-12-10T10:46Z
+branch: task/T-018-02-ui-board-view-py-orario-presa-in-carico
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-018-01
@@ -16,6 +16,7 @@ requires:
 external_spec:
 external_id:
 created_at: 2026-12-10T09:44Z
+estimate: 15m
 ---
 
 # T-018-02 — UI board-view.py: orario presa in carico, macrostima e fine stimata
@@ -37,3 +38,4 @@ Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri 
 ## Note
 
 ## Log
+- 2026-12-10T10:46Z — andrea/sonnet@mac — claim (era todo)

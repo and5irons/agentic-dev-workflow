@@ -5,6 +5,16 @@ Tutto passa da `tools/task.sh` (su Windows: Git Bash).
 
 Con `AGENTIC=1`, segui [il flusso agentico](AGENTIC.md) per prenotazione, worktree, consegna, revisione e chiusura.
 
+## Questionario iniziale
+
+Per una nuova installazione agentica, dal clone che distribuisce il flusso lancia
+`bash install.sh --wizard /percorso/del/progetto` (oppure `bash tools/init-wizard.sh /percorso/del/progetto`).
+Il questionario configura repository singolo, ramo base protetto o hub con repository fratelli,
+e concorda rami, CI, squadra, client e modelli per livello. Usa `--dry-run` per vedere `.taskflow`
+e `team.tsv` senza scriverli; con `--answers <file>` puoi ripetere una configurazione già discussa.
+Una persona approva l’installazione e la squadra prima della scrittura; il wizard non fa commit né push.
+Poi esegui `bash tools/task.sh check` nella radice del progetto prima di aprire la prima spec.
+
 ## Rami
 - `main` — release stabili.
 - `develop` — integrazione. Qui vivono anche le prenotazioni dei task (commit di metadati).

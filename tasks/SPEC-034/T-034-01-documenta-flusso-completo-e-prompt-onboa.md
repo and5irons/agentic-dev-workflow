@@ -2,14 +2,14 @@
 id: T-034-01
 spec: SPEC-034
 title: Documenta flusso completo e prompt onboarding collega in README, WORKFLOW e AGENTIC
-status: todo
+status: in-progress
 level: base
 estimate: 15m
-owner:
-claimed_at:
-branch:
+owner: andrea/sonnet@mac
+claimed_at: 2026-12-10T16:55Z
+branch: task/T-034-01-documenta-flusso-completo-e-prompt-onboa
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on:
@@ -39,3 +39,4 @@ Aggiungere in `README.md`, `WORKFLOW.md` e `AGENTIC.md` (radice e scaffold) il f
 ## Note
 
 ## Log
+- 2026-12-10T16:55Z — andrea/sonnet@mac — claim (era todo)

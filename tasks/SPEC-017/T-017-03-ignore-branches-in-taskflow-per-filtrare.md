@@ -2,7 +2,7 @@
 id: T-017-03
 spec: SPEC-017
 title: IGNORE_BRANCHES in .taskflow per filtrare non_collegati in board
-status: in-review
+status: done
 level: base
 owner: gentili76/pi@mac
 claimed_at: 2026-12-10T09:09Z
@@ -41,3 +41,4 @@ Tocca la sezione `board` di `tools/task.sh`. Test isolati in `tests/test-ignore-
 - 2026-12-10T09:09Z — gentili76/pi@mac — preflight ok
 - 2026-12-10T10:00Z — gentili76/pi@mac — deliver ef08c9b0d602241faed05c2de60079befa396a04 — owner gentili76/pi@mac — Test dedicati testo/JSON, confronto copie e task.sh check superati dopo rebase. Suite generale sul checkout precedente: 627 prove passate, interrotta per timeout senza riepilogo. — persona=gentili76 — membro=n/d — modello=n/d
 - 2026-12-10T10:02Z — gentili76/pi-review@mac — review approve ef08c9b0d602241faed05c2de60079befa396a04 — giro 1 — revisore gentili76/pi-review@mac — reviews/T-017-03/round-1.json — persona=gentili76 — membro=n/d — modello=n/d
+- 2026-12-10T10:02Z — gentili76/pi@mac — done

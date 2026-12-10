@@ -1,0 +1,24 @@
+{
+  "task": "T-019-01",
+  "round": 1,
+  "sha": "242a3857ad3c958c25155392c7a959c2b99e0287",
+  "reviewer": "valerio/revisore@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "tools/task.sh estrae completed_at per i task done dal timestamp di finish/done in ## Log con fallback su ultima voce timestampata o claimed_at, e lo espone in board --json."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "tools/board-view.py definisce done_order() e ordina la sezione fatti per completed_at decrescente, fallback claimed_at, poi ID decrescente (senza data in fondo)."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "diff -q conferma tools/task.sh e tools/board-view.py identici a scaffold/common/tools/; py_compile, tests/test-board-done-order.sh (OK) e tools/task.sh check passano."
+    }
+  ],
+  "verdict": "approve"
+}

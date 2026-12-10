@@ -1,0 +1,24 @@
+{
+  "task": "T-000-10",
+  "round": 1,
+  "sha": "e8f77b44c4171264961f96d24f3af1d077ff37b5",
+  "reviewer": "andrea/codex@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "La scheda `docs/retrospettive/SPEC-000.md` rimanda esplicitamente agli esiti del pilota (sezioni `Fonti` e `Misure`) e documenta cosa è successo con riferimenti verificabili a task/commit/referti nelle sezioni F1..F7 (`Evidenza`), con impatto (`Impatto misurato`) e separazione esplicita dei punti ipotetici (`Ipotesi`)."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "In `docs/retrospettive/SPEC-000.md`, tabella `Azioni concordate` (A-1..A-7) include per ogni azione `Referente o task` e `Verifica prevista`; inoltre i costi/tempi riportati sono legati alla tabella `Misure` e i dati mancanti sono dichiarati esplicitamente nella sezione `Dati mancanti (dichiarati, non stimati)` (token/costi API, modello, build/costo CI, baseline, coordinamento, ecc.)."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "Almeno una lezione è collegata a un'azione concreta (es. F1/F2/F3 -> A-3, F7 -> A-2 in `docs/retrospettive/SPEC-000.md`) ed è recuperabile dall'indice: `docs/retrospettive/README.md` aggiunge la voce `Pilota di SPEC-000` con link a `SPEC-000.md` e rimandi sintetici alle azioni (A-2, A-3, A-4, A-5), quindi rintracciabile anche in nuova sessione/clone."
+    }
+  ],
+  "verdict": "approve"
+}

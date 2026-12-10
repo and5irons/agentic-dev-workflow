@@ -15,6 +15,8 @@ e `team.tsv` senza scriverli; con `--answers <file>` puoi ripetere una configura
 Una persona approva l’installazione e la squadra prima della scrittura; il wizard non fa commit né push.
 Poi esegui `bash tools/task.sh check` nella radice del progetto prima di aprire la prima spec.
 
+Un collega che si unisce a un progetto già configurato **non riesegue `install.sh`**: aggiorna il ramo base (`git pull`), esegue `bash tools/task.sh install-hooks` e `bash tools/task.sh check`, verifica gli eventuali percorsi dei repo fratelli in `.taskflow` (`REPOS`) e avvia `bash tools/avvia.sh`. Il prompt pronto è nel `README.md`, sezione «Per la tua AI».
+
 ## Rami
 - `main` — release stabili.
 - `develop` — integrazione. Qui vivono anche le prenotazioni dei task (commit di metadati).

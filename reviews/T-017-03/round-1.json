@@ -1,0 +1,24 @@
+{
+  "task": "T-017-03",
+  "round": 1,
+  "sha": "ef08c9b0d602241faed05c2de60079befa396a04",
+  "reviewer": "gentili76/pi-review@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "git diff adcdc08..ef08c9b: scaffold/common/.taskflow aggiunge la riga commentata IGNORE_BRANCHES=\"release develop_avant 3.1.*\" con documentazione; default vuoto (nessuna assegnazione attiva). Modello effettivo dal client: PI_MODEL=claude-haiku-5.5."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Comando: bash tests/test-ignore-branches.sh -> exit 0, 'OK: exact name, glob, omitted and empty filters (text and JSON)'. Il test verifica board testo e board --json per nome esatto, glob (3.1.*), filtro assente e filtro vuoto; la lettura è dal ramo di stato (origin/workflow-state), non dalla copia locale. Diff di cmd_board: lettura IGNORE_BRANCHES come dato con awk, senza source della configurazione. Eseguito su GNU bash 3.2.57."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "Comando: cmp tools/task.sh scaffold/common/tools/task.sh -> exit 0 (identici; stesso blob 0ce2ed3). Comando: bash tools/task.sh check -> '✓ Controlli superati.', exit 0. Test di AC-3 eseguito come sopra con esito OK. git status del checkout invariato prima e dopo le prove; diff --check pulito; base adcdc08 è antenata di ef08c9b; il ramo task/T-017-03-... e origin/... puntano a ef08c9b."
+    }
+  ],
+  "verdict": "approve"
+}

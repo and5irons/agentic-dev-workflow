@@ -1,0 +1,34 @@
+{
+  "task": "T-015-01",
+  "round": 1,
+  "sha": "90ed7aa522a57aa56a3f05e17a88b057617dc46b",
+  "reviewer": "andrea/revisore@cloud",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Giro completo senza STATE_BRANCH eseguito con il codice di 90c5a4c (merge-base) e con 90ed7aa, in remoti bare separati. Agentico (freeze, claim, worktree, submit, deliver, review, finish, claim, pause) e classico (freeze, claim, finish, claim, pause): dump normalizzato dei rami remoti (messaggi, numero di genitori, file per commit, first-parent) identico; output dei comandi identico a meno degli SHA; .taskflow identico; nessun ramo in più."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "fallito",
+      "evidence": "Agentico con STATE_BRANCH=taskflow/state: freeze, claim, preflight, deliver, review, done, suspend solo su taskflow/state; develop riceve solo il merge 'task(T): integra SHA in develop' (diff first-parent: solo codice). Due cloni che prenotano lo stesso task insieme: un solo claim, l'altro 'già prenotato' dopo il rifiuto del push. Slot: clone resettato indietro e MAX_WORKERS abbassato sul ramo di stato -> 'Nessuno slot worker libero (2/2)', nessuna scrittura. Creazione concorrente del ramo di stato (4 prove): nessuna perdita, il perdente si ferma con 'Operazione da fare su taskflow/state' e dopo git switch prenota. Ramo di stato solo locale: dal checkout di stato 'Pull fallito' generico; da develop lo pubblica così com'è e chiede lo switch; nessuna perdita. BLOCCANTE: flusso classico (AGENTIC=0) con STATE_BRANCH. Le spunte dei criteri fatte sul ramo del task, come chiedono CLAUDE.md e WORKFLOW.md, finiscono su develop con il merge di finish. Il ramo di stato chiude il task senza spunte. Da lì check fallisce per sempre ('tasks/...: modificato su develop dopo la nascita di taskflow/state'). Riprodotto in /tmp/rev015-cl2. Serve in cmd_finish con state_split il controllo che finish agentico già fa: rifiutare un ramo che modifica specs/tasks/reviews, oppure portare le spunte sul ramo di stato."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "available, list, mine e brief da develop, da una worktree o da un ramo con BRANCH_TEMPLATE senza prefisso leggono il ramo di stato attraverso la copia temporanea, che a fine comando viene ripulita (nessun residuo in /tmp). board e board --json (da develop e da stato): source.ref=origin/taskflow/state, source.base_ref=origin/develop; senza STATE_BRANCH base_ref==ref; BOARD_SCHEMA invariato (campo aggiunto, consumatori in repo usano solo get()). board-view.py avviato su due progetti: 'stato da origin/taskflow/state, codice su origin/develop' per il progetto separato, 'ramo origin/develop' per l'altro. Prima della nascita board legge develop; il primo comando di stato crea il ramo dalla punta remota di develop e porta lì il checkout. Rilievo minore: brief stampa il percorso della spec dentro la copia temporanea, che non esiste più a fine comando."
+    },
+    {
+      "id": "AC-4",
+      "outcome": "passato",
+      "evidence": "install.sh --state-branch scrive STATE_BRANCH. Valori con '/', '&' e '|' (taskflow/state, st&x/y, a|b, team/stato.v1) via --update: una sola riga STATE_BRANCH, gli altri valori di .taskflow invariati (GNU sed; BSD sed non provato qui). Rifiuta main, develop, nomi non validi e --local senza --agentic. check segnala il ramo mancante e un task cambiato su develop dopo la nascita; il pre-commit (--staged) salta il controllo. Rilievo medio, da correggere: in un clone superficiale check dà un falso 'non hanno una storia comune' (clone --depth 1 riprodotto). La CI GitLab dello scaffold usa clone superficiali (GIT_DEPTH): diventa rossa quando develop supera la profondità dopo la nascita del ramo di stato. GitHub (fetch-depth 0) non è toccato. Limite da documentare: check fallisce in CI finché nessuno ha eseguito un comando di stato, quindi il primo push dopo install è rosso; è voluto dalla spec. check non segnala STATE_BRANCH con BRANCHES=0, che rifiutano solo gli altri comandi."
+    },
+    {
+      "id": "AC-5",
+      "outcome": "passato",
+      "evidence": "bash tests/test.sh su 90ed7aa: 'Risultato: 638 ok, 0 falliti', exit 0 (log /tmp/rev-T-015-01-test-16275.log, 3m52s). tools/task.sh e tools/board-view.py identici alle copie in scaffold/common/tools (cmp). Diff limitato ai 'File toccati'. Rifiuti con STATE_BRANCH chiari e senza commit: freeze --target futura, lane-sync, promote, BRANCHES=0. Rilievo minore: freeze --target futura lascia 'target: futura' non committato nella spec, perché fm_set avviene prima del rifiuto, e i comandi successivi si fermano su 'Modifiche non committate'."
+    }
+  ],
+  "verdict": "changes"
+}

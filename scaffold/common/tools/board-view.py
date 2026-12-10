@@ -20,6 +20,7 @@ integrare si fa con task.sh.
 2 argomenti sbagliati.
 """
 import argparse
+import datetime
 import html
 import json
 import os
@@ -38,6 +39,7 @@ SECTIONS = [
     ("in_corso", "In corso", "#60A5FA"),
     ("lavorabili", "Lavorabili adesso", "#4ADE80"),
     ("in_revisione", "In revisione", "#C084FC"),
+    ("in_integrazione", "In integrazione (PR)", "#2DD4BF"),
     ("da_correggere", "Da correggere", "#FBBF24"),
     ("bloccati", "Bloccati", "#6B7280"),
     ("altro", "Stato non previsto", "#F87171"),
@@ -48,6 +50,8 @@ DECISION_TEXT = {
     "promote": lambda d: "Promuovere la corsia {} — {}".format(d.get("spec", ""), d.get("title", "")),
     "escalation": lambda d: "Escalation {} — {} giri respinti".format(d.get("task", ""), d.get("review_round", "")),
     "merge_main": lambda d: "Merge su main — {} commit in attesa".format(d.get("commits", "")),
+    "pr_closed": lambda d: "PR chiusa senza merge {} — {}: finish di nuovo o nuova consegna".format(
+        d.get("task", ""), d.get("pr_url") or "PR aperta a mano"),
 }
 
 CSS = """
@@ -73,6 +77,8 @@ h1{margin:0;font-size:24px}h2{margin:0 0 10px;font-size:15px}h3{margin:28px 0 12
 table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;padding:6px 8px 6px 0;border-top:1px solid #262B36}
 th{color:#9AA3B2;font-weight:500;border-top:0}
 .scroll{overflow-x:auto}
+.claim{color:#BFDBFE}.eta{color:#9AA3B2}
+.late{background:#2A1215;color:#FECACA;border:1px solid #7F1D1D;border-radius:999px;padding:1px 9px}
 """
 
 
@@ -217,8 +223,10 @@ def layer_row(*fields):
         print("\t".join(map(str, fields)))
 
 
-def layer_rows(remote):
+def layer_rows(remote, repo=""):
+    """Righe X/P (PR e CI) del remoto; con repo, un repo fratello dell'hub: righe con il suo nome in coda, senza Herdr."""
     host, project = remote_project(remote)
+    tag = (repo,) if repo else ()
     provider = None
     if host == "github.com" or (host and host.startswith("github.")):
         provider, collect_prs = "github", github_prs
@@ -227,10 +235,12 @@ def layer_rows(remote):
     if provider:
         prs = collect_prs(host, project)
         if prs is not None:
-            layer_row("X", "prs", provider)
+            layer_row("X", "prs", provider, *tag)
             for branch, sha, number, state, ci in prs:
                 if type(number) is int and number > 0 and isinstance(sha, str) and re.fullmatch(r"[a-f0-9]{40,64}", sha):
-                    layer_row("P", branch, sha, number, state, ci)
+                    layer_row("P", branch, sha, number, state, ci, *tag)
+    if repo:
+        return
     agents = herdr_agents()
     if agents is not None:
         layer_row("X", "herdr", "locale")
@@ -271,9 +281,66 @@ class Cache:
             return self.value
 
 
-def task_line(t):
+def parse_utc(value):
+    """Istante di un campo data del task (ISO, di norma UTC con Z) come datetime con fuso; None se vuoto o illeggibile."""
+    if not isinstance(value, str) or not value.strip():
+        return None
+    text = value.strip()
+    if text.endswith(("Z", "z")):
+        text = text[:-1] + "+00:00"
+    try:
+        moment = datetime.datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=datetime.timezone.utc)
+    return moment
+
+
+def local_text(moment, with_date):
+    """`DD/MM HH:MM` (o solo `HH:MM`) in ora locale di questa macchina: la pagina non ha script, quindi niente ora del browser."""
+    return moment.astimezone().strftime("%d/%m %H:%M" if with_date else "%H:%M")
+
+
+def timing_bits(t, now=None):
+    """Frammenti HTML per un task in corso: presa in carico, stima e fine stimata (evidenziata se superata). Mai segnaposto sporchi."""
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    bits = []
+    claimed_raw = t.get("claimed_at")
+    claimed = parse_utc(claimed_raw)
+    if claimed:
+        bits.append('<span class="claim mono">preso <time datetime="{}">{}</time></span>'.format(
+            e(claimed.isoformat()), e(local_text(claimed, True))))
+    elif isinstance(claimed_raw, str) and claimed_raw.strip():
+        bits.append('<span class="claim mono">preso {}</span>'.format(e(claimed_raw.strip())))
+    estimate = t.get("estimate")
+    estimate = estimate.strip() if isinstance(estimate, str) else ""
+    if estimate:
+        bits.append('<span class="eta mono">stima {}</span>'.format(e(estimate)))
+        end = parse_utc(t.get("estimated_end"))
+        if end:
+            late = end < now
+            bits.append('<span class="{} mono">fine ~{}{}</span>'.format(
+                "late" if late else "eta", e(local_text(end, end.astimezone().date() != now.astimezone().date())),
+                " · superata" if late else ""))
+    return bits
+
+
+def done_order(ids, by_id):
+    """Id dei task fatti dal più recente al più remoto: completed_at (poi claimed_at) decrescente, poi id decrescente; senza data in fondo."""
+    def key(tid):
+        t = by_id.get(tid) or {}
+        moment = parse_utc(t.get("completed_at")) or parse_utc(t.get("claimed_at"))
+        number = tuple(int(part) for part in re.findall(r"\d+", str(tid)))
+        return (moment is not None, moment.timestamp() if moment else 0, number, str(tid))
+    return sorted(ids, key=key, reverse=True)
+
+
+def task_line(t, now=None):
     bits = ['<div class="row"><div><span class="mono">{}</span> {}</div><div class="small muted">'.format(e(t.get("id")), e(t.get("title")))]
     extra = []
+    if t.get("repo"):
+        extra.append('<span class="pill mono">repo {}</span>'.format(e(t["repo"])))
     if t.get("owner"):
         extra.append('<span class="pill mono">{}</span>'.format(e(t["owner"])))
     if t.get("branch") and t.get("section") in ("in_corso", "in_revisione", "da_correggere"):
@@ -281,10 +348,16 @@ def task_line(t):
         state = "pubblicato" if head.get("published") else "non pubblicato"
         extra.append('<span class="mono">{}</span> · {}{}'.format(
             e(t["branch"]), state, (" · " + e(head.get("time"))) if head.get("time") else ""))
+    if t.get("section") == "in_corso":
+        extra.extend(timing_bits(t, now))
     for pr in t.get("prs", []):
         extra.append("{} #{} {} · CI {}".format(
             e("MR" if pr.get("provider") == "gitlab" else "PR"),
             e(pr.get("number")), e(pr.get("state")), e(pr.get("ci"))))
+    integration = t.get("integration") or {}
+    if t.get("section") == "in_integrazione" and integration:
+        extra.append("PR {}{}".format(e(integration.get("pr_url") or "da aprire a mano"),
+                                      " · unita, manca task.sh sync" if integration.get("merged") else ""))
     for agent in t.get("herdr_agents", []):
         extra.append("Herdr locale · {} {}".format(e(agent.get("agent")), e(agent.get("state"))))
     if t.get("review_round"):
@@ -309,6 +382,10 @@ def render_project(entry):
     out = ['<h3>{} <span class="small muted mono">{}</span></h3>'.format(e(name), e(folder))]
     meta = ['ramo <b class="mono">{}</b> ({})'.format(e(src.get("ref")), e(src.get("kind"))),
             "aggiornato {}".format(e(d.get("fetched_at") or "mai"))]
+    # Ramo di stato separato (STATE_BRANCH): lo stato viene da source.ref, il codice si integra in base_ref.
+    if src.get("base_ref") and src.get("base_ref") != src.get("ref"):
+        meta[0] = 'stato da <b class="mono">{}</b> ({}), codice su <b class="mono">{}</b>'.format(
+            e(src.get("ref")), e(src.get("kind")), e(src.get("base_ref")))
     meta.append('<span style="color:#F87171">● offline, ultima ref nota</span>' if d.get("offline")
                 else '<span style="color:#4ADE80">● online</span>')
     layers = d.get("layers") or {}
@@ -322,7 +399,9 @@ def render_project(entry):
 
     sections = d.get("sections", {})
     out.append('<div class="kpis">')
-    for key, label, color in SECTIONS[:5]:
+    for key, label, color in SECTIONS[:6]:
+        if key == "in_integrazione" and not sections.get(key):
+            continue
         out.append('<div class="card kpi"><span class="small muted">{}</span><b style="color:{}">{}</b></div>'.format(
             e(label), color, len(sections.get(key, []))))
     out.append('<div class="card kpi"><span class="small muted">Decisioni tue</span><b>{}</b></div></div>'.format(
@@ -331,12 +410,14 @@ def render_project(entry):
     out.append('<div class="cols"><div class="main">')
     for key, label, color in SECTIONS:
         ids = sections.get(key, [])
-        if not ids and key in ("altro", "fatti"):
+        if not ids and key in ("altro", "fatti", "in_integrazione"):
             continue
         out.append('<section class="card"><h2><span class="dot" style="background:{}"></span>{} '
                    '<span class="muted small">· {}</span></h2>'.format(color, e(label), len(ids)))
         if not ids:
             out.append('<div class="muted">Nessuno.</div>')
+        if key == "fatti":
+            ids = done_order(ids, by_id)
         for tid in ids:
             if tid in by_id:
                 out.append(task_line(by_id[tid]))
@@ -351,6 +432,16 @@ def render_project(entry):
         text = DECISION_TEXT.get(dec.get("kind"), lambda x: json.dumps(x, ensure_ascii=False))(dec)
         out.append('<div class="row">{}</div>'.format(e(text)))
     out.append("</section>")
+
+    repos = d.get("repos") or []
+    if repos:
+        out.append('<section class="card"><h2>Repo fratelli</h2>')
+        for r in repos:
+            prs = r.get("prs") or {}
+            out.append('<div class="row"><span class="mono">{}</span><span class="muted small">{} · {} · PR/CI {}</span></div>'.format(
+                e(r.get("name")), e(r.get("base_branch")), e(r.get("finish_mode")),
+                e(prs.get("provider")) if prs.get("available") else "non disponibile"))
+        out.append("</section>")
 
     out.append('<section class="card"><h2>Chi lavora</h2>')
     owners = {}
@@ -460,7 +551,7 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) == 3 and sys.argv[1] == "--layer-rows":
-        layer_rows(sys.argv[2])
+    if len(sys.argv) in (3, 4) and sys.argv[1] == "--layer-rows":
+        layer_rows(*sys.argv[2:])
     else:
         sys.exit(main())

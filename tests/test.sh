@@ -3301,6 +3301,7 @@ suite_timeout="$TO"
 TO=""
 t "contratto del launcher Herdr" bash "$HERE/tests/test-herdr.sh"
 t "prove di blocco e riuso delle evidenze" bash "$HERE/tests/test-block-checks.sh"
+t "hook post-worktree locale e facoltativo" bash "$HERE/tests/test-post-worktree.sh"
 TO="$suite_timeout"
 
 echo "Installer: hook, ramo di release, AGENTS.md e CLAUDE.md"

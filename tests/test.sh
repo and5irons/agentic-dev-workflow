@@ -1001,6 +1001,35 @@ for preset in generic godot web kmp; do
   PD="$T/team-$preset"; git init -q "$PD"; g "$PD" config user.name p; g "$PD" config user.email p@x.it
   t "preset $preset installato da confermare" bash -c "bash '$HERE/install.sh' --local --team $preset --ci none '$PD' >/dev/null 2>&1; grep -qx '# confermato:' '$PD/team.tsv' && sed -e 's/^# confermato:\$/# confermato: prova/' -e 's/tu@macchina/prova@mac/' '$PD/team.tsv' > '$PD/t' && mv '$PD/t' '$PD/team.tsv' && (cd '$PD' && bash tools/task.sh check >/dev/null)"
 done
+cat > "$T/check-one-client.sh" <<'CHECKONECLIENT'
+#!/usr/bin/env bash
+# Squadra con un solo client (SPEC-013 RF-3): $1 è la cartella del progetto.
+cd "$1" || exit 1
+grep -qx '# confermato:' team.tsv || { echo "team.tsv non da confermare"; exit 1; }
+awk -F'\t' '
+  /^#/ || $1 == "membro" || NF == 0 { next }
+  { rows++
+    if (NF != 10) bad = bad " campi:" $1
+    if ($5 != "claude") bad = bad " client:" $1
+    if ($3 == "specialista" || $3 == "revisore") { if ($6 != "opus") bad = bad " modello:" $1; if ($10 != "forte") bad = bad " livelli:" $1 }
+    else if ($3 == "worker" && $6 == "sonnet") { sonnet++; if ($10 != "base, forte") bad = bad " livelli:" $1 }
+    else if ($3 == "worker" && $6 == "haiku") { haiku++; if ($10 != "base") bad = bad " livelli:" $1 }
+    else bad = bad " ruolo-modello:" $1 }
+  END { if (bad != "" || rows < 4 || sonnet < 1 || haiku != 1) { print "KO" bad; exit 1 } }
+' team.tsv
+CHECKONECLIENT
+echo "Squadra su un solo client"
+for preset in generic godot web kmp; do
+  PC="$T/team-claude-$preset"; git init -q "$PC"; g "$PC" config user.name p; g "$PC" config user.email p@x.it
+  t "squadra $preset su claude: specialista e revisore opus, worker sonnet, un worker haiku solo base" bash -c "bash '$HERE/install.sh' --local --team $preset --client claude --ci none '$PC' >/dev/null 2>&1 && bash '$T/check-one-client.sh' '$PC'"
+  t "squadra $preset su claude passa il controllo una volta confermata" bash -c "sed 's/^# confermato:\$/# confermato: prova/' '$PC/team.tsv' > '$PC/t' && mv '$PC/t' '$PC/team.tsv' && (cd '$PC' && bash tools/task.sh check >/dev/null)"
+  PP="$T/team-plain-$preset"; git init -q "$PP"; g "$PP" config user.name p; g "$PP" config user.email p@x.it
+  src="$HERE/scaffold/stacks/$preset/team.tsv"; [ "$preset" != generic ] || src="$HERE/scaffold/common/team.tsv"
+  t "senza --client la squadra $preset resta quella del preset" bash -c "bash '$HERE/install.sh' --local --team $preset --ci none '$PP' >/dev/null 2>&1 && cmp '$src' '$PP/team.tsv'"
+done
+nt "client sconosciuto rifiutato" bash "$HERE/install.sh" --local --team kmp --client boh --ci none "$T/team-claude-generic"
+t "il rifiuto del client nomina il valore e i client ammessi" bash -c "bash '$HERE/install.sh' --local --team kmp --client boh --ci none '$T/team-claude-generic' 2>&1 | grep -q \"client sconosciuto 'boh' (supportato: claude)\""
+nt "--client senza --team rifiutato" bash "$HERE/install.sh" --local --client claude --ci none "$T/team-claude-generic"
 nt "preset sconosciuto rifiutato" bash "$HERE/install.sh" --local --team boh --ci none "$T/team-generic"
 t "senza --team nessuna squadra" test ! -e "$L2/team.tsv"
 t "la squadra si aggiunge anche dopo, con --update --team" bash -c "bash '$HERE/install.sh' --update --team web '$L2' >/dev/null 2>&1; grep -q 'preset \"web\"' '$L2/team.tsv'"

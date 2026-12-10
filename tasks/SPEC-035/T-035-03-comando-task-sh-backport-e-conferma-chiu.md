@@ -43,3 +43,4 @@ Implementare `task.sh backport` per eseguire e tracciare i merge secondari sui r
 
 ## Log
 - 2026-12-10T18:04Z — valerio-svg/pi@mac — claim (era todo)
+- 2026-12-10T18:05Z — valerio-svg/pi@mac — preflight ok: git

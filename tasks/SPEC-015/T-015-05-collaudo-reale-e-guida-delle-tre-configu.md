@@ -2,14 +2,15 @@
 id: T-015-05
 spec: SPEC-015
 title: Collaudo reale e guida delle tre configurazioni
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: valerio/claude@mac
+claimed_at: 2026-12-10T10:18Z
+branch: task/T-015-05-collaudo-reale-e-guida-delle-tre-configu
 depends_on: T-015-04
 level: base
 requires:
 created_at: 2026-12-09T07:57Z
+approved_commit: 
 ---
 
 # T-015-05 — Collaudo reale e guida delle tre configurazioni
@@ -34,3 +35,4 @@ Le due configurazioni nuove sono collaudate su repository reali e documentate.
 ## Note
 
 ## Log
+- 2026-12-10T10:18Z — valerio/claude@mac — claim (era todo)

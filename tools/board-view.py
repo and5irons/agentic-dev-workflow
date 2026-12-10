@@ -456,7 +456,11 @@ def render_project(entry):
     out.append("</section>")
 
     out.append('<section class="card"><h2>Spec</h2>')
+    parked_specs = []
     for s in d.get("specs", []):
+        if s.get("status") == "parked":
+            parked_specs.append(s)
+            continue
         total, done = s.get("tasks_total", 0) or 0, s.get("tasks_done", 0) or 0
         pct = int(100 * done / total) if total else 0
         out.append('<div class="row" style="display:block"><div style="display:flex;justify-content:space-between;gap:12px">'
@@ -465,6 +469,18 @@ def render_project(entry):
                    '<i style="width:{}%"></i></div></div>'.format(
                        e(s.get("id")), e(s.get("title")), e(s.get("status")), e(s.get("lane")), done, total, pct))
     out.append("</section></div></div>")
+    parked_tasks = sections.get("parcheggiati", [])
+    if parked_specs or parked_tasks:
+        out.append('<details class="card" style="margin-top:12px">'
+                   '<summary>Sviluppi futuri / Nice to have <span class="muted small">· {} task</span></summary>'.format(
+                       len(parked_tasks)))
+        for spec in parked_specs:
+            out.append('<div class="row"><span class="mono muted">{}</span> {}</div>'.format(
+                e(spec.get("id")), e(spec.get("title"))))
+        for tid in parked_tasks:
+            if tid in by_id:
+                out.append(task_line(by_id[tid]))
+        out.append('</details>')
     return "".join(out)
 
 

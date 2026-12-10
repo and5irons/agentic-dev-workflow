@@ -30,7 +30,7 @@ Mostrare nella dashboard `board-view.py` un riquadro leggero sullo stato del Kno
 - `tests/test-board-graphify.sh`
 
 ## Criteri di accettazione
-- [ ] AC-1: Se `graphify-out/graph.json` esiste, `board-view.py` mostra la card `Knowledge Graph (Graphify)` con nodi/archi, data ultima modifica e avviso se più vecchio dell'ultima spec `done` (`graphify --update`); se assente, non mostra nulla.
+- [ ] AC-1: Se `graphify-out/graph.json` esiste, `board-view.py` mostra la card `Knowledge Graph (Graphify)` con nodi/archi, data ultima modifica, avviso se più vecchio dell'ultima spec `done` e (con azioni opt-in CSRF-safe) pulsante asincrono `Aggiorna grafo` (`graphify --update`). Se `graphify-out/` manca, mostra comunque la card con pulsante asincrono `Crea grafo (graphify)` (se `graphify` è nel `PATH` e azioni abilitate) o indicazione chiara se `graphify` non è installato.
 - [ ] AC-2: Tutto HTML puro CSP-safe (nessun `<script>`, solo libreria standard Python, escaping con `html.escape`, tollerante a JSON incompleto/corrotto).
 - [ ] AC-3: Copie radice↔scaffold identiche; `python3 -m py_compile tools/board-view.py`, `bash tests/test-board-graphify.sh` e `bash tools/task.sh check` passano.
 

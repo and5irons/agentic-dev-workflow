@@ -16,3 +16,11 @@ Per una nuova voce registra:
 
 Aggiorna l'indice al termine di ogni ciclo. Conserva una sintesi e i riferimenti
 alle prove. Le decisioni tecniche approvate restano nel registro delle decisioni.
+
+- [SPEC-018](SPEC-018.md) · bozza
+
+- [SPEC-021](SPEC-021.md) · bozza
+
+- [SPEC-015](SPEC-015.md) · bozza
+
+- [SPEC-017](SPEC-017.md) · bozza

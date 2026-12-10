@@ -1,7 +1,7 @@
 ---
 id: SPEC-006
 title: Modelli per task, squadre per persona e risalita del modello
-status: frozen
+status: done
 author: Claude
 created_at: 2026-12-06
 frozen_at: 2026-12-06T07:43Z

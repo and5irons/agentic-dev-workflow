@@ -1,0 +1,5 @@
+misura_id	flusso	task	record	attivo_s	token	modello_effettivo	giro	fase	caso	ambiente	cache	evidenza
+sessione	fattoria	T-901-01	sessione	120	101	mini	1	mac	cache	fixture	fredda	test
+lavoro	fattoria	T-901-01	totale_task	300	NA	NA	NA	mac	cache	fixture	fredda	base=1111111111111111111111111111111111111111|criteri=AC-1,AC-2
+baseline	baseline	T-901-01	totale_task	180	NA	NA	NA	mac	cache	fixture	fredda	base=1111111111111111111111111111111111111111|criteri=AC-2,AC-1
+cache-diversa	baseline	T-901-01	totale_task	900	NA	NA	NA	mac	cache	fixture	calda	base=1111111111111111111111111111111111111111|criteri=AC-2,AC-1

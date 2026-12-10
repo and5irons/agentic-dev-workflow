@@ -1,0 +1,29 @@
+{
+  "task": "T-015-04",
+  "round": 1,
+  "sha": "70e8083c03b86897480998587ddea277302ef2f6",
+  "reviewer": "andrea/codex@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Verificato nel diff che submit/deliver/review/finish usano il repo del task: `cmd_submit` vincola la consegna alla worktree del repo corretto (`tools/task.sh:2218-2233`), `_deliver_apply` e `_review_apply` validano SHA/branch nel repo fratello via `task_code_context`+`published_commit` (`tools/task.sh:2274-2307`, `2408-2454`), e `finish` applica `FINISH_MODE_<repo>` con percorsi separati `_finish_repo_merge` (merge) e `_finish_pr` (PR) (`tools/task.sh:2784-2869`, `2939-3024`). I test coprono giro completo merge+pr e stato nell’hub: `tests/test.sh:3361`, `3382`, `3400`, `3453`."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "La logica dipendenze resta invariata e agnostica al repo (`tools/task.sh:874-875` blocca claim finché la dipendenza non è `done`). Test cross-repo: blocco iniziale su task web dipendente da mobile (`tests/test.sh:3353`), poi sblocco dopo merge/sync della PR (`tests/test.sh:3440`)."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "Output repo/PR/CI presente su tutti i canali richiesti: `list` aggiunge colonna REPO (`tools/task.sh:985-999`), `board`/`board --json` includono repo task e metadati repo fratelli (`tools/task.sh:1383-1424`, `1610-1688`), e i layer PR/CI vengono raccolti per ciascun repo fratello (`tools/task.sh:1476-1488`). La postazione mostra pill repo task e sezione “Repo fratelli” (`tools/board-view.py:223-241`, `284`, `376`). Copertura test dedicata: `tests/test.sh:3423` (list, board testo, board --json, render HTML)."
+    },
+    {
+      "id": "AC-4",
+      "outcome": "passato",
+      "evidence": "Dagli artefatti orchestratore sullo SHA: diff limitato ai file autorizzati; copie scaffold identiche (`diff -u` exit 0); lint sintattico ok (`bash -n tools/task.sh`, `python3 -m py_compile tools/board-view.py`); `bash tools/task.sh check` verde; 8/8 nuovi test T-015-04 + regressioni mirate (T-015-03 e FINISH_MODE=pr) tutti verdi."
+    }
+  ],
+  "verdict": "approve"
+}

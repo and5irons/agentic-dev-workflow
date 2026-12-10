@@ -1,0 +1,34 @@
+{
+  "task": "T-015-01",
+  "round": 2,
+  "sha": "249545c81814daef0cd6db7518bdf046693880af",
+  "reviewer": "andrea/revisore@cloud",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Giro completo senza STATE_BRANCH con gli strumenti di origin/develop (0d1fab1) e con quelli di 249545c8, in remoti bare separati (/tmp/rv2s/f-dev-*, /tmp/rv2s/f-new-*). Classico: freeze, claim, spunte sul ramo del task, finish, claim, pause. Agentico: freeze, claim, worktree, submit, deliver, review, finish, claim. Output dei comandi, rc e dump dei rami remoti (messaggi, genitori, file per commit) identici a meno di SHA, ordine di commit con lo stesso timestamp e tools/clients.sh, che arriva da T-014-03 su develop. Senza STATE_BRANCH le spunte arrivano su develop con il merge di finish, come prima. Nel diff del giro 2 ogni ramo nuovo è dietro state_split, e la riga di brief non cambia senza copia temporanea. check senza STATE_BRANCH non stampa avvisi, nemmeno con .taskflow modificato."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Il bloccante del giro 1 è corretto. Classico (AGENTIC=0) con STATE_BRANCH=taskflow/state (/tmp/rv2s/cl): con le spunte non committate sul ramo del task, finish esce con rc=1 e 'Il ramo ... modifica spec, task, referti o configurazione: con STATE_BRANCH vanno solo su taskflow/state', più le istruzioni per uscirne. Lo stesso accade con le spunte committate, con un file non tracciato in reviews/ e con .taskflow modificato. In tutti i casi develop resta invariato e il ramo del task non viene pushato. Tolte le modifiche (git checkout <develop> -- tasks specs, commit), finish integra in develop e chiude sul ramo di stato. Dopo la chiusura develop non ha modifiche nette a specs/tasks/reviews/.taskflow. Le spunte committate e pushate dal checkout di taskflow/state lasciano check verde, anche da un clone fresco su develop. Funzionano anche le spunte fatte prima sul ramo di stato e il finish lanciato dal checkout di stato. Agentico con STATE_BRANCH: giro completo con rc=0. Su develop dopo la nascita del ramo di stato ci sono solo il commit di codice e il merge 'integra'; il diff contiene solo x.txt. Claim, preflight, deliver, review, done e claim successivo stanno solo su taskflow/state. Due cloni prenotano T-001-01 insieme: rc 0/1, un solo commit di claim, il perdente riceve 'già prenotato da p1@fixture'. Rilievo minore: se finish parte dal checkout di stato con spunte non committate lì, il rifiuto è giusto ma il messaggio dice 'Il ramo task/... modifica' e suggerisce git checkout <develop> -- tasks specs. Eseguito sul checkout di stato, quel comando riporterebbe tutti i task alla versione di develop. Il suggerimento inoltre non copre reviews/, .taskflow e i file nuovi non tracciati."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "brief da develop stampa 'Spec congelata: SPEC-001 — Conc (specs/SPEC-001-conc.md sul ramo taskflow/state)', un percorso che esiste sul ramo indicato. Dal checkout di stato stampa il percorso semplice. Il minore del giro 1 è corretto. available e board da develop leggono il ramo di stato, la creazione al primo uso e la postazione sono coperte dalla suite (verde). Nel giro 2 il codice di lettura non è cambiato."
+    },
+    {
+      "id": "AC-4",
+      "outcome": "passato",
+      "evidence": "Il medio del giro 1 è corretto. Clone --depth 1 --no-single-branch, da develop e da taskflow/state, e clone --depth 1 single-branch come nella CI GitLab: check stampa 'Clone superficiale: salto il controllo di divergenza tra taskflow/state e develop (serve la storia completa).' e passa con rc=0, senza il falso 'storia comune'. Con BRANCHES=0 nel classico check segnala 'STATE_BRANCH richiede BRANCHES=1' (rc=1); nell'agentico prevale l'errore 'AGENTIC=1 richiede BRANCHES=1'. Avviso nuovo: con .taskflow diverso tra develop e il ramo di stato check stampa '→ Avviso: .taskflow è diverso...' e resta rc=0. L'avviso sparisce quando i file tornano uguali, non compare dopo un giro agentico normale e non compare senza STATE_BRANCH, perché check_state_branch gira solo con state_split."
+    },
+    {
+      "id": "AC-5",
+      "outcome": "passato",
+      "evidence": "bash tests/test.sh su 249545c8: 'Risultato: 640 ok, 0 falliti', exit 0, 3m07s, nessun FAIL (log /tmp/rev-T-015-01-r2-test-29853.log). I test nuovi coprono il rifiuto di finish nel classico, check verde dopo le spunte sul ramo di stato, l'avviso su .taskflow, BRANCHES=0, freeze futura e il clone superficiale. tools/task.sh e tools/board-view.py sono identici a scaffold/common/tools (cmp). Il diff 90ed7aa5..249545c8 tocca solo scaffold/common/tools/task.sh, tools/task.sh e tests/test.sh, tutti in 'File toccati'. Il merge con origin/develop è pulito (merge-tree). freeze SPEC-002 --target futura rifiuta prima di toccare la spec: git status vuoto, HEAD invariato, target e status non cambiati. Il rifiuto vale anche con target: futura già nel front matter."
+    }
+  ],
+  "verdict": "approve"
+}

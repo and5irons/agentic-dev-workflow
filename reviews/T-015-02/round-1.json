@@ -1,0 +1,34 @@
+{
+  "task": "T-015-02",
+  "round": 1,
+  "sha": "16c6bcaa1af11937bb2405c1ce116fe3fdc517ac",
+  "reviewer": "andrea/codex@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Default invariato: `tools/task.sh:28` forza `FINISH_MODE=merge` se assente; `tests/test.sh:3039` copre `--finish-mode merge` con comportamento storico (nessun ramo `integra/`); `tests/test.sh:3068` verifica che senza opzione non venga scritto `FINISH_MODE` in `.taskflow`."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "fallito",
+      "evidence": "Con `FINISH_MODE=pr` non è garantita l’assenza di push su `$BASE_BRANCH`: `tools/task.sh:26` fa fallback `STATE_BRANCH=$BASE_BRANCH`; `_finish_pr` registra sempre stato via `transact` (`tools/task.sh:2550`), e `transact` pusha sempre su `HEAD:$STATE_BRANCH` (`tools/task.sh:316`). Non esiste un vincolo che imponga `STATE_BRANCH!=BASE_BRANCH` (validazioni solo AGENTIC/PUSH in `tools/task.sh:3421-3423` e `install.sh:152-153`). Quindi in configurazione default (senza state branch separato) `finish` in modalità `pr` effettua/tenta push sul ramo base, in contrasto con AC-2."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "Gestione esiti PR implementata e coperta: `integration_sync` (`tools/task.sh:2586+`) porta `merged -> done` e `closed -> in-review`; è richiamata da `sync` (`tools/task.sh:2630`) e prima di `block-check` (`tools/task.sh:466`). Test dedicati: `tests/test.sh:2987` (merged via API), `tests/test.sh:2997` (closed senza merge), `tests/test.sh:3028` (merge manuale rilevato da board + chiusura in block-check)."
+    },
+    {
+      "id": "AC-4",
+      "outcome": "passato",
+      "evidence": "Fallback senza CLI presente: `pr_open` stampa URL manuale se `gh/glab` manca (`tools/task.sh:2485`) o se API fallisce (`tools/task.sh:2507`) lasciando `PR_URL` vuoto e task in integrating; test esplicito in `tests/test.sh:3014` verifica messaggio, stato `integrating` e assenza di `pr_url`."
+    },
+    {
+      "id": "AC-5",
+      "outcome": "passato",
+      "evidence": "Artefatti forniti dall’orchestratore sullo SHA indicano esito verde: `bash -n`/`py_compile` OK, `bash tools/task.sh check` OK, `bash tests/test.sh` con `664 ok, 0 falliti`."
+    }
+  ],
+  "verdict": "changes"
+}

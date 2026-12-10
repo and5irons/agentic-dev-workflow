@@ -4,8 +4,13 @@ set -euo pipefail
 
 die() { printf '✗ %s\n' "$*" >&2; exit 1; }
 usage() {
-  printf '%s\n' 'Uso: task-herdr.sh <checkout> <nome-sessione> {codex|claude|cursor|grok [--model <modello>] | --member <membro>} [prompt | --brief <file>] [--direct]'
+  printf '%s\n' 'Uso: task-herdr.sh <checkout> <nome-sessione> {<client> [--model <modello>] | --member <membro>} [prompt | --brief <file>] [--direct] [--no-board]'
+  printf '%s\n' "Client: $(client_names) (mappa in tools/clients.sh; i propri in tools/clients.local.sh)"
 }
+# Mappa dei client (SPEC-014 RF-3): client_lookup dà comando, flag del modello e ripiego.
+CLIENTS_LIB="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/clients.sh"
+[ -r "$CLIENTS_LIB" ] || die "Manca clients.sh accanto al launcher: aggiorna con install.sh --update."
+. "$CLIENTS_LIB"
 if [ "${1:-}" = --help ]; then usage; exit 0; fi
 if [ "$#" -lt 3 ]; then usage >&2; exit 1; fi
 
@@ -41,10 +46,11 @@ member_settings() {
   ' "$team"
 }
 
-MODE=herdr; MODEL=""; MEMBER=""; PROMPT=""; PROMPT_SET=0
+BOARD=1; MODE=herdr; MODEL=""; MEMBER=""; PROMPT=""; PROMPT_SET=0
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --direct) MODE=direct; shift ;;
+    --no-board) BOARD=0; shift ;;
     --member)
       [ "$#" -ge 2 ] && [ -n "$2" ] && [[ "$2" != --* ]] || die 'Indica un membro dopo --member.'
       [ -z "$MEMBER" ] || die 'Indica un solo membro.'
@@ -78,18 +84,31 @@ if [ -n "$MEMBER" ]; then
   fi
   if [ "$MODEL" = default ]; then MODEL=""; fi
 fi
-case "$KIND" in
-  codex|claude) CLIENT="$KIND"; MODEL_FLAG=--model ;;
-  cursor) CLIENT=cursor-agent; MODEL_FLAG=--model ;;
-  grok) CLIENT=grok; MODEL_FLAG=-m ;;
-  *) die "Agente sconosciuto o mancante: $KIND" ;;
-esac
+client_lookup "$KIND" ||
+  die "Agente sconosciuto o mancante${KIND:+: $KIND}. Client noti: $(client_names). Per un client nuovo aggiungi client_define in tools/clients.local.sh."
+CLIENT="$CLIENT_CMD"; MODEL_FLAG="$CLIENT_MODEL_FLAG"
+
+# Apre la postazione se non è già attiva. Un problema qui non blocca l'agente.
+if [ "$BOARD" = 1 ]; then
+  HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+  PROJECT="$(git -C "$CHECKOUT" rev-parse --show-toplevel)"
+  COMMON="$(git -C "$CHECKOUT" rev-parse --path-format=absolute --git-common-dir)"
+  if [ "$(basename "$COMMON")" = .git ]; then PROJECT="$(dirname "$COMMON")"; fi
+  if [ -f "$HERE/avvia.sh" ]; then
+    if ! (cd "$PROJECT" && bash "$HERE/avvia.sh" --port "${TASKFLOW_BOARD_PORT:-4790}" --stato) | grep -Fq 'Postazione attiva'; then
+      (cd "$PROJECT" && bash "$HERE/avvia.sh" --port "${TASKFLOW_BOARD_PORT:-4790}" "$PROJECT") ||
+        printf '%s\n' "Postazione non aperta: l'agente parte comunque. Usa --no-board per saltarla." >&2
+    fi
+  else
+    printf '%s\n' 'Postazione non aperta: manca avvia.sh accanto al launcher.' >&2
+  fi
+fi
 
 MODEL_ARGS=()
 if [ -n "$MODEL" ]; then MODEL_ARGS=("$MODEL_FLAG" "$MODEL"); fi
 
 if [ "$MODE" = direct ]; then
-  if [ "$KIND" = cursor ] && ! command -v "$CLIENT" >/dev/null; then CLIENT=agent; fi
+  if [ -n "$CLIENT_FALLBACK" ] && ! command -v "$CLIENT" >/dev/null; then CLIENT="$CLIENT_FALLBACK"; fi
   command -v "$CLIENT" >/dev/null || die "Il client $CLIENT non è disponibile nel PATH."
   cd -- "$CHECKOUT"
   if [ -n "$PROMPT" ]; then MODEL_ARGS+=(-- "$PROMPT"); fi

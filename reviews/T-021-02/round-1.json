@@ -1,0 +1,24 @@
+{
+  "task": "T-021-02",
+  "round": 1,
+  "sha": "b39bdca9d19bd283bf5ff5fcc2fc66660fc4ee44",
+  "reviewer": "gentili76/pi-review@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Verifica statica di git diff 3df457a..b39bdca su README.md: sezione 'Per la tua AI' aggiornata con domande su mono-repo/hub con repo fratelli (nome, percorso/URL, ramo base, merge o PR), ramo base protetto e ramo di stato, rami/template/filtri, CI, push, max worker, preset, squadra, client e modelli per base/forte/revisore; sezione 'Configurazione guidata' documenta install.sh --wizard e tools/init-wizard.sh con --dry-run e --answers. Fixture temporanea (git init in fx/proj, file risposte.env come nell'esempio README): 'install.sh --wizard proj --answers risposte.env --dry-run' rc=0, anteprima con .taskflow, team.tsv proposto e comando install, 'Dry-run: nessuna modifica', git status invariato (nessun file creato); apply con la stessa risposta rc=0, file .taskflow e team.tsv scritti, nessun commit (git status solo untracked), 'bash tools/task.sh check' nella fixture rc=0. Osservazione non bloccante: categoria=precondizione-non-applicata. README dichiara che il progetto non deve avere gia .taskflow o team.tsv, ma su un progetto configurato il dry-run riesce (anteprima) e l'apply lascia i file esistenti ('Esiste gia, lo lascio'); la precondizione non e verificata dal wizard."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Comando eseguito: diff -u WORKFLOW.md scaffold/common/WORKFLOW.md nel checkout, output vuoto, exit 0. Entrambi i file contengono la sezione 'Questionario iniziale' che cita install.sh --wizard e tools/init-wizard.sh. Inoltre cmp tools/init-wizard.sh scaffold/common/tools/init-wizard.sh rc=0 nel clone allo SHA b39bdca."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "Comando eseguito: bash tools/task.sh check in clone locale allo SHA b39bdca9d19bd283bf5ff5fcc2fc66660fc4ee44 (checkout del repository di review lasciato in sola lettura), output 'Controlli superati.', rc=0, git status pulito. Comando eseguito: bash tests/test-init-wizard.sh nello stesso clone, rc=0, output 'OK: wizard mono-repo, ramo protetto e hub, interazione, anteprima e assenza di commit/push'. Osservazione non bloccante: categoria=registrazione-consegna. La punta del ramo task/T-021-02 nel checkout e 0fec229, commit di soli metadati che registra delivered_commit=b39bdca e review_mode/delivery_base; il codice consegnato resta b39bdca, quindi l'orchestratore va avvisato che la punta non coincide con lo SHA consegnato. Modello effettivo del revisore dal client: claude-haiku-5.5 (provider github-copilot), da PI_MODEL e PI_PROVIDER."
+    }
+  ],
+  "verdict": "approve"
+}

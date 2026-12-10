@@ -167,6 +167,43 @@ t "locale: pause -- file (senza id: unico task in corso)" env TASKFLOW_ME=agente
 t "locale: T-002-02 suspended" bash -c "bash $W/tools/task.sh list | grep -q 'T-002-02 *suspended'"
 t "locale: develop remoto mai toccato" test "$(git -C $T/remote.git rev-parse develop)" = "$REMOTE_PRIMA"
 
+echo "Retrospettiva alla chiusura della spec"
+t "chiusura: l'ultimo task chiude la spec" env TASKFLOW_ME=agente-b bash tools/task.sh claim T-002-02
+t "chiusura: finish dell'ultimo task, senza id" env TASKFLOW_ME=agente-b bash tools/task.sh finish
+t "AC-1: la spec è chiusa e la bozza nasce senza comandi in più" bash -c "
+  grep -Fxq 'status: done' $W/specs/SPEC-002-*.md &&
+  head -1 $W/docs/retrospettive/SPEC-002.md | grep -Fq 'retrospettiva in bozza' &&
+  grep -Fq '# Retrospettiva di SPEC-002' $W/docs/retrospettive/SPEC-002.md"
+t "AC-1: la voce è nell'indice, una sola volta" bash -c "
+  test \"\$(grep -cF '[SPEC-002](SPEC-002.md)' $W/docs/retrospettive/README.md)\" = 1"
+t "AC-1: la bozza è un commit di metadati e il checkout è pulito" bash -c "
+  git -C $W log -1 --format=%s | grep -Fq 'retro(SPEC-002)' && test -z \"\$(git -C $W status --porcelain -- docs specs tasks)\""
+t "AC-2: rigenerare con retro non duplica la voce" bash -c "
+  cd $W && bash tools/task.sh retro SPEC-002 >/dev/null &&
+  test \"\$(grep -cF '[SPEC-002](SPEC-002.md)' docs/retrospettive/README.md)\" = 1"
+RETRO_HAND="$(mktemp)"; printf '# Retrospettiva di SPEC-002\n\nRivista a mano.\n' > "$RETRO_HAND"
+cp "$RETRO_HAND" $W/docs/retrospettive/SPEC-002.md; g $W add docs; g $W commit -qm "scheda rivista a mano"
+nt "AC-2: retro non sovrascrive una scheda rivista a mano" bash -c "cd $W && bash tools/task.sh retro SPEC-002"
+t "AC-2: la scheda rivista a mano è intatta" cmp -s "$RETRO_HAND" $W/docs/retrospettive/SPEC-002.md
+t "AC-3: scheda rivista, nessuna decisione pendente" bash -c "
+  cd $W && ! bash tools/task.sh board | grep -Fq 'retrospettiva da rivedere'"
+printf '<!-- taskflow: retrospettiva in bozza -->\n# Retrospettiva di SPEC-002 (bozza)\n\n### Sonda · git\n\nRiferimento per la decisione: retro:SPEC-002:sonda-git.\nStato: aperta.\n' > $W/docs/retrospettive/SPEC-002.md
+g $W add docs; g $W commit -qm "bozza con una proposta"
+t "AC-3: board mostra la retrospettiva da rivedere" bash -c "
+  cd $W && bash tools/task.sh board | grep -Fq 'decisione: retrospettiva da rivedere: SPEC-002'"
+t "AC-3: board --json riporta la decisione retro" bash -c "
+  cd $W && bash tools/task.sh board --json | python3 -c \"
+import json, sys
+d = json.load(sys.stdin)
+assert {'kind': 'retro', 'spec': 'SPEC-002'} in d['decisions'], d['decisions']\""
+printf '\n- Accolta retro:SPEC-002:sonda-git.\n' >> $W/docs/decisioni.md; g $W add docs; g $W commit -qm "decisione registrata"
+t "AC-3: con la proposta decisa la voce sparisce" bash -c "
+  cd $W && ! bash tools/task.sh board | grep -Fq 'retrospettiva da rivedere' &&
+  bash tools/task.sh board --json | python3 -c \"
+import json, sys
+assert not [x for x in json.load(sys.stdin)['decisions'] if x['kind'] == 'retro']\""
+rm -f "$RETRO_HAND"
+
 echo "Avvio della postazione"
 LAUNCH="$T/launch"
 mkdir -p "$LAUNCH/bin"
@@ -312,7 +349,7 @@ echo "Sonde dell'ambiente: catalogo di base e sonde di progetto"
 PRB="$L2/tools/probes/run.sh"; FB="$T/fakebin"; NOH="$T/nohome"; mkdir -p "$FB" "$NOH"
 fake() { printf '#!/bin/sh\n%s\n' "$2" > "$FB/$1"; chmod +x "$FB/$1"; }
 unfake() { rm -f "$FB/$1"; }
-probe() { env -u ANDROID_HOME -u ANDROID_SDK_ROOT -u JAVA_HOME HOME="$NOH" PATH="$FB:/usr/bin:/bin" bash "$PRB" "$@"; }
+probe() { env -u ANDROID_HOME -u ANDROID_SDK_ROOT -u JAVA_HOME HOME="$NOH" PATH="$FB:/usr/bin:/bin" TASKFLOW_GODOT_APP=/nonexistent/Godot bash "$PRB" "$@"; }
 t "install copia le sonde eseguibili" bash -c "test -x '$L2/tools/probes/run.sh' && test -x '$L2/tools/probes/android-emulator.sh' && test -f '$L2/tools/probes/_lib.sh'"
 t "c'è una sonda per ogni capacità di RF-2" bash -c "cd '$L2/tools/probes' && test -f param/network.sh && test -f param/jdk.sh && for c in git python3 node android-sdk android-emulator adb-device xcode ios-simulator godot4 gh glab herdr; do test -f \$c.sh || exit 1; done"
 fake emulator 'case "$1" in -list-avds) echo Pixel_8_API_35 ;; esac'
@@ -696,13 +733,15 @@ t "revisore locale registra lo SHA del ramo condiviso" env TASKFLOW_ME=reviewer 
 t "il flusso locale integra lo SHA approvato" env TASKFLOW_ME=bob/worker@mac bash tools/task.sh finish T-000-01
 t "lo SHA approvato è nella storia di develop locale" git merge-base --is-ancestor "$LOCAL_SHA" develop
 
-for cap in 0 4 02 ''; do
+for cap in 0 101 02 ''; do
   sed -i.bak "s/^MAX_WORKERS=.*/MAX_WORKERS=$cap/" .taskflow && rm -f .taskflow.bak
   t "rifiuta MAX_WORKERS='$cap'" bash -c '
     output="$(bash tools/task.sh check 2>&1)" && exit 1
-    printf "%s\n" "$output" | grep -Fq "MAX_WORKERS deve essere 1, 2 o 3"
+    printf "%s\n" "$output" | grep -Fq "MAX_WORKERS deve essere un numero da 1 a 100"
   '
 done
+sed -i.bak 's/^MAX_WORKERS=.*/MAX_WORKERS=100/' .taskflow && rm -f .taskflow.bak
+t "accetta MAX_WORKERS=100" bash tools/task.sh check
 sed -i.bak 's/^MAX_WORKERS=.*/MAX_WORKERS=1/' .taskflow && rm -f .taskflow.bak
 t "accetta MAX_WORKERS=1" bash tools/task.sh check
 git add .taskflow; git commit -qm "cap a uno"
@@ -863,8 +902,27 @@ t "esito ok nel log con le capacità verificate" bash -c "test -d '$PW' && grep 
 git worktree remove "$PW"
 t "preflight ok da solo" env PF_FAKE=ok bash tools/task.sh preflight T-000-01
 t "task senza requires: bastano git e shell" bash -c "bash tools/task.sh preflight T-000-02 | grep -q 'nessun requires: bastano git e shell'"
+t "who-can propone un membro con emulatore e git" bash -c '
+  bash tools/task.sh who-can T-000-01 | grep -Eq "^  bob@mac "
+'
+t "le metriche registrano i KO senza stimare il lavoro evitato" bash -c '
+  set -o pipefail
+  bash tools/task.sh retro SPEC-000 --metrics | python3 -c "
+import csv, sys
+rows = list(csv.DictReader(sys.stdin, delimiter=\"\t\"))
+work = next(r for r in rows if r[\"task\"] == \"T-000-01\")
+assert int(work[\"preflight_falliti\"]) >= 2
+assert work[\"preflight_falliti_s\"].isdecimal()
+assert work[\"attivo_s\"] == \"n/d\"
+"
+'
 rm -f team.tsv; g "$PX" commit -qam "senza squadra"; g "$PX" push -q
 t "senza team.tsv il preflight ko lo dice" bash -c "bash tools/task.sh preflight T-000-01 2>&1 | grep -q 'Nessun team.tsv'"
+t "retro riprende i preflight Android falliti e propone una decisione aperta" bash -c '
+  bash tools/task.sh retro SPEC-000 >/dev/null &&
+    grep -Fq "Sonda · android-emulator" docs/retrospettive/SPEC-000.md &&
+    grep -Fq "Stato: aperta." docs/retrospettive/SPEC-000.md
+'
 unset TASKFLOW_ME; cd "$HERE"
 
 echo "Squadra per tecnologia: team.tsv da confermare e who-can"
@@ -895,7 +953,7 @@ t "who-can elenca chi copre requires" bash -c "o=\"\$(bash tools/task.sh who-can
 t "who-can con requires vuoto elenca tutta la squadra" bash -c "test \"\$(bash tools/task.sh who-can T-000-02 | grep -c '^  [a-z]')\" = 4"
 t "who-can per un task iOS" bash -c "bash tools/task.sh who-can T-000-03 | grep -q '^  sviluppatore-ios .*mobile-dev'"
 sed -i.bak 's/^# confermato:$/# confermato: alice 2026-12-06/' team.tsv && rm -f team.tsv.bak
-awk -F'\t' -v OFS='\t' '$1 == "sviluppatore" { $2 = "alice@mac" } { print }' team.tsv > team.new && mv team.new team.tsv
+awk -F'\t' -v OFS='\t' '$1 == "sviluppatore" { $2 = "alice@mac" } $2 == "tu@macchina" { $2 = "carla@mac" } { print }' team.tsv > team.new && mv team.new team.tsv
 t "confermata la squadra, check passa" bash tools/task.sh check
 g "$QX" commit -qam "squadra confermata"; g "$QX" push -q
 t "confermata la squadra, la modalità agentica assegna" bash tools/task.sh claim T-000-02
@@ -941,8 +999,37 @@ t "team.tsv con fine riga Windows funziona" bash -c "bash tools/task.sh check >/
 cp team.ok team.tsv; rm -f team.ok
 for preset in generic godot web kmp; do
   PD="$T/team-$preset"; git init -q "$PD"; g "$PD" config user.name p; g "$PD" config user.email p@x.it
-  t "preset $preset installato da confermare" bash -c "bash '$HERE/install.sh' --local --team $preset --ci none '$PD' >/dev/null 2>&1; grep -qx '# confermato:' '$PD/team.tsv' && sed 's/^# confermato:\$/# confermato: prova/' '$PD/team.tsv' > '$PD/t' && mv '$PD/t' '$PD/team.tsv' && (cd '$PD' && bash tools/task.sh check >/dev/null)"
+  t "preset $preset installato da confermare" bash -c "bash '$HERE/install.sh' --local --team $preset --ci none '$PD' >/dev/null 2>&1; grep -qx '# confermato:' '$PD/team.tsv' && sed -e 's/^# confermato:\$/# confermato: prova/' -e 's/tu@macchina/prova@mac/' '$PD/team.tsv' > '$PD/t' && mv '$PD/t' '$PD/team.tsv' && (cd '$PD' && bash tools/task.sh check >/dev/null)"
 done
+cat > "$T/check-one-client.sh" <<'CHECKONECLIENT'
+#!/usr/bin/env bash
+# Squadra con un solo client (SPEC-013 RF-3): $1 è la cartella del progetto.
+cd "$1" || exit 1
+grep -qx '# confermato:' team.tsv || { echo "team.tsv non da confermare"; exit 1; }
+awk -F'\t' '
+  /^#/ || $1 == "membro" || NF == 0 { next }
+  { rows++
+    if (NF != 10) bad = bad " campi:" $1
+    if ($5 != "claude") bad = bad " client:" $1
+    if ($3 == "specialista" || $3 == "revisore") { if ($6 != "opus") bad = bad " modello:" $1; if ($10 != "forte") bad = bad " livelli:" $1 }
+    else if ($3 == "worker" && $6 == "sonnet") { sonnet++; if ($10 != "base, forte") bad = bad " livelli:" $1 }
+    else if ($3 == "worker" && $6 == "haiku") { haiku++; if ($10 != "base") bad = bad " livelli:" $1 }
+    else bad = bad " ruolo-modello:" $1 }
+  END { if (bad != "" || rows < 4 || sonnet < 1 || haiku != 1) { print "KO" bad; exit 1 } }
+' team.tsv
+CHECKONECLIENT
+echo "Squadra su un solo client"
+for preset in generic godot web kmp; do
+  PC="$T/team-claude-$preset"; git init -q "$PC"; g "$PC" config user.name p; g "$PC" config user.email p@x.it
+  t "squadra $preset su claude: specialista e revisore opus, worker sonnet, un worker haiku solo base" bash -c "bash '$HERE/install.sh' --local --team $preset --client claude --ci none '$PC' >/dev/null 2>&1 && bash '$T/check-one-client.sh' '$PC'"
+  t "squadra $preset su claude passa il controllo una volta confermata" bash -c "sed 's/^# confermato:\$/# confermato: prova/' '$PC/team.tsv' > '$PC/t' && mv '$PC/t' '$PC/team.tsv' && (cd '$PC' && bash tools/task.sh check >/dev/null)"
+  PP="$T/team-plain-$preset"; git init -q "$PP"; g "$PP" config user.name p; g "$PP" config user.email p@x.it
+  src="$HERE/scaffold/stacks/$preset/team.tsv"; [ "$preset" != generic ] || src="$HERE/scaffold/common/team.tsv"
+  t "senza --client la squadra $preset resta quella del preset" bash -c "bash '$HERE/install.sh' --local --team $preset --ci none '$PP' >/dev/null 2>&1 && cmp '$src' '$PP/team.tsv'"
+done
+nt "client sconosciuto rifiutato" bash "$HERE/install.sh" --local --team kmp --client boh --ci none "$T/team-claude-generic"
+t "il rifiuto del client nomina il valore e i client ammessi" bash -c "bash '$HERE/install.sh' --local --team kmp --client boh --ci none '$T/team-claude-generic' 2>&1 | grep -q \"client sconosciuto 'boh' (supportato: claude)\""
+nt "--client senza --team rifiutato" bash "$HERE/install.sh" --local --client claude --ci none "$T/team-claude-generic"
 nt "preset sconosciuto rifiutato" bash "$HERE/install.sh" --local --team boh --ci none "$T/team-generic"
 t "senza --team nessuna squadra" test ! -e "$L2/team.tsv"
 t "la squadra si aggiunge anche dopo, con --update --team" bash -c "bash '$HERE/install.sh' --update --team web '$L2' >/dev/null 2>&1; grep -q 'preset \"web\"' '$L2/team.tsv'"
@@ -1628,7 +1715,7 @@ t "le prove mirate vedono entrambe le combinazioni effettive" bash -c '
   printf "combinazione-iniziale\ncombinazione-concorrente\n" | cmp - "$1"
 ' _ "$T/gates-evidence"
 t "il remoto riceve stato done e codice nello stesso merge" bash -c '
-  [ "$(git -C "$1" rev-parse develop^2)" = "$2" ] &&
+  [ "$(git -C "$1" rev-parse "$(git -C "$1" log --first-parent --merges -1 --format=%H develop)^2")" = "$2" ] &&
   git -C "$1" show develop:feature.txt | grep -qx "lavoro del worker" &&
   git -C "$1" show develop:tasks/SPEC-000/T-000-01-lavoro-protetto.md | grep -qx "status: done"
 ' _ "$GR" "$GATE_SHA"
@@ -1783,6 +1870,9 @@ control finish T-000-02 >/dev/null
 test ! -e "$sandbox/seconda"
 grep -Fxq 'status: done' tasks/SPEC-000/T-000-02-seconda-parte.md
 grep -Fxq 'status: ready' specs/SPEC-000-evolutiva.md
+test -f docs/retrospettive/SPEC-000.md
+head -1 docs/retrospettive/SPEC-000.md | grep -Fq 'retrospettiva in bozza'
+test "$(grep -cF '[SPEC-000](SPEC-000.md)' docs/retrospettive/README.md)" = 1
 git diff --quiet "$develop_before" HEAD -- app.txt develop-only.txt futuro.txt altro.txt allineamento.txt base-di-corsia.txt
 git show "$lane_ref:altro.txt" | grep -Fxq evolutiva
 ! git merge-base --is-ancestor "$second_sha" HEAD
@@ -2558,7 +2648,7 @@ t "stato: finish integra il codice in develop e chiude il task solo sul ramo di 
   . "$1"; cd "$C1"
   sha="$(git -C "$SB/wt1" rev-parse HEAD)"; state_before="$(git -C "$R" rev-parse "$ST")"
   control finish T-000-01 >/dev/null
-  test "$(git -C "$R" rev-parse "develop^2")" = "$sha"
+  test "$(git -C "$R" rev-parse "$(git -C "$R" log --first-parent --merges -1 --format=%H develop)^2")" = "$sha"
   git -C "$R" show develop:codice.txt | grep -Fxq nuovo
   state_has tasks/SPEC-000/T-000-01-primo.md "status: done"
   test "$(git -C "$R" rev-parse "$ST~1")" = "$state_before"
@@ -2667,7 +2757,7 @@ t "stato: modalità locale (PUSH=0), stato e codice su rami locali distinti" bas
   report T-000-01 "$sha"; control review T-000-01 --report "$SB/report.json" >/dev/null
   test "$(git rev-parse develop)" = "$dev"
   control finish T-000-01 >/dev/null
-  test "$(git rev-parse "develop^2")" = "$sha"
+  test "$(git rev-parse "$(git log --first-parent --merges -1 --format=%H develop)^2")" = "$sha"
   git show develop:locale.txt | grep -Fxq x
   grep -Fxq "status: done" tasks/SPEC-000/T-000-01-uno.md
   grep -Fxq "status: done" specs/SPEC-000-locale.md
@@ -2796,7 +2886,7 @@ BRANCH_TEMPLATE='"'"'{date}-{slug}'"'"'"
   control deliver T-000-01 "$sha" worker@fixture "Prove" >/dev/null
   report T-000-01 "$sha"; control review T-000-01 --report "$SB/report.json" >/dev/null
   control finish T-000-01 >/dev/null
-  test "$(git -C "$P.git" rev-parse "develop^2")" = "$sha"
+  test "$(git -C "$P.git" rev-parse "$(git -C "$P.git" log --first-parent --merges -1 --format=%H develop)^2")" = "$sha"
   git -C "$P.git" show "$ST:tasks/SPEC-000/T-000-01-primo.md" | grep -Fxq "status: done"
   mb="$(git -C "$P.git" merge-base develop "$ST")"
   [ -z "$(git -C "$P.git" log --format=%H "$mb..develop" -- specs tasks reviews .taskflow)" ]
@@ -2833,6 +2923,656 @@ t "stato: claim di un task forte con squadra confermata, controllo del livello s
 TO="$state_timeout"
 cd "$HERE"
 
+echo "Finish con pull request (FINISH_MODE=pr)"
+pr_timeout="$TO"
+if [ -n "$TO" ]; then TO="${TO% *} 90"; fi
+# Libreria dei passi: remoto GitHub simulato (insteadOf verso un bare locale), gh simulato, stato su taskflow/state.
+cat > "$T/pr-lib.sh" <<'PR_LIB'
+set -euo pipefail
+SB="$PR_SANDBOX"; R="$SB/remote.git"; P="$SB/progetto"; ST=taskflow/state
+GH_URL=https://github.com/esempio/progetto.git; PR_WEB=https://github.com/esempio/progetto
+worker() { TASKFLOW_ME=worker@fixture bash tools/task.sh "$@"; }
+control() { TASKFLOW_ME=org@fixture bash tools/task.sh "$@"; }
+human() { TASKFLOW_ME=andrea@fixture bash tools/task.sh "$@"; }
+# gh simulato davanti al PATH; senza CLI: un PATH che non contiene gh né glab, anche se installati.
+with_gh() { PATH="$SB/bin:$PATH" "$@"; }
+without_cli() { PATH="$SB/nocli" "$@"; }
+state_of() { git -C "$R" show "$ST:tasks/SPEC-000/$1" | sed -n 's/^status: //p'; }
+field_of() { git -C "$R" show "$ST:tasks/SPEC-000/$1" | sed -n "s/^$2: //p"; }
+report() {
+  printf '{"task":"%s","round":1,"sha":"%s","reviewer":"reviewer@fixture","verdict":"approve","criteria":[{"id":"AC-1","outcome":"passato","evidence":"codice corretto"},{"id":"AC-2","outcome":"passato","evidence":"prova eseguita"}]}\n' "$1" "$2" > "$SB/report.json"
+}
+# Claim, worktree, commit, submit, deliver e review favorevole: il task resta in-review con lo SHA approvato.
+deliver_approved() {
+  local id="$1" file="$2" sha
+  worker claim "$id" >/dev/null
+  worker worktree "$id" "$SB/wt-$id" >/dev/null
+  (cd "$SB/wt-$id" && printf '%s\n' "$id" > "$file" && git add "$file" && git commit -qm "$id: codice" && worker submit >/dev/null)
+  sha="$(git -C "$SB/wt-$id" rev-parse HEAD)"
+  control deliver "$id" "$sha" worker@fixture "Prove" >/dev/null
+  report "$id" "$sha"; control review "$id" --report "$SB/report.json" >/dev/null
+}
+board_json() { with_gh bash tools/task.sh board --json > "$SB/board.json"; python3 -c "import json,sys; d=json.load(open(sys.argv[1])); $1" "$SB/board.json"; }
+render() {
+  python3 - "$P" "$1" <<'PY'
+import importlib.util, sys
+sys.dont_write_bytecode = True
+spec = importlib.util.spec_from_file_location("bv", sys.argv[1] + "/tools/board-view.py")
+bv = importlib.util.module_from_spec(spec); spec.loader.exec_module(bv)
+html = bv.render_project(bv.read_board(sys.argv[1]))
+assert sys.argv[2] in html, html
+PY
+}
+PR_LIB
+export PR_SANDBOX="$T/pr"
+t "pr: progetto con --finish-mode pr, ramo di stato e remoto GitHub simulato" bash -c '
+  set -euo pipefail; mkdir "$PR_SANDBOX"; . "$1"
+  git init -q --bare "$R"; git -C "$R" symbolic-ref HEAD refs/heads/develop
+  git clone -q "$R" "$P" 2>/dev/null; cd "$P"
+  git config user.name p; git config user.email p@x.it; git switch -q -c develop
+  git config "url.$R.insteadOf" "$GH_URL"; git remote set-url origin "$GH_URL"
+  bash "$2/install.sh" --agentic --ci none --state-branch "$ST" --finish-mode pr "$P" >/dev/null 2>&1
+  grep -qx "FINISH_MODE=pr" .taskflow
+  printf "\nORCHESTRATOR_ID=org@fixture\nHUMAN_ID=andrea@fixture\n" >> .taskflow
+  printf "base\n" > app.txt; git add -A; git commit -qm init; git push -qu origin develop
+  worker new-spec "Pull request" >/dev/null
+  worker new-task SPEC-000 "Primo" >/dev/null; worker new-task SPEC-000 "Secondo" >/dev/null
+  worker new-task SPEC-000 "Verifica" --depends T-000-02 >/dev/null
+  f=tasks/SPEC-000/T-000-03-verifica.md
+  sed -i.bak "/^level:/a\\
+block_profile: completo
+" "$f"; rm -f "$f.bak"
+  git add specs tasks; git commit -qm spec; git push -q
+  human freeze SPEC-000 >/dev/null
+  test "$(git branch --show-current)" = "$ST"
+  # PATH senza gh né glab: collegamenti a tutti gli altri comandi.
+  mkdir -p "$SB/nocli" "$SB/bin" "$SB/prs"
+  IFS=: read -ra dirs <<<"$PATH"
+  for d in "${dirs[@]}"; do
+    [ -d "$d" ] || continue
+    for f in "$d"/*; do
+      n="${f##*/}"
+      case "$n" in gh|glab) continue ;; esac
+      if [ -x "$f" ] && [ ! -e "$SB/nocli/$n" ]; then ln -s "$f" "$SB/nocli/$n"; fi
+    done
+  done
+  ! PATH="$SB/nocli" command -v gh && ! PATH="$SB/nocli" command -v glab
+  cat > "$SB/bin/gh" <<'"'"'GH'"'"'
+#!/usr/bin/env bash
+# gh simulato: risponde a gh api come GitHub; lo stato della PR N sta in $PR_SANDBOX/prs/N.
+set -eu
+D="$PR_SANDBOX/prs"
+printf "%s\n" "$*" >> "$PR_SANDBOX/gh.log"
+[ "$1 $2 $3" = "api --hostname github.com" ] || exit 2
+shift 3; method=GET
+if [ "$1" = -X ]; then method="$2"; shift 2; fi
+endpoint="$1"; shift
+api=repos/esempio/progetto/pulls; web=https://github.com/esempio/progetto/pull
+num() { echo $((100 + 10#${1##*-})); }
+case "$method $endpoint" in
+  "GET $api?head=esempio:"*"&base=develop&state=open")
+    head="${endpoint#*head=esempio:}"; n="$(num "${head%%&*}")"
+    if [ "$(cat "$D/$n" 2>/dev/null)" = open ]; then printf "[{\"number\":%d,\"html_url\":\"%s/%d\"}]\n" "$n" "$web" "$n"; else echo "[]"; fi ;;
+  "POST $api")
+    head=""; for a in "$@"; do case "$a" in head=*) head="${a#head=}" ;; esac; done
+    n="$(num "$head")"; echo open > "$D/$n"
+    printf "{\"number\":%d,\"html_url\":\"%s/%d\"}\n" "$n" "$web" "$n" ;;
+  "PATCH $api/"*) printf "{\"number\":%s}\n" "${endpoint##*/}" ;;
+  "GET $api/"*)
+    case "$(cat "$D/${endpoint##*/}" 2>/dev/null)" in
+      open) echo "{\"state\":\"open\",\"merged\":false}" ;;
+      closed) echo "{\"state\":\"closed\",\"merged\":false}" ;;
+      merged) echo "{\"state\":\"closed\",\"merged\":true,\"merged_at\":\"2026-12-10T10:00:00Z\"}" ;;
+      *) exit 1 ;;
+    esac ;;
+  *) exit 2 ;;
+esac
+GH
+  chmod +x "$SB/bin/gh"
+' _ "$T/pr-lib.sh" "$HERE"
+t "pr: finish ripete --verify sul merge, pubblica integra/T-000-01 e apre la PR senza push su develop" bash -c '
+  . "$1"; cd "$P"
+  deliver_approved T-000-01 primo.txt
+  sha="$(git -C "$SB/wt-T-000-01" rev-parse HEAD)"; dev="$(git -C "$R" rev-parse develop)"
+  # Prove mirate fallite sul merge: nessun ramo di integrazione, nessuna PR, task ancora in-review.
+  if with_gh control finish T-000-01 --verify false > "$SB/out" 2>&1; then exit 1; fi
+  ! git -C "$R" rev-parse -q --verify refs/heads/integra/T-000-01
+  test ! -s "$SB/gh.log"
+  test "$(state_of T-000-01-primo.md)" = in-review
+  with_gh control finish T-000-01 --verify bash -c "test -f primo.txt && test -f app.txt" > "$SB/out"
+  test "$(git -C "$R" rev-parse develop)" = "$dev"
+  ic="$(git -C "$R" rev-parse integra/T-000-01)"
+  test "$(git -C "$R" rev-parse "integra/T-000-01^1")" = "$dev"
+  test "$(git -C "$R" rev-parse "integra/T-000-01^2")" = "$sha"
+  grep -Fq -- "-X POST repos/esempio/progetto/pulls -f title=T-000-01: Primo -f head=integra/T-000-01 -f base=develop" "$SB/gh.log"
+  test "$(state_of T-000-01-primo.md)" = integrating
+  test "$(field_of T-000-01-primo.md pr_url)" = "$PR_WEB/pull/101"
+  test "$(field_of T-000-01-primo.md integration_commit)" = "$ic"
+  grep -Fq "T-000-01 in integrazione: PR $PR_WEB/pull/101 verso develop" "$SB/out"
+  # Develop non riceve commit: né codice né stato.
+  test "$(git -C "$R" rev-parse develop)" = "$dev"
+  test -d "$SB/wt-T-000-01"
+  bash tools/task.sh check
+' _ "$T/pr-lib.sh"
+t "pr: un nuovo finish aggiorna la stessa PR, sync la lascia aperta" bash -c '
+  . "$1"; cd "$P"; : > "$SB/gh.log"
+  with_gh control finish T-000-01 > "$SB/out"
+  grep -Fq -- "-X PATCH repos/esempio/progetto/pulls/101" "$SB/gh.log"
+  ! grep -Fq -- "-X POST" "$SB/gh.log"
+  test "$(state_of T-000-01-primo.md)" = integrating
+  test "$(field_of T-000-01-primo.md integration_commit)" = "$(git -C "$R" rev-parse integra/T-000-01)"
+  with_gh control sync > "$SB/out"
+  grep -Fq "T-000-01: in attesa del merge in develop ($PR_WEB/pull/101)" "$SB/out"
+  test "$(state_of T-000-01-primo.md)" = integrating
+' _ "$T/pr-lib.sh"
+t "pr: board, board --json e postazione mostrano il task in integrazione con la PR" bash -c '
+  . "$1"; cd "$P"
+  board_json "t={x[\"id\"]:x for x in d[\"tasks\"]}[\"T-000-01\"]; assert d[\"sections\"][\"in_integrazione\"]==[\"T-000-01\"], d[\"sections\"]; assert t[\"integration\"][\"pr_url\"]==\"$PR_WEB/pull/101\" and t[\"integration\"][\"merged\"] is False, t; assert \"integra/T-000-01\" not in [u[\"branch\"] for u in d[\"non_collegati\"]]"
+  with_gh bash tools/task.sh board > "$SB/board.txt"
+  grep -Fq "[PR: $PR_WEB/pull/101]" "$SB/board.txt"
+  PATH="$SB/bin:$PATH" render "PR $PR_WEB/pull/101"
+' _ "$T/pr-lib.sh"
+t "pr: PR unita (squash, dall API) → sync porta il task a done solo sul ramo di stato" bash -c '
+  . "$1"; cd "$P"; dev="$(git -C "$R" rev-parse develop)"
+  echo merged > "$SB/prs/101"
+  with_gh control sync > "$SB/out"
+  grep -Fq "T-000-01 chiuso" "$SB/out"
+  test "$(state_of T-000-01-primo.md)" = done
+  test "$(git -C "$R" rev-parse develop)" = "$dev"
+  test ! -e "$SB/wt-T-000-01"
+  bash tools/task.sh check
+' _ "$T/pr-lib.sh"
+t "pr: PR chiusa senza merge → in-review con la decisione in postazione" bash -c '
+  . "$1"; cd "$P"
+  deliver_approved T-000-02 secondo.txt
+  sha="$(git -C "$SB/wt-T-000-02" rev-parse HEAD)"
+  with_gh control finish T-000-02 >/dev/null
+  test "$(state_of T-000-02-secondo.md)" = integrating
+  echo closed > "$SB/prs/102"
+  with_gh control sync > "$SB/out"
+  grep -Fq "T-000-02: PR chiusa senza merge, torna in-review" "$SB/out"
+  test "$(state_of T-000-02-secondo.md)" = in-review
+  test "$(field_of T-000-02-secondo.md approved_commit)" = "$sha"
+  board_json "k=[x for x in d[\"decisions\"] if x[\"kind\"]==\"pr_closed\"]; assert k==[{\"kind\":\"pr_closed\",\"task\":\"T-000-02\",\"title\":\"Secondo\",\"pr_url\":\"$PR_WEB/pull/102\"}], k"
+  with_gh bash tools/task.sh board > "$SB/board.txt"
+  grep -Fq "decisione: PR chiusa senza merge T-000-02 — $PR_WEB/pull/102" "$SB/board.txt"
+  PATH="$SB/bin:$PATH" render "PR chiusa senza merge T-000-02"
+  bash tools/task.sh check
+' _ "$T/pr-lib.sh"
+t "pr: senza gh né glab stampa l indirizzo per aprire la PR e lascia il task integrating" bash -c '
+  . "$1"; cd "$P"; dev="$(git -C "$R" rev-parse develop)"; : > "$SB/gh.log"
+  without_cli control finish T-000-02 > "$SB/out"
+  grep -Fq "gh non disponibile: apri la PR a mano: $PR_WEB/compare/develop...integra/T-000-02?expand=1" "$SB/out"
+  test ! -s "$SB/gh.log"
+  test "$(state_of T-000-02-secondo.md)" = integrating
+  test -z "$(field_of T-000-02-secondo.md pr_url)"
+  test "$(field_of T-000-02-secondo.md integration_commit)" = "$(git -C "$R" rev-parse integra/T-000-02)"
+  test "$(git -C "$R" rev-parse develop)" = "$dev"
+  without_cli control sync > "$SB/out"
+  grep -Fq "T-000-02: in attesa del merge in develop." "$SB/out"
+  test "$(state_of T-000-02-secondo.md)" = integrating
+  bash tools/task.sh check
+' _ "$T/pr-lib.sh"
+t "pr: PR unita a mano in develop → board la segnala e block-check chiude la dipendenza" bash -c '
+  . "$1"; cd "$P"
+  git fetch -q origin; git push -q origin "refs/remotes/origin/integra/T-000-02:refs/heads/develop"
+  board_json "a=[x for x in d[\"attention\"] if x[\"rule\"]==\"integrazione_unita\"]; assert a and a[0][\"task\"]==\"T-000-02\", d[\"attention\"]"
+  without_cli control block-check T-000-03 --env fixture -- bash -c "test -f secondo.txt" > "$SB/out"
+  grep -Fq "T-000-02 chiuso" "$SB/out"
+  test "$(state_of T-000-02-secondo.md)" = done
+  test "$(state_of T-000-03-verifica.md)" = done
+  git -C "$R" show "$ST:specs/SPEC-000-pull-request.md" | grep -Fxq "status: done"
+  bash tools/task.sh check
+' _ "$T/pr-lib.sh"
+t "pr: FINISH_MODE=merge esplicito integra come oggi, senza ramo integra/" bash -c '
+  set -euo pipefail; . "$1"
+  L="$SB/merge"; git init -q "$L"; git -C "$L" symbolic-ref HEAD refs/heads/develop; cd "$L"
+  git config user.name m; git config user.email m@x.it
+  bash "$2/install.sh" --local --agentic --ci none --finish-mode merge "$L" >/dev/null 2>&1
+  grep -qx "FINISH_MODE=merge" .taskflow
+  printf "\nORCHESTRATOR_ID=org@fixture\nHUMAN_ID=andrea@fixture\n" >> .taskflow
+  printf "base\n" > app.txt; git add -A; git commit -qm init
+  worker new-spec "Merge" >/dev/null; worker new-task SPEC-000 "Uno" >/dev/null
+  git add specs tasks; git commit -qm spec
+  human freeze SPEC-000 >/dev/null; worker claim T-000-01 >/dev/null
+  worker worktree T-000-01 "$SB/mwt" >/dev/null
+  (cd "$SB/mwt" && printf "m\n" > m.txt && git add m.txt && git commit -qm "T-000-01: m" && worker submit >/dev/null)
+  sha="$(git -C "$SB/mwt" rev-parse HEAD)"
+  control deliver T-000-01 "$sha" worker@fixture "Prove" >/dev/null
+  report T-000-01 "$sha"; control review T-000-01 --report "$SB/report.json" >/dev/null
+  control finish T-000-01 >/dev/null
+  test "$(git rev-parse "$(git log --first-parent --merges -1 --format=%H develop)^2")" = "$sha"
+  grep -Fxq "status: done" tasks/SPEC-000/T-000-01-uno.md
+  ! git rev-parse -q --verify refs/heads/integra/T-000-01
+' _ "$T/pr-lib.sh" "$HERE"
+t "pr: FINISH_MODE non valido, pr senza agentica o in locale rifiutati (installer e motore)" bash -c '
+  set -euo pipefail; . "$1"
+  I="$SB/inst"; git init -q "$I"; git -C "$I" symbolic-ref HEAD refs/heads/develop
+  git -C "$I" config user.name i; git -C "$I" config user.email i@x.it; git -C "$I" commit -q --allow-empty -m init
+  ! bash "$2/install.sh" --ci none --finish-mode squash "$I" >/dev/null 2>&1
+  ! bash "$2/install.sh" --ci none --finish-mode pr "$I" >/dev/null 2>&1
+  ! bash "$2/install.sh" --ci none --local --agentic --finish-mode pr "$I" >/dev/null 2>&1
+  bash "$2/install.sh" --ci none "$I" >/dev/null 2>&1
+  ! grep -q "^FINISH_MODE=" "$I/.taskflow"
+  bash "$2/install.sh" --update --agentic --state-branch taskflow/state --finish-mode pr "$I" >/dev/null 2>&1
+  test "$(grep -c "^FINISH_MODE=" "$I/.taskflow")" = 1 && grep -qx "FINISH_MODE=pr" "$I/.taskflow"
+  cd "$I"
+  sed -i.bak "s/^FINISH_MODE=.*/FINISH_MODE=boh/" .taskflow; rm -f .taskflow.bak
+  out="$(bash tools/task.sh check 2>&1)" && exit 1
+  grep -Fq "FINISH_MODE deve essere merge o pr" <<<"$out"
+  sed -i.bak -e "s/^FINISH_MODE=.*/FINISH_MODE=pr/" -e "s/^AGENTIC=.*/AGENTIC=0/" .taskflow; rm -f .taskflow.bak
+  out="$(bash tools/task.sh check 2>&1)" && exit 1
+  grep -Fq "FINISH_MODE=pr richiede AGENTIC=1" <<<"$out"
+' _ "$T/pr-lib.sh" "$HERE"
+t "pr: FINISH_MODE=pr senza STATE_BRANCH separato rifiutato (installer e motore), nessun push sul ramo base" bash -c '
+  set -euo pipefail; . "$1"
+  J="$SB/senza-stato"; git init -q --bare "$J.git"; git -C "$J.git" symbolic-ref HEAD refs/heads/develop
+  git clone -q "$J.git" "$J" 2>/dev/null; cd "$J"
+  git config user.name j; git config user.email j@x.it; git switch -q -c develop
+  git commit -q --allow-empty -m init; git push -qu origin develop
+  base="$(git -C "$J.git" rev-parse develop)"
+  out="$(bash "$2/install.sh" --agentic --ci none --finish-mode pr "$J" 2>&1)" && exit 1
+  grep -Fq -- "--finish-mode pr richiede --state-branch diverso dal ramo base (develop" <<<"$out"
+  ! grep -q "^FINISH_MODE=" .taskflow
+  ! grep -q "^STATE_BRANCH=" .taskflow
+  out="$(bash "$2/install.sh" --update --agentic --state-branch develop --finish-mode pr "$J" 2>&1)" && exit 1
+  grep -Fq -- "--state-branch deve essere diverso dal ramo base (develop)" <<<"$out"
+  ! grep -q "^FINISH_MODE=" .taskflow
+  msg="FINISH_MODE=pr richiede STATE_BRANCH diverso da BASE_BRANCH (es. taskflow/state) per non pushare sul ramo base"
+  printf "\nFINISH_MODE=pr\n" >> .taskflow
+  for cmd in check board finish; do
+    out="$(bash tools/task.sh $cmd 2>&1)" && exit 1
+    grep -Fq "$msg" <<<"$out"
+  done
+  printf "\nSTATE_BRANCH=develop\n" >> .taskflow
+  out="$(bash tools/task.sh finish T-000-01 2>&1)" && exit 1
+  grep -Fq "$msg" <<<"$out"
+  test "$(git -C "$J.git" rev-parse develop)" = "$base"
+' _ "$T/pr-lib.sh" "$HERE"
+TO="$pr_timeout"
+cd "$HERE"
+
+echo "Hub con repository fratelli (REPOS, repo:)"
+# Libreria: hub locale agentico con due fratelli, mobile (percorso relativo) e web (URL file:// da clonare).
+# La sonda fratello risponde ok solo dove c'è .fratello, cioè nel checkout dei repo fratelli e mai nell'hub.
+cat > "$T/hub-lib.sh" <<'HUB_LIB'
+set -euo pipefail
+SB="$HUB_SANDBOX"; H="$SB/hub"; M="$SB/app-mobile"
+worker() { TASKFLOW_ME=worker@fixture bash tools/task.sh "$@"; }
+task_of() { ls "$H"/tasks/SPEC-000/"$1"-*.md; }
+set_field() { sed -i.bak "s|^$2:.*|$2: $3|" "$1"; rm -f "$1.bak"; }
+add_field() { sed -i.bak "/^id:/a\\
+$2: $3
+" "$1"; rm -f "$1.bak"; }
+# check deve fallire e citare il messaggio $1.
+check_rejects() { local out; out="$(bash tools/task.sh check 2>&1)" && return 1; grep -Fq -- "$1" <<<"$out"; }
+HUB_LIB
+export HUB_SANDBOX="$T/hub"
+t "hub: REPOS con due fratelli; check segnala il task senza repo: finché la spec non indica l'hub (repo: hub)" bash -c '
+  set -euo pipefail; mkdir "$HUB_SANDBOX"; . "$1"
+  git init -q "$M"; git -C "$M" symbolic-ref HEAD refs/heads/main
+  printf "mobile\n" > "$M/.fratello"; git -C "$M" add -A; git -C "$M" -c user.name=m -c user.email=m@x.it commit -qm mobile
+  git init -q "$SB/web-src"; git -C "$SB/web-src" symbolic-ref HEAD refs/heads/main
+  printf "web\n" > "$SB/web-src/.fratello"; git -C "$SB/web-src" add -A
+  git -C "$SB/web-src" -c user.name=w -c user.email=w@x.it commit -qm web; git clone -q --bare "$SB/web-src" "$SB/web.git"
+  git init -q "$H"; git -C "$H" symbolic-ref HEAD refs/heads/develop; cd "$H"
+  git config user.name h; git config user.email h@x.it
+  bash "$2/install.sh" --local --agentic --ci none "$H" >/dev/null 2>&1
+  printf "\nMAX_WORKERS=5\nREPOS=\"mobile=../app-mobile web=file://%s/web.git\"\nBASE_BRANCH_mobile=main\nBASE_BRANCH_web=main\n" "$SB" >> .taskflow
+  mkdir -p tools/probes.local
+  printf "%s\n" "if [ -f .fratello ]; then echo \"ok: \$(cat .fratello)\"; exit 0; fi" "echo \"manca: nessun .fratello in \$(pwd -P)\"; exit 1" > tools/probes.local/fratello.sh
+  git add -A; git commit -qm init >/dev/null
+  worker new-spec "Hub" >/dev/null
+  for n in Mobile Web Hub; do worker new-task SPEC-000 "$n" >/dev/null; done
+  for id in T-000-01 T-000-02 T-000-03; do set_field "$(task_of $id)" requires fratello; done
+  add_field "$(task_of T-000-01)" repo mobile; add_field "$(task_of T-000-02)" repo web
+  check_rejects "T-000-03: senza repo: in un hub con REPOS. Indica repo: <nome> (mobile web) oppure, se il task è dell'"'"'hub, repo: hub nella spec SPEC-000"
+  sp=specs/SPEC-000-hub.md; add_field "$sp" repo hub
+  bash tools/task.sh check >/dev/null
+  git add -A; git commit -qm spec >/dev/null
+  worker freeze SPEC-000 >/dev/null
+' _ "$T/hub-lib.sh" "$HERE"
+t "hub: worktree di un task repo: mobile apre il fratello locale sul ramo del task da BASE_BRANCH_mobile; sonde nel fratello" bash -c '
+  set -euo pipefail; . "$1"; cd "$H"
+  worker claim T-000-01 >/dev/null
+  out="$(worker worktree T-000-01 2>&1)"
+  grep -Fq "Preflight T-000-01 su worker@fixture nel repo mobile" <<<"$out"
+  grep -Eq "ok +fratello +mobile" <<<"$out"
+  wt="$SB/hub.worktrees/T-000-01"
+  test "$(git -C "$wt" branch --show-current)" = task/T-000-01-mobile
+  test "$(cd "$(git -C "$wt" rev-parse --git-common-dir)" && pwd -P)" = "$(cd "$M/.git" && pwd -P)"
+  test "$(git -C "$wt" rev-parse HEAD)" = "$(git -C "$M" rev-parse main)"
+  ! git rev-parse -q --verify refs/heads/task/T-000-01-mobile
+  grep -Fq "preflight ok: fratello" "$(task_of T-000-01)"
+  out="$(worker preflight T-000-01 2>&1)"
+  grep -Fq "Ambiente pronto per T-000-01" <<<"$out" && grep -Fq "nel repo mobile" <<<"$out"
+' _ "$T/hub-lib.sh"
+t "hub: worktree di un task repo: web clona l'URL in .worktrees/.repos/web e apre lì il ramo del task" bash -c '
+  set -euo pipefail; . "$1"; cd "$H"
+  worker claim T-000-02 >/dev/null
+  test ! -e "$SB/hub.worktrees/.repos/web"
+  worker worktree T-000-02 >/dev/null 2>&1
+  clone="$SB/hub.worktrees/.repos/web"; wt="$SB/hub.worktrees/T-000-02"
+  test "$(git -C "$clone" config remote.origin.url)" = "file://$SB/web.git"
+  test "$(git -C "$wt" branch --show-current)" = task/T-000-02-web
+  test "$(git -C "$wt" rev-parse HEAD)" = "$(git -C "$SB/web.git" rev-parse main)"
+  test "$(cat "$wt/.fratello")" = web
+  grep -Fq "preflight ok: fratello" "$(task_of T-000-02)"
+' _ "$T/hub-lib.sh"
+t "hub: un task dell'hub (spec con repo: hub) fa girare le sonde nell'hub" bash -c '
+  set -euo pipefail; . "$1"; cd "$H"
+  worker claim T-000-03 >/dev/null
+  out="$(worker worktree T-000-03 2>&1)" && exit 1
+  grep -Fq "nessun .fratello in $(pwd -P)" <<<"$out"
+  grep -Fq "Checkout non aperto: manca fratello" <<<"$out"
+  test ! -e "$SB/hub.worktrees/T-000-03"
+' _ "$T/hub-lib.sh"
+t "hub: check rifiuta repo: non dichiarato o spec con repo: non valido; senza REPOS tutto come prima" bash -c '
+  set -euo pipefail; . "$1"; cd "$H"
+  t3="$(task_of T-000-03)"; sp=specs/SPEC-000-hub.md
+  add_field "$t3" repo ios
+  check_rejects "T-000-03: repo '"'"'ios'"'"' non dichiarato in REPOS (dichiarati: mobile web)"
+  git checkout -q -- "$t3"
+  set_field "$sp" repo mobile
+  check_rejects "repo '"'"'mobile'"'"' non valido nella spec (vuoto oppure hub)"
+  # Un task già done senza repo: non si segnala anche se la spec non indica l'"'"'hub.
+  set_field "$sp" repo ""; set_field "$t3" status done
+  out="$(bash tools/task.sh check 2>&1)" || true
+  ! grep -Fq "T-000-03: senza repo:" <<<"$out"
+  git checkout -q -- "$t3" "$sp"
+  # Senza REPOS: i task senza repo: sono validi, un repo: dichiarato nel task no.
+  sed -i.bak "/^REPOS=/d; /^BASE_BRANCH_/d" .taskflow; rm -f .taskflow.bak
+  set_field "$sp" repo ""
+  check_rejects "T-000-01: repo '"'"'mobile'"'"' non dichiarato in REPOS (dichiarati: nessuno)"
+  out="$(bash tools/task.sh check 2>&1)" || true
+  ! grep -Fq "T-000-03" <<<"$out"
+  git checkout -q -- .taskflow "$sp"
+  bash tools/task.sh check >/dev/null
+' _ "$T/hub-lib.sh"
+t "hub: BASE_BRANCH_<nome>, FINISH_MODE_<nome> e REPOS letti e validati (check li elenca, gli altri comandi si fermano)" bash -c '
+  set -euo pipefail; . "$1"; cd "$H"
+  cfg() { git checkout -q -- .taskflow; printf "%s\n" "$@" >> .taskflow; }
+  cfg "FINISH_MODE_mobile=merge" "BASE_BRANCH_web=release/2026"
+  bash tools/task.sh check >/dev/null
+  cfg "BASE_BRANCH_mobile=\"a..b\""
+  check_rejects "BASE_BRANCH_mobile '"'"'a..b'"'"' non è un nome di ramo valido"
+  out="$(bash tools/task.sh list 2>&1)" && exit 1
+  grep -Fq "BASE_BRANCH_mobile '"'"'a..b'"'"' non è un nome di ramo valido" <<<"$out"
+  cfg "FINISH_MODE_web=squash"
+  check_rejects "FINISH_MODE_web deve essere merge o pr (valore: '"'"'squash'"'"')"
+  cfg "FINISH_MODE_web=pr"
+  check_rejects "FINISH_MODE_web=pr richiede PUSH=1"
+  cfg "BASE_BRANCH_mobil=main" "FINISH_MODE_ios=pr"
+  check_rejects "BASE_BRANCH_mobil: repo '"'"'mobil'"'"' non dichiarato in REPOS"
+  check_rejects "FINISH_MODE_ios: repo '"'"'ios'"'"' non dichiarato in REPOS"
+  cfg "REPOS=\"mobile=../app-mobile app-ios=../ios web web=../w mobile=../altro hub=../h\""
+  out="$(bash tools/task.sh check 2>&1)" && exit 1
+  grep -Fq "REPOS: nome '"'"'app-ios'"'"' non valido" <<<"$out"
+  grep -Fq "REPOS: '"'"'web'"'"' deve essere nome=percorso oppure nome=URL" <<<"$out"
+  grep -Fq "REPOS: repo '"'"'mobile'"'"' dichiarato due volte" <<<"$out"
+  grep -Fq "REPOS: '"'"'hub'"'"' è riservato all'"'"'hub stesso" <<<"$out"
+  cfg "AGENTIC=0"
+  check_rejects "REPOS richiede AGENTIC=1"
+  git checkout -q -- .taskflow
+  bash tools/task.sh check >/dev/null
+' _ "$T/hub-lib.sh"
+cd "$HERE"
+
+echo "Hub: consegna, revisione e finish sui repo fratelli (merge e pr), postazione per repo"
+fr_timeout="$TO"
+if [ -n "$TO" ]; then TO="${TO% *} 90"; fi
+# Libreria: hub con PUSH=1 e due fratelli. mobile (../app-mobile, ramo base develop, FINISH_MODE merge);
+# web (../app-web, ramo base trunk, FINISH_MODE_web=pr, remoto GitHub simulato con insteadOf e gh finto).
+# Stato (spec, task, referti) solo in hub.git; codice solo in mobile.git e web.git.
+cat > "$T/fr-lib.sh" <<'FR_LIB'
+set -euo pipefail
+SB="$FR_SANDBOX"; H="$SB/hub"; M="$SB/app-mobile"; W="$SB/app-web"
+GH_URL=https://github.com/esempio/web.git; PR_WEB=https://github.com/esempio/web
+# tools/task.sh dell'hub, anche dalle worktree dei fratelli (che non hanno .taskflow).
+worker() { TASKFLOW_ME=worker@fixture bash "$H/tools/task.sh" "$@"; }
+control() { TASKFLOW_ME=org@fixture bash "$H/tools/task.sh" "$@"; }
+human() { TASKFLOW_ME=andrea@fixture bash "$H/tools/task.sh" "$@"; }
+with_gh() { PATH="$SB/bin:$PATH" "$@"; }
+# Il comando deve fallire (a differenza di ! cmd, vale anche a metà di un caso con set -e).
+refute() { if "$@"; then echo "doveva fallire: $*" >&2; return 1; fi; }
+task_path() { (cd "$H" && ls tasks/SPEC-000/"$1"-*.md); }
+add_repo() { local f; f="$(task_path "$1")"; sed -i.bak "/^id:/a\\
+repo: $2
+" "$H/$f"; rm -f "$H/$f.bak"; }
+# Stato e campi del task letti dal remoto dell'hub.
+state_of() { git -C "$SB/hub.git" show "develop:$(task_path "$1")" | sed -n 's/^status: //p'; }
+field_of() { git -C "$SB/hub.git" show "develop:$(task_path "$1")" | sed -n "s/^$2: //p"; }
+report() {
+  printf '{"task":"%s","round":1,"sha":"%s","reviewer":"reviewer@fixture","verdict":"approve","criteria":[{"id":"AC-1","outcome":"passato","evidence":"codice corretto"},{"id":"AC-2","outcome":"passato","evidence":"prova eseguita"}]}\n' "$1" "$2" > "$SB/report.json"
+}
+# Claim, worktree nel fratello, commit, submit dalla worktree, deliver e review favorevole.
+deliver_approved() {
+  local id="$1" file="$2" wt="$SB/hub.worktrees/$1" sha
+  worker claim "$id" >/dev/null
+  worker worktree "$id" >/dev/null 2>&1
+  (cd "$wt" && printf '%s\n' "$id" > "$file" && git add "$file" && git commit -qm "$id: codice" && worker submit >/dev/null)
+  sha="$(git -C "$wt" rev-parse HEAD)"
+  control deliver "$id" "$sha" worker@fixture "Prove" >/dev/null
+  report "$id" "$sha"; control review "$id" --report "$SB/report.json" >/dev/null
+}
+board_json() { with_gh bash tools/task.sh board --json > "$SB/board.json"; python3 -c "import json,sys; d=json.load(open(sys.argv[1])); $1" "$SB/board.json"; }
+render() {
+  python3 - "$H" "$@" <<'PY'
+import importlib.util, sys
+sys.dont_write_bytecode = True
+spec = importlib.util.spec_from_file_location("bv", sys.argv[1] + "/tools/board-view.py")
+bv = importlib.util.module_from_spec(spec); spec.loader.exec_module(bv)
+html = bv.render_project(bv.read_board(sys.argv[1]))
+for text in sys.argv[2:]:
+    assert text in html, (text, html)
+PY
+}
+FR_LIB
+export FR_SANDBOX="$T/fratelli"
+t "fratelli: hub con PUSH=1, mobile (merge su develop) e web (pr su trunk, remoto GitHub simulato)" bash -c '
+  set -euo pipefail; mkdir "$FR_SANDBOX"; . "$1"
+  sibling() { # nome checkout ramo
+    git init -q --bare "$SB/$1.git"; git -C "$SB/$1.git" symbolic-ref HEAD "refs/heads/$3"
+    git clone -q "$SB/$1.git" "$2" 2>/dev/null
+    git -C "$2" config user.name "$1"; git -C "$2" config user.email "$1@x.it"; git -C "$2" switch -q -c "$3"
+    printf "%s\n" "$1" > "$2/app.txt"; git -C "$2" add -A; git -C "$2" commit -qm "$1"; git -C "$2" push -qu origin "$3"
+  }
+  sibling mobile "$M" develop
+  sibling web "$W" trunk
+  git -C "$W" config "url.$SB/web.git.insteadOf" "$GH_URL"; git -C "$W" remote set-url origin "$GH_URL"
+  git init -q --bare "$SB/hub.git"; git -C "$SB/hub.git" symbolic-ref HEAD refs/heads/develop
+  git clone -q "$SB/hub.git" "$H" 2>/dev/null; cd "$H"
+  git config user.name h; git config user.email h@x.it; git switch -q -c develop
+  bash "$2/install.sh" --agentic --ci none "$H" >/dev/null 2>&1
+  printf "\nORCHESTRATOR_ID=org@fixture\nHUMAN_ID=andrea@fixture\nMAX_WORKERS=5\nREPOS=\"mobile=../app-mobile web=../app-web\"\nBASE_BRANCH_web=trunk\nFINISH_MODE_web=pr\n" >> .taskflow
+  git add -A; git commit -qm init; git push -qu origin develop
+  worker new-spec "Fratelli" >/dev/null
+  worker new-task SPEC-000 "Mobile" >/dev/null
+  worker new-task SPEC-000 "Web" --depends T-000-01 >/dev/null
+  worker new-task SPEC-000 "Rifinitura" --depends T-000-02 >/dev/null
+  add_repo T-000-01 mobile; add_repo T-000-02 web; add_repo T-000-03 mobile
+  bash tools/task.sh check >/dev/null
+  git add specs tasks; git commit -qm spec; git push -q
+  human freeze SPEC-000 >/dev/null
+  mkdir -p "$SB/bin" "$SB/prs"
+  cat > "$SB/bin/gh" <<'"'"'GH'"'"'
+#!/usr/bin/env bash
+# gh simulato per esempio/web: gh api come GitHub e gh pr list per la postazione; stato della PR N in prs/N.
+set -eu
+D="$FR_SANDBOX/prs"
+printf "%s\n" "$*" >> "$FR_SANDBOX/gh.log"
+num() { echo $((100 + 10#${1##*-})); }
+if [ "$1 $2" = "pr list" ]; then
+  [ "$4" = github.com/esempio/web ] || exit 2
+  out=""
+  for f in "$D"/*; do
+    [ -f "$f" ] && [ "$(cat "$f")" = open ] || continue
+    n="${f##*/}"; head="integra/T-000-0$((n - 100))"; sha="$(git -C "$FR_SANDBOX/web.git" rev-parse "$head")"
+    out="$out${out:+,}{\"number\":$n,\"headRefName\":\"$head\",\"headRefOid\":\"$sha\",\"isCrossRepository\":false,\"isDraft\":false,\"statusCheckRollup\":[{\"conclusion\":\"SUCCESS\"}]}"
+  done
+  echo "[$out]"; exit 0
+fi
+[ "$1 $2 $3" = "api --hostname github.com" ] || exit 2
+shift 3; method=GET
+if [ "$1" = -X ]; then method="$2"; shift 2; fi
+endpoint="$1"; shift
+api=repos/esempio/web/pulls; web=https://github.com/esempio/web/pull
+case "$method $endpoint" in
+  "GET $api?head=esempio:"*"&base=trunk&state=open")
+    head="${endpoint#*head=esempio:}"; n="$(num "${head%%&*}")"
+    if [ "$(cat "$D/$n" 2>/dev/null)" = open ]; then printf "[{\"number\":%d,\"html_url\":\"%s/%d\"}]\n" "$n" "$web" "$n"; else echo "[]"; fi ;;
+  "POST $api")
+    head=""; for a in "$@"; do case "$a" in head=*) head="${a#head=}" ;; esac; done
+    n="$(num "$head")"; echo open > "$D/$n"
+    printf "{\"number\":%d,\"html_url\":\"%s/%d\"}\n" "$n" "$web" "$n" ;;
+  "PATCH $api/"*) printf "{\"number\":%s}\n" "${endpoint##*/}" ;;
+  "GET $api/"*)
+    case "$(cat "$D/${endpoint##*/}" 2>/dev/null)" in
+      open) echo "{\"state\":\"open\",\"merged\":false}" ;;
+      closed) echo "{\"state\":\"closed\",\"merged\":false}" ;;
+      merged) echo "{\"state\":\"closed\",\"merged\":true,\"merged_at\":\"2026-12-10T10:00:00Z\"}" ;;
+      *) exit 1 ;;
+    esac ;;
+  *) exit 2 ;;
+esac
+GH
+  chmod +x "$SB/bin/gh"
+' _ "$T/fr-lib.sh" "$HERE"
+t "fratelli: una dipendenza tra repo diversi blocca come oggi (available, claim, board)" bash -c '
+  . "$1"; cd "$H"
+  out="$(worker available)"; grep -Fq T-000-01 <<<"$out"; refute grep -Fq T-000-02 <<<"$out"
+  out="$(worker claim T-000-02 2>&1)" && exit 1
+  grep -Fq "Dipendenza T-000-01 non completata" <<<"$out"
+  test "$(state_of T-000-02)" = todo
+  board_json "t={x[\"id\"]:x for x in d[\"tasks\"]}; assert t[\"T-000-02\"][\"blocked_by\"]==[\"T-000-01\"] and t[\"T-000-02\"][\"section\"]==\"bloccati\", t; assert t[\"T-000-01\"][\"repo\"]==\"mobile\" and t[\"T-000-02\"][\"repo\"]==\"web\", t"
+' _ "$T/fr-lib.sh"
+t "fratelli: submit dalla worktree di mobile, deliver e review --report verificano SHA e ramo nel repo mobile" bash -c '
+  . "$1"; cd "$H"
+  worker claim T-000-01 >/dev/null
+  worker worktree T-000-01 >/dev/null 2>&1
+  wt="$SB/hub.worktrees/T-000-01"; br=task/T-000-01-mobile
+  (cd "$wt" && printf "uno\n" > uno.txt && git add uno.txt && git commit -qm "T-000-01: uno")
+  sha="$(git -C "$wt" rev-parse HEAD)"
+  # Prima di submit lo SHA non è nel remoto di mobile: deliver lo rifiuta.
+  out="$(control deliver T-000-01 "$sha" worker@fixture "Prove" 2>&1)" && exit 1
+  grep -Fq "non coincide con la punta disponibile di $br" <<<"$out"
+  out="$(cd "$wt" && worker submit)"
+  grep -Fq "T-000-01 pubblicato nel repo mobile: $sha" <<<"$out"
+  test "$(git -C "$SB/mobile.git" rev-parse "$br")" = "$sha"
+  refute git -C "$SB/hub.git" rev-parse -q --verify "refs/heads/$br"
+  control deliver T-000-01 "$sha" worker@fixture "Prove" >/dev/null
+  test "$(state_of T-000-01)" = in-review
+  test "$(field_of T-000-01 delivery_base)" = "$(git -C "$SB/mobile.git" rev-parse develop)"
+  report T-000-01 "$sha"; control review T-000-01 --report "$SB/report.json" >/dev/null
+  test "$(field_of T-000-01 approved_commit)" = "$sha"
+  git -C "$SB/hub.git" cat-file -e develop:reviews/T-000-01/round-1.json
+' _ "$T/fr-lib.sh"
+t "fratelli merge: finish integra lo SHA approvato nel develop di mobile; il commit di stato resta nell'hub" bash -c '
+  . "$1"; cd "$H"
+  sha="$(field_of T-000-01 approved_commit)"; dev="$(git -C "$SB/mobile.git" rev-parse develop)"
+  # Prove mirate fallite sul merge: niente push nel repo mobile, task ancora in-review.
+  if control finish T-000-01 --verify false >/dev/null 2>&1; then exit 1; fi
+  test "$(git -C "$SB/mobile.git" rev-parse develop)" = "$dev"
+  test "$(state_of T-000-01)" = in-review
+  out="$(control finish T-000-01 --verify bash -c "test -f uno.txt && test -f app.txt")"
+  grep -Fq "T-000-01 chiuso: integrato il commit approvato $sha nel repo mobile" <<<"$out"
+  test "$(git -C "$SB/mobile.git" rev-parse "develop^1")" = "$dev"
+  test "$(git -C "$SB/mobile.git" rev-parse "develop^2")" = "$sha"
+  test "$(state_of T-000-01)" = done
+  git -C "$SB/hub.git" log -1 --format=%s develop | grep -Fq "task(T-000-01): done, integrato $sha nel repo mobile"
+  refute git -C "$SB/hub.git" cat-file -e develop:uno.txt 2>/dev/null
+  test -z "$(git -C "$SB/mobile.git" ls-tree --name-only develop -- tasks specs reviews)"
+  test ! -e "$SB/hub.worktrees/T-000-01"
+  bash tools/task.sh check >/dev/null
+' _ "$T/fr-lib.sh"
+t "fratelli pr: sbloccato T-000-02, finish pubblica integra/T-000-02 e apre la PR verso trunk nel repo web" bash -c '
+  . "$1"; cd "$H"
+  worker available | grep -Fq T-000-02
+  deliver_approved T-000-02 due.txt
+  sha="$(field_of T-000-02 approved_commit)"; trunk="$(git -C "$SB/web.git" rev-parse trunk)"; hub="$(git -C "$SB/hub.git" rev-parse develop)"
+  with_gh control finish T-000-02 --verify test -f due.txt > "$SB/out"
+  ic="$(git -C "$SB/web.git" rev-parse integra/T-000-02)"
+  test "$(git -C "$SB/web.git" rev-parse "integra/T-000-02^1")" = "$trunk"
+  test "$(git -C "$SB/web.git" rev-parse "integra/T-000-02^2")" = "$sha"
+  test "$(git -C "$SB/web.git" rev-parse trunk)" = "$trunk"
+  grep -Fq -- "-X POST repos/esempio/web/pulls -f title=T-000-02: Web -f head=integra/T-000-02 -f base=trunk" "$SB/gh.log"
+  grep -Fq "T-000-02 in integrazione: PR $PR_WEB/pull/102 verso trunk" "$SB/out"
+  test "$(state_of T-000-02)" = integrating
+  test "$(field_of T-000-02 pr_url)" = "$PR_WEB/pull/102"
+  test "$(field_of T-000-02 integration_commit)" = "$ic"
+  refute git -C "$SB/hub.git" rev-parse -q --verify refs/heads/integra/T-000-02
+  refute git -C "$SB/hub.git" cat-file -e develop:due.txt 2>/dev/null
+  # PR aperta: T-000-03 (repo mobile) aspetta ancora T-000-02.
+  out="$(worker available)"; refute grep -Fq T-000-03 <<<"$out"
+  with_gh control sync > "$SB/out"
+  grep -Fq "T-000-02: in attesa del merge in trunk del repo web ($PR_WEB/pull/102)" "$SB/out"
+  test "$(state_of T-000-02)" = integrating
+' _ "$T/fr-lib.sh"
+t "fratelli: list, board, board --json e postazione mostrano il repo di ogni task e PR/CI del repo web" bash -c '
+  . "$1"; cd "$H"
+  l="$(bash tools/task.sh list)"
+  grep -Eq "^TASK +STATO +OWNER +CORSIA +LIVELLO +REPO +TITOLO" <<<"$l"
+  grep -Eq "^T-000-01 +done .* forte +mobile +Mobile" <<<"$l"
+  grep -Eq "^T-000-02 +integrating .* forte +web +Web" <<<"$l"
+  board_json "t={x[\"id\"]:x for x in d[\"tasks\"]}; r={x[\"name\"]:x for x in d[\"repos\"]}
+assert t[\"T-000-02\"][\"repo\"]==\"web\" and t[\"T-000-03\"][\"repo\"]==\"mobile\", t
+assert t[\"T-000-02\"][\"prs\"]==[{\"provider\":\"github\",\"number\":102,\"state\":\"aperta\",\"ci\":\"passata\"}], t[\"T-000-02\"]
+assert r[\"web\"]=={\"name\":\"web\",\"base_branch\":\"trunk\",\"finish_mode\":\"pr\",\"prs\":{\"available\":True,\"provider\":\"github\"}}, r
+assert r[\"mobile\"]=={\"name\":\"mobile\",\"base_branch\":\"develop\",\"finish_mode\":\"merge\",\"prs\":{\"available\":False,\"provider\":None}}, r"
+  with_gh bash tools/task.sh board > "$SB/board.txt"
+  grep -Fq "Repo fratelli: mobile (develop, merge, PR/CI non disponibile) · web (trunk, pr, PR/CI github)" "$SB/board.txt"
+  grep -F "T-000-02" "$SB/board.txt" | grep -F "[repo: web]" | grep -Fq "PR #102 aperta · CI passata"
+  grep -F "T-000-01" "$SB/board.txt" | grep -Fq "[repo: mobile]"
+  PATH="$SB/bin:$PATH" render "repo web" "repo mobile" "PR #102 aperta · CI passata" "Repo fratelli"
+' _ "$T/fr-lib.sh"
+t "fratelli pr: PR unita → sync chiude T-000-02 nell'hub e sblocca T-000-03 (repo mobile)" bash -c '
+  . "$1"; cd "$H"; trunk="$(git -C "$SB/web.git" rev-parse trunk)"
+  echo merged > "$SB/prs/102"
+  with_gh control sync > "$SB/out"
+  grep -Fq "T-000-02 chiuso: integrazione unita in trunk del repo web" "$SB/out"
+  test "$(state_of T-000-02)" = done
+  test "$(git -C "$SB/web.git" rev-parse trunk)" = "$trunk"
+  test ! -e "$SB/hub.worktrees/T-000-02"
+  worker available | grep -Fq T-000-03
+  worker claim T-000-03 >/dev/null
+  test "$(state_of T-000-03)" = in-progress
+  bash tools/task.sh check >/dev/null
+' _ "$T/fr-lib.sh"
+t "fratelli in locale (PUSH=0): finish aggiorna il ramo base del fratello e il suo checkout; lo stato resta nell'hub" bash -c '
+  set -euo pipefail; . "$1"
+  L="$SB/locale"; LM="$SB/locale-mobile"
+  git init -q "$LM"; git -C "$LM" symbolic-ref HEAD refs/heads/develop
+  git -C "$LM" config user.name lm; git -C "$LM" config user.email lm@x.it
+  printf "base\n" > "$LM/app.txt"; git -C "$LM" add -A; git -C "$LM" commit -qm init
+  git init -q "$L"; git -C "$L" symbolic-ref HEAD refs/heads/develop; cd "$L"
+  git config user.name l; git config user.email l@x.it
+  bash "$2/install.sh" --local --agentic --ci none "$L" >/dev/null 2>&1
+  printf "\nORCHESTRATOR_ID=org@fixture\nHUMAN_ID=andrea@fixture\nREPOS=\"mobile=../locale-mobile\"\n" >> .taskflow
+  git add -A; git commit -qm init
+  lw() { TASKFLOW_ME=worker@fixture bash "$L/tools/task.sh" "$@"; }
+  lc() { TASKFLOW_ME=org@fixture bash "$L/tools/task.sh" "$@"; }
+  lw new-spec "Locale" >/dev/null; lw new-task SPEC-000 "Uno" >/dev/null
+  f=tasks/SPEC-000/T-000-01-uno.md; sed -i.bak "/^id:/a\\
+repo: mobile
+" "$f"; rm -f "$f.bak"
+  git add specs tasks; git commit -qm spec
+  TASKFLOW_ME=andrea@fixture bash tools/task.sh freeze SPEC-000 >/dev/null
+  lw claim T-000-01 >/dev/null; lw worktree T-000-01 "$SB/locale-wt" >/dev/null 2>&1
+  (cd "$SB/locale-wt" && printf "uno\n" > uno.txt && git add uno.txt && git commit -qm "T-000-01: uno" && lw submit >/dev/null)
+  sha="$(git -C "$SB/locale-wt" rev-parse HEAD)"; dev="$(git -C "$LM" rev-parse develop)"
+  lc deliver T-000-01 "$sha" worker@fixture "Prove" >/dev/null
+  report T-000-01 "$sha"; lc review T-000-01 --report "$SB/report.json" >/dev/null
+  lc finish T-000-01 >/dev/null
+  test "$(git -C "$LM" rev-parse develop^1)" = "$dev"
+  test "$(git -C "$LM" rev-parse develop^2)" = "$sha"
+  test "$(cat "$LM/uno.txt")" = uno && test -z "$(git -C "$LM" status --porcelain)"
+  grep -Fxq "status: done" "$f"
+  refute git cat-file -e develop:uno.txt 2>/dev/null
+  test ! -e "$SB/locale-wt"
+' _ "$T/fr-lib.sh" "$HERE"
+TO="$fr_timeout"
+cd "$HERE"
+
 echo "Allineamento delle copie e suite collegate"
 t "motore, launcher, board, sonde e guida sono identici allo scaffold" bash -c '
   cd "$1" || exit 1
@@ -2845,6 +3585,7 @@ suite_timeout="$TO"
 TO=""
 t "contratto del launcher Herdr" bash "$HERE/tests/test-herdr.sh"
 t "prove di blocco e riuso delle evidenze" bash "$HERE/tests/test-block-checks.sh"
+t "hook post-worktree locale e facoltativo" bash "$HERE/tests/test-post-worktree.sh"
 TO="$suite_timeout"
 
 echo "Installer: hook, ramo di release, AGENTS.md e CLAUDE.md"
@@ -3013,7 +3754,7 @@ t "--update non tocca tools/clients.local.sh del progetto" bash -c '
 ' _ "$HERE" "$T"
 CK="$T/squadra-client"; mkrepo "$CK"; commit_on "$CK" develop
 bash "$HERE/install.sh" --ci none --team generic "$CK" >/dev/null 2>&1
-awk -F'\t' 'BEGIN{OFS="\t"} /^# confermato:/{print "# confermato: test"; next} /^#/{print; next} $1=="specialista"{$5="aider"} {print}' "$CK/team.tsv" > "$CK/team.new" && mv "$CK/team.new" "$CK/team.tsv"
+awk -F'\t' 'BEGIN{OFS="\t"} /^# confermato:/{print "# confermato: test"; next} /^#/{print; next} $1=="specialista"{$5="aider"} $2=="tu@macchina"{$2="ana@mac"} {print}' "$CK/team.tsv" > "$CK/team.new" && mv "$CK/team.new" "$CK/team.tsv"
 t "check rifiuta in team.tsv un client assente dalla mappa, indicando dove aggiungerlo" bash -c '
   cd "$1" && ! bash tools/task.sh check > "$2" 2>&1 && grep -Fq "'aider'" "$2" && grep -Fq "tools/clients.local.sh" "$2"
 ' _ "$CK" "$T/check-client"
@@ -3040,5 +3781,26 @@ t "guida: le frasi corrette su spec esterne, percorso dell'installer e hook ci s
   grep -Fq "Oppure rilancia con --hooks-path tools/hooks per forzare il cambio." "$f"
 ' _ "$HERE"
 t "README: i client aggiuntivi sono citati accanto al launcher" bash -c 'grep -Fq "tools/clients.local.sh" "$1/README.md"' _ "$HERE"
+
+# T-010-03 — input sicuri nel log, glob in requires, segnaposto in team.tsv
+echo "Input sicuri: log, requires e segnaposto"
+cat > "$T/ac1.sh" <<'AC1'
+now() { echo T; }; me() { echo luca; }
+eval "$(sed -n '/^log_line()/p' "$1")"
+log_line "$2" "$(printf 'motivo\n---\nstatus: done')"
+test "$(wc -l < "$2" | tr -d ' ')" = 1 && grep -Fq -- '- T — luca — motivo --- status: done' "$2"
+AC1
+t "AC-1 motivo con a capo resta una riga nel log, senza toccare il front matter" bash "$T/ac1.sh" "$HERE/tools/task.sh" "$T/ac1.log"
+AC_DIR="$T/ac-input"; rm -rf "$AC_DIR"; mkdir -p "$AC_DIR"
+git init -q "$AC_DIR"; g "$AC_DIR" config user.name luca; g "$AC_DIR" config user.email luca@x.it
+t "AC-2 e AC-3: installazione per i test di input" bash "$HERE/install.sh" --ci none "$AC_DIR"
+cd "$AC_DIR"
+bash tools/task.sh new-spec "Input" >/dev/null 2>&1 && bash tools/task.sh new-task SPEC-000 "Glob" >/dev/null 2>&1
+AC_TASK="$(ls tasks/SPEC-000/T-000-01-*.md)"
+awk '/^depends_on:/ { print; print "requires: *"; next } { print }' "$AC_TASK" > "$AC_TASK.new" && mv "$AC_TASK.new" "$AC_TASK"
+t "AC-2 requires con * è rifiutato come capacità, senza espansione dei nomi di file" bash -c "bash tools/task.sh check 2>&1 | grep -Fq \"capacità sconosciuta '*' in requires\" && ! bash tools/task.sh check 2>&1 | grep -q 'capacità sconosciuta .AGENTIC.md.'"
+cp "$HERE/scaffold/common/team.tsv" team.tsv && sed -i.bak 's/^# confermato:$/# confermato: test 2026-12-09/' team.tsv && rm -f team.tsv.bak
+t "AC-3 squadra confermata con tu@macchina: check indica il membro" bash -c "bash tools/task.sh check 2>&1 | grep -Fq 'specialista ha ancora il segnaposto tu@macchina'"
+cd "$HERE"
 
 echo "Risultato: $PASS ok, $FAILN falliti"; [ "$FAILN" = 0 ]

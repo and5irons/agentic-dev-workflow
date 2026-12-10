@@ -1,0 +1,24 @@
+{
+  "task": "T-018-02",
+  "round": 1,
+  "sha": "030a3707a63f5dcde9e2462f2f7e49189435e07a",
+  "reviewer": "andrea/codex@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Il diff su `tools/board-view.py` implementa rendering orari per `in_corso`: nuove funzioni `parse_utc` (r.284), `local_text` (r.300), `timing_bits` (r.305) e integrazione in `task_line` (r.341); aggiunti stili `.claim/.eta/.late` (r.80-81) con evidenza di fine superata. I test coprono stima, fine futura/superata e cambio giorno (`tests/test-board-estimate.sh` r.202-215)."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "La logica gestisce `estimate` assente/vuota/None senza segnaposti sporchi (`estimate` normalizzato a stringa vuota in `timing_bits`), e mostra comunque la presa in carico quando disponibile. I test verificano esplicitamente assenza di `undefined/NaN/None/null` e robustezza con `claimed_at` assente/illeggibile (`tests/test-board-estimate.sh` r.216-229), oltre al vincolo che il blocco appaia solo in `in_corso` (r.232)."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "Verifiche richieste risultano tutte verdi allo SHA indicato: `diff -u tools/board-view.py scaffold/common/tools/board-view.py` exit 0; `python3 -m py_compile tools/board-view.py` exit 0; `bash tools/task.sh check` con `✓ Controlli superati.`; `bash tests/test-board-estimate.sh` con `OK: test-board-estimate`. Inoltre il test include `py_compile` e confronto scaffold (`tests/test-board-estimate.sh` r.186-188)."
+    }
+  ],
+  "verdict": "approve"
+}

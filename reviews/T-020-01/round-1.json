@@ -1,0 +1,24 @@
+{
+  "task": "T-020-01",
+  "round": 1,
+  "sha": "3031adadeeca5276a24d061bbb9b0bb07b7cf46b",
+  "reviewer": "andrea/codex@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Le 4 viste richieste sono definite in `tools/board-view.py` (`DONE_VIEWS`: recent/alpha/author/duration, righe 343-347) e applicate in `done_view_order` (righe 388-401). La vista tempistiche calcola la durata da `claimed_at`→`completed_at` con fallback a `estimate` in `done_duration` (righe 374-380) e la mostra in output in `done_task_line` (righe 423-430). I test coprono ordinamenti e resa durata/stima (`tests/test-board-filters.sh`, righe 48-65)."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Filtro autore e vista sono combinabili via query params: lettura/validazione in `render_project` (`done_sort`, `done_author`, righe 514-522), link pill costruiti preservando stato in `done_url`/`done_controls` (righe 403-420). La query arriva dalla richiesta HTTP in `make_handler` con `parse_qs(...)` (riga 622). Il refresh automatico usa `<meta http-equiv=\"refresh\" content=\"{every}\">` senza cambiare URL (`render_page`, riga 585), quindi mantiene query e stato. Copertura test su combinazione filtro+vista e persistenza nei link/HTTP reale (`tests/test-board-filters.sh`, righe 73-80 e 107-114)."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "Verifiche richieste risultano tutte OK: orchestratore ha attestato `diff -u tools/board-view.py scaffold/common/tools/board-view.py` exit 0, `python3 -m py_compile tools/board-view.py` exit 0, `bash tools/task.sh check` con \"✓ Controlli superati.\", `bash tests/test-board-filters.sh` con \"OK: test-board-filters\". Inoltre il test stesso contiene check espliciti su py_compile e identità con scaffold (`tests/test-board-filters.sh`, righe 10 e 12)."
+    }
+  ],
+  "verdict": "approve"
+}

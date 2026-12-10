@@ -9,13 +9,20 @@ BRANCH_PREFIX=task/
 # BRANCH_TEMPLATE='{prefix}{id}-{slug}'
 # PUSH=0 mantiene i commit locali. In modalità locale classica usa anche BRANCHES=0.
 PUSH=1
+# Politica push separata (opzionale): se omessi o vuoti, entrambi ereditano PUSH.
+# PUSH_META=1 pusha subito i commit di coordinamento (freeze, claim, pause, deliver, review);
+# PUSH_CODE=0 lascia in locale submit e il push del codice in finish fino ad autorizzazione.
+# PUSH_META=1
+# PUSH_CODE=0
 BRANCHES=1
 # Modalità agentica: BRANCHES=1, worktree separate e revisione prima del merge.
 AGENTIC=0
-# Massimo di worker attivi in modalità agentica (da 1 a 3).
+# Massimo di worker attivi in modalità agentica (da 1 a 100).
 MAX_WORKERS=2
 # Commit di soli metadati (claim, freeze, review, sospensioni) con [skip ci] quando vengono pushati da soli. 0 per disattivare.
 SKIP_CI_META=1
+# Postazione (task.sh board): escludi da non_collegati nomi o glob separati da spazi. Default: nessun filtro.
+# IGNORE_BRANCHES="release develop_avant 3.1.*"
 # Postazione (task.sh board): soglie di attenzione in ore.
 # Prenotazione senza commit sul ramo, ramo prenotato mai pubblicato, ramo fermo.
 ATTN_CLAIM_HOURS=4

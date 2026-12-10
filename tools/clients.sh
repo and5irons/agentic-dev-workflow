@@ -53,6 +53,7 @@ client_define claude claude --model arg
 client_define codex codex --model arg
 client_define cursor cursor-agent --model arg agent
 client_define grok grok -m arg
+client_define pi pi --model arg
 
 # Client del progetto. Il file è opzionale e non viene mai sovrascritto dagli aggiornamenti.
 TASKFLOW_CLIENTS_LOCAL="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/clients.local.sh"

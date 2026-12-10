@@ -1,0 +1,19 @@
+{
+  "task": "T-013-02",
+  "round": 3,
+  "sha": "c9a8b037b9c4c5be2f32f13212c3ca7fb05151e2",
+  "reviewer": "valerio/revisore@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Verificati tutti i 4 preset (kmp, godot, web, generic) con install.sh --team <stack> --client claude: team.tsv generato da confermare con tutti i membri su claude e modelli per ruolo corretti; test aggiunti in tests/test.sh."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Senza --client i preset restano multi-client (codex presente in team.tsv); --client sconosciuto viene rifiutato con errore; solo install.sh e tests/test.sh toccati; task.sh check verde."
+    }
+  ],
+  "verdict": "approve"
+}

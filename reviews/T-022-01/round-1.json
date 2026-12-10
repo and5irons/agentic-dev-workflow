@@ -1,0 +1,24 @@
+{
+  "task": "T-022-01",
+  "round": 1,
+  "sha": "f7dc3ff7255414f6d75a749e1759d6939c68ce59",
+  "reviewer": "gentili76/pi-review@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Comando: bash tests/test-spec-parked.sh (EXIT=0, output finale 'OK: spec parked modificabile, claim rifiutato e postazione separata (testo/JSON/HTML)'). Dal diff: SPEC_STATUSES in tools/task.sh include 'parked'; spec_is_editable() accetta draft|parked; _claim_apply rifiuta il claim con 'è parcheggiata (parked)'; il test verifica che il claim fallisca senza modificare HEAD né il worktree. Non verificato: la transizione parked→frozen non è coperta dal test."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Comando: bash tests/test-spec-parked.sh (EXIT=0). Il test esegue 'task.sh board' e 'board --json' su un progetto di prova: sections.parcheggiati=['T-000-01'], bloccati=['T-001-01'], lavorabili=['T-002-01']; nel testo non compare 'congelare SPEC-000'. Il test verifica anche che render_project di tools/board-view.py metta spec e task parked in <details> 'Sviluppi futuri / Nice to have' senza attributo open. Dal diff: il filtro spec_st[sp]=='parked' precede gli altri rami di classificazione; la decisione 'congelare' resta limitata a S_st==draft."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "Comandi eseguiti: cmp tools/task.sh scaffold/common/tools/task.sh (exit 0); cmp tools/board-view.py scaffold/common/tools/board-view.py (exit 0); PYTHONPYCACHEPREFIX=<tmp esterna> python3 -m py_compile tools/board-view.py (exit 0); bash tools/task.sh check (✓ Controlli superati, exit 0); bash tests/test-spec-parked.sh (exit 0). Verifica SPEC-011: specs/SPEC-011-freehand-come-client.md ha ancora status: draft, coerente con la nota (parcheggio sul ramo base dopo il merge). Checkout: git status pulito prima e dopo le prove, HEAD invariato."
+    }
+  ],
+  "verdict": "approve"
+}

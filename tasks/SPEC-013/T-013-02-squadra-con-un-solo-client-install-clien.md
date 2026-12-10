@@ -2,18 +2,19 @@
 id: T-013-02
 spec: SPEC-013
 title: Squadra con un solo client: install --client claude
-status: suspended
-owner: andrea/haiku@cloud
-claimed_at: 2026-12-09T10:59Z
+status: done
+owner: valerio/claude@mac
+claimed_at: 2026-12-10T12:15Z
 branch: task/T-013-02-squadra-con-un-solo-client-install-clien
 depends_on: 
 created_at: 2026-12-08T22:53Z
-approved_commit: 4190565e12029368acd3ac04a45ce141739eed95
+approved_commit: c9a8b037b9c4c5be2f32f13212c3ca7fb05151e2
 review_mode: report
-delivered_commit: 4190565e12029368acd3ac04a45ce141739eed95
-delivery_base: e1237d3af1f3dda23732f3257083f70c3aec7591
-review_round: 2
-review_report: reviews/T-013-02/round-2.json
+delivered_commit: c9a8b037b9c4c5be2f32f13212c3ca7fb05151e2
+delivery_base: 08c4eba518976b69a8d1243934897c4fd3fa84d0
+review_round: 3
+review_report: reviews/T-013-02/round-3.json
+authorized_review_round: 
 ---
 
 # T-013-02 — Squadra con un solo client: install --client claude
@@ -44,3 +45,9 @@ Si installa una squadra che usa solo Claude, con il modello giusto per ruolo.
 - 2026-12-09T10:59Z — andrea/orchestratore@cloud — deliver 4190565e12029368acd3ac04a45ce141739eed95 — owner andrea/haiku@cloud — ramo ripulito dal file del task; codice identico a a6adf45 — persona=andrea — membro=n/d — modello=haiku
 - 2026-12-09T11:12Z — andrea/orchestratore@cloud — review approve 4190565e12029368acd3ac04a45ce141739eed95 — giro 2 — revisore andrea/revisore@cloud — reviews/T-013-02/round-2.json — persona=andrea — membro=n/d — modello=sonnet
 - 2026-12-09T11:12Z — andrea/haiku@cloud — suspended: merge di develop nel ramo
+- 2026-12-10T12:15Z — valerio/claude@mac — decisione umana: autorizzato giro 3 — Riallineamento con develop dopo approvazione al giro 2 (autorizzato da Valerio)
+- 2026-12-10T12:15Z — valerio/claude@mac — claim (era suspended)
+- 2026-12-10T12:15Z — valerio/claude@mac — preflight ok
+- 2026-12-10T12:17Z — valerio/claude@mac — deliver c9a8b037b9c4c5be2f32f13212c3ca7fb05151e2 — owner valerio/claude@mac — Riallineato con develop (risolto conflitto in install.sh), verificati i 4 preset --team kmp|godot|web|generic --client claude, client sconosciuto rifiutato, default multi-client invariato, task.sh check verde. — persona=valerio — membro=n/d — modello=n/d
+- 2026-12-10T12:17Z — valerio/revisore@mac — review approve c9a8b037b9c4c5be2f32f13212c3ca7fb05151e2 — giro 3 — revisore valerio/revisore@mac — reviews/T-013-02/round-3.json — persona=valerio — membro=n/d — modello=n/d
+- 2026-12-10T12:18Z — valerio/claude@mac — done

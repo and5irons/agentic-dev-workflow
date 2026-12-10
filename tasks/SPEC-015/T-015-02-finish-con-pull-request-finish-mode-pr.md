@@ -2,7 +2,7 @@
 id: T-015-02
 spec: SPEC-015
 title: Finish con pull request (FINISH_MODE=pr)
-status: in-progress
+status: in-review
 owner: andrea/opus2@cloud
 claimed_at: 2026-12-09T12:04Z
 branch: task/T-015-02-finish-con-pull-request-finish-mode-pr
@@ -11,6 +11,9 @@ level: forte
 requires:
 created_at: 2026-12-09T07:57Z
 approved_commit: 
+review_mode: report
+delivered_commit: 16c6bcaa1af11937bb2405c1ce116fe3fdc517ac
+delivery_base: 4d72a9d2b68b8d0db49a1074160871554890fd2c
 ---
 
 # T-015-02 — Finish con pull request (FINISH_MODE=pr)
@@ -39,3 +42,4 @@ Con FINISH_MODE=pr il finish apre o aggiorna una PR invece di fare push sul ramo
 - 2026-12-09T12:04Z — andrea/opus2@cloud — claim (era todo)
 - 2026-12-09T12:04Z — andrea/opus2@cloud — preflight ok
 - 2026-12-10T08:26Z — andrea/opus2@cloud — preflight ok
+- 2026-12-10T08:53Z — andrea/orchestratore@mac — deliver 16c6bcaa1af11937bb2405c1ce116fe3fdc517ac — owner andrea/opus2@cloud — FINISH_MODE=pr + task.sh sync + board/board-view.py + install.sh --finish-mode; 664 ok, 0 falliti — persona=andrea — membro=n/d — modello=github-copilot/claude-opus-5.5

@@ -2,13 +2,13 @@
 id: T-027-03
 spec: SPEC-027
 title: Questionario init-wizard.sh: rami permanenti e politica fix release -> develop
-status: in-progress
+status: in-review
 level: base
 estimate: 20m
 owner: andrea/sonnet@mac
 claimed_at: 2026-12-10T14:45Z
 branch: task/T-027-03-questionario-init-wizard-sh-rami-permane
-delivered_commit:
+delivered_commit: 06f7d0cea515464087bc02f5d0b09dbf2dc4d394
 approved_commit: 
 review_round:
 criteria_format: ids
@@ -17,6 +17,8 @@ requires:
 external_spec:
 external_id:
 created_at: 2026-12-10T14:15Z
+review_mode: report
+delivery_base: 4f0afcd0723cb8a10da04fc7f30cfbeedfea4754
 ---
 
 # T-027-03 — Questionario init-wizard.sh: rami permanenti e politica fix release -> develop
@@ -39,3 +41,4 @@ Estendere il questionario `tools/init-wizard.sh` con la configurazione dei rami 
 ## Log
 - 2026-12-10T14:45Z — andrea/sonnet@mac — claim (era todo)
 - 2026-12-10T14:45Z — andrea/sonnet@mac — preflight ok
+- 2026-12-10T14:47Z — andrea/orchestratore@mac — deliver 06f7d0cea515464087bc02f5d0b09dbf2dc4d394 — owner andrea/sonnet@mac — init-wizard.sh: rami permanenti BRANCH_DEV/RELEASE/STORE + HOTFIX_MERGE_INTO; test-init-wizard + check ok — persona=andrea — membro=n/d — modello=github-copilot/claude-sonnet-5.5

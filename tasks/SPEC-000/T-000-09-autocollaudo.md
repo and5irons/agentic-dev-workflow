@@ -2,9 +2,9 @@
 id: T-000-09
 spec: SPEC-000
 title: Autocollaudo con sostituzione del client
-status: suspended
+status: in-progress
 owner: valerio/claude@mac
-claimed_at: 2026-12-10T13:52Z
+claimed_at: 2026-12-10T14:53Z
 branch: task/T-000-09-autocollaudo
 depends_on: T-000-08,T-000-11
 created_at: 2026-12-04
@@ -39,3 +39,4 @@ RF-1–RF-8, RF-10. Durante il bootstrap, i primi task usano le operazioni dispo
 - 2026-12-10T13:52Z — valerio/claude@mac — claim (era suspended)
 - 2026-12-10T13:52Z — valerio/claude@mac — preflight ok
 - 2026-12-10T14:05Z — valerio/claude@mac — suspended: Riallineato a develop v0.3.0, rigenerato dist/SKILL.single.md (86 blocchi), esteso e verificato tests/pilot.sh --fast (clone fresco, fixture locale MAX_WORKERS=1 e blocco 3° giro, fixture due cloni con handoff, tutte le suite dedicate verdi) e aggiornato docs/pilota-esiti.md. Restano solo le prove fisiche con Herdr e macchina Dell + baseline.
+- 2026-12-10T14:53Z — valerio/claude@mac — claim (era suspended)

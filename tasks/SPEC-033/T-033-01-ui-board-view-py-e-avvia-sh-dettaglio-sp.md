@@ -2,14 +2,14 @@
 id: T-033-01
 spec: SPEC-033
 title: UI board-view.py e avvia.sh: dettaglio spec in Decisioni tue e freeze CSRF-safe (--allow-freeze)
-status: todo
+status: in-progress
 level: forte
 estimate: 25m
-owner:
-claimed_at:
-branch:
+owner: gentili76/pi@mac
+claimed_at: 2026-12-10T16:06Z
+branch: task/T-033-01-ui-board-view-py-e-avvia-sh-dettaglio-sp
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-029-02
@@ -39,3 +39,4 @@ Mostrare in `Decisioni tue` il dettaglio completo di ogni spec da congelare e, c
 ## Note
 
 ## Log
+- 2026-12-10T16:06Z — gentili76/pi@mac — claim (era todo)

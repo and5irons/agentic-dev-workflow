@@ -40,3 +40,4 @@ Mostrare in `Decisioni tue` il dettaglio completo di ogni spec da congelare e, c
 
 ## Log
 - 2026-12-10T16:06Z — gentili76/pi@mac — claim (era todo)
+- 2026-12-10T16:06Z — gentili76/pi@mac — preflight ok

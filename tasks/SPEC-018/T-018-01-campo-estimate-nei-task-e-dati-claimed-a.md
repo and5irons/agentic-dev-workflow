@@ -2,12 +2,12 @@
 id: T-018-01
 spec: SPEC-018
 title: Campo estimate nei task e dati claimed_at/estimate in board --json
-status: in-progress
+status: in-review
 level: base
 owner: andrea/sonnet@mac
 claimed_at: 2026-12-10T10:40Z
 branch: task/T-018-01-campo-estimate-nei-task-e-dati-claimed-a
-delivered_commit: 
+delivered_commit: 1b7cb073c7d019354544bb41aa791e6aa0919f98
 approved_commit: 
 review_round: 1
 criteria_format: ids
@@ -17,7 +17,7 @@ external_spec:
 external_id:
 created_at: 2026-12-10T09:44Z
 review_mode: report
-delivery_base: 596ca0c260dfea382bfe802de20319c7b74b8409
+delivery_base: 62719db202c22f134bd1e57afe929fb8fa77f955
 review_report: reviews/T-018-01/round-1.json
 ---
 
@@ -46,3 +46,4 @@ Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri 
 - 2026-12-10T10:30Z — andrea/orchestratore@mac — review approve 2ba5302b354229821fab95a907fd1e9a23cead1a — giro 1 — revisore andrea/codex@mac — reviews/T-018-01/round-1.json — persona=andrea — membro=n/d — modello=github-copilot/gpt-5.3-codex
 - 2026-12-10T10:40Z — andrea/sonnet@mac — suspended: riallineamento merge T-017-05
 - 2026-12-10T10:40Z — andrea/sonnet@mac — claim (era suspended)
+- 2026-12-10T10:40Z — andrea/orchestratore@mac — deliver 1b7cb073c7d019354544bb41aa791e6aa0919f98 — owner andrea/sonnet@mac — riallineamento merge T-017-05 (--member + --estimate); test-clients-pi + test-board-estimate + check ok — persona=andrea — membro=n/d — modello=github-copilot/claude-sonnet-5.5

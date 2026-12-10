@@ -9,6 +9,11 @@ BRANCH_PREFIX=task/
 # BRANCH_TEMPLATE='{prefix}{id}-{slug}'
 # PUSH=0 mantiene i commit locali. In modalità locale classica usa anche BRANCHES=0.
 PUSH=1
+# Politica push separata (opzionale): se omessi o vuoti, entrambi ereditano PUSH.
+# PUSH_META=1 pusha subito i commit di coordinamento (freeze, claim, pause, deliver, review);
+# PUSH_CODE=0 lascia in locale submit e il push del codice in finish fino ad autorizzazione.
+# PUSH_META=1
+# PUSH_CODE=0
 BRANCHES=1
 # Modalità agentica: BRANCHES=1, worktree separate e revisione prima del merge.
 AGENTIC=0

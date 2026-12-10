@@ -2,13 +2,13 @@
 id: T-020-01
 spec: SPEC-020
 title: UI board-view.py: filtri e viste alfabetica, per autore e per tempistiche
-status: in-progress
+status: in-review
 level: base
 estimate: 20m
 owner: andrea/sonnet@mac
 claimed_at: 2026-12-10T13:48Z
 branch: task/T-020-01-ui-board-view-py-filtri-e-viste-alfabeti
-delivered_commit:
+delivered_commit: 3031adadeeca5276a24d061bbb9b0bb07b7cf46b
 approved_commit: 
 review_round:
 criteria_format: ids
@@ -17,6 +17,8 @@ requires:
 external_spec:
 external_id:
 created_at: 2026-12-10T10:11Z
+review_mode: report
+delivery_base: 9d34ffb38a09b3ac22ee6848c9533706774e2313
 ---
 
 # T-020-01 — UI board-view.py: filtri e viste alfabetica, per autore e per tempistiche
@@ -40,3 +42,4 @@ Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri 
 ## Log
 - 2026-12-10T13:48Z — andrea/sonnet@mac — claim (era todo)
 - 2026-12-10T13:48Z — andrea/sonnet@mac — preflight ok
+- 2026-12-10T13:52Z — andrea/orchestratore@mac — deliver 3031adadeeca5276a24d061bbb9b0bb07b7cf46b — owner andrea/sonnet@mac — viste recent/alpha/author/duration + filtro done_author HTML puro CSP-safe; test-board-filters + test-board-done-order + test-board-estimate + check ok — persona=andrea — membro=n/d — modello=github-copilot/claude-sonnet-5.5

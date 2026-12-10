@@ -10,8 +10,9 @@ Lo stato viene dal remoto (lo legge task.sh), quindi include i colleghi su altre
 Senza cartelle mostra il progetto in cui si trova questo script (tools/..). Ascolta solo su
 127.0.0.1 e risponde solo a richieste indirizzate a 127.0.0.1 o localhost.
 Per guardarla da un'altra macchina: un tunnel ssh. Il refresh non modifica il checkout.
-Solo il pulsante Allinea develop può eseguire un pull fast-forward; prenotare,
-approvare e integrare si fa con task.sh.
+Allinea develop può eseguire un pull fast-forward del singolo progetto. Avviata con
+avvia.sh su macOS/Linux, la postazione può anche aggiornare e riavviare sé stessa.
+Prenotare, approvare e integrare si fa con task.sh.
 
   /             la pagina, che si ricarica ogni --every secondi (20)
   /status.json  la stessa lettura come dati: una voce per cartella, con "data" o "error"
@@ -28,6 +29,8 @@ import json
 import os
 import re
 import secrets
+import signal
+import socket
 import subprocess
 import sys
 import threading
@@ -1077,7 +1080,21 @@ def render_project(entry, query=None, index=0, token=None, known_authors=None):
     return "".join(out)
 
 
-def render_page(entries, every, query=None, token=None):
+def render_restart(restart, token):
+    if restart is None:
+        return ""
+    commit = restart.commit or "non disponibile"
+    return ('<div class="card" aria-label="Versione della dashboard">'
+            '<form method="post" action="/restart-dashboard">'
+            '<input type="hidden" name="token" value="{}">'
+            '<button type="submit">Aggiorna e riavvia dashboard</button></form>'
+            '<p class="small muted">Aggiorna solo il clone che esegue la dashboard.</p>'
+            '<p role="status" class="small">{}Commit caricato: <code data-loaded-commit="{}">{}</code></p></div>').format(
+                e(token), "Dashboard aggiornata e riavviata. " if restart.restarted else "",
+                e(commit), e(commit[:12]) if restart.commit else e(commit))
+
+
+def render_page(entries, every, query=None, token=None, restart=None):
     known_authors = {done_author(t) for entry in entries for t in entry.get("data", {}).get("tasks", [])
                      if t.get("section") == "fatti"}
     body = "".join(render_project(x, query, i, token, known_authors) for i, x in enumerate(entries))
@@ -1086,13 +1103,14 @@ def render_page(entries, every, query=None, token=None):
             '<title>Postazione</title><style>{css}</style></head><body><div class="wrap">'
             '<header><div><div class="small muted" style="text-transform:uppercase;letter-spacing:.08em">Postazione</div>'
             '<h1>Stato dei progetti</h1></div><div class="small muted">si aggiorna ogni {every} s · '
-            '{now}</div></header>{body}'
+            '{now}</div></header>{restart}{body}'
             '<p class="small muted" style="margin-top:28px">Prenotare, approvare e integrare si fa con '
             '<span class="mono">tools/task.sh</span>.</p></div></body></html>').format(
-                every=int(every), css=CSS, body=body, now=e(time.strftime("%d/%m %H:%M:%S")))
+                every=int(every), css=CSS, body=body, now=e(time.strftime("%d/%m %H:%M:%S")),
+                restart=render_restart(restart, token))
 
 
-def make_handler(cache, every):
+def make_handler(cache, every, restart=None):
     token = secrets.token_urlsafe(32)
     token_bytes = token.encode('ascii')
 
@@ -1126,13 +1144,14 @@ def make_handler(cache, every):
             path = self.path.split("?", 1)[0]
             if path == "/":
                 return self._send(200, "text/html; charset=utf-8", render_page(
-                    cache.get(), every, parse_qs(self.path.partition("?")[2]), token))
+                    cache.get(), every, parse_qs(self.path.partition("?")[2]), token, restart))
             if path == "/status.json":
                 return self._send(200, "application/json; charset=utf-8", json.dumps(cache.get(), ensure_ascii=False))
             return self._send(404, "text/plain; charset=utf-8", "Non trovato.\n")
 
         def do_POST(self):
-            if self.path != "/align-develop":
+            updating = self.path == "/restart-dashboard" and restart is not None
+            if self.path != "/align-develop" and not updating:
                 return self._refuse()
             plain = "text/plain; charset=utf-8"
             host = self.headers.get("Host", "")
@@ -1152,14 +1171,48 @@ def make_handler(cache, every):
                 return self._send(400, plain, "Modulo non valido.\n")
             if len(fields.get("token", [])) != 1 or not secrets.compare_digest(fields["token"][0].encode(), token_bytes):
                 return self._send(403, plain, "Token non valido.\n")
+            if updating:
+                if set(fields) != {"token"}:
+                    return self._send(400, plain, "Modulo di riavvio non valido.\n")
+                return self._restart_dashboard()
             repo = fields.get("repo", [])
             if set(fields) != {"repo", "token"} or len(repo) != 1 or not re.fullmatch(r"[0-9]{1,8}", repo[0]):
                 return self._send(400, plain, "Repository non valido.\n")
             index = int(repo[0])
             if not 0 <= index < len(cache.folders):
                 return self._send(404, plain, "Repository non configurato.\n")
-            cache.align(index)
+            if restart is not None:
+                if not restart.guard.acquire(blocking=False):
+                    return self._send(409, plain, "Un aggiornamento della postazione è già in corso.\n")
+                try:
+                    cache.align(index)
+                finally:
+                    restart.guard.release()
+            else:
+                cache.align(index)
             return self._send(303, plain, "Verifica l'esito nella postazione.\n", location="/")
+
+        def _restart_dashboard(self):
+            plain = "text/plain; charset=utf-8"
+            if not restart.guard.acquire(blocking=False):
+                return self._send(409, plain, "Un aggiornamento della postazione è già in corso.\n")
+            replaced = False
+            try:
+                # Niente fetch del refresh mentre il clone di origine è in pull.
+                with cache.lock:
+                    problem = restart.update()
+                if problem:
+                    return self._send(409, "text/html; charset=utf-8",
+                                      '<!doctype html><html lang="it"><meta charset="utf-8">'
+                                      '<h1>Dashboard non riavviata</h1><p>{}</p>'
+                                      '<a href="/">Torna alla dashboard</a>'.format(e(problem)))
+                replaced = True
+                # Prima del redirect smetti di accettare richieste su questo worker.
+                self.server.shutdown()
+                return self._send(303, plain, "Dashboard aggiornata.\n", location="/")
+            finally:
+                if not replaced:
+                    restart.guard.release()
 
         def _refuse(self):
             self._send(405, "text/plain; charset=utf-8", "Metodo non ammesso.\n")
@@ -1169,11 +1222,169 @@ def make_handler(cache, every):
     return Handler
 
 
+class DashboardRestart:
+    """La richiesta HTTP può usare soltanto il clone del renderer e il suo supervisore."""
+
+    def __init__(self, control, restarted):
+        self.control, self.restarted = control, restarted
+        self.root = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+        self.guard = threading.Lock()
+        commit = git_develop(self.root, "rev-parse", "--verify", "HEAD")
+        self.commit = commit.stdout.strip() if commit is not None and commit.returncode == 0 else ""
+
+    def update(self):
+        repo = git_develop(self.root, "rev-parse", "--show-toplevel")
+        if repo is None or repo.returncode != 0 or os.path.realpath(repo.stdout.strip()) != self.root:
+            return "Il clone che esegue la dashboard non è un checkout Git verificabile."
+        problem = checkout_blocker(self.root)
+        if problem:
+            return problem
+        fetched = git_develop(self.root, "fetch", "--no-tags", "origin",
+                              "refs/heads/develop:refs/remotes/origin/develop", timeout=35)
+        if fetched is None or fetched.returncode != 0:
+            return "origin/develop non raggiungibile o non disponibile."
+        ahead = git_develop(self.root, "rev-list", "--count", "refs/remotes/origin/develop..refs/heads/develop")
+        if ahead is None or ahead.returncode != 0:
+            return "Impossibile confrontare develop con origin/develop."
+        if ahead.stdout.strip() != "0":
+            return "develop è avanti o divergente: conserva prima i commit locali."
+        problem = checkout_blocker(self.root)
+        if problem:
+            return problem
+        pull = git_develop(self.root, "-c", "merge.autostash=false", "-c", "submodule.recurse=false",
+                           "-c", "credential.interactive=false", "pull", "--ff-only", "--no-rebase",
+                           "origin", "develop", timeout=60)
+        if pull is None or pull.returncode != 0:
+            return "Pull fast-forward non riuscito: verifica origin/develop e lo stato del checkout."
+        problem = checkout_blocker(self.root)
+        if problem:
+            return problem
+        counts = git_develop(self.root, "rev-list", "--left-right", "--count",
+                             "refs/heads/develop...refs/remotes/origin/develop")
+        if counts is None or counts.returncode != 0 or counts.stdout.split() != ["0", "0"]:
+            return "develop non risulta allineato dopo il pull: il processo non è stato sostituito."
+        try:
+            self.control.sendall(b"U")
+            if self.control.recv(1) == b"S":
+                return ""
+        except OSError:
+            pass
+        return "La nuova versione non è partita. La dashboard precedente resta attiva; controlla il log di avvia.sh."
+
+
+def stop_worker(worker, grace=0):
+    process, control = worker
+    try:
+        if grace:
+            try:
+                process.wait(timeout=grace)
+            except subprocess.TimeoutExpired:
+                pass
+        if process.poll() is None:
+            process.terminate()
+            try:
+                process.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+    finally:
+        control.close()
+
+
+def start_worker(listener, folders, every, restarted=False):
+    # Il listener resta aperto nel supervisore e passa al nuovo worker senza bind.
+    control, child = socket.socketpair()
+    process = None
+    started = False
+    try:
+        fds = listener.fileno(), child.fileno()
+        cmd = [sys.executable, os.path.realpath(__file__), "--restart-worker", *map(str, fds),
+               "--every", str(every)]
+        if restarted:
+            cmd.append("--restarted")
+        process = subprocess.Popen(cmd + ["--", *folders], pass_fds=fds)
+        child.close()
+        control.settimeout(8)
+        if control.recv(1) != b"R":
+            raise OSError("Worker non pronto")
+        control.sendall(b"G")
+        if control.recv(1) != b"A":
+            raise OSError("Worker non avviato")
+        control.settimeout(None)
+        started = True
+        return process, control
+    finally:
+        child.close()
+        if not started:
+            if process is not None:
+                stop_worker((process, control))
+            else:
+                control.close()
+
+
+def supervise_dashboard(port, folders, every, open_browser=False):
+    """Mantiene PID e listener di avvia.sh; sostituisce il worker solo dopo il suo handshake."""
+    def terminate(_signal, _frame):
+        raise SystemExit(0)
+
+    signal.signal(signal.SIGTERM, terminate)
+    active = replacement = None
+    with socket.create_server((HOST, port)) as listener:
+        try:
+            active = start_worker(listener, folders, every)
+            url = "http://{}:{}/".format(HOST, listener.getsockname()[1])
+            print(url, flush=True)
+            if open_browser:
+                webbrowser.open(url)
+            while active[1].recv(1) == b"U":
+                try:
+                    replacement = start_worker(listener, folders, every, restarted=True)
+                except OSError as error:
+                    print("Riavvio dashboard non riuscito: {}".format(error), file=sys.stderr, flush=True)
+                    active[1].sendall(b"F")
+                    continue
+                try:
+                    active[1].sendall(b"S")
+                except OSError:
+                    pass  # Il worker in uscita può aver già perso la connessione.
+                stop_worker(active, grace=5)
+                active, replacement = replacement, None
+        finally:
+            for worker in (active, replacement):
+                if worker is not None:
+                    stop_worker(worker)
+    return 0
+
+
+def run_worker(fds, folders, every, restarted):
+    listen_fd, control_fd = fds
+    with socket.socket(fileno=control_fd) as control:
+        restart = DashboardRestart(control, restarted)
+        handler = make_handler(Cache(folders, every), every, restart)
+        with ThreadingHTTPServer((HOST, 0), handler, bind_and_activate=False) as server:
+            server.socket.close()
+            server.socket = socket.socket(fileno=listen_fd)
+            server.server_address = server.socket.getsockname()
+            server.server_name, server.server_port = server.server_address[:2]
+            # Il POST in uscita deve poter inviare il redirect dopo lo shutdown.
+            server.daemon_threads = False
+            render_page([{"folder": folders[0], "data": {}}], every, restart=restart)
+            control.sendall(b"R")
+            if control.recv(1) != b"G":
+                return 1
+            control.sendall(b"A")
+            server.serve_forever()
+    return 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="La postazione in una pagina del browser locale.")
     parser.add_argument("--port", type=int, default=4790)
     parser.add_argument("--every", type=int, default=20, help="secondi interi tra un aggiornamento e l'altro, da 1 a 3600 (20)")
     parser.add_argument("--open", action="store_true", help="apre il browser di questa macchina")
+    parser.add_argument("--managed-restart", action="store_true", help="abilita aggiornamento e riavvio (macOS/Linux)")
+    parser.add_argument("--restart-worker", nargs=2, type=int, help=argparse.SUPPRESS)
+    parser.add_argument("--restarted", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("folders", nargs="*")
     args = parser.parse_args(argv)
     if not (1 <= args.every <= 3600) or not (0 <= args.port <= 65535):
@@ -1181,6 +1392,10 @@ def main(argv=None):
     folders = args.folders or [os.path.dirname(os.path.dirname(os.path.abspath(__file__)))]
     folders = [os.path.abspath(f) for f in folders]
     try:
+        if args.restart_worker:
+            return run_worker(args.restart_worker, folders, args.every, args.restarted)
+        if args.managed_restart and os.name == "posix":
+            return supervise_dashboard(args.port, folders, args.every, args.open)
         server = ThreadingHTTPServer((HOST, args.port), make_handler(Cache(folders, args.every), args.every))
     except OSError as exc:
         print("Non posso ascoltare su {}:{}: {}".format(HOST, args.port, exc), file=sys.stderr)

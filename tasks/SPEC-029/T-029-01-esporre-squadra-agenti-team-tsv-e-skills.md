@@ -2,13 +2,13 @@
 id: T-029-01
 spec: SPEC-029
 title: Esporre squadra/agenti (team.tsv) e skills dei task in board --json
-status: in-progress
+status: in-review
 level: forte
 estimate: 10m
 owner: andrea/sonnet@mac
 claimed_at: 2026-12-10T15:28Z
 branch: task/T-029-01-esporre-squadra-agenti-team-tsv-e-skills
-delivered_commit: 
+delivered_commit: 91cb0cfe4067f3e71f374177873eb821e2bec814
 approved_commit: 
 review_round: 1
 criteria_format: ids
@@ -46,3 +46,4 @@ Esporre in `task.sh board --json` il blocco `team` letto da `team.tsv` (preset, 
 - 2026-12-10T15:28Z — andrea/orchestratore@mac — review changes 2e79ce7c341fc8ce64d36b1a0745b255d03f44e6 — giro 1 — revisore andrea/codex@mac — reviews/T-029-01/round-1.json — persona=andrea — membro=n/d — modello=github-copilot/gpt-5.3-codex
 - 2026-12-10T15:28Z — andrea/orchestratore@mac — risalita livello: base → forte dopo review changes dello SHA 2e79ce7c341fc8ce64d36b1a0745b255d03f44e6
 - 2026-12-10T15:28Z — andrea/sonnet@mac — claim (era changes-requested)
+- 2026-12-10T15:30Z — andrea/orchestratore@mac — deliver 91cb0cfe4067f3e71f374177873eb821e2bec814 — owner andrea/sonnet@mac — giro 2: match skill anche su owner persona/modello-sanitizzato@macchina e client (default); test-board-team-skills + check ok — persona=andrea — membro=n/d — modello=github-copilot/claude-sonnet-5.5

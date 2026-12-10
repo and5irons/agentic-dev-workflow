@@ -2,14 +2,14 @@
 id: T-026-02
 spec: SPEC-026
 title: UI board-view.py: grafo SVG inline delle dipendenze cross-repo
-status: todo
+status: in-progress
 level: forte
 estimate: 35m
-owner:
-claimed_at:
-branch:
+owner: andrea/opus@mac
+claimed_at: 2026-12-10T14:28Z
+branch: task/T-026-02-ui-board-view-py-grafo-svg-inline-delle
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-026-01
@@ -38,3 +38,4 @@ Atomico: 1–2 file applicativi logici, disgiunti dagli altri task paralleli; te
 ## Note
 
 ## Log
+- 2026-12-10T14:28Z — andrea/opus@mac — claim (era todo)

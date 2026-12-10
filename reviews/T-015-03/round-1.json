@@ -1,0 +1,34 @@
+{
+  "task": "T-015-03",
+  "round": 1,
+  "sha": "a68d4d14557e140cc1fbd890250ed2d93df03780",
+  "reviewer": "andrea/codex@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Il supporto hub è introdotto senza rompere il default: `REPOS` viene inizializzato vuoto (`tools/task.sh:23`), la validazione usa `repo:` solo se presente (`tools/task.sh:1252-1256`) e il caso senza `REPOS` resta valido (test dedicato \"senza REPOS tutto come prima\" in `tests/test.sh:3182-3199`, con `check` finale verde)."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "La worktree dei task fratelli usa il repo dichiarato: risoluzione checkout/clonazione URL in `<main>.worktrees/.repos/<nome>` (`tools/task.sh:1881-1891`), apertura worktree sul repo fratello con base `BASE_BRANCH_<nome>` (`tools/task.sh:2066-2107`), e preflight/probe eseguite con cwd nel repo fratello (`tools/task.sh:1930`, `2032-2034`, `2079-2081`). I test coprono sia repo locale che URL (`tests/test.sh:3147-3173`) verificando branch, git-common-dir e output probe."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "`check` rifiuta `repo:` non dichiarati e gestisce i task senza `repo:` in hub con `REPOS`: validazione spec `repo` ammessa solo vuota o `hub` (`tools/task.sh:1241`), errore su task con repo non dichiarato e su task senza repo (solo se non `done` e spec non `repo: hub`) (`tools/task.sh:1252-1256`). I test verificano messaggi e casi limite, incluso task `done` non segnalato (`tests/test.sh:3138-3143`, `3185-3193`)."
+    },
+    {
+      "id": "AC-4",
+      "outcome": "passato",
+      "evidence": "Le impostazioni per repo sono lette e validate: lookup `BASE_BRANCH_<nome>`/`FINISH_MODE_<nome>` (`tools/task.sh:1833-1835`), controlli su branch valido, modalità `merge|pr`, `PUSH=1` per `pr`, refusi su variabili non dichiarate e vincolo AGENTIC (`tools/task.sh:1862-1876`, `1871`). Inoltre i comandi diversi da `check` si fermano al primo errore di configurazione (`tools/task.sh:3548`). Test coperti in `tests/test.sh:3204-3228`."
+    },
+    {
+      "id": "AC-5",
+      "outcome": "passato",
+      "evidence": "Gli artefatti forniti dall’orchestratore sullo SHA confermano assenza regressioni: `bash -n tools/task.sh` OK, `bash tools/task.sh check` OK, 6/6 nuovi test T-015-03 + regressioni mirate tutti verdi; inoltre allineamento copie verificato (diff `tools/task.sh` vs `scaffold/common/tools/task.sh` exit 0)."
+    }
+  ],
+  "verdict": "approve"
+}

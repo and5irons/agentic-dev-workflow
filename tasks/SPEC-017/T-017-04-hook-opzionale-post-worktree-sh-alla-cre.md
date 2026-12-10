@@ -1,0 +1,32 @@
+---
+id: T-017-04
+spec: SPEC-017
+title: Hook opzionale post-worktree.sh alla creazione della worktree
+status: todo
+level: base
+owner:
+claimed_at:
+branch:
+depends_on:
+created_at: 2026-12-10T08:12Z
+---
+
+# T-017-04 — Hook opzionale post-worktree.sh alla creazione della worktree
+
+## Obiettivo
+Eseguire automaticamente un hook locale opzionale `tools/hooks.local/post-worktree.sh` alla creazione di una worktree con `task.sh worktree`, per inizializzare file locali gitignored (es. `local.properties`) o codegen di progetto.
+
+## File toccati
+- `tools/task.sh`
+- `scaffold/common/tools/task.sh`
+- `tests/test-post-worktree.sh`
+
+## Criteri di accettazione
+- [ ] AC-1: Dopo `git worktree add`, `task.sh worktree` verifica se `tools/hooks.local/post-worktree.sh` esiste ed è eseguibile nel clone principale; se sì, lo esegue passando `<root_clone_principale>` e `<percorso_worktree>` (e `TASKFLOW_TASK_ID=<id>`).
+- [ ] AC-2: Se `tools/hooks.local/post-worktree.sh` non esiste, `task.sh worktree` procede normalmente senza errori; se esiste e fallisce (exit ≠ 0), `task.sh worktree` fallisce con un messaggio chiaro che indica l'hook.
+- [ ] AC-3: `tools/task.sh` e `scaffold/common/tools/task.sh` sono identici; `bash tests/test-post-worktree.sh` verifica assenza hook, esecuzione con argomenti e fallimento; `bash tools/task.sh check` passa.
+
+## Note
+Tocca la sezione `worktree` di `tools/task.sh`. Test isolati in `tests/test-post-worktree.sh`.
+
+## Log

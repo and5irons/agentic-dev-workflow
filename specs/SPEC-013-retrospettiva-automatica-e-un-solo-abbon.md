@@ -1,10 +1,10 @@
 ---
 id: SPEC-013
 title: Retrospettiva automatica e opzione a un solo client
-status: draft
+status: frozen
 author: andrea/claude@mac
 created_at: 2026-12-08T22:53Z
-frozen_at:
+frozen_at: 2026-12-09T06:29Z
 amends: SPEC-003
 target: corrente
 lane_branch:

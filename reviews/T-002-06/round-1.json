@@ -1,0 +1,12 @@
+{
+  "task": "T-002-06",
+  "round": 1,
+  "sha": "eb4f6acfc1a05b5d7ea0396ae47d3e95964071b4",
+  "reviewer": "andrea/revisore@cloud",
+  "verdict": "approve",
+  "criteria": [
+    {"id": "AC-1", "outcome": "passato", "evidence": "tests/test.sh corsia-futura.sh in modalita remota: freeze --target futura da persona (HUMAN_ID), secondo clone peer verifica che T-000-01 manca da available e compare con available --lane futura, poi fa avanzare develop prima e dopo l'apertura della worktree; due task finiti nella lane, spec ready, promote rifiutato con 'è indietro', lane-sync dopo risoluzione, promote --into develop con merge a due genitori (develop, punta corsia) e il peer vede spec done/target corrente e tutti i file. Test 'corsia futura remota' e 'corsia futura locale' verdi su Linux. Timeout portato a 90s solo per queste due fixture e ripristinato."},
+    {"id": "AC-2", "outcome": "passato", "evidence": "scaffold/common/WORKFLOW.md nuova sezione 'Evolutive per una versione futura': quando usare futura vs nome versione, available --lane, finish in lane/, spec ready, lane-sync dall'orchestratore, promote --into develop|release/ da persona abilitata, done con target corrente; confrontata con cmd_lane_sync (require_operator orchestratore, base aggiornata), cmd_promote (persona, task done, spec ready, corsia non indietro) e _promote_publish (release/: codice sul ramo release, stato spec su develop): coincide. README sezione 5 aggiornata e coerente. Rilievo non bloccante, categoria=allineamento-copie: la copia root WORKFLOW.md, identica allo scaffold prima del task, ora non contiene la nuova sezione; e fuori dai File toccati e il test di allineamento non copre WORKFLOW.md: serve un task successivo per riallinearla (e aggiungerla al test). AGENTIC.md dichiarato ma non modificato, accettabile."},
+    {"id": "AC-3", "outcome": "passato", "evidence": "Linux (clone isolato su eb4f6acf): bash tests/test.sh -> 'Risultato: 509 ok, 0 falliti', exit 0. Lo sviluppatore dichiara 503 verdi su macOS: differenza di conteggio da chiarire (probabili prove dipendenti dalla piattaforma), nessuna regressione osservata. Diff rispetto al merge-base 7ad42d0: solo README.md, scaffold/common/WORKFLOW.md, tests/test.sh, tutti nei File toccati. Copie root tools/task.sh e AGENTIC.md identiche allo scaffold."}
+  ]
+}

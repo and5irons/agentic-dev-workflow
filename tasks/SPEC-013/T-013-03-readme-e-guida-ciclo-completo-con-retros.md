@@ -6,7 +6,7 @@ status: todo
 owner:
 claimed_at:
 branch:
-depends_on: 
+depends_on: T-013-01,T-013-02
 created_at: 2026-12-08T22:53Z
 ---
 

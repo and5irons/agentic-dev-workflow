@@ -24,7 +24,7 @@ Costruire e verificare il flusso sul proprio repo, poi eseguire il pilota con du
 
 ## Criteri di accettazione
 - [ ] Sul Mac un task passa in sequenza da sviluppo a consegna, revisione e integrazione. La vista Herdr mostra il ruolo attivo. Un avvio da shell verifica lo stesso flusso senza Herdr.
-- [ ] Su Mac e Dell, Codex e Claude Code lavorano da cloni distinti su due task indipendenti. Dopo un rilievo, l'altro clone riprende il task da Git e consegna un nuovo SHA per una nuova revisione.
+- [ ] Su due cloni distinti dello stesso remoto (anche sulla stessa macchina, senza secondo PC), due operatori con identità distinte lavorano su due task indipendenti. Dopo un rilievo, l'altro clone riprende il task da Git e consegna un nuovo SHA per una nuova revisione.
 - [ ] Un clone fresco da GitHub installa la skill e ne verifica la distribuzione. Gli esiti delle due prove si ricostruiscono da Git e includono misure e baseline.
 - [ ] Una fixture separata verifica worktree locali senza push, il limite dei worker e il blocco del terzo giro automatico.
 - [ ] Due task completano le prove mirate. Un task di verifica dipendente esegue una build ampia sul blocco integrato e il report ne registra l'esito e il numero di esecuzioni.

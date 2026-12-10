@@ -34,3 +34,4 @@ Un hub dichiara i repository fratelli e i task vi aprono la worktree.
 
 ## Log
 - 2026-12-10T09:08Z — andrea/opus@mac — claim (era todo)
+- 2026-12-10T09:09Z — andrea/opus@mac — preflight ok

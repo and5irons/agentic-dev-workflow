@@ -979,15 +979,11 @@ cmd_claim() {
   local tf br owner; tf="$(task_file "$ID")"; br="$(fm_get "$tf" branch)"
   [ "$(fm_get "$tf" status)" = in-progress ] ||
     die "$ID: escalation registrata, serve authorize-review prima di prenotare."
-<<<<<<< HEAD
-  ok "$ID prenotato da $(me)."
-=======
   owner="$(fm_get "$tf" owner)"
   ok "$ID prenotato da $owner."
   if [ "$owner" != "$(me)" ]; then
     info "Per i prossimi comandi del task usa TASKFLOW_ME=$(printf '%q' "$owner")."
   fi
->>>>>>> origin/develop
   if [ "$BRANCHES" = 1 ] && [ "$AGENTIC" != 1 ] && [ "$no_branch" = 0 ]; then
     if git ls-remote --exit-code --heads "$REMOTE" "$br" >/dev/null 2>&1; then
       git fetch -q "$REMOTE" "$br" && git switch -q -c "$br" --track "$REMOTE/$br" 2>/dev/null || git switch -q "$br"

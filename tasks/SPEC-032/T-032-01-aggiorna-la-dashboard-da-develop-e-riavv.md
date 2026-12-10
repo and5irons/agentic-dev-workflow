@@ -2,12 +2,12 @@
 id: T-032-01
 spec: SPEC-032
 title: Aggiorna la dashboard da develop e riavviala con un pulsante
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: gentili76/pi@mac
+claimed_at: 2026-12-10T15:44Z
+branch: task/T-032-01-aggiorna-la-dashboard-da-develop-e-riavv
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on:
@@ -46,3 +46,4 @@ Git, Bash e Python 3, con porta loopback e repository temporanei per le prove.
 ## Note
 
 ## Log
+- 2026-12-10T15:44Z — gentili76/pi@mac — claim (era todo)

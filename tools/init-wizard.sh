@@ -92,6 +92,29 @@ def normalized_name(label):
     return re.sub(r'[^a-zA-Z0-9._-]+', '-', label).strip('-').lower()
 
 
+def permanent_branches_for(ask, target, base):
+    # Rami permanenti opzionali e politica di default dei fix; salvati solo se valorizzati.
+    dev = branch_name(target, 'BRANCH_DEV', ask('BRANCH_DEV', 'Ramo permanente di sviluppo (BRANCH_DEV)', base))
+    release = ask('BRANCH_RELEASE', 'Ramo permanente di rilascio/collaudo (BRANCH_RELEASE, vuoto = nessuno)')
+    store = ask('BRANCH_STORE', 'Ramo permanente di produzione/store (BRANCH_STORE, vuoto = nessuno)')
+    named = {'BRANCH_DEV': dev, 'BRANCH_RELEASE': release, 'BRANCH_STORE': store}
+    for key, value in named.items():
+        if value:
+            branch_name(target, key, value)
+    values = [value for value in named.values() if value]
+    if len(values) != len(set(values)):
+        raise ValueError('BRANCH_DEV, BRANCH_RELEASE e BRANCH_STORE devono essere rami distinti')
+    default_fix = ', '.join(dict.fromkeys([release, dev])) if release else ''
+    fix = ask('HOTFIX_MERGE_INTO', 'Rami di destinazione dei fix (HOTFIX_MERGE_INTO, separati da virgola, vuoto = nessuna politica)', default_fix)
+    targets = [item.strip() for item in fix.split(',')] if fix.strip() else []
+    for item in targets:
+        branch_name(target, 'HOTFIX_MERGE_INTO', item)
+    if len(targets) != len(set(targets)):
+        raise ValueError('HOTFIX_MERGE_INTO: rami duplicati')
+    named['HOTFIX_MERGE_INTO'] = ', '.join(targets)
+    return {key: value for key, value in named.items() if value}
+
+
 def settings_for(questions, target):
     ask = questions.ask
     structure = ask('STRUCTURE', 'Struttura', 'mono-repo', ('mono-repo', 'protected-pr', 'hub-multi-repo'))
@@ -129,6 +152,7 @@ def settings_for(questions, target):
     if "'" in ignored:
         raise ValueError("IGNORE_BRANCHES: apostrofo non supportato dalla postazione")
     settings.update(BRANCH_TEMPLATE=template, IGNORE_BRANCHES=ignored)
+    settings.update(permanent_branches_for(ask, target, base))
     for key, label in [('PUSH_META', 'Push dei metadati'), ('PUSH_CODE', 'Push del codice')]:
         settings[key] = ask(key, label + ' (vuoto = eredita PUSH)', '', ('', '0', '1'))
     maximum = ask('MAX_WORKERS', 'Numero massimo di worker', '2')
@@ -198,6 +222,8 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog='''--answers legge righe CHIAVE=valore senza eseguirle; # introduce un commento a inizio riga.
 Chiavi: STRUCTURE, BASE_BRANCH, STATE_BRANCH, BRANCH_TEMPLATE, IGNORE_BRANCHES,
+BRANCH_DEV (default BASE_BRANCH), BRANCH_RELEASE, BRANCH_STORE (opzionali),
+HOTFIX_MERGE_INTO (rami dei fix separati da virgola; default 'release, dev' se c'è BRANCH_RELEASE),
 PUSH, PUSH_META, PUSH_CODE, MAX_WORKERS, CI, TEAM, PERSON, CONFIRMED_BY, CONFIRM.
 Per ciascun livello BASE, FORTE, REVIEWER: CLIENT_<livello> e MODEL_<livello>.
 PERSON_<membro> può sostituire PERSON (usa _ al posto di - nel nome del membro).
@@ -251,6 +277,9 @@ Le chiavi omesse usano i default. Per applicare serve CONFIRM=yes.''')
     print('Installazione: ' + ' '.join(shlex.quote(value) for value in command))
     if state_ref:
         print('Ramo locale da creare: {} (da {})'.format(state, settings['BASE_BRANCH']))
+    permanent = [(key, settings[key]) for key in ('BRANCH_DEV', 'BRANCH_RELEASE', 'BRANCH_STORE', 'HOTFIX_MERGE_INTO') if key in settings]
+    if permanent:
+        print('Rami permanenti e politica fix: ' + '; '.join('{}={}'.format(key, value) for key, value in permanent))
     print('--- .taskflow ---\n{}--- team.tsv (proposta) ---\n{}'.format(config, team), end='')
     if settings['PUSH_META'] or settings['PUSH_CODE']:
         print('Nota: PUSH_META/PUSH_CODE sono salvati; valgono solo con un motore che li supporta.')

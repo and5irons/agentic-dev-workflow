@@ -24,6 +24,7 @@ created_at: {{DATE}}
 Una frase: cosa esiste/funziona alla fine di questo task.
 
 ## File toccati
+Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri task paralleli; test nuovi in file dedicati.
 - `path/del/file`
 
 ## Ambiente richiesto

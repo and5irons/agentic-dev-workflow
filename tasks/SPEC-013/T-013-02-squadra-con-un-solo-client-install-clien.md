@@ -47,3 +47,4 @@ Si installa una squadra che usa solo Claude, con il modello giusto per ruolo.
 - 2026-12-09T11:12Z — andrea/haiku@cloud — suspended: merge di develop nel ramo
 - 2026-12-10T12:15Z — valerio/claude@mac — decisione umana: autorizzato giro 3 — Riallineamento con develop dopo approvazione al giro 2 (autorizzato da Valerio)
 - 2026-12-10T12:15Z — valerio/claude@mac — claim (era suspended)
+- 2026-12-10T12:15Z — valerio/claude@mac — preflight ok

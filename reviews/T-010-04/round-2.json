@@ -1,0 +1,19 @@
+{
+  "task": "T-010-04",
+  "round": 2,
+  "sha": "bc029ea29b7a93726a217173627b2c5bd053cfbe",
+  "reviewer": "andrea/codex@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Letti `reviews/T-010-04/round-1.json`, schema `scaffold/common/review-report.schema.json` e diff `/tmp/T-010-04-r2.diff`; il diff conferma in `AGENTIC.md` le regole per progetto nuovo (assenza di `docs/decisioni.md` e `docs/retrospettive/` da saltare, e creazione condizionale di `docs/decisioni.md` se manca). In `tests/test.sh` il test AC-1 include l’aggiornamento `ok_missing` con `docs/retrospettive/SPEC-NNN.md`, `integra/<ID>`, `taskflow/state`. Artefatti orchestratore: `diff -u AGENTIC.md scaffold/common/AGENTIC.md` exit 0, nessun marker di conflitto, AC-1 verde."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Nel diff `/tmp/T-010-04-r2.diff` `tools/task.sh` aggiorna `_finish_prepare_merge` catturando `left=\"$(git ls-files --others --exclude-standard)\"` e stampando messaggio + elenco file non tracciati quando `--verify` sporca il checkout. In `tests/test.sh` è presente il test dedicato AC-2 che verifica messaggio `file non tracciati` e nomi `scarto-uno.tmp`/`scarto-due.tmp`. Artefatti orchestratore: `diff -u tools/task.sh scaffold/common/tools/task.sh` exit 0, `bash -n tools/task.sh tests/test.sh` e `bash tools/task.sh check` exit 0, AC-2 verde."
+    }
+  ],
+  "verdict": "approve"
+}

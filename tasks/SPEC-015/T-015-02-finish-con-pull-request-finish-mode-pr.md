@@ -2,7 +2,7 @@
 id: T-015-02
 spec: SPEC-015
 title: Finish con pull request (FINISH_MODE=pr)
-status: in-review
+status: done
 owner: andrea/opus2@cloud
 claimed_at: 2026-12-10T09:03Z
 branch: task/T-015-02-finish-con-pull-request-finish-mode-pr
@@ -49,3 +49,4 @@ Con FINISH_MODE=pr il finish apre o aggiorna una PR invece di fare push sul ramo
 - 2026-12-10T09:03Z — andrea/opus2@cloud — claim (era changes-requested)
 - 2026-12-10T09:04Z — andrea/orchestratore@mac — deliver 803c373ba1699e9ed299e6d852654906bdcc7017 — owner andrea/opus2@cloud — giro 2: FINISH_MODE=pr richiede STATE_BRANCH != BASE_BRANCH in motore e installer; 11/11 test sezione PR ok — persona=andrea — membro=n/d — modello=github-copilot/claude-opus-5.5
 - 2026-12-10T09:08Z — andrea/orchestratore@mac — review approve 803c373ba1699e9ed299e6d852654906bdcc7017 — giro 2 — revisore andrea/codex@mac — reviews/T-015-02/round-2.json — persona=andrea — membro=n/d — modello=github-copilot/gpt-5.3-codex
+- 2026-12-10T09:08Z — andrea/opus2@cloud — done

@@ -38,6 +38,7 @@ SECTIONS = [
     ("in_corso", "In corso", "#60A5FA"),
     ("lavorabili", "Lavorabili adesso", "#4ADE80"),
     ("in_revisione", "In revisione", "#C084FC"),
+    ("in_integrazione", "In integrazione (PR)", "#2DD4BF"),
     ("da_correggere", "Da correggere", "#FBBF24"),
     ("bloccati", "Bloccati", "#6B7280"),
     ("altro", "Stato non previsto", "#F87171"),
@@ -48,6 +49,8 @@ DECISION_TEXT = {
     "promote": lambda d: "Promuovere la corsia {} — {}".format(d.get("spec", ""), d.get("title", "")),
     "escalation": lambda d: "Escalation {} — {} giri respinti".format(d.get("task", ""), d.get("review_round", "")),
     "merge_main": lambda d: "Merge su main — {} commit in attesa".format(d.get("commits", "")),
+    "pr_closed": lambda d: "PR chiusa senza merge {} — {}: finish di nuovo o nuova consegna".format(
+        d.get("task", ""), d.get("pr_url") or "PR aperta a mano"),
 }
 
 CSS = """
@@ -285,6 +288,10 @@ def task_line(t):
         extra.append("{} #{} {} · CI {}".format(
             e("MR" if pr.get("provider") == "gitlab" else "PR"),
             e(pr.get("number")), e(pr.get("state")), e(pr.get("ci"))))
+    integration = t.get("integration") or {}
+    if t.get("section") == "in_integrazione" and integration:
+        extra.append("PR {}{}".format(e(integration.get("pr_url") or "da aprire a mano"),
+                                      " · unita, manca task.sh sync" if integration.get("merged") else ""))
     for agent in t.get("herdr_agents", []):
         extra.append("Herdr locale · {} {}".format(e(agent.get("agent")), e(agent.get("state"))))
     if t.get("review_round"):
@@ -326,7 +333,9 @@ def render_project(entry):
 
     sections = d.get("sections", {})
     out.append('<div class="kpis">')
-    for key, label, color in SECTIONS[:5]:
+    for key, label, color in SECTIONS[:6]:
+        if key == "in_integrazione" and not sections.get(key):
+            continue
         out.append('<div class="card kpi"><span class="small muted">{}</span><b style="color:{}">{}</b></div>'.format(
             e(label), color, len(sections.get(key, []))))
     out.append('<div class="card kpi"><span class="small muted">Decisioni tue</span><b>{}</b></div></div>'.format(
@@ -335,7 +344,7 @@ def render_project(entry):
     out.append('<div class="cols"><div class="main">')
     for key, label, color in SECTIONS:
         ids = sections.get(key, [])
-        if not ids and key in ("altro", "fatti"):
+        if not ids and key in ("altro", "fatti", "in_integrazione"):
             continue
         out.append('<section class="card"><h2><span class="dot" style="background:{}"></span>{} '
                    '<span class="muted small">· {}</span></h2>'.format(color, e(label), len(ids)))

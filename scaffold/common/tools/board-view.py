@@ -220,8 +220,10 @@ def layer_row(*fields):
         print("\t".join(map(str, fields)))
 
 
-def layer_rows(remote):
+def layer_rows(remote, repo=""):
+    """Righe X/P (PR e CI) del remoto; con repo, un repo fratello dell'hub: righe con il suo nome in coda, senza Herdr."""
     host, project = remote_project(remote)
+    tag = (repo,) if repo else ()
     provider = None
     if host == "github.com" or (host and host.startswith("github.")):
         provider, collect_prs = "github", github_prs
@@ -230,10 +232,12 @@ def layer_rows(remote):
     if provider:
         prs = collect_prs(host, project)
         if prs is not None:
-            layer_row("X", "prs", provider)
+            layer_row("X", "prs", provider, *tag)
             for branch, sha, number, state, ci in prs:
                 if type(number) is int and number > 0 and isinstance(sha, str) and re.fullmatch(r"[a-f0-9]{40,64}", sha):
-                    layer_row("P", branch, sha, number, state, ci)
+                    layer_row("P", branch, sha, number, state, ci, *tag)
+    if repo:
+        return
     agents = herdr_agents()
     if agents is not None:
         layer_row("X", "herdr", "locale")
@@ -277,6 +281,8 @@ class Cache:
 def task_line(t):
     bits = ['<div class="row"><div><span class="mono">{}</span> {}</div><div class="small muted">'.format(e(t.get("id")), e(t.get("title")))]
     extra = []
+    if t.get("repo"):
+        extra.append('<span class="pill mono">repo {}</span>'.format(e(t["repo"])))
     if t.get("owner"):
         extra.append('<span class="pill mono">{}</span>'.format(e(t["owner"])))
     if t.get("branch") and t.get("section") in ("in_corso", "in_revisione", "da_correggere"):
@@ -364,6 +370,16 @@ def render_project(entry):
         text = DECISION_TEXT.get(dec.get("kind"), lambda x: json.dumps(x, ensure_ascii=False))(dec)
         out.append('<div class="row">{}</div>'.format(e(text)))
     out.append("</section>")
+
+    repos = d.get("repos") or []
+    if repos:
+        out.append('<section class="card"><h2>Repo fratelli</h2>')
+        for r in repos:
+            prs = r.get("prs") or {}
+            out.append('<div class="row"><span class="mono">{}</span><span class="muted small">{} · {} · PR/CI {}</span></div>'.format(
+                e(r.get("name")), e(r.get("base_branch")), e(r.get("finish_mode")),
+                e(prs.get("provider")) if prs.get("available") else "non disponibile"))
+        out.append("</section>")
 
     out.append('<section class="card"><h2>Chi lavora</h2>')
     owners = {}
@@ -473,7 +489,7 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) == 3 and sys.argv[1] == "--layer-rows":
-        layer_rows(sys.argv[2])
+    if len(sys.argv) in (3, 4) and sys.argv[1] == "--layer-rows":
+        layer_rows(*sys.argv[2:])
     else:
         sys.exit(main())

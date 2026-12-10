@@ -2,12 +2,12 @@
 id: T-025-01
 spec: SPEC-025
 title: Mostra il ritardo di develop e allinea con pull fast-forward
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: gentili76/pi@mac
+claimed_at: 2026-12-10T14:15Z
+branch: task/T-025-01-mostra-il-ritardo-di-develop-e-allinea-c
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on:
@@ -44,3 +44,4 @@ Git e Python 3, con repository e remoto bare temporanei per le prove.
 I test non devono pubblicare nulla né usare un repository di lavoro come fixture.
 
 ## Log
+- 2026-12-10T14:15Z — gentili76/pi@mac — claim (era todo)

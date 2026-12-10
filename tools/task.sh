@@ -3885,11 +3885,7 @@ Uso: tools/task.sh <comando>
   freeze SPEC-NNN [--target T]          congela la spec (commit su $BASE_BRANCH; push se PUSH=1);
                                         target futura o una versione: crea il ramo di corsia lane/SPEC-NNN-…
   available [--lane L | --all]          task prenotabili adesso (di default solo la corsia corrente)
-<<<<<<< HEAD
-  claim T-NNN-NN [--no-branch] [--estimate <durata>]  prenota (commit = lock; push e ramo da BRANCH_TEMPLATE se PUSH/BRANCHES=1)
-=======
-  claim T-NNN-NN [--no-branch] [--member <membro>]  prenota; con --member usa il modello del membro nell'owner
->>>>>>> origin/develop
+  claim T-NNN-NN [--no-branch] [--member <membro>] [--estimate <durata>]  prenota (--member: modello nell'owner; --estimate: max 2h)
   finish [T-NNN-NN] [--force]           CHIUDI TUTTO: commit+push, merge su $BASE_BRANCH, push, task done
   finish [T-NNN-NN] -- file…            (BRANCHES=0) committa solo quei file + spunte del task, task done
   pause [T-NNN-NN] "motivo" [--force]   sospendi: salva+pusha il ramo e libera il task

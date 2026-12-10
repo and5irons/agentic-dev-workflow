@@ -3104,6 +3104,132 @@ t "pr: FINISH_MODE=pr senza STATE_BRANCH separato rifiutato (installer e motore)
 TO="$pr_timeout"
 cd "$HERE"
 
+echo "Hub con repository fratelli (REPOS, repo:)"
+# Libreria: hub locale agentico con due fratelli, mobile (percorso relativo) e web (URL file:// da clonare).
+# La sonda fratello risponde ok solo dove c'è .fratello, cioè nel checkout dei repo fratelli e mai nell'hub.
+cat > "$T/hub-lib.sh" <<'HUB_LIB'
+set -euo pipefail
+SB="$HUB_SANDBOX"; H="$SB/hub"; M="$SB/app-mobile"
+worker() { TASKFLOW_ME=worker@fixture bash tools/task.sh "$@"; }
+task_of() { ls "$H"/tasks/SPEC-000/"$1"-*.md; }
+set_field() { sed -i.bak "s|^$2:.*|$2: $3|" "$1"; rm -f "$1.bak"; }
+add_field() { sed -i.bak "/^id:/a\\
+$2: $3
+" "$1"; rm -f "$1.bak"; }
+# check deve fallire e citare il messaggio $1.
+check_rejects() { local out; out="$(bash tools/task.sh check 2>&1)" && return 1; grep -Fq -- "$1" <<<"$out"; }
+HUB_LIB
+export HUB_SANDBOX="$T/hub"
+t "hub: REPOS con due fratelli; check segnala il task senza repo: finché la spec non indica l'hub (repo: hub)" bash -c '
+  set -euo pipefail; mkdir "$HUB_SANDBOX"; . "$1"
+  git init -q "$M"; git -C "$M" symbolic-ref HEAD refs/heads/main
+  printf "mobile\n" > "$M/.fratello"; git -C "$M" add -A; git -C "$M" -c user.name=m -c user.email=m@x.it commit -qm mobile
+  git init -q "$SB/web-src"; git -C "$SB/web-src" symbolic-ref HEAD refs/heads/main
+  printf "web\n" > "$SB/web-src/.fratello"; git -C "$SB/web-src" add -A
+  git -C "$SB/web-src" -c user.name=w -c user.email=w@x.it commit -qm web; git clone -q --bare "$SB/web-src" "$SB/web.git"
+  git init -q "$H"; git -C "$H" symbolic-ref HEAD refs/heads/develop; cd "$H"
+  git config user.name h; git config user.email h@x.it
+  bash "$2/install.sh" --local --agentic --ci none "$H" >/dev/null 2>&1
+  printf "\nMAX_WORKERS=5\nREPOS=\"mobile=../app-mobile web=file://%s/web.git\"\nBASE_BRANCH_mobile=main\nBASE_BRANCH_web=main\n" "$SB" >> .taskflow
+  mkdir -p tools/probes.local
+  printf "%s\n" "if [ -f .fratello ]; then echo \"ok: \$(cat .fratello)\"; exit 0; fi" "echo \"manca: nessun .fratello in \$(pwd -P)\"; exit 1" > tools/probes.local/fratello.sh
+  git add -A; git commit -qm init >/dev/null
+  worker new-spec "Hub" >/dev/null
+  for n in Mobile Web Hub; do worker new-task SPEC-000 "$n" >/dev/null; done
+  for id in T-000-01 T-000-02 T-000-03; do set_field "$(task_of $id)" requires fratello; done
+  add_field "$(task_of T-000-01)" repo mobile; add_field "$(task_of T-000-02)" repo web
+  check_rejects "T-000-03: senza repo: in un hub con REPOS. Indica repo: <nome> (mobile web) oppure, se il task è dell'"'"'hub, repo: hub nella spec SPEC-000"
+  sp=specs/SPEC-000-hub.md; add_field "$sp" repo hub
+  bash tools/task.sh check >/dev/null
+  git add -A; git commit -qm spec >/dev/null
+  worker freeze SPEC-000 >/dev/null
+' _ "$T/hub-lib.sh" "$HERE"
+t "hub: worktree di un task repo: mobile apre il fratello locale sul ramo del task da BASE_BRANCH_mobile; sonde nel fratello" bash -c '
+  set -euo pipefail; . "$1"; cd "$H"
+  worker claim T-000-01 >/dev/null
+  out="$(worker worktree T-000-01 2>&1)"
+  grep -Fq "Preflight T-000-01 su worker@fixture nel repo mobile" <<<"$out"
+  grep -Eq "ok +fratello +mobile" <<<"$out"
+  wt="$SB/hub.worktrees/T-000-01"
+  test "$(git -C "$wt" branch --show-current)" = task/T-000-01-mobile
+  test "$(cd "$(git -C "$wt" rev-parse --git-common-dir)" && pwd -P)" = "$(cd "$M/.git" && pwd -P)"
+  test "$(git -C "$wt" rev-parse HEAD)" = "$(git -C "$M" rev-parse main)"
+  ! git rev-parse -q --verify refs/heads/task/T-000-01-mobile
+  grep -Fq "preflight ok: fratello" "$(task_of T-000-01)"
+  out="$(worker preflight T-000-01 2>&1)"
+  grep -Fq "Ambiente pronto per T-000-01" <<<"$out" && grep -Fq "nel repo mobile" <<<"$out"
+' _ "$T/hub-lib.sh"
+t "hub: worktree di un task repo: web clona l'URL in .worktrees/.repos/web e apre lì il ramo del task" bash -c '
+  set -euo pipefail; . "$1"; cd "$H"
+  worker claim T-000-02 >/dev/null
+  test ! -e "$SB/hub.worktrees/.repos/web"
+  worker worktree T-000-02 >/dev/null 2>&1
+  clone="$SB/hub.worktrees/.repos/web"; wt="$SB/hub.worktrees/T-000-02"
+  test "$(git -C "$clone" config remote.origin.url)" = "file://$SB/web.git"
+  test "$(git -C "$wt" branch --show-current)" = task/T-000-02-web
+  test "$(git -C "$wt" rev-parse HEAD)" = "$(git -C "$SB/web.git" rev-parse main)"
+  test "$(cat "$wt/.fratello")" = web
+  grep -Fq "preflight ok: fratello" "$(task_of T-000-02)"
+' _ "$T/hub-lib.sh"
+t "hub: un task dell'hub (spec con repo: hub) fa girare le sonde nell'hub" bash -c '
+  set -euo pipefail; . "$1"; cd "$H"
+  worker claim T-000-03 >/dev/null
+  out="$(worker worktree T-000-03 2>&1)" && exit 1
+  grep -Fq "nessun .fratello in $(pwd -P)" <<<"$out"
+  grep -Fq "Checkout non aperto: manca fratello" <<<"$out"
+  test ! -e "$SB/hub.worktrees/T-000-03"
+' _ "$T/hub-lib.sh"
+t "hub: check rifiuta repo: non dichiarato o spec con repo: non valido; senza REPOS tutto come prima" bash -c '
+  set -euo pipefail; . "$1"; cd "$H"
+  t3="$(task_of T-000-03)"; sp=specs/SPEC-000-hub.md
+  add_field "$t3" repo ios
+  check_rejects "T-000-03: repo '"'"'ios'"'"' non dichiarato in REPOS (dichiarati: mobile web)"
+  git checkout -q -- "$t3"
+  set_field "$sp" repo mobile
+  check_rejects "repo '"'"'mobile'"'"' non valido nella spec (vuoto oppure hub)"
+  # Un task già done senza repo: non si segnala anche se la spec non indica l'"'"'hub.
+  set_field "$sp" repo ""; set_field "$t3" status done
+  out="$(bash tools/task.sh check 2>&1)" || true
+  ! grep -Fq "T-000-03: senza repo:" <<<"$out"
+  git checkout -q -- "$t3" "$sp"
+  # Senza REPOS: i task senza repo: sono validi, un repo: dichiarato nel task no.
+  sed -i.bak "/^REPOS=/d; /^BASE_BRANCH_/d" .taskflow; rm -f .taskflow.bak
+  set_field "$sp" repo ""
+  check_rejects "T-000-01: repo '"'"'mobile'"'"' non dichiarato in REPOS (dichiarati: nessuno)"
+  out="$(bash tools/task.sh check 2>&1)" || true
+  ! grep -Fq "T-000-03" <<<"$out"
+  git checkout -q -- .taskflow "$sp"
+  bash tools/task.sh check >/dev/null
+' _ "$T/hub-lib.sh"
+t "hub: BASE_BRANCH_<nome>, FINISH_MODE_<nome> e REPOS letti e validati (check li elenca, gli altri comandi si fermano)" bash -c '
+  set -euo pipefail; . "$1"; cd "$H"
+  cfg() { git checkout -q -- .taskflow; printf "%s\n" "$@" >> .taskflow; }
+  cfg "FINISH_MODE_mobile=merge" "BASE_BRANCH_web=release/2026"
+  bash tools/task.sh check >/dev/null
+  cfg "BASE_BRANCH_mobile=\"a..b\""
+  check_rejects "BASE_BRANCH_mobile '"'"'a..b'"'"' non è un nome di ramo valido"
+  out="$(bash tools/task.sh list 2>&1)" && exit 1
+  grep -Fq "BASE_BRANCH_mobile '"'"'a..b'"'"' non è un nome di ramo valido" <<<"$out"
+  cfg "FINISH_MODE_web=squash"
+  check_rejects "FINISH_MODE_web deve essere merge o pr (valore: '"'"'squash'"'"')"
+  cfg "FINISH_MODE_web=pr"
+  check_rejects "FINISH_MODE_web=pr richiede PUSH=1"
+  cfg "BASE_BRANCH_mobil=main" "FINISH_MODE_ios=pr"
+  check_rejects "BASE_BRANCH_mobil: repo '"'"'mobil'"'"' non dichiarato in REPOS"
+  check_rejects "FINISH_MODE_ios: repo '"'"'ios'"'"' non dichiarato in REPOS"
+  cfg "REPOS=\"mobile=../app-mobile app-ios=../ios web web=../w mobile=../altro hub=../h\""
+  out="$(bash tools/task.sh check 2>&1)" && exit 1
+  grep -Fq "REPOS: nome '"'"'app-ios'"'"' non valido" <<<"$out"
+  grep -Fq "REPOS: '"'"'web'"'"' deve essere nome=percorso oppure nome=URL" <<<"$out"
+  grep -Fq "REPOS: repo '"'"'mobile'"'"' dichiarato due volte" <<<"$out"
+  grep -Fq "REPOS: '"'"'hub'"'"' è riservato all'"'"'hub stesso" <<<"$out"
+  cfg "AGENTIC=0"
+  check_rejects "REPOS richiede AGENTIC=1"
+  git checkout -q -- .taskflow
+  bash tools/task.sh check >/dev/null
+' _ "$T/hub-lib.sh"
+cd "$HERE"
+
 echo "Allineamento delle copie e suite collegate"
 t "motore, launcher, board, sonde e guida sono identici allo scaffold" bash -c '
   cd "$1" || exit 1

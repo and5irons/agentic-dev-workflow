@@ -20,7 +20,7 @@ cd "$ROOT"
 
 BASE_BRANCH=develop; REMOTE=origin; BRANCH_PREFIX=task/; PUSH=1; BRANCHES=1; AGENTIC=0; MAX_WORKERS=2
 ORCHESTRATOR_ID=""; HUMAN_ID=""
-BRANCH_TEMPLATE=""; STATE_BRANCH=""; FINISH_MODE=""
+BRANCH_TEMPLATE=""; STATE_BRANCH=""; FINISH_MODE=""; REPOS=""
 [ -f .taskflow ] && . ./.taskflow
 # Ramo di stato (SPEC-015 RF-1): senza STATE_BRANCH lo stato resta su BASE_BRANCH, come sempre.
 [ -n "$STATE_BRANCH" ] || STATE_BRANCH="$BASE_BRANCH"
@@ -1223,6 +1223,12 @@ cmd_check() {
   # Ramo di stato (SPEC-015 RF-1): deve esistere e spec/task non devono divergere da BASE_BRANCH in modo
   # incoerente. Il pre-commit (--staged) non lo ripete: serve la rete e riguarda i rami, non il commit.
   if state_split && [ "$mode" != --staged ]; then check_state_branch; fi
+  # Repository fratelli (SPEC-015 RF-3): REPOS e le impostazioni per repo devono essere valide.
+  local rmsg repo_names
+  while IFS= read -r rmsg; do [ -z "$rmsg" ] || e "$rmsg"; done <<EOF
+$(repos_errors)
+EOF
+  repo_names="$(repos_entries | sed 's/=.*//' | paste -sd' ' -)"
   for f in $(all_specs); do
     local id st; id="$(fm_get "$f" id)"; st="$(fm_get "$f" status)"
     case "$(basename "$f")" in "$id"-*|"$id".md) ;; *) e "$f: id '$id' non coerente col nome file";; esac
@@ -1232,6 +1238,7 @@ cmd_check() {
     valid_target "$tg" || e "$f: target sconosciuto '$tg' (corrente, futura o un nome di versione)"
     if [ "$st" != draft ] && is_lane_target "$tg" && [ -z "$lb" ]; then e "$f: target '$tg' senza lane_branch"; fi
     case "$lb" in ""|lane/*) ;; *) e "$f: lane_branch '$lb' deve iniziare con lane/";; esac
+    case "$(fm_get "$f" repo)" in ""|"$REPO_HUB") ;; *) e "$f: repo '$(fm_get "$f" repo)' non valido nella spec (vuoto oppure $REPO_HUB)";; esac
   done
   for f in $(all_tasks); do
     local id st sp; id="$(fm_get "$f" id)"; st="$(fm_get "$f" status)"; sp="$(fm_get "$f" spec)"
@@ -1241,6 +1248,13 @@ cmd_check() {
     local spf; spf="$(find "$SPECS_DIR" -maxdepth 1 -name "$sp-*.md" | head -1)"
     [ -n "$spf" ] || { e "$f: spec '$sp' inesistente"; continue; }
     [ "$st" = todo ] || [ "$(fm_get "$spf" status)" != draft ] || e "$id è '$st' ma $sp è ancora draft"
+    # Repo del task: uno di REPOS; in un hub, senza repo: solo se la spec indica l'hub (repo: hub).
+    local repo; repo="$(fm_get "$f" repo)"
+    if [ -n "$repo" ]; then
+      repo_declared "$repo" || e "$id: repo '$repo' non dichiarato in REPOS (dichiarati: ${repo_names:-nessuno})"
+    elif [ -n "$repo_names" ] && [ "$st" != done ] && [ "$(fm_get "$spf" repo)" != "$REPO_HUB" ]; then
+      e "$id: senza repo: in un hub con REPOS. Indica repo: <nome> ($repo_names) oppure, se il task è dell'hub, repo: $REPO_HUB nella spec $sp"
+    fi
     # Livello del modello (SPEC-006): base o forte; senza level: vale forte.
     case "$(fm_get "$f" level)" in ""|base|forte) ;; *) e "$id: level '$(fm_get "$f" level)' non valido (base o forte)" ;; esac
     # Ambiente richiesto: ogni capacità deve avere una sonda. Senza requires: solo git e shell.
@@ -1805,10 +1819,105 @@ published_commit() {
     git ls-remote --heads "$REMOTE" "refs/heads/$1" | awk 'NR==1 {print $1}'
   fi
 }
+# ---------- repository fratelli (SPEC-015 RF-3) ----------
+# L'hub dichiara in .taskflow REPOS="nome=percorso-o-URL ..."; un task con repo: <nome> lavora su quel repo.
+# Spec, task e referti restano nell'hub. Senza REPOS il progetto è mono-repo, come sempre.
+# Per repo: BASE_BRANCH_<nome> (default BASE_BRANCH) e FINISH_MODE_<nome> (default FINISH_MODE).
+# Una spec con repo: hub dichiara l'hub stesso come destinazione dei suoi task senza repo:.
+REPO_HUB=hub
+# Coppie nome=valore di REPOS, una per riga, senza espandere glob.
+repos_entries() { local w; set -f; for w in $REPOS; do printf '%s\n' "$w"; done; set +f; }
+repo_source() { repos_entries | awk -v n="$1" 'index($0, n "=") == 1 { print substr($0, length(n) + 2); exit }'; }
+repo_declared() { [ -n "$1" ] && [ -n "$(repo_source "$1")" ]; }
+# Valore di <variabile>_<nome>, oppure il default. Il nome è già validato come identificatore shell.
+repo_setting() { local v="$1_$2"; printf '%s\n' "${!v:-$3}"; }
+repo_base_branch() { repo_setting BASE_BRANCH "$1" "$BASE_BRANCH"; }
+repo_finish_mode() { repo_setting FINISH_MODE "$1" "$FINISH_MODE"; }
+# URL (schema://… o scp host:percorso) da clonare; altrimenti percorso locale (C:/… è un percorso).
+repo_is_url() {
+  case "$1" in *://*) return 0 ;; [A-Za-z]:[\\/]*) return 1 ;; *:*) case "${1%%:*}" in ""|*/*) return 1 ;; esac; return 0 ;; esac
+  return 1
+}
+# Checkout principale dell'hub: ancora dei percorsi relativi di REPOS e della cartella delle worktree.
+main_checkout() {
+  local project; project="$(git worktree list --porcelain | sed -n '1s/^worktree //p')"
+  [ -n "$project" ] || die "Impossibile individuare il checkout principale."
+  printf '%s\n' "$project"
+}
+# Errori di configurazione di REPOS, uno per riga; nessuna riga se la configurazione è valida.
+repos_errors() {
+  local w name src seen=" " v mode br
+  while IFS= read -r w; do
+    [ -n "$w" ] || continue
+    name="${w%%=*}"; src="${w#*=}"
+    if [ "$w" = "$name" ] || [ -z "$src" ]; then echo "REPOS: '$w' deve essere nome=percorso oppure nome=URL"; continue; fi
+    if ! [[ "$name" =~ ^[A-Za-z][A-Za-z0-9_]*$ ]]; then
+      echo "REPOS: nome '$name' non valido (lettere, cifre e _, iniziale una lettera: serve per BASE_BRANCH_<nome>)"; continue
+    fi
+    [ "$name" != "$REPO_HUB" ] || { echo "REPOS: '$REPO_HUB' è riservato all'hub stesso (repo: $REPO_HUB nella spec)"; continue; }
+    case "$seen" in *" $name "*) echo "REPOS: repo '$name' dichiarato due volte"; continue ;; esac
+    seen="$seen$name "
+    br="$(repo_base_branch "$name")"
+    git check-ref-format --branch "$br" >/dev/null 2>&1 || echo "BASE_BRANCH_$name '$br' non è un nome di ramo valido"
+    mode="$(repo_finish_mode "$name")"
+    case "$mode" in
+      merge) ;;
+      pr) [ "$PUSH" = 1 ] || echo "FINISH_MODE_$name=pr richiede PUSH=1: la PR vive sul remoto del repo $name." ;;
+      *) echo "FINISH_MODE_$name deve essere merge o pr (valore: '$mode')" ;;
+    esac
+  done <<EOF
+$(repos_entries)
+EOF
+  if [ -n "$REPOS" ] && [ "$AGENTIC" != 1 ]; then echo "REPOS richiede AGENTIC=1: i task dei repo fratelli si aprono con task.sh worktree."; fi
+  # Impostazioni per un repo non dichiarato: quasi sempre un refuso nel nome.
+  for v in $(compgen -v BASE_BRANCH_; compgen -v FINISH_MODE_); do
+    name="${v#BASE_BRANCH_}"; name="${name#FINISH_MODE_}"
+    case "$seen" in *" $name "*) ;; *) echo "$v: repo '$name' non dichiarato in REPOS" ;; esac
+  done
+  return 0
+}
+# Checkout locale del repo fratello $1. Un percorso (relativo al checkout principale dell'hub, o assoluto)
+# si usa così com'è; un URL si clona, se manca, in <progetto>.worktrees/.repos/<nome> sul suo ramo base.
+repo_checkout() {
+  local name="$1" src dir
+  src="$(repo_source "$name")"; [ -n "$src" ] || die "Repo '$name' non dichiarato in REPOS."
+  if repo_is_url "$src"; then
+    dir="$(main_checkout).worktrees/.repos/$name"
+    if [ ! -e "$dir" ]; then
+      mkdir -p -- "$(dirname "$dir")"
+      info "Clono il repo $name da $src in $dir." >&2
+      git clone -q -o "$REMOTE" -b "$(repo_base_branch "$name")" "$src" "$dir" >&2 ||
+        die "Clone del repo $name da $src non riuscito."
+    fi
+  else
+    case "$src" in /*|[A-Za-z]:[\\/]*) dir="$src" ;; *) dir="$(main_checkout)/$src" ;; esac
+    [ -d "$dir" ] || die "Repo $name: la cartella $dir non esiste (REPOS: $name=$src)."
+  fi
+  dir="$(cd "$dir" && pwd -P)" || die "Repo $name: cartella $dir non accessibile."
+  git -C "$dir" rev-parse --git-dir >/dev/null 2>&1 || die "Repo $name: $dir non è un repository git."
+  printf '%s\n' "$dir"
+}
+# Punta del ramo base del repo fratello in $1 (remota se PUSH=1).
+repo_base_tip() {
+  local dir="$1" name="$2" br; br="$(repo_base_branch "$name")"
+  if [ "$PUSH" = 1 ]; then
+    git -C "$dir" fetch -q "$REMOTE" "refs/heads/$br:refs/remotes/$REMOTE/$br" ||
+      die "Il ramo $br del repo $name non è disponibile sul remoto."
+    git -C "$dir" rev-parse --verify "refs/remotes/$REMOTE/$br^{commit}"
+  else
+    git -C "$dir" rev-parse --verify "refs/heads/$br^{commit}" || die "Il ramo $br del repo $name non esiste."
+  fi
+}
+# Cartella in cui girano le sonde del task $1: il checkout del suo repo fratello, o l'hub.
+task_probe_dir() {
+  local repo; repo="$(fm_get "$1" repo)"
+  if [ -n "$repo" ]; then repo_checkout "$repo"; else printf '%s\n' "$ROOT"; fi
+}
 # ---------- preflight (SPEC-003 RF-3): l'ambiente offre ciò che il task richiede? ----------
-# Esegue le sonde di requires: con tools/probes/run.sh. PF_OK e PF_MISSING raccolgono l'esito.
+# Esegue le sonde di requires: con tools/probes/run.sh dell'hub, nella cartella $2 (default: l'hub).
+# PF_OK e PF_MISSING raccolgono l'esito.
 _preflight_run() {
-  local tf="$1" runner="tools/probes/run.sh" reqs cap out rc
+  local tf="$1" dir="${2:-$ROOT}" runner="tools/probes/run.sh" reqs cap out rc
   PF_OK=""; PF_MISSING=""
   reqs="$(fm_get "$tf" requires | tr ',' ' ')"
   set -f
@@ -1818,7 +1927,7 @@ _preflight_run() {
   if [ "$#" = 0 ]; then echo "  ok     nessun requires: bastano git e shell"; return 0; fi
   [ -f "$runner" ] || die "Manca $runner: aggiorna gli strumenti con install.sh --update."
   for cap in "$@"; do
-    rc=0; out="$(bash "$runner" "$cap" 2>/dev/null)" || rc=$?
+    rc=0; out="$(cd "$dir" && bash "$ROOT/$runner" "$cap" 2>/dev/null)" || rc=$?
     if [ "$rc" = 0 ]; then PF_OK="$PF_OK $cap"; printf '  ok     %-18s %s\n' "$cap" "${out#ok: }"
     else PF_MISSING="$PF_MISSING $cap"; printf '  manca  %-18s %s\n' "$cap" "${out#manca: }"; fi
   done
@@ -1915,13 +2024,14 @@ _preflight_log_apply() { local tf; tf="$(task_file "$ID")" || return 1; log_line
 _preflight_record() { ID="$1"; PF_LOG="$2"; transact "task($1): $3" _preflight_log_apply; }
 
 cmd_preflight() {
-  local id="${1:-}" tf started
+  local id="${1:-}" tf started dir
   [ -n "$id" ] || die "Uso: task.sh preflight T-NNN-NN"
   lock; require_base; require_clean; sync_base
   tf="$(task_file "$id")"
-  echo "Preflight $id su $(me):"
+  dir="$(task_probe_dir "$tf")" || exit 1
+  echo "Preflight $id su $(me)$([ "$dir" = "$ROOT" ] || echo " nel repo $(fm_get "$tf" repo) ($dir)"):"
   started="$SECONDS"
-  if _preflight_run "$tf"; then
+  if _preflight_run "$tf" "$dir"; then
     _preflight_record "$id" "preflight ok${PF_OK:+: $PF_OK}" "preflight ok"
     ok "Ambiente pronto per $id."
   else
@@ -1933,7 +2043,7 @@ cmd_preflight() {
 
 cmd_worktree() {
   require_agentic
-  local id="${1:-}" path="" tf br published="" skip="" lane base started project default_path=0
+  local id="${1:-}" path="" tf br published="" skip="" lane base started default_path=0 repo dir
   local usage='Uso: task.sh worktree T-NNN-NN [percorso] [--skip-preflight "motivo"]'
   [[ "$id" =~ ^T-[0-9]+-[0-9]+$ ]] || die "$usage"
   shift
@@ -1944,22 +2054,31 @@ cmd_worktree() {
     [ -n "$(printf '%s' "$skip" | tr -d '[:space:]')" ] || die "--skip-preflight richiede il motivo, che va nel log del task."
   fi
   if [ -z "$path" ]; then
-    project="$(git worktree list --porcelain | sed -n '1s/^worktree //p')"
-    [ -n "$project" ] || die "Impossibile individuare il checkout principale."
-    path="$project.worktrees/$id"
+    path="$(main_checkout).worktrees/$id" || exit 1
     default_path=1
   fi
+  # Un percorso relativo vale rispetto all'hub anche quando la worktree è di un repo fratello.
+  case "$path" in /*|[A-Za-z]:[\\/]*) ;; *) path="$ROOT/$path" ;; esac
   lock; require_base; require_clean; sync_base
   tf="$(task_file "$id")"; _assert_mine "$tf" "$id"
   lane="$(task_lane "$tf")" || return 1
+  # Repo fratello (SPEC-015 RF-3): checkout, sonde e ramo del task stanno nel repo dichiarato da repo:.
+  repo="$(fm_get "$tf" repo)"
+  if [ -n "$repo" ]; then
+    repo_declared "$repo" || die "$id: repo '$repo' non dichiarato in REPOS."
+    [ -z "$lane" ] || die "$id: le corsie non sono disponibili per i task di un repo fratello (repo: $repo): usa la corsia corrente."
+    dir="$(repo_checkout "$repo")" || exit 1
+  else
+    dir="$ROOT"
+  fi
   # Prima di aprire il checkout: l'ambiente deve offrire ciò che il task richiede.
   if [ -n "$skip" ]; then
     _preflight_record "$id" "preflight saltato: $skip" "preflight saltato"
     info "Preflight saltato per $id: $skip"
   else
-    echo "Preflight $id su $(me):"
+    echo "Preflight $id su $(me)${repo:+ nel repo $repo ($dir)}:"
     started="$SECONDS"
-    if _preflight_run "$tf"; then
+    if _preflight_run "$tf" "$dir"; then
       _preflight_record "$id" "preflight ok${PF_OK:+: $PF_OK}" "preflight ok"
     else
       _preflight_record "$id" "preflight ko: manca $PF_MISSING — durata_s=$((SECONDS - started))" "preflight ko"
@@ -1969,23 +2088,24 @@ cmd_worktree() {
   fi
   br="$(fm_get "$tf" branch)"
   if [ "$PUSH" = 1 ]; then
-    published="$(published_commit "$br")" || die "Non riesco a leggere il ramo remoto $br."
+    published="$(cd "$dir" && published_commit "$br")" || die "Non riesco a leggere il ramo remoto $br."
   fi
   if [ -n "$published" ]; then
-    git fetch -q "$REMOTE" "refs/heads/$br:refs/remotes/$REMOTE/$br"
-    if git show-ref --verify --quiet "refs/heads/$br"; then
-      git merge-base --is-ancestor "$br" "$REMOTE/$br" || die "Il ramo locale diverge o ha commit non pubblicati: controlla $br."
-      git branch -f "$br" "$REMOTE/$br" >/dev/null
+    git -C "$dir" fetch -q "$REMOTE" "refs/heads/$br:refs/remotes/$REMOTE/$br"
+    if git -C "$dir" show-ref --verify --quiet "refs/heads/$br"; then
+      git -C "$dir" merge-base --is-ancestor "$br" "$REMOTE/$br" || die "Il ramo locale diverge o ha commit non pubblicati: controlla $br."
+      git -C "$dir" branch -f "$br" "$REMOTE/$br" >/dev/null
     fi
   fi
   if [ "$default_path" = 1 ]; then mkdir -p -- "$(dirname "$path")"; fi
-  if git show-ref --verify --quiet "refs/heads/$br"; then
-    git worktree add "$path" "$br"
+  if git -C "$dir" show-ref --verify --quiet "refs/heads/$br"; then
+    git -C "$dir" worktree add "$path" "$br"
   elif [ -n "$published" ]; then
-    git worktree add --track -b "$br" "$path" "$REMOTE/$br"
+    git -C "$dir" worktree add --track -b "$br" "$path" "$REMOTE/$br"
   else
-    base="$(integration_tip "$lane")" || return 1
-    git worktree add -b "$br" "$path" "$base"
+    if [ -n "$repo" ]; then base="$(repo_base_tip "$dir" "$repo")" || return 1
+    else base="$(integration_tip "$lane")" || return 1; fi
+    git -C "$dir" worktree add -b "$br" "$path" "$base"
   fi
 }
 cmd_submit() {
@@ -3410,6 +3530,7 @@ Modalità agentica (AGENTIC=1):
 Modalità (.taskflow): PUSH=$PUSH BRANCHES=$BRANCHES AGENTIC=$AGENTIC MAX_WORKERS=$MAX_WORKERS
 Rami: stato su STATE_BRANCH=$STATE_BRANCH, codice integrato in BASE_BRANCH=$BASE_BRANCH (STATE_BRANCH vuoto = BASE_BRANCH)
 Finish: FINISH_MODE=$FINISH_MODE (merge: push sul ramo base; pr: pull request verso il ramo base)
+Hub: REPOS="nome=percorso-o-URL ..." (repo: <nome> nel task; BASE_BRANCH_<nome>, FINISH_MODE_<nome>; repo: hub nella spec)
 Rami: BRANCH_TEMPLATE=$BRANCH_TEMPLATE (segnaposto {prefix} {id} {slug} {spec} {date}; il task si ritrova dal campo branch:)
 Owner: \$TASKFLOW_ME oppure persona/agente@macchina (TASKFLOW_PERSON, TASKFLOW_AGENT, TASKFLOW_MACHINE)
 EOF
@@ -3423,6 +3544,8 @@ if [ "$FINISH_MODE" = pr ]; then
   [ "$PUSH" = 1 ] || die "FINISH_MODE=pr richiede PUSH=1: la PR vive sul remoto."
   state_split || die "FINISH_MODE=pr richiede STATE_BRANCH diverso da BASE_BRANCH (es. taskflow/state) per non pushare sul ramo base"
 fi
+# REPOS e impostazioni per repo (SPEC-015 RF-3): check le elenca tutte, gli altri comandi si fermano.
+if [ "$cmd" != check ]; then msg="$(repos_errors)"; [ -z "$msg" ] || die "${msg%%$'\n'*}"; fi
 if [ "$AGENTIC" = 1 ]; then
   [ "$BRANCHES" = 1 ] || die "AGENTIC=1 richiede BRANCHES=1."
   case "$PUSH" in 0|1) ;; *) die "AGENTIC=1 richiede PUSH=0 o PUSH=1." ;; esac

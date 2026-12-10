@@ -1,0 +1,29 @@
+{
+  "task": "T-035-03",
+  "round": 1,
+  "sha": "b9cc60b276430cceff241bdf0b96ce2951648b92",
+  "reviewer": "valerio-svg/opus-reviewer@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "close_spec_if_done e _block_check_record richiedono backport_pending vuoto per chiudere; board --json espone backport_pending (T[k,28]); test-hub-multirepo-branches.sh verifica che SPEC-000 resti frozen, le decisioni di backport in board e backport_pending == ['develop'] in board --json."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "cmd_backport accetta [--into <ramo> | --all] con validazione; _backport_one applica lo SHA approvato sul ramo secondario del repo fratello (oppure push su backport/<ID>-<ramo> + pr_open in FINISH_MODE=pr o per main); _backport_record registra 'backport su <ramo> a <sha>' e rimuove il ramo da backport_pending. Test: --into develop su android e --all su ios."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "_stage_backport lavora in una worktree staccata in TMPDIR; su conflitto ritorna 1 prima di aggiornare ref e metadati. Il test verifica il messaggio 'conflitto di backport su develop', il ramo develop di android invariato, status --porcelain vuoto su android e hub, backport_pending invariato e spec frozen."
+    },
+    {
+      "id": "AC-4",
+      "outcome": "passato",
+      "evidence": "_backport_record chiama close_spec_if_done e retro_alla_chiusura gestisce i selettori T-/SPEC- dopo backport: SPEC-000 e SPEC-001 passano a done con docs/retrospettive/SPEC-00x.md e checkout pulito. test-hub-multirepo-branches.sh OK; tools/task.sh e scaffold/common/tools/task.sh identici."
+    }
+  ],
+  "verdict": "approve"
+}

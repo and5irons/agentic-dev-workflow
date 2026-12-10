@@ -247,8 +247,20 @@ Le chiavi omesse usano i default. Per applicare serve CONFIRM=yes.''')
     origin = output('git', 'remote', 'get-url', 'origin', cwd=target)
     default_ci = 'gitlab' if 'gitlab' in origin else 'github' if 'github' in origin else 'none'
     ci = q.ask('CI', 'Piattaforma CI', default_ci, ('github', 'gitlab', 'none'))
-    default_stack = 'godot' if (target / 'project.godot').exists() else 'kmp' if (target / 'settings.gradle.kts').exists() else 'web' if (target / 'package.json').exists() else 'generic'
-    preset = q.ask('TEAM', 'Preset della squadra', default_stack, ('generic', 'godot', 'kmp', 'web'))
+    has_ios = (
+        (target / 'Package.swift').exists()
+        or (target / 'project.yml').exists()
+        or any(target.glob('*.xcodeproj'))
+        or any(target.glob('*.xcworkspace'))
+    )
+    default_stack = (
+        'godot' if (target / 'project.godot').exists()
+        else 'kmp' if (target / 'settings.gradle.kts').exists()
+        else 'ios' if has_ios
+        else 'web' if (target / 'package.json').exists()
+        else 'generic'
+    )
+    preset = q.ask('TEAM', 'Preset della squadra', default_stack, ('generic', 'godot', 'ios', 'kmp', 'web'))
     clients = tuple(output('bash', '-c', '. "$1"; client_names', '_', str(scaffold / 'common/tools/clients.sh')).split())
     if not clients:
         raise ValueError('catalogo client non disponibile')

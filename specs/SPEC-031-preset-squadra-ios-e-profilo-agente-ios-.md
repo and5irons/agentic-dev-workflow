@@ -1,7 +1,7 @@
 ---
 id: SPEC-031
 title: Preset squadra iOS e profilo agente ios-dev
-status: frozen
+status: done
 author: valerio/claude@mac
 created_at: 2026-12-10T16:10Z
 frozen_at: 2026-12-10T15:26Z

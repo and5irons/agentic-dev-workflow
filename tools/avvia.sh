@@ -138,7 +138,7 @@ else
   [ -f "$board" ] || die "Aggiorna l'installazione: manca tools/board-view.py."
   rm -f -- "$pid_file" "$signature_file" "$url_file" "$state/projects"
   : > "$log"
-  nohup python3 "$board" --port "$port" "${projects[@]}" > "$log" 2>&1 < /dev/null &
+  nohup python3 "$board" --managed-restart --port "$port" "${projects[@]}" > "$log" 2>&1 < /dev/null &
   pid=$!
   pending_pid="$pid"
   url=""

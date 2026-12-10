@@ -38,3 +38,4 @@ Esporre in `task.sh board --json` il blocco `team` letto da `team.tsv` (preset, 
 
 ## Log
 - 2026-12-10T15:18Z — andrea/sonnet@mac — claim (era todo)
+- 2026-12-10T15:18Z — andrea/sonnet@mac — preflight ok

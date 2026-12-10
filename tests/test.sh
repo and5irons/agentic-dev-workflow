@@ -167,6 +167,43 @@ t "locale: pause -- file (senza id: unico task in corso)" env TASKFLOW_ME=agente
 t "locale: T-002-02 suspended" bash -c "bash $W/tools/task.sh list | grep -q 'T-002-02 *suspended'"
 t "locale: develop remoto mai toccato" test "$(git -C $T/remote.git rev-parse develop)" = "$REMOTE_PRIMA"
 
+echo "Retrospettiva alla chiusura della spec"
+t "chiusura: l'ultimo task chiude la spec" env TASKFLOW_ME=agente-b bash tools/task.sh claim T-002-02
+t "chiusura: finish dell'ultimo task, senza id" env TASKFLOW_ME=agente-b bash tools/task.sh finish
+t "AC-1: la spec è chiusa e la bozza nasce senza comandi in più" bash -c "
+  grep -Fxq 'status: done' $W/specs/SPEC-002-*.md &&
+  head -1 $W/docs/retrospettive/SPEC-002.md | grep -Fq 'retrospettiva in bozza' &&
+  grep -Fq '# Retrospettiva di SPEC-002' $W/docs/retrospettive/SPEC-002.md"
+t "AC-1: la voce è nell'indice, una sola volta" bash -c "
+  test \"\$(grep -cF '[SPEC-002](SPEC-002.md)' $W/docs/retrospettive/README.md)\" = 1"
+t "AC-1: la bozza è un commit di metadati e il checkout è pulito" bash -c "
+  git -C $W log -1 --format=%s | grep -Fq 'retro(SPEC-002)' && test -z \"\$(git -C $W status --porcelain -- docs specs tasks)\""
+t "AC-2: rigenerare con retro non duplica la voce" bash -c "
+  cd $W && bash tools/task.sh retro SPEC-002 >/dev/null &&
+  test \"\$(grep -cF '[SPEC-002](SPEC-002.md)' docs/retrospettive/README.md)\" = 1"
+RETRO_HAND="$(mktemp)"; printf '# Retrospettiva di SPEC-002\n\nRivista a mano.\n' > "$RETRO_HAND"
+cp "$RETRO_HAND" $W/docs/retrospettive/SPEC-002.md; g $W add docs; g $W commit -qm "scheda rivista a mano"
+nt "AC-2: retro non sovrascrive una scheda rivista a mano" bash -c "cd $W && bash tools/task.sh retro SPEC-002"
+t "AC-2: la scheda rivista a mano è intatta" cmp -s "$RETRO_HAND" $W/docs/retrospettive/SPEC-002.md
+t "AC-3: scheda rivista, nessuna decisione pendente" bash -c "
+  cd $W && ! bash tools/task.sh board | grep -Fq 'retrospettiva da rivedere'"
+printf '<!-- taskflow: retrospettiva in bozza -->\n# Retrospettiva di SPEC-002 (bozza)\n\n### Sonda · git\n\nRiferimento per la decisione: retro:SPEC-002:sonda-git.\nStato: aperta.\n' > $W/docs/retrospettive/SPEC-002.md
+g $W add docs; g $W commit -qm "bozza con una proposta"
+t "AC-3: board mostra la retrospettiva da rivedere" bash -c "
+  cd $W && bash tools/task.sh board | grep -Fq 'decisione: retrospettiva da rivedere: SPEC-002'"
+t "AC-3: board --json riporta la decisione retro" bash -c "
+  cd $W && bash tools/task.sh board --json | python3 -c \"
+import json, sys
+d = json.load(sys.stdin)
+assert {'kind': 'retro', 'spec': 'SPEC-002'} in d['decisions'], d['decisions']\""
+printf '\n- Accolta retro:SPEC-002:sonda-git.\n' >> $W/docs/decisioni.md; g $W add docs; g $W commit -qm "decisione registrata"
+t "AC-3: con la proposta decisa la voce sparisce" bash -c "
+  cd $W && ! bash tools/task.sh board | grep -Fq 'retrospettiva da rivedere' &&
+  bash tools/task.sh board --json | python3 -c \"
+import json, sys
+assert not [x for x in json.load(sys.stdin)['decisions'] if x['kind'] == 'retro']\""
+rm -f "$RETRO_HAND"
+
 echo "Avvio della postazione"
 LAUNCH="$T/launch"
 mkdir -p "$LAUNCH/bin"
@@ -865,8 +902,27 @@ t "esito ok nel log con le capacità verificate" bash -c "test -d '$PW' && grep 
 git worktree remove "$PW"
 t "preflight ok da solo" env PF_FAKE=ok bash tools/task.sh preflight T-000-01
 t "task senza requires: bastano git e shell" bash -c "bash tools/task.sh preflight T-000-02 | grep -q 'nessun requires: bastano git e shell'"
+t "who-can propone un membro con emulatore e git" bash -c '
+  bash tools/task.sh who-can T-000-01 | grep -Eq "^  bob@mac "
+'
+t "le metriche registrano i KO senza stimare il lavoro evitato" bash -c '
+  set -o pipefail
+  bash tools/task.sh retro SPEC-000 --metrics | python3 -c "
+import csv, sys
+rows = list(csv.DictReader(sys.stdin, delimiter=\"\t\"))
+work = next(r for r in rows if r[\"task\"] == \"T-000-01\")
+assert int(work[\"preflight_falliti\"]) >= 2
+assert work[\"preflight_falliti_s\"].isdecimal()
+assert work[\"attivo_s\"] == \"n/d\"
+"
+'
 rm -f team.tsv; g "$PX" commit -qam "senza squadra"; g "$PX" push -q
 t "senza team.tsv il preflight ko lo dice" bash -c "bash tools/task.sh preflight T-000-01 2>&1 | grep -q 'Nessun team.tsv'"
+t "retro riprende i preflight Android falliti e propone una decisione aperta" bash -c '
+  bash tools/task.sh retro SPEC-000 >/dev/null &&
+    grep -Fq "Sonda · android-emulator" docs/retrospettive/SPEC-000.md &&
+    grep -Fq "Stato: aperta." docs/retrospettive/SPEC-000.md
+'
 unset TASKFLOW_ME; cd "$HERE"
 
 echo "Squadra per tecnologia: team.tsv da confermare e who-can"
@@ -1630,7 +1686,7 @@ t "le prove mirate vedono entrambe le combinazioni effettive" bash -c '
   printf "combinazione-iniziale\ncombinazione-concorrente\n" | cmp - "$1"
 ' _ "$T/gates-evidence"
 t "il remoto riceve stato done e codice nello stesso merge" bash -c '
-  [ "$(git -C "$1" rev-parse develop^2)" = "$2" ] &&
+  [ "$(git -C "$1" rev-parse "$(git -C "$1" log --first-parent --merges -1 --format=%H develop)^2")" = "$2" ] &&
   git -C "$1" show develop:feature.txt | grep -qx "lavoro del worker" &&
   git -C "$1" show develop:tasks/SPEC-000/T-000-01-lavoro-protetto.md | grep -qx "status: done"
 ' _ "$GR" "$GATE_SHA"
@@ -1785,6 +1841,9 @@ control finish T-000-02 >/dev/null
 test ! -e "$sandbox/seconda"
 grep -Fxq 'status: done' tasks/SPEC-000/T-000-02-seconda-parte.md
 grep -Fxq 'status: ready' specs/SPEC-000-evolutiva.md
+test -f docs/retrospettive/SPEC-000.md
+head -1 docs/retrospettive/SPEC-000.md | grep -Fq 'retrospettiva in bozza'
+test "$(grep -cF '[SPEC-000](SPEC-000.md)' docs/retrospettive/README.md)" = 1
 git diff --quiet "$develop_before" HEAD -- app.txt develop-only.txt futuro.txt altro.txt allineamento.txt base-di-corsia.txt
 git show "$lane_ref:altro.txt" | grep -Fxq evolutiva
 ! git merge-base --is-ancestor "$second_sha" HEAD
@@ -2560,7 +2619,7 @@ t "stato: finish integra il codice in develop e chiude il task solo sul ramo di 
   . "$1"; cd "$C1"
   sha="$(git -C "$SB/wt1" rev-parse HEAD)"; state_before="$(git -C "$R" rev-parse "$ST")"
   control finish T-000-01 >/dev/null
-  test "$(git -C "$R" rev-parse "develop^2")" = "$sha"
+  test "$(git -C "$R" rev-parse "$(git -C "$R" log --first-parent --merges -1 --format=%H develop)^2")" = "$sha"
   git -C "$R" show develop:codice.txt | grep -Fxq nuovo
   state_has tasks/SPEC-000/T-000-01-primo.md "status: done"
   test "$(git -C "$R" rev-parse "$ST~1")" = "$state_before"
@@ -2669,7 +2728,7 @@ t "stato: modalità locale (PUSH=0), stato e codice su rami locali distinti" bas
   report T-000-01 "$sha"; control review T-000-01 --report "$SB/report.json" >/dev/null
   test "$(git rev-parse develop)" = "$dev"
   control finish T-000-01 >/dev/null
-  test "$(git rev-parse "develop^2")" = "$sha"
+  test "$(git rev-parse "$(git log --first-parent --merges -1 --format=%H develop)^2")" = "$sha"
   git show develop:locale.txt | grep -Fxq x
   grep -Fxq "status: done" tasks/SPEC-000/T-000-01-uno.md
   grep -Fxq "status: done" specs/SPEC-000-locale.md
@@ -2798,7 +2857,7 @@ BRANCH_TEMPLATE='"'"'{date}-{slug}'"'"'"
   control deliver T-000-01 "$sha" worker@fixture "Prove" >/dev/null
   report T-000-01 "$sha"; control review T-000-01 --report "$SB/report.json" >/dev/null
   control finish T-000-01 >/dev/null
-  test "$(git -C "$P.git" rev-parse "develop^2")" = "$sha"
+  test "$(git -C "$P.git" rev-parse "$(git -C "$P.git" log --first-parent --merges -1 --format=%H develop)^2")" = "$sha"
   git -C "$P.git" show "$ST:tasks/SPEC-000/T-000-01-primo.md" | grep -Fxq "status: done"
   mb="$(git -C "$P.git" merge-base develop "$ST")"
   [ -z "$(git -C "$P.git" log --format=%H "$mb..develop" -- specs tasks reviews .taskflow)" ]
@@ -3053,7 +3112,7 @@ t "pr: FINISH_MODE=merge esplicito integra come oggi, senza ramo integra/" bash 
   control deliver T-000-01 "$sha" worker@fixture "Prove" >/dev/null
   report T-000-01 "$sha"; control review T-000-01 --report "$SB/report.json" >/dev/null
   control finish T-000-01 >/dev/null
-  test "$(git rev-parse "develop^2")" = "$sha"
+  test "$(git rev-parse "$(git log --first-parent --merges -1 --format=%H develop)^2")" = "$sha"
   grep -Fxq "status: done" tasks/SPEC-000/T-000-01-uno.md
   ! git rev-parse -q --verify refs/heads/integra/T-000-01
 ' _ "$T/pr-lib.sh" "$HERE"

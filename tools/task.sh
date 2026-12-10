@@ -335,7 +335,7 @@ transact() {
 # mutex e su uno snapshot immutabile, così altri task possono avanzare.
 block_check_inputs() {
   git -c core.quotePath=true ls-tree -r --full-tree "$1" |
-    awk -F '\t' '$2 !~ /^(specs|tasks|reviews)\//' | git hash-object --stdin
+    awk -F '\t' '$2 !~ /^(specs|tasks|reviews|docs\/retrospettive)\//' | git hash-object --stdin
 }
 
 block_check_context() {
@@ -1421,7 +1421,7 @@ _board_rows() {
     [ -z "$name" ] || printf 'R\t%s\t%s\t%s\n' "$name" "$(repo_base_branch "$name")" "$(repo_finish_mode "$name")"
   done
   _board_lanes "$ref"
-  _board_branches "$ref"
+  _board_branches "$ref" "${3:-}"
 }
 # Checkout locale del repo fratello $1, senza clonarlo: la postazione è in sola lettura. Vuoto se manca.
 repo_local_dir() {
@@ -1440,12 +1440,17 @@ repo_local_base_ref() {
 # Rami candidati al "lavoro non collegato" (RF-5): tutti tranne integrazione, main/master e corsie.
 # Chi è collegato a un task lo decide l'awk, che conosce il campo branch dei task.
 _board_branches() {
-  local ref="$1" pfx r name
+  local ref="$1" pfx r name pattern
+  local -a ignored
+  IFS=$' \t' read -r -a ignored <<< "${2:-}"
   case "$ref" in "$REMOTE"/*) pfx="refs/remotes/$REMOTE/" ;; *) pfx="refs/heads/" ;; esac
   git for-each-ref --format='%(refname)%09%(objectname)%09%(committerdate:iso-strict)' "$pfx" 2>/dev/null |
     while IFS="$(printf '\t')" read -r r sha t; do
       name="${r#"$pfx"}"
       case "$name" in HEAD|"$BASE_BRANCH"|"$STATE_BRANCH"|main|master|lane/*|"$INTEGRATION_PREFIX"*) continue ;; esac
+      for pattern in "${ignored[@]:-}"; do
+        [[ "$name" == $pattern ]] && continue 2
+      done
       printf 'B\t%s\t%s\t%s\n' "$name" "$sha" "$t"
     done
 }
@@ -1614,6 +1619,7 @@ END {
     if (agentic == 1) printf "Worker attivi: %d su %d%s\n", active, maxw, (full ? " (nessuno slot libero)" : "")
     for (i = 1; i <= ns; i++) if (S_st[i] == "draft") printf "  decisione: congelare %s — %s\n", S_id[i], S_title[i]
     for (i = 1; i <= ns; i++) if (S_st[i] == "ready") printf "  decisione: promuovere %s — %s\n", S_id[i], S_title[i]
+    nrt = split(retros, RT, " "); for (i = 1; i <= nrt; i++) printf "  decisione: retrospettiva da rivedere: %s\n", RT[i]
     for (k = 1; k <= nt; k++) if (T[k, 5] == "changes-requested" && T[k, 12] + 0 >= budget) printf "  decisione: escalation %s — %d giri respinti\n", T[k, 2], T[k, 12]
     for (k = 1; k <= nt; k++) if (T[k, 5] == "in-review" && T[k, 23] != "") printf "  decisione: PR chiusa senza merge %s — %s (finish di nuovo o nuova consegna)\n", T[k, 2], T[k, 22]
     if (ahead > 0) printf "  decisione: merge su main — %d commit in attesa\n", ahead
@@ -1705,6 +1711,7 @@ END {
   printf "},\"decisions\":["; c = 0
   for (i = 1; i <= ns; i++) if (S_st[i] == "draft") printf "%s{\"kind\":\"freeze\",\"spec\":%s,\"title\":%s}", (c++ ? "," : ""), esc(S_id[i]), esc(S_title[i])
   for (i = 1; i <= ns; i++) if (S_st[i] == "ready") printf "%s{\"kind\":\"promote\",\"spec\":%s,\"title\":%s}", (c++ ? "," : ""), esc(S_id[i]), esc(S_title[i])
+  nrt = split(retros, RT, " "); for (i = 1; i <= nrt; i++) printf "%s{\"kind\":\"retro\",\"spec\":%s}", (c++ ? "," : ""), esc(RT[i])
   for (k = 1; k <= nt; k++) if (T[k, 5] == "changes-requested" && T[k, 12] + 0 >= budget)
     printf "%s{\"kind\":\"escalation\",\"task\":%s,\"title\":%s,\"review_round\":%d}", (c++ ? "," : ""), esc(T[k, 2]), esc(T[k, 4]), T[k, 12]
   for (k = 1; k <= nt; k++) if (T[k, 5] == "in-review" && T[k, 23] != "")
@@ -1719,6 +1726,21 @@ END {
     (U_task[i] == "" ? "null" : esc(U_task[i])), esc(U_cmd[i])
   printf "]}\n"
 }'
+
+# Retrospettive ancora in bozza con proposte non registrate in docs/decisioni.md (SPEC-013 RF-2).
+_board_retro_pending() {
+  local ref="$1" decisions path body spec id out=""
+  decisions="$(git show "$ref:docs/decisioni.md" 2>/dev/null || true)"
+  for path in $(git ls-tree -r --name-only "$ref" -- docs/retrospettive 2>/dev/null | grep -E '/SPEC-[0-9]+\.md$' || true); do
+    body="$(git show "$ref:$path")"
+    case "$body" in "<!-- taskflow: retrospettiva in bozza -->"*) ;; *) continue ;; esac
+    spec="$(basename "$path" .md)"
+    for id in $(printf '%s\n' "$body" | grep -Eo 'retro:SPEC-[0-9]+:[[:alnum:]_-]+' | sort -u); do
+      if ! printf '%s\n' "$decisions" | grep -Eq "(^|[^[:alnum:]_-])$id([^[:alnum:]_-]|\$)"; then out="$out $spec"; break; fi
+    done
+  done
+  printf '%s' "${out# }"
+}
 
 cmd_board() {
   local mode=text offline=false fetched="" ref kind stamp rdir name
@@ -1752,10 +1774,20 @@ cmd_board() {
     fi
   fi
   # La configurazione che conta è quella pubblicata sul ramo di stato, non quella locale.
-  local cfg agentic maxw main ahead=0
+  local cfg agentic maxw ignore_branches main ahead=0
   cfg="$(git show "$sref:.taskflow" 2>/dev/null || true)"
   agentic="$(printf '%s\n' "$cfg" | awk -F= '/^AGENTIC=/{v=$2} END{print v+0}')"
   maxw="$(printf '%s\n' "$cfg" | awk -F= '/^MAX_WORKERS=/{v=$2} END{print (v=="" ? 2 : v+0)}')"
+  # Leggi la lista come dati dal ramo di stato, senza eseguire la configurazione remota.
+  ignore_branches="$(printf '%s\n' "$cfg" | awk '
+    /^[ \t]*IGNORE_BRANCHES=/ {
+      v=$0; sub(/^[ \t]*IGNORE_BRANCHES=/, "", v); sub(/[ \t\r]+$/, "", v)
+      q=substr(v,1,1)
+      if (q=="\"" || q==sprintf("%c",39)) {
+        v=substr(v,2); end=index(v,q); v=(end ? substr(v,1,end-1) : "")
+      } else sub(/[ \t]+#.*/, "", v)
+    }
+    END {print v}')"
   # Soglie di attenzione in ore (default 4, 8, 24).
   local claimh pubh idleh
   claimh="$(printf '%s\n' "$cfg" | awk -F= '/^ATTN_CLAIM_HOURS=/{v=$2} END{print (v=="" ? 4 : v+0)}')"
@@ -1765,11 +1797,12 @@ cmd_board() {
   if [ "$BASE_BRANCH" != main ] && git rev-parse -q --verify "$main" >/dev/null; then
     ahead="$(git rev-list --count "$main..$ref" 2>/dev/null || echo 0)"
   fi
-  { _board_rows "$ref" "$sref"; _board_layers "$offline"; } | awk -v mode="$mode" -v schema="$BOARD_SCHEMA" -v ref="$sref" -v base="$ref" -v kind="$kind" \
+  { _board_rows "$ref" "$sref" "$ignore_branches"; _board_layers "$offline"; } | awk -v mode="$mode" -v schema="$BOARD_SCHEMA" -v ref="$sref" -v base="$ref" -v kind="$kind" \
     -v commit="$(git rev-parse "$sref")" -v ctime="$(git log -1 --format=%cI "$sref")" \
     -v fetched="$fetched" -v offline="$offline" -v agentic="$agentic" -v maxw="$maxw" \
     -v ahead="$ahead" -v budget=2 -v claimh="$claimh" -v pubh="$pubh" -v idleh="$idleh" \
-    -v iprefix="$INTEGRATION_PREFIX" -v nowe="${TASKFLOW_NOW_EPOCH:-$(date +%s)}" "$_BOARD_OUT_AWK"
+    -v iprefix="$INTEGRATION_PREFIX" -v retros="$(_board_retro_pending "$sref")" \
+    -v nowe="${TASKFLOW_NOW_EPOCH:-$(date +%s)}" "$_BOARD_OUT_AWK"
 }
 
 cmd_install_hooks() {
@@ -3667,6 +3700,32 @@ except (ValueError, OSError, subprocess.CalledProcessError) as error:
 PYRETRO
 }
 
+# Chiusa la spec (ultimo task integrato: done, o ready per una corsia futura) la bozza di retrospettiva
+# nasce da sola, in un commit di metadati. Non blocca mai la chiusura già avvenuta.
+_retro_apply() {
+  if ! ( cmd_retro "$RETRO_SPEC" ) >&2; then
+    info "Retrospettiva di $RETRO_SPEC non generata: esegui task.sh retro $RETRO_SPEC." >&2
+    return 0
+  fi
+  git status --porcelain -- docs/retrospettive | awk '{print $2}'
+}
+retro_alla_chiusura() {
+  local arg tid="" tf sf
+  for arg in "$@"; do case "$arg" in T-[0-9]*-[0-9]*) tid="$arg"; break ;; esac; done
+  # finish e release senza id risolvono il task corrente e lo lasciano in ID.
+  [ -n "$tid" ] || tid="${ID:-}"
+  [ -n "$tid" ] || return 0
+  command -v python3 >/dev/null 2>&1 || return 0
+  tf="$(task_file "$tid" 2>/dev/null)" || return 0
+  RETRO_SPEC="$(fm_get "$tf" spec)"
+  sf="$(spec_file "$RETRO_SPEC" 2>/dev/null)" || return 0
+  case "$(fm_get "$sf" status)" in done|ready) ;; *) return 0 ;; esac
+  [ "$(git rev-parse --abbrev-ref HEAD)" = "$STATE_BRANCH" ] || return 0
+  [ ! -e "docs/retrospettive/$RETRO_SPEC.md" ] || return 0
+  ( transact "retro($RETRO_SPEC): bozza alla chiusura" _retro_apply ) ||
+    info "Retrospettiva di $RETRO_SPEC non generata: esegui task.sh retro $RETRO_SPEC."
+}
+
 # Brief di un task per worker o revisore: i campi che il flusso conosce, compreso il collegamento
 # a una specifica esterna (external_spec:/external_id: di spec e task). Sola lettura: la fonte
 # esterna non viene copiata né modificata, l'agente la apre dal percorso o dall'URL indicato.
@@ -3763,9 +3822,12 @@ if state_split && [ "$cmd" != check ]; then
   case "$cmd" in list|available|mine|submit|brief|who-can) state_view ;; esac
 fi
 case "$cmd" in
-  block-check) cmd_block_check "$@";;
+  block-check)
+    cmd_block_check "$@"
+    # --status e --abandon non chiudono nulla: restano senza scritture.
+    case " $* " in *" --status "*|*" --abandon "*) ;; *) retro_alla_chiusura "$@" ;; esac ;;
   new-spec) cmd_new_spec "$@";; new-task) cmd_new_task "$@";; freeze) cmd_freeze "$@";;
-  claim) cmd_claim "$@";; finish) cmd_finish "$@";; pause) cmd_pause "$@";; release) cmd_release "$@";; list) cmd_list "$@";; available) cmd_available "$@";;
+  claim) cmd_claim "$@";; finish) cmd_finish "$@"; retro_alla_chiusura "$@";; pause) cmd_pause "$@";; release) cmd_release "$@"; retro_alla_chiusura "$@";; list) cmd_list "$@";; available) cmd_available "$@";;
   lane-sync) cmd_lane_sync "$@";;
   promote) cmd_promote "$@";;
   sync) cmd_sync "$@";;

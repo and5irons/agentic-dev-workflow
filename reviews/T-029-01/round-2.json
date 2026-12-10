@@ -1,0 +1,24 @@
+{
+  "task": "T-029-01",
+  "round": 2,
+  "sha": "91cb0cfe4067f3e71f374177873eb821e2bec814",
+  "reviewer": "andrea/codex@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Il delta incrementale del giro 2 (/tmp/T-029-01-r2.diff) modifica solo la logica di matching skills owner->membro e i test correlati; non tocca il blocco JSON \"team\". AC-1 risulta invariato rispetto al giro 1 già passato."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Rilievo risolto: in tools/task.sh (funzioni task_skills/agent_slug/member_agent, area ~1774) il matching owner persona/agente@macchina ora accetta sia nome membro sia agente derivato da modello sanitizzato (fallback al client se modello=default/-), allineato a _claim_member_identity. Copertura aggiunta in tests/test-board-team-skills.sh (sezione 2b, righe 71-89) con casi positivi e negativi: persona/modello@macchina, persona/client@macchina con modello default, persona/membro@macchina, agente sconosciuto, persona diversa. L’orchestratore riporta bash tests/test-board-team-skills.sh = OK (exit 0)."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "Artefatti orchestratore sullo SHA: diff -u tools/task.sh scaffold/common/tools/task.sh exit 0 (identici), bash -n tools/task.sh && bash tools/task.sh check exit 0, bash tests/test-board-team-skills.sh exit 0."
+    }
+  ],
+  "verdict": "approve"
+}

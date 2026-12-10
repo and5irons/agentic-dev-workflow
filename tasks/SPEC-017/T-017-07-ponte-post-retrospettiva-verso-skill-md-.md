@@ -2,7 +2,7 @@
 id: T-017-07
 spec: SPEC-017
 title: Ponte post-retrospettiva verso SKILL.md e graphify --update
-status: in-progress
+status: in-review
 level: base
 owner: gentili76/pi@mac
 claimed_at: 2026-12-10T10:17Z
@@ -10,6 +10,9 @@ branch: task/T-017-07-ponte-post-retrospettiva-verso-skill-md
 depends_on: T-013-01
 created_at: 2026-12-10T08:12Z
 approved_commit: 
+review_mode: report
+delivered_commit: 3208b84554c721608a565b95fa3e19f0312dba5d
+delivery_base: 6152d1dc18543c935c86360270e6a677fa224e05
 ---
 
 # T-017-07 — Ponte post-retrospettiva verso SKILL.md e graphify --update
@@ -33,3 +36,4 @@ Dipende da `T-013-01` (retrospettiva automatica a chiusura spec) ed è completam
 ## Log
 - 2026-12-10T10:17Z — gentili76/pi@mac — claim (era todo)
 - 2026-12-10T10:17Z — gentili76/pi@mac — preflight ok
+- 2026-12-10T10:20Z — gentili76/pi@mac — deliver 3208b84554c721608a565b95fa3e19f0312dba5d — owner gentili76/pi@mac — Passati bash tests/test-retro-apply.sh, task.sh check, bash -n e diff --check. Graphify verificato con mock e assenza simulata; suite generale non rieseguita. — persona=gentili76 — membro=n/d — modello=n/d

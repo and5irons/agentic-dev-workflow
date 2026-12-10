@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""board-view.py — la postazione in una pagina del browser. Sola lettura.
+"""board-view.py — la postazione in una pagina del browser.
 
   python3 tools/board-view.py [--port N] [--every S] [--open] [cartella-progetto ...]
 
@@ -8,12 +8,14 @@ in revisione, da correggere, bloccati con il motivo, decisioni che aspettano una
 Lo stato viene dal remoto (lo legge task.sh), quindi include i colleghi su altre macchine.
 
 Senza cartelle mostra il progetto in cui si trova questo script (tools/..). Ascolta solo su
-127.0.0.1, risponde solo a GET e solo a richieste indirizzate a 127.0.0.1 o localhost.
-Per guardarla da un'altra macchina: un tunnel ssh. Non ha pulsanti: prenotare, approvare e
-integrare si fa con task.sh.
+127.0.0.1 e risponde solo a richieste indirizzate a 127.0.0.1 o localhost.
+Per guardarla da un'altra macchina: un tunnel ssh. Il refresh non modifica il checkout.
+Solo il pulsante Allinea develop può eseguire un pull fast-forward; prenotare,
+approvare e integrare si fa con task.sh.
 
   /             la pagina, che si ricarica ogni --every secondi (20)
   /status.json  la stessa lettura come dati: una voce per cartella, con "data" o "error"
+  POST /align-develop  richiesta esplicita dal form locale, con token anti-CSRF
 
 --every è un numero intero di secondi (1-3600). --port vale 4790; 0 prende una porta libera. La prima riga stampata è l'indirizzo.
 --open apre il browser di questa macchina. Codici di uscita: 0 fermato, 1 non può ascoltare,
@@ -25,6 +27,7 @@ import html
 import json
 import os
 import re
+import secrets
 import subprocess
 import sys
 import threading
@@ -254,6 +257,63 @@ def layer_rows(remote, repo=""):
             layer_row("H", branch, label, state)
 
 
+def git_develop(folder, *args, timeout=5):
+    try:
+        return subprocess.run(["git", *args], cwd=folder, capture_output=True, text=True,
+                              errors="replace", timeout=timeout,
+                              env=dict(os.environ, GIT_TERMINAL_PROMPT="0", GIT_OPTIONAL_LOCKS="0"))
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+
+def develop_state(folder, data):
+    source = data.get("source", {})
+    remote = source.get("base_ref") or source.get("ref") or ""
+    if data.get("offline"):
+        reason = "fetch non riuscito: remoto non verificabile"
+    elif source.get("kind") != "remote" or not remote.startswith("origin/"):
+        reason = "origin non aggiornato dalla postazione (modalità locale o remoto diverso)"
+    else:
+        reason = ""
+    if reason:
+        return {"label": "develop: stato remoto non verificabile", "reason": reason}
+    counts = git_develop(folder, "rev-list", "--left-right", "--count",
+                         "refs/heads/develop...refs/remotes/origin/develop")
+    if counts is None or counts.returncode != 0:
+        return {"label": "develop: stato remoto non verificabile",
+                "reason": "manca develop o origin/develop, oppure il confronto Git non è riuscito"}
+    try:
+        ahead, behind = map(int, counts.stdout.split())
+    except ValueError:
+        return {"label": "develop: stato remoto non verificabile", "reason": "conteggio Git non disponibile"}
+    if ahead and behind:
+        label, reason = ("develop divergente: {} commit avanti, {} indietro".format(ahead, behind),
+                         "non è possibile un fast-forward")
+    elif ahead:
+        label, reason = "develop: {} commit avanti".format(ahead), "ci sono commit solo locali"
+    elif not behind:
+        label, reason = "develop allineato", "nessun aggiornamento necessario"
+    else:
+        label, reason = "develop: {} commit indietro".format(behind), checkout_blocker(folder)
+    return {"label": label, "ahead": ahead, "behind": behind, "reason": reason}
+
+
+def checkout_blocker(folder):
+    head = git_develop(folder, "symbolic-ref", "--quiet", "HEAD")
+    if head is None or head.returncode != 0 or head.stdout.strip() != "refs/heads/develop":
+        return "il checkout mostrato non è su develop"
+    names = ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply", "sequencer")
+    markers = git_develop(folder, "rev-parse", *(arg for name in names for arg in ("--git-path", name)))
+    if markers is None or markers.returncode != 0 or len(markers.stdout.splitlines()) != len(names):
+        return "impossibile verificare le operazioni Git in corso"
+    if any(os.path.exists(os.path.join(folder, marker)) for marker in markers.stdout.splitlines()):
+        return "c'è un'operazione Git già in corso"
+    status = git_develop(folder, "status", "--porcelain=v1", "--untracked-files=all", "--ignore-submodules=none")
+    if status is None or status.returncode != 0:
+        return "impossibile verificare la pulizia del checkout"
+    return "il checkout contiene modifiche locali" if status.stdout else ""
+
+
 def read_board(folder):
     script = os.path.join(folder, "tools", "task.sh")
     if not os.path.isfile(script):
@@ -267,9 +327,10 @@ def read_board(folder):
         msg = (out.stderr or out.stdout).strip().splitlines()
         return {"folder": folder, "error": msg[-1] if msg else "task.sh board è fallito"}
     try:
-        return {"folder": folder, "data": json.loads(out.stdout)}
+        data = json.loads(out.stdout)
     except ValueError:
         return {"folder": folder, "error": "task.sh board non ha restituito JSON (versione del flusso senza board?)"}
+    return {"folder": folder, "data": data, "develop": develop_state(folder, data)}
 
 
 class Cache:
@@ -278,13 +339,49 @@ class Cache:
     def __init__(self, folders, every):
         self.folders, self.every = folders, every
         self.lock, self.when, self.value = threading.Lock(), 0.0, None
+        self.results = {}
+
+    def _entries(self):
+        if self.value is None or time.monotonic() - self.when >= self.every:
+            self.value = [read_board(f) for f in self.folders]
+            self.when = time.monotonic()
+        return [dict(entry, sync_result=self.results.get(i)) for i, entry in enumerate(self.value)]
 
     def get(self):
         with self.lock:
-            if self.value is None or time.time() - self.when >= self.every:
-                self.value = [read_board(f) for f in self.folders]
-                self.when = time.time()
-            return self.value
+            return self._entries()
+
+    def align(self, index):
+        # Condiviso con le letture: il fetch di un refresh non corre con il pull.
+        with self.lock:
+            folder = self.folders[index]
+            entry = read_board(folder)  # Nuovo fetch, non fidarsi del conteggio o del form già servito.
+            state = entry.get("develop", {})
+            reason = state.get("reason") or entry.get("error")
+            if not reason and not state.get("behind"):
+                reason = "stato remoto non verificabile"
+            if not reason:
+                reason = checkout_blocker(folder)
+            if reason:
+                result = "Pull non eseguito: " + reason + "."
+            else:
+                pull = git_develop(folder, "-c", "merge.autostash=false", "-c", "submodule.recurse=false",
+                                   "-c", "credential.interactive=false", "pull", "--ff-only", "--no-rebase",
+                                   "origin", "develop", timeout=60)
+                entry = read_board(folder)
+                now = entry.get("develop", {})
+                if pull is None:
+                    result = "Pull non confermato: Git non ha risposto in tempo o non è disponibile."
+                elif pull.returncode != 0:
+                    if now.get("reason") and now.get("label") != "develop allineato":
+                        result = "Pull non riuscito: " + now["reason"] + "."
+                    else:
+                        result = "Pull non riuscito: fast-forward o accesso al remoto non riuscito."
+                else:
+                    result = "Pull completato: " + now.get("label", "stato non verificabile") + "."
+            if self.value is not None:
+                self.value[index] = entry
+            self.results[index] = result
 
 
 def parse_utc(value):
@@ -483,11 +580,35 @@ def task_line(t, now=None):
     return "".join(bits)
 
 
-def render_project(entry, query=None):
+def render_develop(entry, index, token):
+    state = entry.get("develop")
+    result = entry.get("sync_result")
+    if not state and "error" in entry:
+        state = {"label": "develop: stato remoto non verificabile", "reason": "postazione non disponibile"}
+    if not state and not result:
+        return ""
+    parts = ['<section class="card" aria-label="Allineamento develop">']
+    if state:
+        parts.append('<strong>{}</strong>'.format(e(state.get("label"))))
+        if token:
+            parts.append('<form method="post" action="/align-develop">'
+                         '<input type="hidden" name="repo" value="{}">'
+                         '<input type="hidden" name="token" value="{}">'
+                         '<button type="submit"{}>Allinea develop</button></form>'.format(
+                             index, e(token), ' disabled' if state.get("reason") else ''))
+        if state.get("reason"):
+            parts.append('<p class="small muted">{}</p>'.format(e(state["reason"])))
+    if result:
+        parts.append('<p role="status">{}</p>'.format(e(result)))
+    return "".join(parts) + '</section>'
+
+
+def render_project(entry, query=None, index=0, token=None):
     folder = entry["folder"]
     name = os.path.basename(os.path.abspath(folder)) or folder
     if "error" in entry:
-        return '<h3>{}</h3><div class="card err">{}</div>'.format(e(name), e(entry["error"]))
+        return '<h3>{}</h3><div class="card err">{}</div>{}'.format(
+            e(name), e(entry["error"]), render_develop(entry, index, token))
     d = entry["data"]
     src = d.get("source", {})
     workers = d.get("workers") or {}
@@ -510,6 +631,7 @@ def render_project(entry, query=None):
         meta.append("worker {} su {}{}".format(e(workers.get("active")), e(workers.get("max")),
                                                " — nessuno slot libero" if workers.get("full") else ""))
     out.append('<div class="meta small muted" style="margin-bottom:12px">{}</div>'.format(" · ".join(meta)))
+    out.append(render_develop(entry, index, token))
 
     sections = d.get("sections", {})
     out.append('<div class="kpis">')
@@ -619,13 +741,13 @@ def render_project(entry, query=None):
     return "".join(out)
 
 
-def render_page(entries, every, query=None):
-    body = "".join(render_project(x, query) for x in entries)
+def render_page(entries, every, query=None, token=None):
+    body = "".join(render_project(x, query, i, token) for i, x in enumerate(entries))
     return ('<!doctype html><html lang="it"><head><meta charset="utf-8">'
             '<meta http-equiv="refresh" content="{every}"><meta name="viewport" content="width=device-width,initial-scale=1">'
             '<title>Postazione</title><style>{css}</style></head><body><div class="wrap">'
             '<header><div><div class="small muted" style="text-transform:uppercase;letter-spacing:.08em">Postazione</div>'
-            '<h1>Stato dei progetti</h1></div><div class="small muted">sola lettura · si aggiorna ogni {every} s · '
+            '<h1>Stato dei progetti</h1></div><div class="small muted">si aggiorna ogni {every} s · '
             '{now}</div></header>{body}'
             '<p class="small muted" style="margin-top:28px">Prenotare, approvare e integrare si fa con '
             '<span class="mono">tools/task.sh</span>.</p></div></body></html>').format(
@@ -633,6 +755,9 @@ def render_page(entries, every, query=None):
 
 
 def make_handler(cache, every):
+    token = secrets.token_urlsafe(32)
+    token_bytes = token.encode('ascii')
+
     class Handler(BaseHTTPRequestHandler):
         server_version = "board-view"
 
@@ -643,14 +768,17 @@ def make_handler(cache, every):
             host = (self.headers.get("Host") or "").rsplit(":", 1)[0].strip("[]")
             return host in (HOST, "localhost")
 
-        def _send(self, code, ctype, body):
+        def _send(self, code, ctype, body, location=None):
             data = body.encode("utf-8")
             self.send_response(code)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(data)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
-            self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'")
+            self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; "
+                             "form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+            if location is not None:
+                self.send_header("Location", location)
             self.end_headers()
             self.wfile.write(data)
 
@@ -659,21 +787,52 @@ def make_handler(cache, every):
                 return self._send(403, "text/plain; charset=utf-8", "Solo richieste a 127.0.0.1 o localhost.\n")
             path = self.path.split("?", 1)[0]
             if path == "/":
-                return self._send(200, "text/html; charset=utf-8", render_page(cache.get(), every, parse_qs(self.path.partition("?")[2])))
+                return self._send(200, "text/html; charset=utf-8", render_page(
+                    cache.get(), every, parse_qs(self.path.partition("?")[2]), token))
             if path == "/status.json":
                 return self._send(200, "application/json; charset=utf-8", json.dumps(cache.get(), ensure_ascii=False))
             return self._send(404, "text/plain; charset=utf-8", "Non trovato.\n")
 
-        def _refuse(self):
-            self._send(405, "text/plain; charset=utf-8", "Sola lettura: solo GET.\n")
+        def do_POST(self):
+            if self.path != "/align-develop":
+                return self._refuse()
+            plain = "text/plain; charset=utf-8"
+            host = self.headers.get("Host", "")
+            if (not re.fullmatch(r"(?:localhost|127\.0\.0\.1)(?::[0-9]{1,5})?", host)
+                    or self.headers.get("Origin") != "http://" + host):
+                return self._send(403, plain, "Origine non ammessa.\n")
+            length = self.headers.get("Content-Length", "")
+            if (self.headers.get("Transfer-Encoding") or not re.fullmatch(r"[0-9]{1,3}", length)
+                    or not 0 < int(length) <= 512
+                    or self.headers.get_content_type() != "application/x-www-form-urlencoded"):
+                return self._send(400, plain, "Richiesta non valida.\n")
+            self.connection.settimeout(5)
+            try:
+                fields = parse_qs(self.rfile.read(int(length)).decode('ascii'), keep_blank_values=True,
+                                  strict_parsing=True, max_num_fields=2)
+            except (OSError, ValueError):
+                return self._send(400, plain, "Modulo non valido.\n")
+            if len(fields.get("token", [])) != 1 or not secrets.compare_digest(fields["token"][0].encode(), token_bytes):
+                return self._send(403, plain, "Token non valido.\n")
+            repo = fields.get("repo", [])
+            if set(fields) != {"repo", "token"} or len(repo) != 1 or not re.fullmatch(r"[0-9]{1,8}", repo[0]):
+                return self._send(400, plain, "Repository non valido.\n")
+            index = int(repo[0])
+            if not 0 <= index < len(cache.folders):
+                return self._send(404, plain, "Repository non configurato.\n")
+            cache.align(index)
+            return self._send(303, plain, "Verifica l'esito nella postazione.\n", location="/")
 
-        do_POST = do_PUT = do_DELETE = do_PATCH = _refuse
+        def _refuse(self):
+            self._send(405, "text/plain; charset=utf-8", "Metodo non ammesso.\n")
+
+        do_PUT = do_DELETE = do_PATCH = _refuse
 
     return Handler
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="La postazione in una pagina del browser (sola lettura).")
+    parser = argparse.ArgumentParser(description="La postazione in una pagina del browser locale.")
     parser.add_argument("--port", type=int, default=4790)
     parser.add_argument("--every", type=int, default=20, help="secondi interi tra un aggiornamento e l'altro, da 1 a 3600 (20)")
     parser.add_argument("--open", action="store_true", help="apre il browser di questa macchina")

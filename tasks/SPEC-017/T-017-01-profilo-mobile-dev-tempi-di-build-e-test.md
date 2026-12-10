@@ -31,3 +31,4 @@ Task completamente disgiunto da `tools/task.sh`: lavorabile in parallelo a quals
 
 ## Log
 - 2026-12-10T08:14Z — andrea/sonnet@mac — claim (era todo)
+- 2026-12-10T08:14Z — andrea/sonnet@mac — preflight ok

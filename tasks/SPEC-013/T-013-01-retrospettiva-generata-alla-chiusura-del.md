@@ -14,6 +14,7 @@ delivered_commit: f16e08274af26e31028c179cf8ed1349fb51445a
 delivery_base: f1f5bd36b7d1b1899704f23290cd1a9a72e1ebcb
 review_round: 2
 review_report: reviews/T-013-01/round-2.json
+authorized_review_round: 3
 ---
 
 # T-013-01 — Retrospettiva generata alla chiusura della spec e decisione in postazione
@@ -42,3 +43,4 @@ Chiudere una spec produce da solo la bozza di retrospettiva e la postazione chie
 - 2026-12-10T09:29Z — luca/orchestratore@mac — deliver f16e08274af26e31028c179cf8ed1349fb51445a — owner luca/claude@mac — giro 2: finish senza id, avviso su retro fallita, block-check --status senza scritture; suite 666 ok — persona=luca — membro=n/d — modello=n/d
 - 2026-12-10T09:34Z — luca/orchestratore@mac — review approve f16e08274af26e31028c179cf8ed1349fb51445a — giro 2 — revisore revisore2/claude@mac — reviews/T-013-01/round-2.json — persona=revisore2 — membro=n/d — modello=n/d
 - 2026-12-10T09:35Z — luca/claude@mac — escalation: consegna superata e budget di revisione esaurito
+- 2026-12-10T09:36Z — luca/claude@mac — decisione umana: autorizzato giro 3 — Luca autorizza il giro 3: il ramo toglie solo il file del task, codice invariato

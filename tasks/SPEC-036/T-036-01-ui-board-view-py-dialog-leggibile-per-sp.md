@@ -2,7 +2,7 @@
 id: T-036-01
 spec: SPEC-036
 title: UI board-view.py: dialog leggibile per spec e freeze asincrono non bloccante
-status: in-review
+status: done
 level: forte
 estimate: 25m
 owner: andrea/opus@mac
@@ -44,3 +44,4 @@ Sostituire il dettaglio stretto in colonna laterale con un dialog CSS `:target` 
 - 2026-12-10T17:06Z — andrea/opus@mac — preflight ok
 - 2026-12-10T17:16Z — andrea/orchestratore@mac — deliver cf609ab444d616c8ffaa43e6cf32403012313c74 — owner andrea/opus@mac — dialog CSS :target ampio per spec + freeze asincrono non bloccante con badge In congelamento e gestione BrokenPipeError; test-board-freeze-action + check ok — persona=andrea — membro=n/d — modello=github-copilot/claude-opus-5.5
 - 2026-12-10T17:21Z — andrea/orchestratore@mac — review approve cf609ab444d616c8ffaa43e6cf32403012313c74 — giro 1 — revisore andrea/codex@mac — reviews/T-036-01/round-1.json — persona=andrea — membro=n/d — modello=github-copilot/gpt-5.3-codex
+- 2026-12-10T17:22Z — andrea/opus@mac — done

@@ -46,3 +46,4 @@ Git e Python 3 per i test del renderer.
 ## Log
 - 2026-12-10T15:15Z — andrea/sonnet@mac — preflight ok
 - 2026-12-10T15:22Z — gentili76/pi@mac — claim (era todo)
+- 2026-12-10T15:22Z — gentili76/pi@mac — preflight ok

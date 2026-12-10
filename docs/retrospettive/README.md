@@ -40,3 +40,5 @@ alle prove. Le decisioni tecniche approvate restano nel registro delle decisioni
 - [SPEC-023](SPEC-023.md) · bozza
 
 - [SPEC-026](SPEC-026.md) · bozza
+
+- [SPEC-027](SPEC-027.md) · bozza

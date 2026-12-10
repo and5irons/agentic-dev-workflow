@@ -32,3 +32,4 @@ Dipende da `T-013-01` (retrospettiva automatica a chiusura spec) ed è completam
 
 ## Log
 - 2026-12-10T10:17Z — gentili76/pi@mac — claim (era todo)
+- 2026-12-10T10:17Z — gentili76/pi@mac — preflight ok

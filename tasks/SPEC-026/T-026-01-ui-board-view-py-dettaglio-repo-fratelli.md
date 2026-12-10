@@ -9,8 +9,8 @@ owner: andrea/sonnet2@mac
 claimed_at: 2026-12-10T14:15Z
 branch: task/T-026-01-ui-board-view-py-dettaglio-repo-fratelli
 delivered_commit: a3c4279256af7eff2f1db9dad3cd73ac09cdb87f
-approved_commit: 
-review_round:
+approved_commit: a3c4279256af7eff2f1db9dad3cd73ac09cdb87f
+review_round: 1
 criteria_format: ids
 depends_on:
 requires:
@@ -19,6 +19,7 @@ external_id:
 created_at: 2026-12-10T14:15Z
 review_mode: report
 delivery_base: 826dc3e6f3458d839a5d9e920ecbaab191a379a8
+review_report: reviews/T-026-01/round-1.json
 ---
 
 # T-026-01 — UI board-view.py: dettaglio Repo fratelli, pill repo su Spec, Chi lavora e filtro ?repo=
@@ -43,3 +44,4 @@ Atomico: 1–2 file applicativi logici, disgiunti dagli altri task paralleli; te
 - 2026-12-10T14:15Z — andrea/sonnet2@mac — claim (era todo)
 - 2026-12-10T14:15Z — andrea/sonnet2@mac — preflight ok
 - 2026-12-10T14:20Z — andrea/orchestratore@mac — deliver a3c4279256af7eff2f1db9dad3cd73ac09cdb87f — owner andrea/sonnet2@mac — vista multi-repo: dettaglio Repo fratelli, pill repo su Spec, repo/branch in Chi lavora, filtro ?repo=; test-board-multirepo-view + regressioni board + check ok — persona=andrea — membro=n/d — modello=github-copilot/claude-sonnet-5.5
+- 2026-12-10T14:28Z — andrea/orchestratore@mac — review approve a3c4279256af7eff2f1db9dad3cd73ac09cdb87f — giro 1 — revisore andrea/codex@mac — reviews/T-026-01/round-1.json — persona=andrea — membro=n/d — modello=github-copilot/gpt-5.3-codex

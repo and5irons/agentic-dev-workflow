@@ -2,13 +2,14 @@
 id: T-017-03
 spec: SPEC-017
 title: IGNORE_BRANCHES in .taskflow per filtrare non_collegati in board
-status: todo
+status: in-progress
 level: base
-owner:
-claimed_at:
-branch:
+owner: gentili76/pi@mac
+claimed_at: 2026-12-10T09:09Z
+branch: task/T-017-03-ignore-branches-in-taskflow-per-filtrare
 depends_on:
 created_at: 2026-12-10T08:12Z
+approved_commit: 
 ---
 
 # T-017-03 — IGNORE_BRANCHES in .taskflow per filtrare non_collegati in board
@@ -31,3 +32,4 @@ Permettere di configurare in `.taskflow` un elenco di branch long-lived/protetti
 Tocca la sezione `board` di `tools/task.sh`. Test isolati in `tests/test-ignore-branches.sh` per non confliggere con `tests/test.sh`.
 
 ## Log
+- 2026-12-10T09:09Z — gentili76/pi@mac — claim (era todo)

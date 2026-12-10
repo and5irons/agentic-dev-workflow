@@ -19,7 +19,9 @@ SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 # Checkout in cui si lavora: di solito l'hub stesso. Repo fratelli (SPEC-015 RF-3): dalla worktree di un repo
 # fratello, che non ha .taskflow, si lancia tools/task.sh dell'hub; stato e configurazione restano nell'hub.
 WORK_DIR="$ROOT"
+# Solo un hub che dichiara REPOS ha repo fratelli: senza, un repo privo di .taskflow resta se stesso.
 if [ ! -f "$ROOT/.taskflow" ] && [ -f "$SELF_DIR/../.taskflow" ] &&
+   ( REPOS=""; . "$SELF_DIR/../.taskflow" >/dev/null 2>&1; [ -n "$REPOS" ] ) &&
    HUB_ROOT="$(git -C "$SELF_DIR/.." rev-parse --show-toplevel 2>/dev/null)" && [ -n "$HUB_ROOT" ] &&
    [ "$(cd "$HUB_ROOT" && pwd -P)" = "$(cd "$SELF_DIR/.." && pwd -P)" ]; then
   ROOT="$HUB_ROOT"

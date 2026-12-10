@@ -2,14 +2,14 @@
 id: T-023-01
 spec: SPEC-023
 title: Elimina branch locale e remoto al finish e aggiungi task.sh prune-branches
-status: todo
+status: in-progress
 level: base
 estimate: 15m
-owner:
-claimed_at:
-branch:
+owner: andrea/sonnet@mac
+claimed_at: 2026-12-10T13:57Z
+branch: task/T-023-01-elimina-branch-locale-e-remoto-al-finish
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-022-01
@@ -38,3 +38,4 @@ Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri 
 ## Note
 
 ## Log
+- 2026-12-10T13:57Z — andrea/sonnet@mac — claim (era todo)

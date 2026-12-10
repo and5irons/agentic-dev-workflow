@@ -43,3 +43,4 @@ Un progetto appena installato non rimanda a file assenti e finish dice cosa ha l
 - 2026-12-10T08:25Z — andrea/orchestratore@mac — review approve bd9cd681cd9bb352ccdcd2a8724415b3f0c6090b — giro 1 — revisore andrea/codex@mac — reviews/T-010-04/round-1.json — persona=andrea — membro=n/d — modello=github-copilot/gpt-5.3-codex
 - 2026-12-10T15:06Z — andrea/sonnet3@cloud — suspended: riallineamento conflitto tests/test.sh con develop
 - 2026-12-10T15:07Z — andrea/sonnet2@mac — claim (era suspended)
+- 2026-12-10T15:07Z — andrea/sonnet2@mac — preflight ok

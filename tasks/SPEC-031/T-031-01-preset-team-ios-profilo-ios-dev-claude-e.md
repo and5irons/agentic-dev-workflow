@@ -38,3 +38,4 @@ Test isolati in `tests/test-team-ios.sh`.
 
 ## Log
 - 2026-12-10T15:26Z — valerio/claude@mac — claim (era todo)
+- 2026-12-10T15:26Z — valerio/claude@mac — preflight ok

@@ -1,7 +1,7 @@
 ---
 id: SPEC-012
 title: Avvio con la postazione aperta
-status: frozen
+status: done
 author: andrea/claude@mac
 created_at: 2026-12-08T11:25Z
 frozen_at: 2026-12-08T22:40Z

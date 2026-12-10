@@ -8,6 +8,8 @@ frozen_at:
 amends:
 target: corrente
 lane_branch:
+external_spec:
+external_id:
 ---
 
 # {{ID}} — {{TITLE}}
@@ -27,6 +29,10 @@ Moduli, file, API, dati e dipendenze coinvolti. Schema o elenco.
 | `path/del/file` | | |
 
 Rischi, conflitti probabili con altri lavori, impatto su piattaforme, performance, compatibilità.
+
+Con `external_spec:` (percorso o URL della specifica di origine: un ADR, un ticket, `.walden/specs/…`) ed
+`external_id:` la spec può limitarsi ai criteri di accettazione e alla tabella dei task e rimandare all'esterno per il
+resto. Il flusso mostra il collegamento a worker, revisore e postazione, ma non copia né modifica la fonte esterna.
 
 ## 4. Fuori scopo
 Cosa NON fa questa spec.

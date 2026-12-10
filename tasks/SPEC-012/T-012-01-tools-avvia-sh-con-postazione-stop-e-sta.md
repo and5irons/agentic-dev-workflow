@@ -2,18 +2,18 @@
 id: T-012-01
 spec: SPEC-012
 title: tools/avvia.sh con postazione, stop e stato
-status: in-review
+status: done
 owner: andrea/codex@mac
-claimed_at: 2026-12-09T06:00Z
+claimed_at: 2026-12-09T06:17Z
 branch: task/T-012-01-tools-avvia-sh-con-postazione-stop-e-sta
 depends_on: 
 created_at: 2026-12-08T11:25Z
-approved_commit: 
+approved_commit: 3666945a1a3d82ff6e13b68b8d8b53a4770e6ad4
 review_mode: report
-delivered_commit: 153878c14bab2275606fa6282fe5430caf6448fb
-delivery_base: 60db77f92b2aa1291b7672055dd6dd46770fceb2
-review_round: 1
-review_report: reviews/T-012-01/round-1.json
+delivered_commit: 3666945a1a3d82ff6e13b68b8d8b53a4770e6ad4
+delivery_base: 7e207d00fde46e766b0ca71aa58b3b6ed7e6588e
+review_round: 2
+review_report: reviews/T-012-01/round-2.json
 ---
 
 # T-012-01 — tools/avvia.sh con postazione, stop e stato
@@ -43,3 +43,8 @@ Un comando avvia il lavoro con la postazione già aperta.
 - 2026-12-09T06:00Z — andrea/codex@mac — suspended: Riallineamento a develop dopo T-010-01; nuova revisione dello SHA risultante.
 - 2026-12-09T06:00Z — andrea/codex@mac — claim (era suspended)
 - 2026-12-09T06:02Z — andrea/codex@mac — deliver 153878c14bab2275606fa6282fe5430caf6448fb — owner andrea/codex@mac — Merge di develop dopo T-010-01. Risolto il conflitto in tests/test.sh preservando entrambe le sezioni; cinque prove mirate della postazione e check superati. — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-09T06:17Z — andrea/codex@mac — suspended: Riallineamento dei soli test prima del secondo referto; il blocco del launcher verrà spostato per integrarsi con T-006-05.
+- 2026-12-09T06:17Z — andrea/codex@mac — claim (era suspended)
+- 2026-12-09T06:17Z — andrea/codex@mac — deliver 3666945a1a3d82ff6e13b68b8d8b53a4770e6ad4 — owner andrea/codex@mac — Spostato il solo blocco di test del launcher. Cinque prove mirate e check superati; git merge-tree conferma compatibilità con T-006-05 (aebafbf). — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-09T06:30Z — andrea/revisore@cloud — review approve 3666945a1a3d82ff6e13b68b8d8b53a4770e6ad4 — giro 2 — revisore andrea/revisore@cloud — reviews/T-012-01/round-2.json — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-09T06:41Z — andrea/orchestratore@cloud — done

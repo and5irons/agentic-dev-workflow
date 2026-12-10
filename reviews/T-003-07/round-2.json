@@ -1,0 +1,29 @@
+{
+  "task": "T-003-07",
+  "round": 2,
+  "sha": "1af6ea8919bb138769a5b9ad17307bb083bd9603",
+  "reviewer": "andrea/revisore@cloud",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "categoria=collaudo-reale. Clone isolato allo SHA 1af6ea8 (merge-base f503a44, diff solo su docs/retrospettive/SPEC-003.md e tests/test.sh, dentro i File toccati). La retrospettiva ora riporta comandi ed exit code del KO reale: ANDROID_AVD_HOME vuoto → `emulator -list-avds` vuoto, `preflight T-003-01` exit=1 'manca android-emulator nessun AVD', `worktree` exit=1 'Checkout non aperto' e `test ! -e .../work`. I messaggi coincidono riga per riga con tools/probes/android-emulator.sh (suggerimento avdmanager con arm64-v8a coerente con uname -m arm64) e con cmd_preflight/cmd_worktree (task.sh righe 1525-1561); gli eventi 'preflight ko' delle 06:16Z sono coerenti con l'ora del commit (07:19 CET). Il meccanismo è coperto anche dalla suite (sonda finta senza AVD, nessun checkout aperto). Riserva di provenienza: vedi AC-2 su sw_vers."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "non verificabile",
+      "evidence": "categoria=provenienza-misure. Positivo: who-can T-003-01 indica il membro `android` (andrea@mac-mini-di-andrea, mobile-dev, codex/default, [forte]) con il formato esatto di task.sh riga 1508-1513; team.tsv del repo di prova dichiara git, android-sdk, android-emulator, adb-device; preflight 'ok 1 AVD con /Users/andre/Library/Android/sdk/emulator/emulator' (Pixel_9_Pro) e worktree aperta su task/T-003-01-collaudo-android-reale; emulator 37.3.10.0, adb 1.0.41. Dato incoerente che sembra non provenire da un output reale: `sw_vers` riporta ProductVersion 27.2.1 con BuildVersion 26B131; il prefisso di build segue Darwin (macOS 26 → 25xxx, macOS 27 → 26xxx) e la lettera la minor (A=.0, B=.1, C=.2), quindi 26B131 corrisponde a 27.1, non a 27.2.1. Inoltre 'ok: 2 dispositivi adb' senza alcun emulatore avviato (solo -list-avds) non è spiegato. Nessun log grezzo allegato (il repo di prova era in /tmp sul Mac). Serve l'output non ritoccato di `sw_vers`, `adb devices -l` e, idealmente, il log del task T-003-01 del repo di prova (git log/format-patch o tarball del bare)."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "fallito",
+      "evidence": "categoria=retro-non-generata. docs/retrospettive/SPEC-003.md non è una bozza di `task.sh retro`: manca la prima riga DRAFT_MARKER '<!-- taskflow: retrospettiva in bozza -->', il titolo non ha '(bozza)', sotto 'Stato: aperta.' le righe '- <evidenza>' che draft_report genera sono state tolte (restano due righe vuote) ed è aggiunta a mano la sezione 'Evidenze del collaudo sul Mac'. Prova: nel clone `bash tools/task.sh retro SPEC-003` → 'retro: docs/retrospettive/SPEC-003.md contiene una retrospettiva redatta a mano', exit=1. Rimosso il file, lo stesso comando genera la bozza reale (snapshot 0f28ebc) con righe T-003-01..T-003-08 del vero SPEC-003 e 'I log letti non contengono problemi ricorrenti', preflight_falliti=0 per T-003-07. La tabella consegnata (solo T-003-01, snapshot a1e6c70) è quella dello 'SPEC-003' omonimo di un repository di prova: collide con il nome della retrospettiva del vero giro e la rende non riproducibile. Anche `retro SPEC-003 --metrics` compare nella trascrizione senza output. Il tempo evitato resta n/d/0 s. Correzione: tenere la retrospettiva del repo generata da retro (non editata) e mettere le evidenze del collaudo in un file separato o nel log del task; oppure far emergere i KO nei log del vero SPEC-003."
+    },
+    {
+      "id": "AC-4",
+      "outcome": "passato",
+      "evidence": "categoria=test. Il test 'le metriche registrano i KO senza stimare il lavoro evitato' usa ora `rows = list(csv.DictReader(sys.stdin, delimiter=\"\\t\"))` con set -o pipefail: il rilievo broken pipe del giro 1 è risolto. Su Linux (cloud) allo SHA 1af6ea8: `bash -n tests/test.sh` ok; `bash tests/test.sh` exit=0, 'Risultato: 506 ok, 0 falliti', nessun 'Broken pipe'. Nuovi test 'who-can propone un membro con emulatore e git' e 'retro riprende i preflight Android falliti e propone una decisione aperta' verdi; motore e sonde identici allo scaffold."
+    }
+  ],
+  "verdict": "changes"
+}

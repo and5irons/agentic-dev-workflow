@@ -2,7 +2,7 @@
 id: T-013-02
 spec: SPEC-013
 title: Squadra con un solo client: install --client claude
-status: in-review
+status: done
 owner: valerio/claude@mac
 claimed_at: 2026-12-10T12:15Z
 branch: task/T-013-02-squadra-con-un-solo-client-install-clien
@@ -50,3 +50,4 @@ Si installa una squadra che usa solo Claude, con il modello giusto per ruolo.
 - 2026-12-10T12:15Z — valerio/claude@mac — preflight ok
 - 2026-12-10T12:17Z — valerio/claude@mac — deliver c9a8b037b9c4c5be2f32f13212c3ca7fb05151e2 — owner valerio/claude@mac — Riallineato con develop (risolto conflitto in install.sh), verificati i 4 preset --team kmp|godot|web|generic --client claude, client sconosciuto rifiutato, default multi-client invariato, task.sh check verde. — persona=valerio — membro=n/d — modello=n/d
 - 2026-12-10T12:17Z — valerio/revisore@mac — review approve c9a8b037b9c4c5be2f32f13212c3ca7fb05151e2 — giro 3 — revisore valerio/revisore@mac — reviews/T-013-02/round-3.json — persona=valerio — membro=n/d — modello=n/d
+- 2026-12-10T12:18Z — valerio/claude@mac — done

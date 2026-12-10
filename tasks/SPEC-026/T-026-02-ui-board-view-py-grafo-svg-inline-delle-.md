@@ -2,7 +2,7 @@
 id: T-026-02
 spec: SPEC-026
 title: UI board-view.py: grafo SVG inline delle dipendenze cross-repo
-status: in-review
+status: done
 level: forte
 estimate: 35m
 owner: andrea/opus@mac
@@ -45,3 +45,4 @@ Atomico: 1–2 file applicativi logici, disgiunti dagli altri task paralleli; te
 - 2026-12-10T14:29Z — andrea/opus@mac — preflight ok
 - 2026-12-10T14:40Z — andrea/orchestratore@mac — deliver 73a90557d815a5d453da1f2f30747d28b39db6f4 — owner andrea/opus@mac — grafo SVG inline dipendenze cross-repo in board-view.py (CSP-safe, layout topologico, frecce cross-repo); test-board-dep-graph + test-board-filters/estimate/ui-polish + check ok — persona=andrea — membro=n/d — modello=github-copilot/claude-opus-5.5
 - 2026-12-10T14:43Z — andrea/orchestratore@mac — review approve 73a90557d815a5d453da1f2f30747d28b39db6f4 — giro 1 — revisore andrea/codex@mac — reviews/T-026-02/round-1.json — persona=andrea — membro=n/d — modello=github-copilot/gpt-5.3-codex
+- 2026-12-10T14:44Z — andrea/opus@mac — done

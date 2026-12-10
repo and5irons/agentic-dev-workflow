@@ -45,3 +45,4 @@ Supportare la configurazione e la validazione dei rami permanenti per singolo re
 
 ## Log
 - 2026-12-10T17:02Z — valerio-svg/pi@mac — claim (era todo)
+- 2026-12-10T17:02Z — valerio-svg/pi@mac — preflight ok: git python3

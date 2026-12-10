@@ -1,0 +1,34 @@
+{
+  "task": "T-000-09",
+  "round": 1,
+  "sha": "0ec03c02f6363b5f8d1b78e571ff1b49b1b716ec",
+  "reviewer": "valerio/revisore@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Prova reale con herdr 0.9.5 (server attivo, tools/probes/herdr.sh ok) e client pi via tools/task-herdr.sh: workspace w1 aperto, brief inviato (agent_prompted), herdr agent list e herdr agent get worker-pilota mostrano il ruolo attivo; avvio da shell senza Herdr verificato in tests/pilot.sh."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Fixture due cloni distinti sullo stesso remoto (senza secondo PC come da SPEC-000 aggiornata): due task paralleli, rilievo changes al giro 1, ripresa da Git dal secondo clone, consegna nuovo SHA, approve al giro 2 e integrazione verificati e automatizzati in tests/pilot.sh."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "Clone fresco da GitHub (develop d7f7f75b) installato con --local --agentic --ci none e verificato con task.sh check e cmp; dist/SKILL.single.md v0.3.0 (86 blocchi) riproducibile identicamente; esiti e riferimenti alle misure registrati in docs/pilota-esiti.md."
+    },
+    {
+      "id": "AC-4",
+      "outcome": "passato",
+      "evidence": "Fixture locale in tests/pilot.sh verifica worktree senza push, blocco secondo claim con MAX_WORKERS=1 e blocco del terzo giro automatico dopo 2 referti changes."
+    },
+    {
+      "id": "AC-5",
+      "outcome": "passato",
+      "evidence": "tests/test-block-checks.sh eseguito da tests/pilot.sh --fast: verifica prove mirate su due task e singola build ampia sul blocco integrato con riuso e invalidazione (OK)."
+    }
+  ],
+  "verdict": "approve"
+}

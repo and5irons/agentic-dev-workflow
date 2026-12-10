@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""board-view.py — la postazione in una pagina del browser. Sola lettura.
+"""board-view.py — la postazione in una pagina del browser.
 
   python3 tools/board-view.py [--port N] [--every S] [--open] [cartella-progetto ...]
 
@@ -8,22 +8,26 @@ in revisione, da correggere, bloccati con il motivo, decisioni che aspettano una
 Lo stato viene dal remoto (lo legge task.sh), quindi include i colleghi su altre macchine.
 
 Senza cartelle mostra il progetto in cui si trova questo script (tools/..). Ascolta solo su
-127.0.0.1, risponde solo a GET e solo a richieste indirizzate a 127.0.0.1 o localhost.
-Per guardarla da un'altra macchina: un tunnel ssh. Non ha pulsanti: prenotare, approvare e
-integrare si fa con task.sh.
+127.0.0.1 e risponde solo a richieste indirizzate a 127.0.0.1 o localhost.
+Per guardarla da un'altra macchina: un tunnel ssh. Il refresh non modifica il checkout.
+Solo il pulsante Allinea develop può eseguire un pull fast-forward; prenotare,
+approvare e integrare si fa con task.sh.
 
   /             la pagina, che si ricarica ogni --every secondi (20)
   /status.json  la stessa lettura come dati: una voce per cartella, con "data" o "error"
+  POST /align-develop  richiesta esplicita dal form locale, con token anti-CSRF
 
 --every è un numero intero di secondi (1-3600). --port vale 4790; 0 prende una porta libera. La prima riga stampata è l'indirizzo.
 --open apre il browser di questa macchina. Codici di uscita: 0 fermato, 1 non può ascoltare,
 2 argomenti sbagliati.
 """
 import argparse
+import datetime
 import html
 import json
 import os
 import re
+import secrets
 import subprocess
 import sys
 import threading
@@ -31,23 +35,40 @@ import time
 import webbrowser
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import quote, urlsplit
+from urllib.parse import parse_qs, quote, urlencode, urlsplit
 
 HOST = "127.0.0.1"
 SECTIONS = [
     ("in_corso", "In corso", "#60A5FA"),
     ("lavorabili", "Lavorabili adesso", "#4ADE80"),
     ("in_revisione", "In revisione", "#C084FC"),
+    ("in_integrazione", "In integrazione (PR)", "#2DD4BF"),
     ("da_correggere", "Da correggere", "#FBBF24"),
     ("bloccati", "Bloccati", "#6B7280"),
     ("altro", "Stato non previsto", "#F87171"),
     ("fatti", "Fatti", "#9AA3B2"),
 ]
+def backport_decision_text(decision):
+    spec = decision.get("spec")
+    target = decision.get("target")
+    task = decision.get("task")
+    return "Riallineare {}{}{}{}".format(
+        spec or task or "la consegna",
+        " su " + target if target else "",
+        " (task.sh backport {})".format(spec or task) if spec or task else "",
+        " · task " + task if spec and task else "")
+
+
 DECISION_TEXT = {
+    "backport": backport_decision_text,
     "freeze": lambda d: "Congelare {} — {}".format(d.get("spec", ""), d.get("title", "")),
     "promote": lambda d: "Promuovere la corsia {} — {}".format(d.get("spec", ""), d.get("title", "")),
     "escalation": lambda d: "Escalation {} — {} giri respinti".format(d.get("task", ""), d.get("review_round", "")),
+    "retro": lambda d: "Rivedere retrospettiva{}".format(
+        " {} (docs/retrospettive/{}.md)".format(d["spec"], d["spec"]) if str(d.get("spec") or "").strip() else ""),
     "merge_main": lambda d: "Merge su main — {} commit in attesa".format(d.get("commits", "")),
+    "pr_closed": lambda d: "PR chiusa senza merge {} — {}: finish di nuovo o nuova consegna".format(
+        d.get("task", ""), d.get("pr_url") or "PR aperta a mano"),
 }
 
 CSS = """
@@ -73,6 +94,12 @@ h1{margin:0;font-size:24px}h2{margin:0 0 10px;font-size:15px}h3{margin:28px 0 12
 table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;padding:6px 8px 6px 0;border-top:1px solid #262B36}
 th{color:#9AA3B2;font-weight:500;border-top:0}
 .scroll{overflow-x:auto}
+.claim{color:#BFDBFE}.eta{color:#9AA3B2}
+.views{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:0 0 10px}
+a.pill{text-decoration:none}a.pill:hover{background:#27364F}
+.pill.on{background:#3B82F6;color:#fff}
+.group{margin:12px 0 0;padding-top:8px;border-top:1px solid #262B36}
+.late{background:#2A1215;color:#FECACA;border:1px solid #7F1D1D;border-radius:999px;padding:1px 9px}
 """
 
 
@@ -217,8 +244,10 @@ def layer_row(*fields):
         print("\t".join(map(str, fields)))
 
 
-def layer_rows(remote):
+def layer_rows(remote, repo=""):
+    """Righe X/P (PR e CI) del remoto; con repo, un repo fratello dell'hub: righe con il suo nome in coda, senza Herdr."""
     host, project = remote_project(remote)
+    tag = (repo,) if repo else ()
     provider = None
     if host == "github.com" or (host and host.startswith("github.")):
         provider, collect_prs = "github", github_prs
@@ -227,15 +256,74 @@ def layer_rows(remote):
     if provider:
         prs = collect_prs(host, project)
         if prs is not None:
-            layer_row("X", "prs", provider)
+            layer_row("X", "prs", provider, *tag)
             for branch, sha, number, state, ci in prs:
                 if type(number) is int and number > 0 and isinstance(sha, str) and re.fullmatch(r"[a-f0-9]{40,64}", sha):
-                    layer_row("P", branch, sha, number, state, ci)
+                    layer_row("P", branch, sha, number, state, ci, *tag)
+    if repo:
+        return
     agents = herdr_agents()
     if agents is not None:
         layer_row("X", "herdr", "locale")
         for branch, label, state in sorted(set(row for row in agents if isinstance(row[1], str))):
             layer_row("H", branch, label, state)
+
+
+def git_develop(folder, *args, timeout=5):
+    try:
+        return subprocess.run(["git", *args], cwd=folder, capture_output=True, text=True,
+                              errors="replace", timeout=timeout,
+                              env=dict(os.environ, GIT_TERMINAL_PROMPT="0", GIT_OPTIONAL_LOCKS="0"))
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+
+def develop_state(folder, data):
+    source = data.get("source", {})
+    remote = source.get("base_ref") or source.get("ref") or ""
+    if data.get("offline"):
+        reason = "fetch non riuscito: remoto non verificabile"
+    elif source.get("kind") != "remote" or not remote.startswith("origin/"):
+        reason = "origin non aggiornato dalla postazione (modalità locale o remoto diverso)"
+    else:
+        reason = ""
+    if reason:
+        return {"label": "develop: stato remoto non verificabile", "reason": reason}
+    counts = git_develop(folder, "rev-list", "--left-right", "--count",
+                         "refs/heads/develop...refs/remotes/origin/develop")
+    if counts is None or counts.returncode != 0:
+        return {"label": "develop: stato remoto non verificabile",
+                "reason": "manca develop o origin/develop, oppure il confronto Git non è riuscito"}
+    try:
+        ahead, behind = map(int, counts.stdout.split())
+    except ValueError:
+        return {"label": "develop: stato remoto non verificabile", "reason": "conteggio Git non disponibile"}
+    if ahead and behind:
+        label, reason = ("develop divergente: {} commit avanti, {} indietro".format(ahead, behind),
+                         "non è possibile un fast-forward")
+    elif ahead:
+        label, reason = "develop: {} commit avanti".format(ahead), "ci sono commit solo locali"
+    elif not behind:
+        label, reason = "develop allineato", "nessun aggiornamento necessario"
+    else:
+        label, reason = "develop: {} commit indietro".format(behind), checkout_blocker(folder)
+    return {"label": label, "ahead": ahead, "behind": behind, "reason": reason}
+
+
+def checkout_blocker(folder):
+    head = git_develop(folder, "symbolic-ref", "--quiet", "HEAD")
+    if head is None or head.returncode != 0 or head.stdout.strip() != "refs/heads/develop":
+        return "il checkout mostrato non è su develop"
+    names = ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply", "sequencer")
+    markers = git_develop(folder, "rev-parse", *(arg for name in names for arg in ("--git-path", name)))
+    if markers is None or markers.returncode != 0 or len(markers.stdout.splitlines()) != len(names):
+        return "impossibile verificare le operazioni Git in corso"
+    if any(os.path.exists(os.path.join(folder, marker)) for marker in markers.stdout.splitlines()):
+        return "c'è un'operazione Git già in corso"
+    status = git_develop(folder, "status", "--porcelain=v1", "--untracked-files=all", "--ignore-submodules=none")
+    if status is None or status.returncode != 0:
+        return "impossibile verificare la pulizia del checkout"
+    return "il checkout contiene modifiche locali" if status.stdout else ""
 
 
 def read_board(folder):
@@ -251,9 +339,10 @@ def read_board(folder):
         msg = (out.stderr or out.stdout).strip().splitlines()
         return {"folder": folder, "error": msg[-1] if msg else "task.sh board è fallito"}
     try:
-        return {"folder": folder, "data": json.loads(out.stdout)}
+        data = json.loads(out.stdout)
     except ValueError:
         return {"folder": folder, "error": "task.sh board non ha restituito JSON (versione del flusso senza board?)"}
+    return {"folder": folder, "data": data, "develop": develop_state(folder, data)}
 
 
 class Cache:
@@ -262,18 +351,256 @@ class Cache:
     def __init__(self, folders, every):
         self.folders, self.every = folders, every
         self.lock, self.when, self.value = threading.Lock(), 0.0, None
+        self.results = {}
+
+    def _entries(self):
+        if self.value is None or time.monotonic() - self.when >= self.every:
+            self.value = [read_board(f) for f in self.folders]
+            self.when = time.monotonic()
+        return [dict(entry, sync_result=self.results.get(i)) for i, entry in enumerate(self.value)]
 
     def get(self):
         with self.lock:
-            if self.value is None or time.time() - self.when >= self.every:
-                self.value = [read_board(f) for f in self.folders]
-                self.when = time.time()
-            return self.value
+            return self._entries()
+
+    def align(self, index):
+        # Condiviso con le letture: il fetch di un refresh non corre con il pull.
+        with self.lock:
+            folder = self.folders[index]
+            entry = read_board(folder)  # Nuovo fetch, non fidarsi del conteggio o del form già servito.
+            state = entry.get("develop", {})
+            reason = state.get("reason") or entry.get("error")
+            if not reason and not state.get("behind"):
+                reason = "stato remoto non verificabile"
+            if not reason:
+                reason = checkout_blocker(folder)
+            if reason:
+                result = "Pull non eseguito: " + reason + "."
+            else:
+                pull = git_develop(folder, "-c", "merge.autostash=false", "-c", "submodule.recurse=false",
+                                   "-c", "credential.interactive=false", "pull", "--ff-only", "--no-rebase",
+                                   "origin", "develop", timeout=60)
+                entry = read_board(folder)
+                now = entry.get("develop", {})
+                if pull is None:
+                    result = "Pull non confermato: Git non ha risposto in tempo o non è disponibile."
+                elif pull.returncode != 0:
+                    if now.get("reason") and now.get("label") != "develop allineato":
+                        result = "Pull non riuscito: " + now["reason"] + "."
+                    else:
+                        result = "Pull non riuscito: fast-forward o accesso al remoto non riuscito."
+                else:
+                    result = "Pull completato: " + now.get("label", "stato non verificabile") + "."
+            if self.value is not None:
+                self.value[index] = entry
+            self.results[index] = result
 
 
-def task_line(t):
+def parse_utc(value):
+    """Istante di un campo data del task (ISO, di norma UTC con Z) come datetime con fuso; None se vuoto o illeggibile."""
+    if not isinstance(value, str) or not value.strip():
+        return None
+    text = value.strip()
+    if text.endswith(("Z", "z")):
+        text = text[:-1] + "+00:00"
+    try:
+        moment = datetime.datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=datetime.timezone.utc)
+    return moment
+
+
+def local_text(moment, with_date):
+    """`DD/MM HH:MM` (o solo `HH:MM`) in ora locale di questa macchina: la pagina non ha script, quindi niente ora del browser."""
+    return moment.astimezone().strftime("%d/%m %H:%M" if with_date else "%H:%M")
+
+
+def elapsed_text(claimed, now):
+    """`da Xm` / `da Xh Ym` / `da <1m` dalla presa in carico; None se l'istante è nel futuro."""
+    seconds = (now - claimed).total_seconds()
+    if seconds < 0:
+        return None
+    minutes = int(seconds // 60)
+    if minutes < 1:
+        return "da <1m"
+    hours, minutes = divmod(minutes, 60)
+    return "da {}h {}m".format(hours, minutes) if hours else "da {}m".format(minutes)
+
+
+def timing_bits(t, now=None, with_time_tag=True):
+    """Frammenti HTML per un task in corso: presa in carico, tempo trascorso, stima e fine stimata (evidenziata se superata). Mai segnaposto sporchi."""
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    bits = []
+    claimed_raw = t.get("claimed_at")
+    claimed = parse_utc(claimed_raw)
+    if claimed:
+        if with_time_tag:
+            bits.append('<span class="claim mono">preso <time datetime="{}">{}</time></span>'.format(
+                e(claimed.isoformat()), e(local_text(claimed, True))))
+        else:
+            bits.append('<span class="claim mono">preso {}</span>'.format(e(local_text(claimed, True))))
+        elapsed = elapsed_text(claimed, now)
+        if elapsed:
+            bits.append('<span class="claim mono">{}</span>'.format(e(elapsed)))
+    elif isinstance(claimed_raw, str) and claimed_raw.strip():
+        bits.append('<span class="claim mono">preso {}</span>'.format(e(claimed_raw.strip())))
+    estimate = t.get("estimate")
+    estimate = estimate.strip() if isinstance(estimate, str) else ""
+    if estimate:
+        bits.append('<span class="eta mono">stima {}</span>'.format(e(estimate)))
+        end = parse_utc(t.get("estimated_end"))
+        if end:
+            late = end < now
+            bits.append('<span class="{} mono">fine ~{}{}</span>'.format(
+                "late" if late else "eta", e(local_text(end, end.astimezone().date() != now.astimezone().date())),
+                " · superata" if late else ""))
+    return bits
+
+
+def done_order(ids, by_id):
+    """Id dei task fatti dal più recente al più remoto: completed_at (poi claimed_at) decrescente, poi id decrescente; senza data in fondo."""
+    def key(tid):
+        t = by_id.get(tid) or {}
+        moment = parse_utc(t.get("completed_at")) or parse_utc(t.get("claimed_at"))
+        number = tuple(int(part) for part in re.findall(r"\d+", str(tid)))
+        return (moment is not None, moment.timestamp() if moment else 0, number, str(tid))
+    return sorted(ids, key=key, reverse=True)
+
+
+DONE_VIEWS = [
+    ("recent", "Più recenti"),
+    ("alpha", "Alfabetica (ID)"),
+    ("author", "Per autore"),
+    ("duration", "Per tempistiche"),
+]
+NO_AUTHOR = "(senza autore)"
+
+
+def query_value(query, name):
+    """Primo valore del parametro nella query string (dict di parse_qs); stringa vuota se assente."""
+    values = (query or {}).get(name) or [""]
+    return values[0] if isinstance(values[0], str) else ""
+
+
+def estimate_minutes(value):
+    """Minuti di una stima come 20m, 1h, 1h30m o minuti interi; None se vuota o non valida."""
+    if not isinstance(value, str):
+        return None
+    match = re.fullmatch(r"(?:(\d+)h)?(?:(\d+)m?)?", value.strip().lower())
+    if not match or not (match.group(1) or match.group(2)):
+        return None
+    minutes = int(match.group(1) or 0) * 60 + int(match.group(2) or 0)
+    return minutes if minutes > 0 else None
+
+
+def minutes_text(minutes):
+    """`12m` sotto l'ora, `1h 05m` da un'ora in su."""
+    return "{}m".format(minutes) if minutes < 60 else "{}h {:02d}m".format(minutes // 60, minutes % 60)
+
+
+def done_duration(t):
+    """(minuti, effettiva?) di un task fatto: completed_at - claimed_at, altrimenti la stima; None se nessuna è disponibile."""
+    start, end = parse_utc(t.get("claimed_at")), parse_utc(t.get("completed_at"))
+    if start and end and end >= start:
+        return int((end - start).total_seconds() // 60), True
+    minutes = estimate_minutes(t.get("estimate"))
+    return (minutes, False) if minutes else None
+
+
+def done_author(t):
+    owner = t.get("owner")
+    return owner.strip() if isinstance(owner, str) and owner.strip() else NO_AUTHOR
+
+
+def done_view_order(ids, by_id, view):
+    """Ordine dei fatti per la vista scelta; ogni vista parte da done_order (più recenti prima) per gli spareggi."""
+    recent = done_order(ids, by_id)
+    if view == "alpha":
+        return sorted(ids, key=lambda tid: (tuple(int(p) for p in re.findall(r"\d+", str(tid))), str(tid)))
+    if view == "author":
+        return sorted(recent, key=lambda tid: done_author(by_id.get(tid) or {}).lower())
+    if view == "duration":
+        def key(tid):
+            found = done_duration(by_id.get(tid) or {})
+            return (found is None, -found[0] if found else 0)
+        return sorted(recent, key=key)
+    return recent
+
+
+ACTIVE_SECTIONS = ("in_corso", "in_revisione", "da_correggere")
+HUB_REPO = "hub"
+REPO_COUNTS = [("in_corso", "in corso"), ("in_revisione", "in revisione"),
+               ("lavorabili", "lavorabili"), ("bloccati", "bloccati")]
+
+
+def done_url(view, author, repo=""):
+    params = [(k, v) for k, v in (("repo", repo), ("done_sort", view if view != "recent" else ""),
+                                  ("done_author", author)) if v]
+    return "?" + urlencode(params) if params else "?"
+
+
+def repo_names(repos):
+    """Nomi dei repo fratelli, nell'ordine dell'hub; ignora voci senza nome valido."""
+    return [r["name"] for r in repos if isinstance(r, dict) and isinstance(r.get("name"), str) and r["name"]]
+
+
+def selected_repo(query, names):
+    """Valore di ?repo= se è `hub` o un repo fratello noto di questo progetto; altrimenti stringa vuota (Tutti)."""
+    value = query_value(query, "repo")
+    return value if value == HUB_REPO or value in names else ""
+
+
+def repo_matches(t, repo):
+    """Il task appartiene alla selezione? Senza selezione sì; `hub` sono i task senza campo repo."""
+    if not repo:
+        return True
+    return not t.get("repo") if repo == HUB_REPO else t.get("repo") == repo
+
+
+def repo_controls(repo, names, view, author):
+    """Barra di filtro per repo (link GET, nessuno script): conserva done_sort e done_author nei link."""
+    def pill(label, value):
+        if value == repo:
+            return '<span class="pill on" aria-current="true">{}</span>'.format(e(label))
+        return '<a class="pill" href="{}">{}</a>'.format(e(done_url(view, author, value)), e(label))
+    out = ['<div class="views small"><span class="muted">Repo</span>', pill("Tutti", ""), pill(HUB_REPO, HUB_REPO)]
+    out.extend(pill(name, name) for name in names)
+    out.append("</div>")
+    return "".join(out)
+
+
+def done_controls(view, author, authors, repo=""):
+    """Pill cliccabili (link GET, la pagina non ha script) per vista e autore: restano nell'URL e quindi nel refresh."""
+    def pill(label, view_, author_, on):
+        if on:
+            return '<span class="pill on" aria-current="true">{}</span>'.format(e(label))
+        return '<a class="pill" href="{}">{}</a>'.format(e(done_url(view_, author_, repo)), e(label))
+    out = ['<div class="views small"><span class="muted">Vista</span>']
+    out.extend(pill(label, key, author, key == view) for key, label in DONE_VIEWS)
+    out.append('</div><div class="views small"><span class="muted">Autore</span>')
+    out.append(pill("Tutti", view, "", not author))
+    out.extend(pill(a, view, a, a == author) for a in authors)
+    out.append("</div>")
+    return "".join(out)
+
+
+def done_task_line(t, view):
+    line = task_line(t)
+    found = done_duration(t)
+    if view == "duration" and found:
+        minutes, actual = found
+        line = line[:-len("</div></div>")] + ' · <span class="eta mono">{} {}</span></div></div>'.format(
+            "durata" if actual else "stima", e(minutes_text(minutes)))
+    return line
+
+
+def task_line(t, now=None):
     bits = ['<div class="row"><div><span class="mono">{}</span> {}</div><div class="small muted">'.format(e(t.get("id")), e(t.get("title")))]
     extra = []
+    if t.get("repo"):
+        extra.append('<span class="pill mono">repo {}</span>'.format(e(t["repo"])))
     if t.get("owner"):
         extra.append('<span class="pill mono">{}</span>'.format(e(t["owner"])))
     if t.get("branch") and t.get("section") in ("in_corso", "in_revisione", "da_correggere"):
@@ -281,10 +608,16 @@ def task_line(t):
         state = "pubblicato" if head.get("published") else "non pubblicato"
         extra.append('<span class="mono">{}</span> · {}{}'.format(
             e(t["branch"]), state, (" · " + e(head.get("time"))) if head.get("time") else ""))
+    if t.get("section") == "in_corso":
+        extra.extend(timing_bits(t, now))
     for pr in t.get("prs", []):
         extra.append("{} #{} {} · CI {}".format(
             e("MR" if pr.get("provider") == "gitlab" else "PR"),
             e(pr.get("number")), e(pr.get("state")), e(pr.get("ci"))))
+    integration = t.get("integration") or {}
+    if t.get("section") == "in_integrazione" and integration:
+        extra.append("PR {}{}".format(e(integration.get("pr_url") or "da aprire a mano"),
+                                      " · unita, manca task.sh sync" if integration.get("merged") else ""))
     for agent in t.get("herdr_agents", []):
         extra.append("Herdr locale · {} {}".format(e(agent.get("agent")), e(agent.get("state"))))
     if t.get("review_round"):
@@ -296,17 +629,273 @@ def task_line(t):
     return "".join(bits)
 
 
-def render_project(entry):
+GRAPH_STATES = [
+    ("fatti", "done", "#4ADE80"),
+    ("in_corso", "in corso", "#60A5FA"),
+    ("in_revisione", "in revisione", "#C084FC"),
+    ("lavorabili", "lavorabili", "#22D3EE"),
+    ("bloccati", "bloccati", "#6B7280"),
+    ("in_integrazione", "in integrazione", "#A78BFA"),
+    ("da_correggere", "da correggere", "#FBBF24"),
+    ("parcheggiati", "parcheggiati", "#4B5563"),
+]
+GRAPH_CORE_STATES = 5  # i primi cinque stati sono sempre in legenda, gli altri solo se presenti
+GRAPH_OTHER_STATE = ("altro", "stato non previsto", "#F87171")
+GRAPH_EDGE_COLOR, GRAPH_CROSS_COLOR = "#9AA3B2", "#F59E0B"
+GRAPH_OPEN_MAX = 40
+GRAPH_NODE_W, GRAPH_NODE_H, GRAPH_COL_GAP, GRAPH_ROW_GAP, GRAPH_PAD = 156, 44, 64, 14, 16
+GRAPH_FONT = "JetBrains Mono, ui-monospace, Menlo, monospace"
+
+
+def graph_id_key(tid):
+    """Ordine naturale degli id (T-2-10 dopo T-2-9) per un layout deterministico."""
+    return tuple(int(part) for part in re.findall(r"\d+", tid)), tid
+
+
+def graph_state(t):
+    section = t.get("section")
+    return next((s for s in GRAPH_STATES if s[0] == section), GRAPH_OTHER_STATE)
+
+
+def graph_clip(text, size):
+    return text if len(text) <= size else text[:size - 1] + "…"
+
+
+def task_deps(t, tid):
+    """Dipendenze dichiarate (depends_on) del task, senza vuoti, duplicati o il task stesso."""
+    raw = t.get("depends_on") or []
+    if isinstance(raw, str):
+        raw = re.split(r"[\s,]+", raw)
+    deps = []
+    for dep in raw if isinstance(raw, list) else []:
+        dep = dep.strip() if isinstance(dep, str) else ""
+        if dep and dep != tid and dep not in deps:
+            deps.append(dep)
+    return deps
+
+
+def graph_selection(tasks, specs, multi_repo, repo=""):
+    """(task per id, nodi, archi dipendenza->task, dipendenze verso id mancanti) del grafo.
+
+    Nodi: i task con un arco depends_on e, nei progetti multi-repo, i task con un repo; esclusi i task
+    delle spec done/parked, salvo che siano dipendenza diretta di un task incluso. Con ?repo= restano
+    i task del repo scelto più dipendenze e dipendenti diretti degli altri repo (i collegamenti cross-repo).
+    """
+    by_id = {t["id"]: t for t in tasks if isinstance(t, dict) and isinstance(t.get("id"), str) and t["id"]}
+    closed = {s.get("id") for s in specs if isinstance(s, dict) and s.get("id")
+              and s.get("status") in ("done", "parked")}
+    deps = {tid: task_deps(t, tid) for tid, t in by_id.items()}
+    edges = {(dep, tid) for tid in by_id for dep in deps[tid] if dep in by_id}
+    linked = {tid for edge in edges for tid in edge}
+    nodes = {tid for tid, t in by_id.items()
+             if (tid in linked or (multi_repo and t.get("repo"))) and t.get("spec") not in closed}
+    nodes |= {dep for tid in nodes for dep in deps[tid] if dep in by_id}
+    if repo:
+        chosen = {tid for tid in nodes if repo_matches(by_id[tid], repo)}
+        nodes = (chosen | {dep for tid in chosen for dep in deps[tid] if dep in by_id}
+                 | {tid for tid in nodes if any(dep in chosen for dep in deps[tid])})
+    edges = sorted(((a, b) for a, b in edges if a in nodes and b in nodes),
+                   key=lambda edge: (graph_id_key(edge[0]), graph_id_key(edge[1])))
+    missing = sorted(((tid, dep) for tid in nodes for dep in deps[tid] if dep not in by_id),
+                     key=lambda pair: (graph_id_key(pair[0]), pair[1]))
+    return by_id, nodes, edges, missing
+
+
+def graph_levels(nodes, edges):
+    """(colonna di ogni nodo, nodi in un ciclo o a valle di un ciclo): Kahn con il cammino più lungo.
+
+    Ogni nodo è visitato una volta sola, quindi un ciclo accidentale non fa girare all'infinito:
+    i nodi rimasti fuori prendono la colonna dopo i predecessori già piazzati.
+    """
+    preds = {tid: [] for tid in nodes}
+    succs = {tid: [] for tid in nodes}
+    for a, b in edges:
+        preds[b].append(a)
+        succs[a].append(b)
+    waiting = {tid: len(preds[tid]) for tid in nodes}
+    ready = sorted((tid for tid in nodes if not waiting[tid]), key=graph_id_key)
+    level = {}
+    while ready:
+        tid = ready.pop(0)
+        level[tid] = 1 + max((level[p] for p in preds[tid]), default=-1)
+        for succ in succs[tid]:
+            waiting[succ] -= 1
+            if not waiting[succ]:
+                ready.append(succ)
+        ready.sort(key=graph_id_key)
+    cyclic = sorted((tid for tid in nodes if tid not in level), key=graph_id_key)
+    for tid in cyclic:
+        level[tid] = 1 + max((level[p] for p in preds[tid] if p in level), default=-1)
+    return level, cyclic
+
+
+def render_dep_graph(tasks, specs, multi_repo, repo="", index=0):
+    """Sezione Grafo dipendenze: SVG inline (niente script) con colonne per livello topologico,
+    righe per (repo, id), colore per stato e frecce dipendenza -> task; tratteggiate se cross-repo."""
+    by_id, nodes, edges, missing = graph_selection(tasks, specs, multi_repo, repo)
+    if not nodes or not (edges or multi_repo):
+        return ""
+    level, cyclic = graph_levels(nodes, edges)
+
+    def repo_of(tid):
+        value = by_id[tid].get("repo")
+        return value if isinstance(value, str) else ""
+
+    columns = {}
+    for tid in sorted(nodes, key=lambda n: (repo_of(n), graph_id_key(n))):
+        columns.setdefault(level[tid], []).append(tid)
+    pos = {}
+    for col, ids in columns.items():
+        for row, tid in enumerate(ids):
+            pos[tid] = (GRAPH_PAD + col * (GRAPH_NODE_W + GRAPH_COL_GAP),
+                        GRAPH_PAD + row * (GRAPH_NODE_H + GRAPH_ROW_GAP))
+    ncols, nrows = max(columns) + 1, max(len(ids) for ids in columns.values())
+    width = 2 * GRAPH_PAD + ncols * GRAPH_NODE_W + (ncols - 1) * GRAPH_COL_GAP
+    height = 2 * GRAPH_PAD + nrows * GRAPH_NODE_H + (nrows - 1) * GRAPH_ROW_GAP
+    arrow, cross_arrow = "dg-arrow-{}".format(index), "dg-cross-{}".format(index)
+
+    svg = ['<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Grafo dipendenze" '
+           'width="{w}" height="{h}" viewBox="0 0 {w} {h}"><defs>'.format(w=width, h=height)]
+    for marker, color in ((arrow, GRAPH_EDGE_COLOR), (cross_arrow, GRAPH_CROSS_COLOR)):
+        svg.append('<marker id="{}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" '
+                   'orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="{}"/></marker>'.format(marker, color))
+    svg.append("</defs>")
+    crossing = 0
+    for a, b in edges:
+        (ax, ay), (bx, by) = pos[a], pos[b]
+        x1, y1 = ax + GRAPH_NODE_W, ay + GRAPH_NODE_H // 2
+        x2, y2 = bx - 2, by + GRAPH_NODE_H // 2
+        if level[b] - level[a] == 1:
+            bend = max(30, (x2 - x1) // 2)
+            route = "M{} {} C{} {} {} {} {} {}".format(x1, y1, x1 + bend, y1, x2 - bend, y2, x2, y2)
+        else:
+            # Archi lunghi o all'indietro (cicli): corrono nello spazio fra le righe, non sopra i nodi.
+            lane = y1 + (GRAPH_NODE_H + GRAPH_ROW_GAP) // 2
+            route = "M{} {} C{} {} {} {} {} {} L{} {} C{} {} {} {} {} {}".format(
+                x1, y1, x1 + 20, y1, x1 + 20, lane, x1 + 40, lane, x2 - 40, lane,
+                x2 - 20, lane, x2 - 20, y2, x2, y2)
+        cross = repo_of(a) != repo_of(b)
+        crossing += cross
+        what = "cross-repo {} → {}".format(repo_of(a) or HUB_REPO, repo_of(b) or HUB_REPO) if cross else "dipendenza"
+        svg.append('<path class="edge{}" data-from="{}" data-to="{}" d="{}" fill="none" '
+                   'stroke="{}" stroke-width="1.6"{} marker-end="url(#{})"><title>{} → {} · {}</title></path>'.format(
+                       " cross" if cross else "", e(a), e(b), route,
+                       GRAPH_CROSS_COLOR if cross else GRAPH_EDGE_COLOR,
+                       ' stroke-dasharray="6 4"' if cross else "", cross_arrow if cross else arrow,
+                       e(a), e(b), e(what)))
+    present = set()
+    for tid in sorted(nodes, key=graph_id_key):
+        t = by_id[tid]
+        key, label, color = graph_state(t)
+        present.add(key)
+        x, y = pos[tid]
+        tag = repo_of(tid) or (HUB_REPO if multi_repo else label)
+        svg.append('<g class="node" data-id="{id}" data-state="{key}"><title>{id} · {title} · {label}{repo}</title>'
+                   '<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="8" ry="8" fill="#171A21"/>'
+                   '<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="8" ry="8" fill="{c}" fill-opacity="0.16" '
+                   'stroke="{c}" stroke-width="1.5"/><circle cx="{cx}" cy="{cy}" r="4" fill="{c}"/>'
+                   '<text x="{tx}" y="{ty1}" fill="#E6E8EC" font-family="{f}" font-size="12" font-weight="600">{sid}</text>'
+                   '<text x="{tx}" y="{ty2}" fill="#9AA3B2" font-family="{f}" font-size="11">{tag}</text></g>'.format(
+                       id=e(tid), key=e(key), title=e(t.get("title")), label=e(label),
+                       repo=" · repo " + e(repo_of(tid)) if repo_of(tid) else "",
+                       x=x, y=y, w=GRAPH_NODE_W, h=GRAPH_NODE_H, c=color, cx=x + GRAPH_NODE_W - 12, cy=y + 12,
+                       tx=x + 10, ty1=y + 18, ty2=y + 35, f=GRAPH_FONT,
+                       sid=e(graph_clip(tid, 18)), tag=e(graph_clip(tag, 20))))
+    svg.append("</svg>")
+
+    legend = ['<div class="views small" style="margin:10px 0 8px">']
+    for i, (key, label, color) in enumerate(GRAPH_STATES + [GRAPH_OTHER_STATE]):
+        if i < GRAPH_CORE_STATES or key in present:
+            legend.append('<span><span class="dot" style="background:{}"></span>{}</span>'.format(color, e(label)))
+    legend.append('<span><span style="display:inline-block;width:22px;border-top:2px solid {};vertical-align:middle;'
+                  'margin:0 6px"></span>dipendenza → task</span>'.format(GRAPH_EDGE_COLOR))
+    legend.append('<span><span style="display:inline-block;width:22px;border-top:2px dashed {};vertical-align:middle;'
+                  'margin:0 6px"></span>cross-repo</span></div>'.format(GRAPH_CROSS_COLOR))
+
+    out = ['<details{} class="card" style="margin-top:12px"><summary><strong>Grafo dipendenze</strong> '
+           '<span class="muted small">· {} task · {} collegamenti · {} cross-repo</span></summary>'.format(
+               " open" if len(nodes) <= GRAPH_OPEN_MAX else "", len(nodes), len(edges), crossing)]
+    out.extend(legend)
+    if repo:
+        out.append('<div class="small muted">Filtro repo {}: con dipendenze e dipendenti diretti degli altri repo.</div>'.format(
+            e(repo)))
+    out.append('<div class="scroll">{}</div>'.format("".join(svg)))
+    if missing:
+        out.append('<div class="small muted" style="margin-top:6px">Dipendenze verso ID non trovati: {}</div>'.format(
+            e(", ".join("{} → {}".format(dep, tid) for tid, dep in missing))))
+    if cyclic:
+        out.append('<div class="small" style="margin-top:6px;color:#FBBF24">Dipendenze circolari '
+                   '(o a valle di un ciclo): {}</div>'.format(e(", ".join(cyclic))))
+    out.append("</details>")
+    return "".join(out)
+
+
+def render_develop(entry, index, token):
+    state = entry.get("develop")
+    result = entry.get("sync_result")
+    if not state and "error" in entry:
+        state = {"label": "develop: stato remoto non verificabile", "reason": "postazione non disponibile"}
+    if not state and not result:
+        return ""
+    parts = ['<section class="card" aria-label="Allineamento develop">']
+    if state:
+        parts.append('<strong>{}</strong>'.format(e(state.get("label"))))
+        if token:
+            parts.append('<form method="post" action="/align-develop">'
+                         '<input type="hidden" name="repo" value="{}">'
+                         '<input type="hidden" name="token" value="{}">'
+                         '<button type="submit"{}>Allinea develop</button></form>'.format(
+                             index, e(token), ' disabled' if state.get("reason") else ''))
+        if state.get("reason"):
+            parts.append('<p class="small muted">{}</p>'.format(e(state["reason"])))
+    if result:
+        parts.append('<p role="status">{}</p>'.format(e(result)))
+    return "".join(parts) + '</section>'
+
+
+def spec_branch_label(spec, default_base):
+    base = (spec.get("base_branch") or "").strip()
+    targets = [branch.strip() for branch in (spec.get("merge_into") or "").split(",") if branch.strip()]
+    if targets == ["none"]:
+        return "standalone"
+    if not base and not targets:
+        return ""
+    if (spec.get("spec_type") or "standard") == "standard" and default_base and (
+            not base or base == default_base) and (not targets or targets == [default_base]):
+        return ""
+    if base and targets:
+        return "{} → {}".format(base, ", ".join(targets))
+    if base:
+        return "Base: " + base
+    return "Destinazione: " + ", ".join(targets)
+
+
+def render_project(entry, query=None, index=0, token=None):
     folder = entry["folder"]
     name = os.path.basename(os.path.abspath(folder)) or folder
     if "error" in entry:
-        return '<h3>{}</h3><div class="card err">{}</div>'.format(e(name), e(entry["error"]))
+        return '<h3>{}</h3><div class="card err">{}</div>{}'.format(
+            e(name), e(entry["error"]), render_develop(entry, index, token))
     d = entry["data"]
     src = d.get("source", {})
     workers = d.get("workers") or {}
     tasks = d.get("tasks", [])
     by_id = {t.get("id"): t for t in tasks}
+    repos = d.get("repos") or []
+    names = repo_names(repos)
+    repo = selected_repo(query, names) if repos else ""
+    view = query_value(query, "done_sort")
+    view = view if view in dict(DONE_VIEWS) else "recent"
+    all_authors = {done_author(t) for t in tasks if t.get("section") == "fatti"}
+    link_author = query_value(query, "done_author")
+    link_author = link_author if link_author in all_authors else ""
+
+    def visible(ids):
+        return [tid for tid in ids if repo_matches(by_id.get(tid) or {}, repo)] if repo else ids
+
     out = ['<h3>{} <span class="small muted mono">{}</span></h3>'.format(e(name), e(folder))]
+    if repos:
+        out.append(repo_controls(repo, names, view, link_author))
     meta = ['ramo <b class="mono">{}</b> ({})'.format(e(src.get("ref")), e(src.get("kind"))),
             "aggiornato {}".format(e(d.get("fetched_at") or "mai"))]
     # Ramo di stato separato (STATE_BRANCH): lo stato viene da source.ref, il codice si integra in base_ref.
@@ -323,24 +912,44 @@ def render_project(entry):
         meta.append("worker {} su {}{}".format(e(workers.get("active")), e(workers.get("max")),
                                                " — nessuno slot libero" if workers.get("full") else ""))
     out.append('<div class="meta small muted" style="margin-bottom:12px">{}</div>'.format(" · ".join(meta)))
+    out.append(render_develop(entry, index, token))
 
     sections = d.get("sections", {})
     out.append('<div class="kpis">')
-    for key, label, color in SECTIONS[:5]:
+    for key, label, color in SECTIONS[:6]:
+        if key == "in_integrazione" and not sections.get(key):
+            continue
         out.append('<div class="card kpi"><span class="small muted">{}</span><b style="color:{}">{}</b></div>'.format(
-            e(label), color, len(sections.get(key, []))))
+            e(label), color, len(visible(sections.get(key, [])))))
     out.append('<div class="card kpi"><span class="small muted">Decisioni tue</span><b>{}</b></div></div>'.format(
         len(d.get("decisions", []))))
 
     out.append('<div class="cols"><div class="main">')
     for key, label, color in SECTIONS:
-        ids = sections.get(key, [])
-        if not ids and key in ("altro", "fatti"):
+        ids = visible(sections.get(key, []))
+        if not ids and key in ("altro", "fatti", "in_integrazione"):
             continue
         out.append('<section class="card"><h2><span class="dot" style="background:{}"></span>{} '
                    '<span class="muted small">· {}</span></h2>'.format(color, e(label), len(ids)))
         if not ids:
             out.append('<div class="muted">Nessuno.</div>')
+        if key == "fatti":
+            authors = sorted({done_author(by_id[tid]) for tid in ids if tid in by_id}, key=str.lower)
+            author = query_value(query, "done_author")
+            author = author if author in authors else ""
+            out.append(done_controls(view, author, authors, repo))
+            ids = [tid for tid in done_view_order(ids, by_id, view)
+                   if not author or done_author(by_id.get(tid) or {}) == author]
+            group = None
+            for tid in ids:
+                if tid not in by_id:
+                    continue
+                if view == "author" and done_author(by_id[tid]) != group:
+                    group = done_author(by_id[tid])
+                    out.append('<div class="group mono small muted">{}</div>'.format(e(group)))
+                out.append(done_task_line(by_id[tid], view))
+            out.append("</section>")
+            continue
         for tid in ids:
             if tid in by_id:
                 out.append(task_line(by_id[tid]))
@@ -356,38 +965,102 @@ def render_project(entry):
         out.append('<div class="row">{}</div>'.format(e(text)))
     out.append("</section>")
 
+    if repos:
+        out.append('<section class="card"><h2>Repo fratelli</h2>')
+        for r in repos:
+            prs = r.get("prs") or {}
+            own = [t for t in tasks if t.get("repo") and t.get("repo") == r.get("name")]
+            out.append('<div class="row" style="display:block"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px">'
+                       '<span class="mono">{}</span><span class="muted small">{} · {} · PR/CI {}</span></div>'.format(
+                           e(r.get("name")), e(r.get("base_branch")), e(r.get("finish_mode")),
+                           e(prs.get("provider")) if prs.get("available") else "non disponibile"))
+            out.append('<div class="views small" style="margin:6px 0 0">{}</div>'.format("".join(
+                '<span class="pill mono">{} {}</span>'.format(
+                    e(label), sum(1 for t in own if t.get("section") == key)) for key, label in REPO_COUNTS)))
+            active = [t for t in own if t.get("section") in ACTIVE_SECTIONS and t.get("branch")]
+            if not active:
+                out.append('<div class="small muted" style="margin-top:4px">Nessun branch attivo.</div>')
+            for t in active:
+                out.append('<div class="small" style="margin-top:4px"><span class="mono">{}</span> · {} · '
+                           '<span class="muted mono">{}</span> · {}</div>'.format(
+                               e(t["branch"]), e(t.get("owner") or "senza owner"), e(t.get("id")),
+                               e(t.get("section"))))
+            out.append("</div>")
+        out.append("</section>")
+
     out.append('<section class="card"><h2>Chi lavora</h2>')
     owners = {}
     for t in tasks:
         if t.get("section") in ("in_corso", "in_revisione", "da_correggere") and t.get("owner"):
-            owners.setdefault(t["owner"], []).append(t.get("id"))
+            owners.setdefault(t["owner"], []).append(t)
     if not owners:
         out.append('<div class="muted">Nessuno al lavoro.</div>')
+    now = datetime.datetime.now(datetime.timezone.utc)
     for owner in sorted(owners):
-        out.append('<div class="row"><span class="mono">{}</span><span class="muted mono small">{}</span></div>'.format(
-            e(owner), e(", ".join(owners[owner]))))
+        out.append('<div class="row" style="display:block"><div class="mono">{}</div>'.format(e(owner)))
+        for t in owners[owner]:
+            where = []
+            if t.get("repo"):
+                where.append('<span class="pill mono">repo {}</span>'.format(e(t["repo"])))
+            if t.get("branch"):
+                where.append('<span class="mono">{}</span>'.format(e(t["branch"])))
+            out.append('<div class="small" style="margin-top:4px"><span class="muted mono">{}</span> {}</div>'.format(
+                e(t.get("id")), " ".join(where + timing_bits(by_id.get(t.get("id")) or t, now, False))))
+        out.append("</div>")
     out.append("</section>")
 
     out.append('<section class="card"><h2>Spec</h2>')
+    hub_base = src.get("base_ref") or src.get("ref") or ""
+    if src.get("kind") == "remote" or hub_base.startswith("origin/"):
+        hub_base = hub_base.partition("/")[2]
+    bases_by_repo = {r.get("name"): r.get("base_branch") for r in repos}
+    bases_by_repo[HUB_REPO] = hub_base
+    parked_specs = []
     for s in d.get("specs", []):
+        if s.get("status") == "parked":
+            parked_specs.append(s)
+            continue
         total, done = s.get("tasks_total", 0) or 0, s.get("tasks_done", 0) or 0
         pct = int(100 * done / total) if total else 0
+        spec_repos = sorted({t["repo"] for t in tasks if t.get("spec") == s.get("id") and t.get("repo")})
+        if repos and any(t.get("spec") == s.get("id") and not t.get("repo") for t in tasks):
+            spec_repos.insert(0, HUB_REPO)
+        spec_defaults = {bases_by_repo.get(name) for name in spec_repos or [HUB_REPO]}
+        default_base = next(iter(spec_defaults)) if len(spec_defaults) == 1 else ""
+        branch_label = spec_branch_label(s, default_base)
+        pills = ['<span class="pill mono">repo {}</span>'.format(e(name)) for name in spec_repos]
+        if branch_label:
+            pills.append('<span class="pill mono" title="Flusso rami">{}</span>'.format(e(branch_label)))
+        impacted = ('<div class="views small" style="margin:6px 0 0">{}</div>'.format("".join(pills))) if pills else ""
         out.append('<div class="row" style="display:block"><div style="display:flex;justify-content:space-between;gap:12px">'
                    '<span><span class="mono muted">{}</span> {} <span class="small muted">({}, {})</span></span>'
-                   '<span class="mono muted" style="white-space:nowrap">{} / {}</span></div><div class="bar" style="margin-top:6px">'
+                   '<span class="mono muted" style="white-space:nowrap">{} / {}</span></div>{}<div class="bar" style="margin-top:6px">'
                    '<i style="width:{}%"></i></div></div>'.format(
-                       e(s.get("id")), e(s.get("title")), e(s.get("status")), e(s.get("lane")), done, total, pct))
+                       e(s.get("id")), e(s.get("title")), e(s.get("status")), e(s.get("lane")), done, total, impacted, pct))
     out.append("</section></div></div>")
+    out.append(render_dep_graph(tasks, d.get("specs") or [], bool(repos), repo, index))
+    parked_tasks = visible(sections.get("parcheggiati", []))
+    if parked_specs or parked_tasks:
+        out.append('<details class="card" style="margin-top:12px">'
+                   '<summary>Sviluppi futuri / Nice to have <span class="muted small">· {} task</span></summary>'.format(
+                       len(parked_tasks)))
+        for spec in parked_specs:
+            out.append('<div class="row"><span class="mono muted">{}</span> {}</div>'.format(
+                e(spec.get("id")), e(spec.get("title"))))
+        for tid in parked_tasks:
+            if tid in by_id:
+                out.append(task_line(by_id[tid]))
+        out.append('</details>')
     return "".join(out)
 
 
-def render_page(entries, every):
-    body = "".join(render_project(x) for x in entries)
+def render_page(entries, every, query=None, token=None):
+    body = "".join(render_project(x, query, i, token) for i, x in enumerate(entries))
     return ('<!doctype html><html lang="it"><head><meta charset="utf-8">'
             '<meta http-equiv="refresh" content="{every}"><meta name="viewport" content="width=device-width,initial-scale=1">'
             '<title>Postazione</title><style>{css}</style></head><body><div class="wrap">'
             '<header><div><div class="small muted" style="text-transform:uppercase;letter-spacing:.08em">Postazione</div>'
-            '<h1>Stato dei progetti</h1></div><div class="small muted">sola lettura · si aggiorna ogni {every} s · '
+            '<h1>Stato dei progetti</h1></div><div class="small muted">si aggiorna ogni {every} s · '
             '{now}</div></header>{body}'
             '<p class="small muted" style="margin-top:28px">Prenotare, approvare e integrare si fa con '
             '<span class="mono">tools/task.sh</span>.</p></div></body></html>').format(
@@ -395,6 +1068,9 @@ def render_page(entries, every):
 
 
 def make_handler(cache, every):
+    token = secrets.token_urlsafe(32)
+    token_bytes = token.encode('ascii')
+
     class Handler(BaseHTTPRequestHandler):
         server_version = "board-view"
 
@@ -405,14 +1081,17 @@ def make_handler(cache, every):
             host = (self.headers.get("Host") or "").rsplit(":", 1)[0].strip("[]")
             return host in (HOST, "localhost")
 
-        def _send(self, code, ctype, body):
+        def _send(self, code, ctype, body, location=None):
             data = body.encode("utf-8")
             self.send_response(code)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(data)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
-            self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'")
+            self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; "
+                             "form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+            if location is not None:
+                self.send_header("Location", location)
             self.end_headers()
             self.wfile.write(data)
 
@@ -421,21 +1100,52 @@ def make_handler(cache, every):
                 return self._send(403, "text/plain; charset=utf-8", "Solo richieste a 127.0.0.1 o localhost.\n")
             path = self.path.split("?", 1)[0]
             if path == "/":
-                return self._send(200, "text/html; charset=utf-8", render_page(cache.get(), every))
+                return self._send(200, "text/html; charset=utf-8", render_page(
+                    cache.get(), every, parse_qs(self.path.partition("?")[2]), token))
             if path == "/status.json":
                 return self._send(200, "application/json; charset=utf-8", json.dumps(cache.get(), ensure_ascii=False))
             return self._send(404, "text/plain; charset=utf-8", "Non trovato.\n")
 
-        def _refuse(self):
-            self._send(405, "text/plain; charset=utf-8", "Sola lettura: solo GET.\n")
+        def do_POST(self):
+            if self.path != "/align-develop":
+                return self._refuse()
+            plain = "text/plain; charset=utf-8"
+            host = self.headers.get("Host", "")
+            if (not re.fullmatch(r"(?:localhost|127\.0\.0\.1)(?::[0-9]{1,5})?", host)
+                    or self.headers.get("Origin") != "http://" + host):
+                return self._send(403, plain, "Origine non ammessa.\n")
+            length = self.headers.get("Content-Length", "")
+            if (self.headers.get("Transfer-Encoding") or not re.fullmatch(r"[0-9]{1,3}", length)
+                    or not 0 < int(length) <= 512
+                    or self.headers.get_content_type() != "application/x-www-form-urlencoded"):
+                return self._send(400, plain, "Richiesta non valida.\n")
+            self.connection.settimeout(5)
+            try:
+                fields = parse_qs(self.rfile.read(int(length)).decode('ascii'), keep_blank_values=True,
+                                  strict_parsing=True, max_num_fields=2)
+            except (OSError, ValueError):
+                return self._send(400, plain, "Modulo non valido.\n")
+            if len(fields.get("token", [])) != 1 or not secrets.compare_digest(fields["token"][0].encode(), token_bytes):
+                return self._send(403, plain, "Token non valido.\n")
+            repo = fields.get("repo", [])
+            if set(fields) != {"repo", "token"} or len(repo) != 1 or not re.fullmatch(r"[0-9]{1,8}", repo[0]):
+                return self._send(400, plain, "Repository non valido.\n")
+            index = int(repo[0])
+            if not 0 <= index < len(cache.folders):
+                return self._send(404, plain, "Repository non configurato.\n")
+            cache.align(index)
+            return self._send(303, plain, "Verifica l'esito nella postazione.\n", location="/")
 
-        do_POST = do_PUT = do_DELETE = do_PATCH = _refuse
+        def _refuse(self):
+            self._send(405, "text/plain; charset=utf-8", "Metodo non ammesso.\n")
+
+        do_PUT = do_DELETE = do_PATCH = _refuse
 
     return Handler
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="La postazione in una pagina del browser (sola lettura).")
+    parser = argparse.ArgumentParser(description="La postazione in una pagina del browser locale.")
     parser.add_argument("--port", type=int, default=4790)
     parser.add_argument("--every", type=int, default=20, help="secondi interi tra un aggiornamento e l'altro, da 1 a 3600 (20)")
     parser.add_argument("--open", action="store_true", help="apre il browser di questa macchina")
@@ -464,7 +1174,7 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) == 3 and sys.argv[1] == "--layer-rows":
-        layer_rows(sys.argv[2])
+    if len(sys.argv) in (3, 4) and sys.argv[1] == "--layer-rows":
+        layer_rows(*sys.argv[2:])
     else:
         sys.exit(main())

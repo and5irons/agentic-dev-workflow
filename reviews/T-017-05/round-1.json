@@ -1,0 +1,24 @@
+{
+  "task": "T-017-05",
+  "round": 1,
+  "sha": "8521f4d5991b717b833093ca56c5b6f7e33942fc",
+  "reviewer": "gentili76/pi-review@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Comandi: cmp tools/clients.sh scaffold/common/tools/clients.sh e cmp tools/task.sh scaffold/common/tools/task.sh, entrambi identici. bash tests/test-clients-pi.sh exit 0, output 'OK: client pi, argv provider/id e claim con/senza membro'. Il diff aggiunge `client_define pi pi --model arg` in entrambe le copie di clients.sh. Il test verifica l'argv `--model github-copilot/Claude-Sonnet-4.5` e `--model github-copilot/claude-haiku` tramite task-herdr.sh."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "bash tests/test-clients-pi.sh exit 0. Il test verifica: claim --member forte produce owner ada/github-copilot-claude-sonnet-4.5@mac (sanitizzato, minuscolo), log con lo stesso owner, TASKFLOW_ME mostrato, mine e board --json coerenti; membri leggero, collega e inesistente rifiutati senza modifiche a HEAD o worktree; claim senza --member invariato (owner ada/console@mac); modello 'default' mantiene l'identità base. Diff letto in tools/task.sh: _claim_member_identity usa team_cover e cut -f5 (modello) e cut -f7 (persona@macchina), coerenti con TEAM_COLUMNS. Osservazioni non bloccanti: categoria=cambio-comportamento-argomenti, cmd_claim ora rifiuta argomenti extra non riconosciuti che prima venivano ignorati; categoria=non-verificato-agentic, il percorso --member salta _claim_level_check e non è stato provato con AGENTIC=1 e task forte in un test dedicato."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "Eseguiti: bash tests/test-clients-pi.sh exit 0; bash tests/test-herdr.sh exit 0 (Launcher e Mappa dei client verificati); bash tools/task.sh check exit 0 ('Controlli superati'). cmp radice↔scaffold identico per clients.sh e task.sh. Git status prima e dopo le prove invariato, checkout HEAD 8521f4d5991b717b833093ca56c5b6f7e33942fc. Non eseguito tests/test.sh, che non richiama test-clients-pi.sh; il WORKFLOW prevede file di test dedicati, quindi non è un rilievo bloccante."
+    }
+  ],
+  "verdict": "approve"
+}

@@ -78,9 +78,18 @@ del referto. Quando il dato manca, scrivi «modello effettivo non disponibile».
 
 ## Preparare la retrospettiva del giro
 
-Esegui `bash tools/task.sh retro SPEC-NNN` per aggiornare la bozza e
-l’indice in `docs/retrospettive/`. Usa `--metrics` per leggere i tempi
-in TSV e `--pilot <file TSV>` per aggiungere le misure del client.
+Quando una spec si chiude (`finish` dell’ultimo task: stato `done`, oppure
+`ready` su una corsia futura), il flusso genera automaticamente la bozza
+in `docs/retrospettive/SPEC-NNN.md` e aggiorna l’indice
+`docs/retrospettive/README.md`, senza comandi in più. L’operazione è
+idempotente e non sovrascrive una scheda già rivista a mano. Finché una
+persona non conferma o scarta le proposte registrandole in
+`docs/decisioni.md`, la postazione mostra `retrospettiva da rivedere: SPEC-NNN`
+tra le *decisioni*.
+
+Puoi comunque eseguire `bash tools/task.sh retro SPEC-NNN` a mano per
+rigenerare la bozza, `--metrics` per leggere i tempi in TSV e
+`--pilot <file TSV>` per aggiungere le misure del client.
 La bozza cita i preflight falliti, le categorie di revisione e i passi
 manuali ripetuti. In ogni rilievo del referto, il revisore aggiunge
 `categoria=nome` al campo `evidence`. La stessa categoria aiuta a
@@ -90,6 +99,17 @@ Registra una decisione in `docs/decisioni.md` (se il file manca, crealo con un
 titolo e una riga di spiegazione) citando il riferimento
 riportato nella bozza. Per conservare una scheda curata a mano rimuovi il
 commento iniziale che la identifica come bozza generata.
+
+### Squadra multi-client, variante a un solo client e modelli
+
+I preset `--team kmp|godot|web|generic` configurano una squadra multi-client
+come standard. Chi usa un solo abbonamento può installare la variante
+`bash install.sh --agentic --team <stack> --client claude /percorso/progetto`:
+tutti i membri usano `claude` con modello calibrato per ruolo (forte per
+specialista e revisore, medio `base, forte` per i worker, leggero solo `base`
+per i task meccanici), così i modelli più costosi si riservano ad analisi,
+scomposizione e revisione. Anche con un solo client, il revisore usa sempre
+un’identità distinta dall’owner e una sessione nuova per ogni giro.
 
 ## Eseguire una verifica condivisa
 
@@ -196,8 +216,32 @@ rilevamento differisce fra client, registra lo stato e l’evidenza del pane.
 La [guida ai comandi](https://herdr.dev/tui/docs/cli-reference/) descrive
 avvio, rilevamento ed errori del socket.
 
-Un progetto con ramo base protetto che accetta solo PR richiede un adattamento. Questa modalità
-scrive sul ramo di integrazione per prenotazioni, verdetti e chiusure.
+## Tre configurazioni: mono-repo, ramo protetto e hub con fratelli
+
+Con `AGENTIC=1`, `.taskflow` sceglie dove vive lo stato del flusso e come si integra il codice (SPEC-015):
+
+1. **Mono-repo (default):** stato e codice sullo stesso repo; `claim`, `deliver`, `review` e `finish` scrivono su `BASE_BRANCH` (`develop`).
+2. **Ramo base protetto (`STATE_BRANCH` + `FINISH_MODE=pr`):** se `develop` accetta solo PR approvate, lo stato del flusso vive su `STATE_BRANCH` (es. `taskflow/state`, creato al primo comando di stato) e `finish` pubblica il ramo `integra/<ID>`, apre la PR via `gh`/`glab` e porta il task in `integrating`. A PR unita, `bash tools/task.sh sync` (o `board`/`block-check`) chiude il task in `done` sul ramo di stato e rimuove la worktree.
+   ```bash
+   # .taskflow (ramo base protetto)
+   BASE_BRANCH=develop
+   STATE_BRANCH=taskflow/state
+   FINISH_MODE=pr
+   PUSH=1
+   BRANCHES=1
+   AGENTIC=1
+   ```
+3. **Hub con repository fratelli (`REPOS`):** spec, task, referti e postazione stanno nell'hub; il codice sta nei repo dichiarati in `REPOS`. Ogni task dichiara `repo: <nome>` (una spec con `repo: hub` vale per i task dell'hub); `worktree` apre il checkout del fratello e dalla worktree si invoca sempre `tools/task.sh` dell'hub. Per integrare su `main`/`master` occorre `FINISH_MODE_<nome>=pr`.
+   ```bash
+   # .taskflow (hub + fratelli)
+   BASE_BRANCH=develop
+   AGENTIC=1
+   REPOS="mobile=../app-mobile web=git@github.com:org/web.git"
+   BASE_BRANCH_mobile=main
+   FINISH_MODE_mobile=pr
+   ```
+
+Vedi anche la guida in [`WORKFLOW.md`](WORKFLOW.md#tre-configurazioni-dove-vive-lo-stato-e-dove-si-integra-il-codice) e il [collaudo reale](docs/collaudi/SPEC-015.md) nel repository della skill.
 
 ## Adottare il flusso in un progetto esistente
 

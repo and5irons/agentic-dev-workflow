@@ -1,0 +1,24 @@
+{
+  "task": "T-027-03",
+  "round": 1,
+  "sha": "06f7d0cea515464087bc02f5d0b09dbf2dc4d394",
+  "reviewer": "andrea/codex@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Il wizard implementa il nuovo questionario rami permanenti/politica fix in `tools/init-wizard.sh`: nuova funzione `permanent_branches_for` con prompt `BRANCH_DEV/BRANCH_RELEASE/BRANCH_STORE/HOTFIX_MERGE_INTO` e validazioni (linee ~95-115), integrazione in `settings_for` (`settings.update(permanent_branches_for(...))`, linea ~155), documentazione chiavi `--answers` nell'epilog (linee ~225-226) e stampa in anteprima dei valori configurati (linea ~282). I test coprono `--answers` e `--dry-run` senza scrittura e persistenza su `.taskflow` (`tests/test-init-wizard.sh` linee ~124-137), default `release, develop` con solo `BRANCH_RELEASE` e ramo singolo esplicito (linee ~142-149), retrocompatibilità con vecchi answers (linee ~152-153) e rifiuto input invalidi/duplicati senza scrivere (linee ~158-164)."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Verifica orchestratore sullo SHA indicato: `diff -u tools/init-wizard.sh scaffold/common/tools/init-wizard.sh` con exit 0 (file identici byte-per-byte). Coerente anche con il test che esegue `cmp` tra i due file (`tests/test-init-wizard.sh`, linea ~7)."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "Artefatti orchestratore sullo SHA `06f7d0c...`: `bash -n tools/init-wizard.sh` exit 0; `bash tests/test-init-wizard.sh` exit 0 con messaggio OK comprensivo dei nuovi casi rami permanenti/politica fix; `bash tools/task.sh check` exit 0 (`✓ Controlli superati.`)."
+    }
+  ],
+  "verdict": "approve"
+}

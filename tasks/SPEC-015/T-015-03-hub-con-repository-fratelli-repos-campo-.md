@@ -2,7 +2,7 @@
 id: T-015-03
 spec: SPEC-015
 title: Hub con repository fratelli: REPOS, campo repo e worktree
-status: in-review
+status: done
 owner: andrea/opus@mac
 claimed_at: 2026-12-10T09:08Z
 branch: task/T-015-03-hub-con-repository-fratelli-repos-campo
@@ -42,3 +42,4 @@ Un hub dichiara i repository fratelli e i task vi aprono la worktree.
 - 2026-12-10T09:09Z — andrea/opus@mac — preflight ok
 - 2026-12-10T09:28Z — andrea/orchestratore@mac — deliver a68d4d14557e140cc1fbd890250ed2d93df03780 — owner andrea/opus@mac — REPOS + repo: + worktree/preflight su repo fratello + BASE_BRANCH_<n>/FINISH_MODE_<n>; 6/6 nuovi test + regressioni mirate ok — persona=andrea — membro=n/d — modello=github-copilot/claude-opus-5.5
 - 2026-12-10T09:33Z — andrea/orchestratore@mac — review approve a68d4d14557e140cc1fbd890250ed2d93df03780 — giro 1 — revisore andrea/codex@mac — reviews/T-015-03/round-1.json — persona=andrea — membro=n/d — modello=github-copilot/gpt-5.3-codex
+- 2026-12-10T09:33Z — andrea/opus@mac — done

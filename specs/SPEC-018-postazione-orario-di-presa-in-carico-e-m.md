@@ -1,10 +1,10 @@
 ---
 id: SPEC-018
 title: Postazione: orario di presa in carico e macrostima sui task in corso
-status: draft
+status: frozen
 author: andrea/orchestratore@mac
 created_at: 2026-12-10T09:44Z
-frozen_at:
+frozen_at: 2026-12-10T09:45Z
 amends:
 target: corrente
 lane_branch:

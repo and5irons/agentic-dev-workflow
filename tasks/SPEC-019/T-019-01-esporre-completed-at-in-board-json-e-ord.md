@@ -2,14 +2,14 @@
 id: T-019-01
 spec: SPEC-019
 title: Esporre completed_at in board --json e ordinare fatti dal più recente in board-view.py
-status: todo
+status: in-progress
 level: base
 estimate: 15m
-owner:
-claimed_at:
-branch:
+owner: andrea/sonnet@mac
+claimed_at: 2026-12-10T10:51Z
+branch: task/T-019-01-esporre-completed-at-in-board-json-e-ord
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-018-02
@@ -40,3 +40,4 @@ Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri 
 ## Note
 
 ## Log
+- 2026-12-10T10:51Z — andrea/sonnet@mac — claim (era todo)

@@ -2299,7 +2299,8 @@ repo_setting() { local v="$1_$2"; printf '%s\n' "${!v:-$3}"; }
 repo_base_branch() { repo_setting BASE_BRANCH "$1" "$BASE_BRANCH"; }
 repo_finish_mode() { repo_setting FINISH_MODE "$1" "$FINISH_MODE"; }
 repo_branch_dev() {
-  local d="${BRANCH_DEV:-$(repo_base_branch "$1")}"
+  local v="BASE_BRANCH_$1" d
+  d="${!v:-${BRANCH_DEV:-$BASE_BRANCH}}"
   repo_setting BRANCH_DEV "$1" "$d"
 }
 repo_branch_release() { repo_setting BRANCH_RELEASE "$1" "$BRANCH_RELEASE"; }
@@ -2318,7 +2319,7 @@ main_checkout() {
 }
 # Errori di configurazione di REPOS, uno per riga; nessuna riga se la configurazione è valida.
 repos_errors() {
-  local w name src seen=" " v mode br rdev rrel rsto rfix rest cur fseen
+  local w name src seen=" " v key val mode br rdev rrel rsto rfix rest cur fseen
   while IFS= read -r w; do
     [ -n "$w" ] || continue
     name="${w%%=*}"; src="${w#*=}"
@@ -2342,18 +2343,12 @@ repos_errors() {
     v="BRANCH_RELEASE_$name"; rrel="${!v:-}"
     v="BRANCH_STORE_$name"; rsto="${!v:-}"
     v="HOTFIX_MERGE_INTO_$name"; rfix="${!v:-}"
-    if [ -n "$rdev" ]; then
-      case "$rdev" in -*) echo "BRANCH_DEV_$name '$rdev' non è un nome di ramo valido" ;;
-        *) git check-ref-format --branch "$rdev" >/dev/null 2>&1 || echo "BRANCH_DEV_$name '$rdev' non è un nome di ramo valido" ;; esac
-    fi
-    if [ -n "$rrel" ]; then
-      case "$rrel" in -*) echo "BRANCH_RELEASE_$name '$rrel' non è un nome di ramo valido" ;;
-        *) git check-ref-format --branch "$rrel" >/dev/null 2>&1 || echo "BRANCH_RELEASE_$name '$rrel' non è un nome di ramo valido" ;; esac
-    fi
-    if [ -n "$rsto" ]; then
-      case "$rsto" in -*) echo "BRANCH_STORE_$name '$rsto' non è un nome di ramo valido" ;;
-        *) git check-ref-format --branch "$rsto" >/dev/null 2>&1 || echo "BRANCH_STORE_$name '$rsto' non è un nome di ramo valido" ;; esac
-    fi
+    for key in BRANCH_DEV BRANCH_RELEASE BRANCH_STORE; do
+      v="${key}_$name"; val="${!v:-}"
+      [ -n "$val" ] || continue
+      case "$val" in -*) echo "$v '$val' non è un nome di ramo valido" ;;
+        *) git check-ref-format --branch "$val" >/dev/null 2>&1 || echo "$v '$val' non è un nome di ramo valido" ;; esac
+    done
     if { [ -n "$rdev" ] && [ -n "$rrel" ] && [ "$rdev" = "$rrel" ]; } ||
        { [ -n "$rdev" ] && [ -n "$rsto" ] && [ "$rdev" = "$rsto" ]; } ||
        { [ -n "$rrel" ] && [ -n "$rsto" ] && [ "$rrel" = "$rsto" ]; }; then

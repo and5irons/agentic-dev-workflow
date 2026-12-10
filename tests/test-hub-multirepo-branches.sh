@@ -57,7 +57,7 @@ bash "$ROOT/install.sh" --wizard "$hub" --answers "$TMP/hub-branches.env" > "$TM
   [[ "$BRANCH_DEV_ios:$BRANCH_RELEASE_ios:$BRANCH_STORE_ios:$HOTFIX_MERGE_INTO_ios" == 'develop:develop-4.0.n:master:develop-4.0.n, develop' ]]
 )
 
-# 2. Helper di risoluzione per-repo con fallback ordinato (per-repo -> globale -> BASE_BRANCH_<repo>).
+# 2. Helper di risoluzione per-repo con fallback ordinato (BRANCH_DEV_<repo> -> BASE_BRANCH_<repo> -> BRANCH_DEV -> BASE_BRANCH).
 resolved="$(
   cd "$hub"
   bash -c '
@@ -70,11 +70,14 @@ resolved="$(
     printf "android=%s|%s|%s|%s\n" "$(repo_branch_dev android)" "$(repo_branch_release android)" "$(repo_branch_store android)" "$(repo_hotfix_merge_into android)"
     printf "ios=%s|%s|%s|%s\n" "$(repo_branch_dev ios)" "$(repo_branch_release ios)" "$(repo_branch_store ios)" "$(repo_hotfix_merge_into ios)"
     printf "config=%s|%s|%s|%s\n" "$(repo_branch_dev config)" "$(repo_branch_release config)" "$(repo_branch_store config)" "$(repo_hotfix_merge_into config)"
+    BRANCH_DEV=develop; BASE_BRANCH_ios=main
+    printf "ios-base-over-global=%s\n" "$(repo_branch_dev ios)"
   '
 )"
 grep -Fq 'android=android-dev|release|master|release, android-dev' <<< "$resolved"
 grep -Fq 'ios=develop|develop-4.0.n|global-store|global-rel, develop' <<< "$resolved"
 grep -Fq 'config=cfg-dev|global-rel|global-store|global-rel, develop' <<< "$resolved"
+grep -Fq 'ios-base-over-global=main' <<< "$resolved"
 
 # 3. Validazione errori in task.sh check: nomi non validi, duplicati, repo non dichiarato.
 cp "$hub/.taskflow" "$TMP/taskflow.ok"

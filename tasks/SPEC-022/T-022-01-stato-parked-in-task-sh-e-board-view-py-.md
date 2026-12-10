@@ -2,13 +2,13 @@
 id: T-022-01
 spec: SPEC-022
 title: Stato parked in task.sh e board-view.py; SPEC-011 parcheggiata
-status: in-progress
+status: in-review
 level: base
 estimate: 15m
 owner: gentili76/pi@mac
 claimed_at: 2026-12-10T13:49Z
 branch: task/T-022-01-stato-parked-in-task-sh-e-board-view-py
-delivered_commit:
+delivered_commit: f7dc3ff7255414f6d75a749e1759d6939c68ce59
 approved_commit: 
 review_round:
 criteria_format: ids
@@ -17,6 +17,8 @@ requires:
 external_spec:
 external_id:
 created_at: 2026-12-10T11:00Z
+review_mode: report
+delivery_base: 1263ff6daca7048974522788480ba61a4c0bd798
 ---
 
 # T-022-01 — Stato parked in task.sh e board-view.py; SPEC-011 parcheggiata
@@ -43,3 +45,4 @@ Nota: l'aggiornamento di `specs/SPEC-011-freehand-come-client.md` a `status: par
 ## Log
 - 2026-12-10T13:49Z — gentili76/pi@mac — claim (era todo)
 - 2026-12-10T13:49Z — gentili76/pi@mac — preflight ok
+- 2026-12-10T13:53Z — gentili76/pi@mac — deliver f7dc3ff7255414f6d75a749e1759d6939c68ce59 — owner gentili76/pi@mac — Passati test-spec-parked.sh (check staged/against, claim, available, board testo/JSON e HTML), py_compile board-view.py, task.sh check, test-board-done-order.sh e test-board-estimate.sh. SPEC-011 sarà parcheggiata sul ramo base dopo finish, come da nota. — persona=gentili76 — membro=n/d — modello=n/d

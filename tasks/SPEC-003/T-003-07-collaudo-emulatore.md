@@ -2,7 +2,7 @@
 id: T-003-07
 spec: SPEC-003
 title: Collaudo su un task che richiede un emulatore
-status: in-review
+status: done
 owner: andrea/sonnet@mac
 claimed_at: 2026-12-10T09:51Z
 branch: task/T-003-07-collaudo-emulatore
@@ -50,3 +50,4 @@ Un task che richiede un emulatore non fa partire un agente che non lo ha, e il g
 - 2026-12-10T09:51Z — andrea/sonnet@mac — preflight ok
 - 2026-12-10T09:58Z — andrea/orchestratore@mac — deliver 0ae24fc867c6a172ca8e9237e40bf3745273aa72 — owner andrea/sonnet@mac — giro 3: retrospettiva reale SPEC-003 rigenerata + evidenze collaudo AVD reale su macOS + merge pulito develop — persona=andrea — membro=n/d — modello=github-copilot/claude-sonnet-5.5
 - 2026-12-10T10:00Z — andrea/orchestratore@mac — review approve 0ae24fc867c6a172ca8e9237e40bf3745273aa72 — giro 3 — revisore andrea/codex@mac — reviews/T-003-07/round-3.json — persona=andrea — membro=n/d — modello=github-copilot/gpt-5.3-codex
+- 2026-12-10T10:00Z — andrea/sonnet@mac — done

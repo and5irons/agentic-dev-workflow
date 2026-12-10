@@ -865,8 +865,27 @@ t "esito ok nel log con le capacità verificate" bash -c "test -d '$PW' && grep 
 git worktree remove "$PW"
 t "preflight ok da solo" env PF_FAKE=ok bash tools/task.sh preflight T-000-01
 t "task senza requires: bastano git e shell" bash -c "bash tools/task.sh preflight T-000-02 | grep -q 'nessun requires: bastano git e shell'"
+t "who-can propone un membro con emulatore e git" bash -c '
+  bash tools/task.sh who-can T-000-01 | grep -Eq "^  bob@mac "
+'
+t "le metriche registrano i KO senza stimare il lavoro evitato" bash -c '
+  set -o pipefail
+  bash tools/task.sh retro SPEC-000 --metrics | python3 -c "
+import csv, sys
+rows = list(csv.DictReader(sys.stdin, delimiter=\"\t\"))
+work = next(r for r in rows if r[\"task\"] == \"T-000-01\")
+assert int(work[\"preflight_falliti\"]) >= 2
+assert work[\"preflight_falliti_s\"].isdecimal()
+assert work[\"attivo_s\"] == \"n/d\"
+"
+'
 rm -f team.tsv; g "$PX" commit -qam "senza squadra"; g "$PX" push -q
 t "senza team.tsv il preflight ko lo dice" bash -c "bash tools/task.sh preflight T-000-01 2>&1 | grep -q 'Nessun team.tsv'"
+t "retro riprende i preflight Android falliti e propone una decisione aperta" bash -c '
+  bash tools/task.sh retro SPEC-000 >/dev/null &&
+    grep -Fq "Sonda · android-emulator" docs/retrospettive/SPEC-000.md &&
+    grep -Fq "Stato: aperta." docs/retrospettive/SPEC-000.md
+'
 unset TASKFLOW_ME; cd "$HERE"
 
 echo "Squadra per tecnologia: team.tsv da confermare e who-can"

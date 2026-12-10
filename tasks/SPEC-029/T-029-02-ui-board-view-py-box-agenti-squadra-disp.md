@@ -1,6 +1,6 @@
 ---
-id: T-028-02
-spec: SPEC-028
+id: T-029-02
+spec: SPEC-029
 title: UI board-view.py: box Agenti/squadra disponibili e pill skill nei task
 status: todo
 level: base
@@ -12,14 +12,14 @@ delivered_commit:
 approved_commit:
 review_round:
 criteria_format: ids
-depends_on: T-028-01
+depends_on: T-029-01
 requires:
 external_spec:
 external_id:
 created_at: 2026-12-10T14:55Z
 ---
 
-# T-028-02 — UI board-view.py: box Agenti/squadra disponibili e pill skill nei task
+# T-029-02 — UI board-view.py: box Agenti/squadra disponibili e pill skill nei task
 
 ## Obiettivo
 Mostrare nella dashboard `board-view.py` gli agenti disponibili della squadra (`team.tsv`, con preset/stato/modello/skill) e le skill usate nei singoli task.

@@ -1,13 +1,13 @@
 ---
-id: T-028-01
-spec: SPEC-028
+id: T-029-01
+spec: SPEC-029
 title: Esporre squadra/agenti (team.tsv) e skills dei task in board --json
-status: in-progress
+status: todo
 level: base
 estimate: 20m
-owner: andrea/sonnet@mac
-claimed_at: 2026-12-10T15:15Z
-branch: task/T-028-01-esporre-squadra-agenti-team-tsv-e-skills
+owner:
+claimed_at:
+branch:
 delivered_commit:
 approved_commit: 
 review_round:
@@ -19,7 +19,7 @@ external_id:
 created_at: 2026-12-10T14:55Z
 ---
 
-# T-028-01 — Esporre squadra/agenti (team.tsv) e skills dei task in board --json
+# T-029-01 — Esporre squadra/agenti (team.tsv) e skills dei task in board --json
 
 ## Obiettivo
 Esporre in `task.sh board --json` il blocco `team` letto da `team.tsv` (preset, stato conferma, membri con modello/livelli/capacità/skill) e il campo `skills` su ciascun task.
@@ -37,4 +37,3 @@ Esporre in `task.sh board --json` il blocco `team` letto da `team.tsv` (preset, 
 ## Note
 
 ## Log
-- 2026-12-10T15:15Z — andrea/sonnet@mac — claim (era todo)

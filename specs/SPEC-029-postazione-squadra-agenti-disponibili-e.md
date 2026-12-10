@@ -1,5 +1,5 @@
 ---
-id: SPEC-028
+id: SPEC-029
 title: Postazione: squadra, agenti disponibili e skill usate nei task
 status: frozen
 author: andrea/orchestratore@mac
@@ -10,7 +10,7 @@ target: corrente
 lane_branch:
 ---
 
-# SPEC-028 — Postazione: squadra, agenti disponibili e skill usate nei task
+# SPEC-029 — Postazione: squadra, agenti disponibili e skill usate nei task
 
 Origine: feedback diretto sull'uso della dashboard (`http://127.0.0.1:4790/`). Prima della release `v0.5.0`, è utile vedere a colpo d'occhio nella postazione quale squadra/preset è configurato (`team.tsv`, es. `kmp`, `web`, `godot`, `generic`), quali agenti/membri sono disponibili (con ruolo, client, modello, livelli e skill) e quali skill stanno venendo usate nei singoli task.
 
@@ -43,5 +43,5 @@ Origine: feedback diretto sull'uso della dashboard (`http://127.0.0.1:4790/`). P
 ## 5. Task
 | Task | Titolo | Livello | Stima | Dipende da |
 |---|---|---|---|---|
-| T-028-01 | Esporre squadra/agenti (team.tsv) e skills dei task in board --json | base | 20m | — |
-| T-028-02 | UI board-view.py: box Agenti/squadra disponibili e pill skill nei task | base | 20m | T-028-01 |
+| T-029-01 | Esporre squadra/agenti (team.tsv) e skills dei task in board --json | base | 20m | — |
+| T-029-02 | UI board-view.py: box Agenti/squadra disponibili e pill skill nei task | base | 20m | T-029-01 |

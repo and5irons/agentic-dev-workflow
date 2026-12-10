@@ -92,7 +92,80 @@ check_json "owner di un'altra persona" 't["T-000-02"]["skills"] == ["graphify", 
 write_team ""
 check_json "team in bozza" 'd["team"]["present"] is True and d["team"]["confirmed"] is False and d["team"]["confirmed_by"] == "" and len(d["team"]["members"]) == 3'
 
-# 4) sintassi, identità con lo scaffold, check
+# 4) T-029-02: rendering HTML di board-view.py (box Agenti e squadra, pill skill, escaping, CSP)
+BV="$HERE/tools/board-view.py"
+python3 -m py_compile "$BV" || fail "py_compile board-view.py"
+diff -u "$BV" "$HERE/scaffold/common/tools/board-view.py" >/dev/null || fail "board-view.py diverge dallo scaffold"
+if grep -qi '<script' "$BV"; then fail "board-view.py contiene <script"; fi
+render_board() { # JSON del board su stdin, pagina HTML su stdout
+  BV="$BV" python3 -c '
+import importlib.util, json, os, sys
+sys.dont_write_bytecode = True
+spec = importlib.util.spec_from_file_location("board_view", os.environ["BV"])
+bv = importlib.util.module_from_spec(spec); spec.loader.exec_module(bv)
+d = json.load(sys.stdin)
+print(bv.render_page([{"folder": "/x/prog", "data": d}], 20, None))
+'
+}
+check_html() { # descrizione, file, pattern grep -E che deve comparire
+  grep -Eq -- "$3" "$2" || fail "$1 ($3)"
+}
+check_no_html() { # descrizione, file, pattern grep -E che NON deve comparire
+  ! grep -Eq -- "$3" "$2" || fail "$1 ($3)"
+}
+# bozza (team.tsv corrente, task con skills)
+bash tools/task.sh board --json | render_board > "$T/draft.html"
+check_html "box Agenti e squadra" "$T/draft.html" 'Agenti e squadra'
+check_html "stato in bozza" "$T/draft.html" 'preset kmp · in bozza'
+check_html "pill skill sul task" "$T/draft.html" 'T-000-01.*skill walden'
+check_html "pill skill del membro" "$T/draft.html" 'skill graphify'
+check_html "client/modello del membro" "$T/draft.html" 'codex/default'
+check_no_html "nessun <script>" "$T/draft.html" '<script'
+# confermato, membri kmp
+write_team " andrea 2026-12-10"
+bash tools/task.sh board --json | render_board > "$T/confirmed.html"
+check_html "stato confermata" "$T/confirmed.html" 'preset kmp · confermata da andrea 2026-12-10'
+check_html "membro e ruolo" "$T/confirmed.html" 'sviluppatore'
+check_html "profilo" "$T/confirmed.html" 'profilo mobile-dev'
+check_html "client/modello" "$T/confirmed.html" 'claude/sonnet'
+check_html "livelli" "$T/confirmed.html" 'livello base'
+check_html "capacità" "$T/confirmed.html" 'cap jdk17'
+check_html "skill del membro" "$T/confirmed.html" 'skill irt-android-kmp-cmp-dev'
+check_no_html "profilo '-' non mostrato" "$T/confirmed.html" 'profilo -<'
+check_no_html "nessun <script>" "$T/confirmed.html" '<script'
+# team.tsv assente
+git rm -q team.tsv; git commit -q --no-verify -m "senza team"
+bash tools/task.sh board --json | render_board > "$T/absent.html"
+check_html "box senza team.tsv" "$T/absent.html" 'Agenti e squadra'
+check_html "avviso pulito" "$T/absent.html" 'Nessun team.tsv configurato'
+check_html "pill skill dei task anche senza team" "$T/absent.html" 'T-000-01.*skill walden'
+# team o skills mancanti dal JSON, e XSS
+BV="$BV" python3 - <<'PY' || fail "rendering robusto/XSS di board-view.py"
+import importlib.util, os, sys
+sys.dont_write_bytecode = True
+spec = importlib.util.spec_from_file_location("board_view", os.environ["BV"])
+bv = importlib.util.module_from_spec(spec); spec.loader.exec_module(bv)
+def check(cond, msg):
+    if not cond: sys.exit("FAIL: " + msg)
+X = '<script>alert(1)</script>'
+def page(team, skills):
+    t = {"id": "T-1-01", "title": "t", "spec": "SPEC-1", "section": "in_corso", "owner": "a/b@c", "branch": ""}
+    if skills is not None: t["skills"] = skills
+    d = {"source": {}, "sections": {"in_corso": ["T-1-01"]}, "tasks": [t], "specs": []}
+    if team is not None: d["team"] = team
+    return bv.render_page([{"folder": "/x/p", "data": d}], 20, None)
+for team, skills in ((None, None), ({}, []), (None, ["ok"])):
+    p = page(team, skills)
+    check("Agenti e squadra" in p and "Nessun team.tsv configurato" in p, "team mancante: avviso")
+check("skill ok" in p, "skill del task")
+member = {"member": X, "person_machine": X, "role": X, "profile": X, "client": X, "model": X,
+          "skills": [X], "capabilities": [X], "levels": [X]}
+p = page({"present": True, "confirmed": False, "confirmed_by": X, "preset": X, "members": [member]}, [X])
+check("<script" not in p.lower(), "XSS: script non escapato")
+check(p.count("&lt;script&gt;alert(1)&lt;/script&gt;") >= 8, "XSS: valori escapati")
+PY
+
+# 5) sintassi, identità con lo scaffold, check
 bash -n "$HERE/tools/task.sh" || fail "bash -n tools/task.sh"
 diff -u "$HERE/tools/task.sh" "$HERE/scaffold/common/tools/task.sh" >/dev/null || fail "tools/task.sh e scaffold/common/tools/task.sh differiscono"
 ( cd "$HERE" && bash tools/task.sh check >/dev/null ) || fail "task.sh check fallisce nel repository"

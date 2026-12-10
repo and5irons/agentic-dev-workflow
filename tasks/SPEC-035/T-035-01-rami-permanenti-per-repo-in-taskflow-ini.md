@@ -2,12 +2,12 @@
 id: T-035-01
 spec: SPEC-035
 title: Rami permanenti per-repo in .taskflow, init-wizard e task.sh check
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: valerio-svg/pi@mac
+claimed_at: 2026-12-10T17:02Z
+branch: task/T-035-01-rami-permanenti-per-repo-in-taskflow-ini
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on:
@@ -44,3 +44,4 @@ Supportare la configurazione e la validazione dei rami permanenti per singolo re
 ## Note
 
 ## Log
+- 2026-12-10T17:02Z — valerio-svg/pi@mac — claim (era todo)

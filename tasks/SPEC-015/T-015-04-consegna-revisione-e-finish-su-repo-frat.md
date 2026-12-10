@@ -35,3 +35,4 @@ Consegna, revisione e integrazione operano sul repo fratello; lo stato resta nel
 
 ## Log
 - 2026-12-10T09:34Z — andrea/opus@mac — claim (era todo)
+- 2026-12-10T09:34Z — andrea/opus@mac — preflight ok

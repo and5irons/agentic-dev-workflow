@@ -1,0 +1,46 @@
+---
+id: T-025-01
+spec: SPEC-025
+title: Mostra il ritardo di develop e allinea con pull fast-forward
+status: todo
+owner:
+claimed_at:
+branch:
+delivered_commit:
+approved_commit:
+review_round:
+criteria_format: ids
+depends_on:
+level: forte
+requires:
+external_spec:
+external_id:
+created_at: 2026-12-10T14:11Z
+---
+
+# T-025-01 — Mostra il ritardo di develop e allinea con pull fast-forward
+
+## Obiettivo
+Mostrare quanti commit separano `develop` locale da `origin/develop` e permettere un allineamento sicuro direttamente dalla postazione.
+
+## File toccati
+- `tools/board-view.py`
+- `scaffold/common/tools/board-view.py`
+- `tests/test-board-develop-sync.sh`
+
+## Ambiente richiesto
+Git e Python 3, con repository e remoto bare temporanei per le prove.
+
+## Livello del modello
+- `forte`: l’azione introduce una scrittura esplicita nel checkout; occorre verificare vincoli Git, protezione della richiesta e gestione delle corse.
+
+## Criteri di accettazione
+- [ ] AC-1: L’indicatore per repository distingue allineato, indietro (numero di commit), avanti, divergente e stato remoto non verificabile. Il confronto è sempre `develop` locale rispetto a `origin/develop`, anche se è aperto un altro ramo. Un refresh non modifica il checkout.
+- [ ] AC-2: **Allinea develop** usa solo `git pull --ff-only --no-rebase origin develop`, su richiesta esplicita. Il server rifiuta checkout sporco, ramo diverso, modalità locale, divergenza, riferimenti mancanti o aggiornamento non verificabile. Mostra esito o motivo del rifiuto, e aggiorna il contatore. Non esegue push né comandi di recupero automatico.
+- [ ] AC-3: Una GET, una POST senza token valido o con origine non ammessa, e una richiesta che non identifica un repository configurato non possono avviare il pull. La suite verifica anche che, in una dashboard multi-repo, cambi soltanto il checkout selezionato.
+- [ ] AC-4: Le due copie di `board-view.py` sono identiche; passano `bash tests/test-board-develop-sync.sh` e `bash tools/task.sh check`.
+
+## Note
+I test non devono pubblicare nulla né usare un repository di lavoro come fixture.
+
+## Log

@@ -18,3 +18,5 @@ Aggiorna l'indice al termine di ogni ciclo. Conserva una sintesi e i riferimenti
 alle prove. Le decisioni tecniche approvate restano nel registro delle decisioni.
 
 - [SPEC-018](SPEC-018.md) · bozza
+
+- [SPEC-021](SPEC-021.md) · bozza

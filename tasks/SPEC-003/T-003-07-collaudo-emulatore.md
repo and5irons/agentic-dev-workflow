@@ -47,3 +47,4 @@ Un task che richiede un emulatore non fa partire un agente che non lo ha, e il g
 - 2026-12-09T06:29Z — andrea/revisore@cloud — escalation: serve una decisione umana per un nuovo giro
 - 2026-12-10T09:51Z — andrea/orchestratore@mac — decisione umana: autorizzato giro 3 — Autorizzato giro 3 da Andrea: riprendiamo in carico da agente fermo da ieri
 - 2026-12-10T09:51Z — andrea/sonnet@mac — claim (era changes-requested)
+- 2026-12-10T09:51Z — andrea/sonnet@mac — preflight ok

@@ -2,13 +2,19 @@
 id: T-017-05
 spec: SPEC-017
 title: Owner automatico dal modello in team.tsv e supporto client pi
-status: todo
+status: done
 level: forte
-owner:
-claimed_at:
-branch:
+owner: gentili76/pi@mac
+claimed_at: 2026-12-10T10:23Z
+branch: task/T-017-05-owner-automatico-dal-modello-in-team-tsv
 depends_on:
 created_at: 2026-12-10T08:12Z
+approved_commit: 8521f4d5991b717b833093ca56c5b6f7e33942fc
+review_mode: report
+delivered_commit: 8521f4d5991b717b833093ca56c5b6f7e33942fc
+delivery_base: 688e37b340f84d2c7c4517e9170219e7d9e6772f
+review_round: 1
+review_report: reviews/T-017-05/round-1.json
 ---
 
 # T-017-05 — Owner automatico dal modello in team.tsv e supporto client pi
@@ -32,3 +38,8 @@ Aggiungere il supporto nativo al client `pi` (inclusi modelli `provider/id` come
 Test isolati in `tests/test-clients-pi.sh`.
 
 ## Log
+- 2026-12-10T10:23Z — gentili76/pi@mac — claim (era todo)
+- 2026-12-10T10:23Z — gentili76/pi@mac — preflight ok
+- 2026-12-10T10:26Z — gentili76/pi@mac — deliver 8521f4d5991b717b833093ca56c5b6f7e33942fc — owner gentili76/pi@mac — Passati test-clients-pi.sh (mock CLI, modello provider/id, owner su board, claim compatibile e fallback), test-herdr.sh e task.sh check. Suite generale non rieseguita. — persona=gentili76 — membro=n/d — modello=n/d
+- 2026-12-10T10:28Z — gentili76/pi-review@mac — review approve 8521f4d5991b717b833093ca56c5b6f7e33942fc — giro 1 — revisore gentili76/pi-review@mac — reviews/T-017-05/round-1.json — persona=gentili76 — membro=n/d — modello=n/d
+- 2026-12-10T10:28Z — gentili76/pi@mac — done

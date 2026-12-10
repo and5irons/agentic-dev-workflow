@@ -1,0 +1,41 @@
+---
+id: T-021-01
+spec: SPEC-021
+title: Wizard interattivo tools/init-wizard.sh e install.sh --wizard
+status: todo
+level: forte
+estimate: 45m
+owner:
+claimed_at:
+branch:
+delivered_commit:
+approved_commit:
+review_round:
+criteria_format: ids
+depends_on:
+requires:
+external_spec:
+external_id:
+created_at: 2026-12-10T10:29Z
+---
+
+# T-021-01 — Wizard interattivo tools/init-wizard.sh e install.sh --wizard
+
+## Obiettivo
+Implementare il questionario guidato `tools/init-wizard.sh` (richiamabile anche via `install.sh --wizard <target>`) per configurare struttura (mono-repo / ramo protetto / hub multi-repo), rami, team, client e scelta dei modelli per complessità.
+
+## File toccati
+Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri task paralleli; test nuovi in file dedicati.
+- `tools/init-wizard.sh`
+- `scaffold/common/tools/init-wizard.sh`
+- `install.sh`
+- `tests/test-init-wizard.sh`
+
+## Criteri di accettazione
+- [ ] AC-1: `tools/init-wizard.sh <target> [--answers <file>] [--dry-run]` raccoglie in modo guidato (con default sensati) struttura (`mono-repo` / `protected-pr` / `hub-multi-repo`), rami (`BASE_BRANCH`, `STATE_BRANCH`, `BRANCH_TEMPLATE`, `IGNORE_BRANCHES`), eventuale mappa `REPOS` con `BASE_BRANCH_<nome>`/`FINISH_MODE_<nome>`, CI, team/stack, client (`claude`, `codex`, `pi`, ...) e modelli per livello (`base`, `forte`, revisore), stampa il riepilogo prima di scrivere e con `--dry-run` non modifica file.
+- [ ] AC-2: `install.sh --wizard <target> [--answers <file>] [--dry-run]` invoca il wizard, installa lo scaffold con le opzioni scelte, scrive `.taskflow` e `team.tsv` coerenti e validi secondo `bash tools/task.sh check`.
+- [ ] AC-3: `tools/init-wizard.sh` e `scaffold/common/tools/init-wizard.sh` sono identici; `bash -n tools/init-wizard.sh install.sh`, `bash tests/test-init-wizard.sh` (copre i 3 scenari + `--dry-run`) e `bash tools/task.sh check` passano senza errori.
+
+## Note
+
+## Log

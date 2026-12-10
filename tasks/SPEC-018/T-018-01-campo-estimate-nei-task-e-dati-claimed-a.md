@@ -2,20 +2,23 @@
 id: T-018-01
 spec: SPEC-018
 title: Campo estimate nei task e dati claimed_at/estimate in board --json
-status: in-progress
+status: in-review
 level: base
 owner: andrea/sonnet@mac
 claimed_at: 2026-12-10T10:13Z
 branch: task/T-018-01-campo-estimate-nei-task-e-dati-claimed-a
-delivered_commit:
-approved_commit: 
-review_round:
+delivered_commit: 2ba5302b354229821fab95a907fd1e9a23cead1a
+approved_commit: 2ba5302b354229821fab95a907fd1e9a23cead1a
+review_round: 1
 criteria_format: ids
 depends_on: T-015-04
 requires:
 external_spec:
 external_id:
 created_at: 2026-12-10T09:44Z
+review_mode: report
+delivery_base: 596ca0c260dfea382bfe802de20319c7b74b8409
+review_report: reviews/T-018-01/round-1.json
 ---
 
 # T-018-01 — Campo estimate nei task e dati claimed_at/estimate in board --json
@@ -39,3 +42,5 @@ Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri 
 ## Log
 - 2026-12-10T10:13Z — andrea/sonnet@mac — claim (era todo)
 - 2026-12-10T10:15Z — andrea/sonnet@mac — preflight ok
+- 2026-12-10T10:27Z — andrea/orchestratore@mac — deliver 2ba5302b354229821fab95a907fd1e9a23cead1a — owner andrea/sonnet@mac — claim --estimate (max 2h) + check + claimed_at/estimate/estimated_end in board --json e board; test-board-estimate ok — persona=andrea — membro=n/d — modello=github-copilot/claude-sonnet-5.5
+- 2026-12-10T10:30Z — andrea/orchestratore@mac — review approve 2ba5302b354229821fab95a907fd1e9a23cead1a — giro 1 — revisore andrea/codex@mac — reviews/T-018-01/round-1.json — persona=andrea — membro=n/d — modello=github-copilot/gpt-5.3-codex

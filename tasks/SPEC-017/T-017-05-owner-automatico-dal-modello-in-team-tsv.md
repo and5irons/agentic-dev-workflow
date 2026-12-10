@@ -34,3 +34,4 @@ Test isolati in `tests/test-clients-pi.sh`.
 
 ## Log
 - 2026-12-10T10:23Z — gentili76/pi@mac — claim (era todo)
+- 2026-12-10T10:23Z — gentili76/pi@mac — preflight ok

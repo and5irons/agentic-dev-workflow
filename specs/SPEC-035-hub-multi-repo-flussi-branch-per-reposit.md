@@ -1,10 +1,10 @@
 ---
 id: SPEC-035
 title: Hub multi-repo: flussi branch per repository, backport e governo da dashboard
-status: draft
+status: frozen
 author: valerio-svg@mac
 created_at: 2026-12-10T16:50Z
-frozen_at:
+frozen_at: 2026-12-10T16:59Z
 amends:
 target: corrente
 lane_branch:

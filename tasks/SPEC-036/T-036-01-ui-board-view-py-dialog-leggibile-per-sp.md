@@ -38,3 +38,4 @@ Sostituire il dettaglio stretto in colonna laterale con un dialog CSS `:target` 
 
 ## Log
 - 2026-12-10T17:06Z — andrea/opus@mac — claim (era todo)
+- 2026-12-10T17:06Z — andrea/opus@mac — preflight ok

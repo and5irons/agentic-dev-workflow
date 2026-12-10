@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Test isolato (SPEC-035 T-035-01, T-035-02): rami permanenti per-repo, risoluzione per-task e flusso multi-repo.
+# Test isolato (SPEC-035 T-035-01, T-035-02, T-035-03): rami permanenti per-repo, risoluzione per-task, backport e chiusura spec.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TMP="$(mktemp -d)"
@@ -273,13 +273,113 @@ PY
   ! git -C "$ios" cat-file -e develop:ios-fix.txt 2>/dev/null
   grep -Fxq 'backport_pending: develop' "${t_ios[0]}"
 
+  # AC-1 (T-035-03): con backport_pending non vuoto su entrambi i task, SPEC-000 resta frozen
+  # e board / board --json espongono i backport pendenti.
+  grep -Fxq 'status: frozen' specs/SPEC-000-*.md
+  [[ ! -e docs/retrospettive/SPEC-000.md ]]
+  bash tools/task.sh board > "$TMP/board.txt"
+  grep -Fq 'decisione: backport T-000-01 (SPEC-000) verso develop' "$TMP/board.txt"
+  grep -Fq 'decisione: backport T-000-02 (SPEC-000) verso develop' "$TMP/board.txt"
+  bash tools/task.sh board --json | python3 -c '
+import json, sys
+b = json.load(sys.stdin)
+spec = next(s for s in b["specs"] if s["id"] == "SPEC-000")
+assert spec["status"] == "frozen", spec
+tasks = {t["id"]: t for t in b["tasks"]}
+assert tasks["T-000-01"]["backport_pending"] == ["develop"], tasks["T-000-01"]
+assert tasks["T-000-02"]["backport_pending"] == ["develop"], tasks["T-000-02"]
+bps = sorted((d["spec"], d["task"], d["target"]) for d in b["decisions"] if d["kind"] == "backport" and d["spec"] == "SPEC-000")
+assert bps == [("SPEC-000", "T-000-01", "develop"), ("SPEC-000", "T-000-02", "develop")], bps
+'
+
+  # AC-3 (T-035-03): conflitto durante backport --into develop nel repo fratello android.
+  android_dev_clean="$(git -C "$android" rev-parse develop)"
+  printf 'versione in conflitto su develop\n' > "$android/android-fix.txt"
+  git -C "$android" add -- android-fix.txt
+  git -C "$android" commit -qm 'conflitto su android develop'
+  android_dev_conflict="$(git -C "$android" rev-parse develop)"
+  mkdir -p "$TMP/bp-conflict"
+  if TMPDIR="$TMP/bp-conflict" bash tools/task.sh backport T-000-01 --into develop > "$TMP/bp-conflict.log" 2>&1; then
+    echo 'Il backport in conflitto su android doveva fallire.' >&2; exit 1
+  fi
+  grep -Fq 'conflitto di backport su develop' "$TMP/bp-conflict.log"
+  [[ "$(git -C "$android" rev-parse develop)" == "$android_dev_conflict" ]]
+  [[ -z "$(git -C "$android" status --porcelain)" ]]
+  [[ -z "$(git status --porcelain)" ]]
+  grep -Fxq 'backport_pending: develop' "${t_and[0]}"
+  grep -Fxq 'status: frozen' specs/SPEC-000-*.md
+  # Ripristina develop di android prima del backport pulito.
+  git -C "$android" reset -q --hard "$android_dev_clean"
+
+  # AC-2 (T-035-03): backport selettivo --into develop su T-000-01 (android); SPEC-000 resta frozen
+  # finché T-000-02 ha ancora backport_pending.
+  bash tools/task.sh backport T-000-01 --into develop >/dev/null
+  git -C "$android" cat-file -e develop:android-fix.txt
+  [[ "$(git -C "$android" show develop:android-fix.txt)" == 'fix android' ]]
+  grep -Eq '^backport_pending: *$' "${t_and[0]}"
+  grep -Fq 'backport su develop a ' "${t_and[0]}"
+  grep -Fxq 'status: frozen' specs/SPEC-000-*.md
+  [[ ! -e docs/retrospettive/SPEC-000.md ]]
+
+  # AC-2 + AC-4 (T-035-03): backport --all su T-000-02 (ios) chiude l'ultimo backport pendente;
+  # SPEC-000 passa automaticamente a done con bozza di retrospettiva e checkout pulito.
+  bash tools/task.sh backport T-000-02 --all >/dev/null
+  git -C "$ios" cat-file -e develop:ios-fix.txt
+  [[ "$(git -C "$ios" show develop:ios-fix.txt)" == 'fix ios' ]]
+  grep -Eq '^backport_pending: *$' "${t_ios[0]}"
+  grep -Fq 'backport su develop a ' "${t_ios[0]}"
+  grep -Fxq 'status: done' specs/SPEC-000-*.md
+  [[ -f docs/retrospettive/SPEC-000.md ]]
+  [[ -z "$(git status --porcelain)" ]]
+  bash tools/task.sh board --json | python3 -c '
+import json, sys
+b = json.load(sys.stdin)
+spec = next(s for s in b["specs"] if s["id"] == "SPEC-000")
+assert spec["status"] == "done", spec
+tasks = {t["id"]: t for t in b["tasks"]}
+assert tasks["T-000-01"]["backport_pending"] == [], tasks["T-000-01"]
+assert tasks["T-000-02"]["backport_pending"] == [], tasks["T-000-02"]
+assert not any(d["kind"] == "backport" and d["spec"] == "SPEC-000" for d in b["decisions"]), b["decisions"]
+'
+
+  # Bonus T-035-02: in task_effective_merge_targets, se spec_type=hotfix e il repo ha
+  # BRANCH_RELEASE_<r> esplicito ma HOTFIX_MERGE_INTO_<r> vuoto, deriva "$rel,$dev" del repo
+  # invece di ereditare una HOTFIX_MERGE_INTO globale.
+  derived_targets="$(
+    bash -c '
+      . ./.taskflow
+      SPECS_DIR=specs
+      die() { echo "$*" >&2; exit 1; }
+      HOTFIX_MERGE_INTO="global-rel, develop"
+      HOTFIX_MERGE_INTO_ios=""
+      BRANCH_RELEASE_ios="develop-4.0.n"
+      BRANCH_DEV_ios="develop"
+      eval "$(sed -n "/^fm_get()/,/^}/p" tools/task.sh)"
+      eval "$(sed -n "/^spec_file()/,/^}/p" tools/task.sh)"
+      eval "$(sed -n "/^spec_merge_targets()/,/^}/p" tools/task.sh)"
+      eval "$(sed -n "/^REPO_HUB=/,/^# URL/p" tools/task.sh)"
+      eval "$(sed -n "/^task_effective_merge_targets()/,/^}/p" tools/task.sh)"
+      task_effective_merge_targets "$1"
+    ' _ "${t_ios[0]}"
+  )"
+  [[ "$derived_targets" == 'develop-4.0.n,develop' ]] || {
+    echo "Atteso develop-4.0.n,develop, ottenuto: $derived_targets" >&2; exit 1
+  }
+
   # Override esplicito sul singolo task: stacca da custom-branch, integra in custom-branch, backport_pending: develop.
   run_task_flow T-001-01 "$TMP/wt-override" "$android_custom_tip" override-fix.txt 'fix override'
   git -C "$android" cat-file -e custom-branch:override-fix.txt
   ! git -C "$android" cat-file -e develop:override-fix.txt 2>/dev/null
   grep -Fxq 'backport_pending: develop' "${t_ovr[0]}"
+  grep -Fxq 'status: frozen' specs/SPEC-001-*.md
+  bash tools/task.sh backport T-001-01 --into develop >/dev/null
+  git -C "$android" cat-file -e develop:override-fix.txt
+  grep -Eq '^backport_pending: *$' "${t_ovr[0]}"
+  grep -Fxq 'status: done' specs/SPEC-001-*.md
+  [[ -f docs/retrospettive/SPEC-001.md ]]
+  [[ -z "$(git status --porcelain)" ]]
 
   bash tools/task.sh check
 )
 
-printf 'OK: rami permanenti per-repo, risoluzione per-task e flusso hotfix/override multi-repo\n'
+printf 'OK: rami permanenti per-repo, risoluzione per-task, backport multi-repo e chiusura spec\n'

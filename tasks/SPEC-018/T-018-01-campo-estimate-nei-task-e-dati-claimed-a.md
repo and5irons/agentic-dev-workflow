@@ -1,0 +1,39 @@
+---
+id: T-018-01
+spec: SPEC-018
+title: Campo estimate nei task e dati claimed_at/estimate in board --json
+status: todo
+level: base
+owner:
+claimed_at:
+branch:
+delivered_commit:
+approved_commit:
+review_round:
+criteria_format: ids
+depends_on: T-015-04
+requires:
+external_spec:
+external_id:
+created_at: 2026-12-10T09:44Z
+---
+
+# T-018-01 — Campo estimate nei task e dati claimed_at/estimate in board --json
+
+## Obiettivo
+Supportare il campo opzionale `estimate:` nei task (anche via `claim --estimate`) ed esporre `claimed_at`, `estimate` e `estimated_end` in `task.sh board --json` e `task.sh board`.
+
+## File toccati
+Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri task paralleli; test nuovi in file dedicati.
+- `tools/task.sh`
+- `scaffold/common/tools/task.sh`
+- `tests/test-board-estimate.sh`
+
+## Criteri di accettazione
+- [ ] AC-1: `task.sh claim T-NNN-NN --estimate <durata>` salva `estimate:` nel front matter del task (accetta `15m`, `1h`, `1h30m`, `2h`, o minuti interi fino a `120`; rifiuta formati non validi e rifiuta/segnala durate superiori a `2h` / `120m` invitando a spezzare il task in sotto-task); senza `--estimate` preserva eventuale `estimate:` già presente o lo lascia vuoto. Anche `task.sh check` valida `estimate:` sui task non `done` segnalando se supera `2h`.
+- [ ] AC-2: `task.sh board --json` espone `claimed_at`, `estimate` e `estimated_end` (ISO UTC `claimed_at + estimate` se entrambi validi, altrimenti `""`) sui task; `task.sh board` testuale mostra in modo compatto orario di presa in carico e macrostima nella sezione `in_corso`.
+- [ ] AC-3: `tools/task.sh` e `scaffold/common/tools/task.sh` sono identici; `bash tests/test-board-estimate.sh` e `bash tools/task.sh check` passano senza regressioni.
+
+## Note
+
+## Log

@@ -42,3 +42,4 @@ Nota: l'aggiornamento di `specs/SPEC-011-freehand-come-client.md` a `status: par
 
 ## Log
 - 2026-12-10T13:49Z — gentili76/pi@mac — claim (era todo)
+- 2026-12-10T13:49Z — gentili76/pi@mac — preflight ok

@@ -1,10 +1,10 @@
 ---
 id: SPEC-032
 title: Postazione: aggiorna develop e riavvia la dashboard
-status: draft
+status: frozen
 author: gentili76/pi@mac
 created_at: 2026-12-10T15:42Z
-frozen_at:
+frozen_at: 2026-12-10T15:43Z
 amends:
 target: corrente
 lane_branch:

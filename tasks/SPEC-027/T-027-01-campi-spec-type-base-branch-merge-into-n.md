@@ -2,14 +2,14 @@
 id: T-027-01
 spec: SPEC-027
 title: Campi spec_type/base_branch/merge_into, new-spec --wizard e worktree su base_branch
-status: todo
+status: in-progress
 level: forte
 estimate: 35m
-owner:
-claimed_at:
-branch:
+owner: gentili76/pi@mac
+claimed_at: 2026-12-10T14:30Z
+branch: task/T-027-01-campi-spec-type-base-branch-merge-into-n
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on:
@@ -37,3 +37,4 @@ Introdurre nelle spec i campi opzionali `spec_type:`, `base_branch:` e `merge_in
 ## Note
 
 ## Log
+- 2026-12-10T14:30Z — gentili76/pi@mac — claim (era todo)

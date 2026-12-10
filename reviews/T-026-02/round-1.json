@@ -1,0 +1,24 @@
+{
+  "task": "T-026-02",
+  "round": 1,
+  "sha": "73a90557d815a5d453da1f2f30747d28b39db6f4",
+  "reviewer": "andrea/codex@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Il grafo SVG inline CSP-safe è implementato in `tools/board-view.py` con sezione `<details>` collassabile e `<svg>` inline (`render_dep_graph`, linee 720-818), nodi con stato/colore (`graph_state` + rendering nodo, linee 646-651 e 775-790), frecce dipendenza->task con evidenza cross-repo tratteggiata (`cross = repo_of(a) != repo_of(b)`, linee 765-773), integrazione nella pagina progetto (`render_project`, linea 1002). I test AC-1 verificano catena cross-repo, stati, marker e legenda in `tests/test-board-dep-graph.sh` (linee 52-103)."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Gestione casi limite verificata nel codice e nei test: selezione nodi/archi con dipendenze mancanti e filtro repo (`graph_selection`, linee 665-690), gestione cicli senza loop infinito (`graph_levels`, linee 692-717), soglia apertura dettagli deterministica (`GRAPH_OPEN_MAX`, linea 633; uso in linea 805), contenitore con overflow orizzontale (`.scroll` + `<div class=\"scroll\">`, test linea 65), escaping XSS centralizzato (`e`, linee 94-96) e applicato ai campi nel rendering SVG/HTML (linee 770-817). I test AC-2 coprono assenza dipendenze, ID mancanti, cicli, 60 nodi, determinismo, filtro repo e XSS (`tests/test-board-dep-graph.sh`, linee 22, 103, 105-176)."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "Conferme artefatti sullo SHA richiesto: `diff -u tools/board-view.py scaffold/common/tools/board-view.py` exit 0 (identici), `python3 -m py_compile tools/board-view.py` exit 0, `bash tools/task.sh check` con `✓ Controlli superati.`, `bash tests/test-board-dep-graph.sh` OK. Inoltre il test stesso riafferma py_compile e identità scaffold (`tests/test-board-dep-graph.sh`, linee 12-14)."
+    }
+  ],
+  "verdict": "approve"
+}

@@ -1,0 +1,45 @@
+---
+id: T-035-04
+spec: SPEC-035
+title: Dashboard board-view.py multi-repo, backport_pending e test E2E
+status: todo
+owner:
+claimed_at:
+branch:
+delivered_commit:
+approved_commit:
+review_round:
+criteria_format: ids
+depends_on: T-035-03
+level: forte
+requires: git, python3
+external_spec:
+external_id:
+created_at: 2026-12-10T16:52Z
+---
+
+# T-035-04 — Dashboard board-view.py multi-repo, backport_pending e test E2E
+
+## Obiettivo
+Estendere la dashboard (`board-view.py`) per mostrare il dettaglio per repository delle macro-spec, i rami base/merge, i `backport_pending` in *Decisioni tue* e l'azione CSRF-safe di esecuzione backport, con test dedicati.
+
+## File toccati
+- `tools/board-view.py` e `scaffold/common/tools/board-view.py`
+- `tests/test-board-multirepo-backport.sh` *(nuovo)*
+
+## Ambiente richiesto
+- `git`: fixture hub + repo fratelli.
+- `python3`: server HTTP `board-view.py` e verifiche endpoint/HTML.
+
+## Livello del modello
+- `forte`: aggiorna rendering HTML puro (zero JS, `html.escape`), JSON `/status.json` e endpoint `POST` CSRF-safe in `board-view.py`.
+
+## Criteri di accettazione
+- [ ] AC-1: Per ogni spec e task, la dashboard mostra `repo`, `base_branch`, `merge_into`, `owner` e `backport_pending` (raggruppando o evidenziando per repo nelle macro-spec e nel dettaglio pre-freeze).
+- [ ] AC-2: I task con `backport_pending` compaiono in *Decisioni tue* con indicazione del repo e dei rami mancanti; in modalità sola lettura nessun `POST` è accettato (`405`).
+- [ ] AC-3: Con flag di scrittura abilitato (`--allow-freeze` / azioni consentite), il pulsante backport invia `POST /action/backport` protetto da token CSRF + verifica `Host`/`Origin`/`Referer` locale, esegue `task.sh backport`, invalida la cache e aggiorna lo stato.
+- [ ] AC-4: `tools/board-view.py` e `scaffold/common/tools/board-view.py` sono identici; `bash tests/test.sh` e `tests/test-board-multirepo-backport.sh` passano.
+
+## Note
+
+## Log

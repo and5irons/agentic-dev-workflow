@@ -1,0 +1,24 @@
+{
+  "task": "T-036-01",
+  "round": 1,
+  "sha": "cf609ab444d616c8ffaa43e6cf32403012313c74",
+  "reviewer": "andrea/codex@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Il dialog ampio CSS :target è implementato in `tools/board-view.py` con overlay e pannello leggibile (`.spec-dialog`, `.spec-dialog:target`, max-width 900px, scroll interno: righe 111-118). `render_freeze` produce riga compatta con link `Leggi spec`, dialog con `role=\"dialog\"`, pulsante `Chiudi`, testo spec escapato e lista task con livello/stima/dipendenze, oltre al pulsante `Congela SPEC-NNN` quando consentito (righe 1067-1110). `render_project` renderizza i dialog fuori dalla side column per mantenere la visibilità (righe 1199-1304). Copertura test: `tests/test-board-freeze-action.sh` verifica assenza `<script>`, presenza dialog `:target`, link `Leggi spec`, `Chiudi`, escape del contenuto e task metadata (righe 25, 113-123, 118-123)."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Sicurezza POST freeze: controllo Host/Origin locale in `do_POST` (`localhost|127.0.0.1` + Origin coerente, righe 1390-1393), verifica CSRF/token costante-tempo (righe 1406-1407) e validazione `repo/spec_id/commit` in `_freeze` (righe 1431-1438). Freeze asincrono: `_freeze` invoca `cache.start_freeze(...)` e risponde subito `303` (righe 1442-1443). Thread-safety/stato: `start_freeze` marca subito `running`, evita doppi avvii sulla stessa `(folder,spec)` e lancia thread daemon (righe 428-444); `_freeze_in_background` serializza con lock, invalida cache (`self.value=None`) e aggiorna stato `done/error` con messaggio (righe 446-463). UI stato/errori: badge `In congelamento…`, pulsante freeze nascosto durante running, avviso errore leggibile (righe 1075, 1078-1079, 1101). `_send` gestisce `BrokenPipeError`/`ConnectionResetError` senza traceback (righe 1368-1370). Copertura test: rifiuto CSRF/Origin non validi (righe 144-147), `303` immediato con `elapsed < 5` (righe 168, 178), stato running e badge (righe 169, 174), niente doppio freeze (conteggio commit freeze = 1, righe 178-185), stati `error/done` osservati (righe 155, 159, 182, 194), assenza traceback nel log (riga 202), socket chiuso dal client non abbatte il servizio (righe 125-128)."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "Parità file: l’orchestratore ha verificato `diff -u tools/board-view.py scaffold/common/tools/board-view.py` con exit 0; il test include anche `cmp` esplicito tra i due file (`tests/test-board-freeze-action.sh`, riga 4). Integrità sintattica e test: artefatti forniti indicano `python3 -m py_compile tools/board-view.py` exit 0, `bash tests/test-board-freeze-action.sh` exit 0 con messaggio OK, e `bash tools/task.sh check` exit 0."
+    }
+  ],
+  "verdict": "approve"
+}

@@ -1,0 +1,29 @@
+{
+  "task": "T-035-01",
+  "round": 1,
+  "sha": "8dc0c5d5fc496c9f0c0b8c4fccd189ec2544c5c3",
+  "reviewer": "valerio-svg/opus-reviewer@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "In repos_errors (tools/task.sh ~2340-2390) le chiavi BRANCH_DEV_/BRANCH_RELEASE_/BRANCH_STORE_<repo> sono validate con git check-ref-format, i valori che iniziano con '-' vengono rifiutati e DEV/RELEASE/STORE devono essere distinti. HOTFIX_MERGE_INTO_<repo> è controllato voce per voce (nome valido, nessun duplicato, una sola riga). compgen -v sui quattro prefissi segnala i repo non dichiarati in REPOS. tests/test-hub-multirepo-branches.sh copre 7 casi di errore più il ritorno a una configurazione valida."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Aggiunti repo_branch_dev, repo_branch_release, repo_branch_store e repo_hotfix_merge_into in tools/task.sh:2301-2307 con globali inizializzate vuote. Avviso: il wizard scrive sempre BRANCH_DEV globale, quindi un repo con BASE_BRANCH_<repo> diverso ma senza BRANCH_DEV_<repo> risolverebbe il BRANCH_DEV dell'hub."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "permanent_branches_for in init-wizard.sh accetta repo=name, supporta interattivo e --answers per ogni repo in hub-multi-repo, aggiorna anteprima --dry-run e --help, e rifiuta valori non validi/duplicati senza scrivere file."
+    },
+    {
+      "id": "AC-4",
+      "outcome": "non verificabile",
+      "evidence": "Copie tools/ e scaffold/common/tools/ identiche byte-per-byte (blob 4b1e7f588ff6 e 4dc123db1655) e tests/test-hub-multirepo-branches.sh verde, ma manca l'esito della suite completa bash tests/test.sh richiesta esplicitamente da AC-4."
+    }
+  ],
+  "verdict": "changes"
+}

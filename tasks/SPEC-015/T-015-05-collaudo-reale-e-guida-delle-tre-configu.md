@@ -2,7 +2,7 @@
 id: T-015-05
 spec: SPEC-015
 title: Collaudo reale e guida delle tre configurazioni
-status: in-review
+status: done
 owner: valerio/claude@mac
 claimed_at: 2026-12-10T10:18Z
 branch: task/T-015-05-collaudo-reale-e-guida-delle-tre-configu
@@ -44,3 +44,4 @@ Le due configurazioni nuove sono collaudate su repository reali e documentate.
 - 2026-12-10T10:19Z — valerio/claude@mac — preflight ok
 - 2026-12-10T11:13Z — valerio/claude@mac — deliver 8445ca05759b68b40e9fd68c7c962457b479442f — owner valerio/claude@mac — Collaudo reale AC-1 (GitHub develop protetto + STATE_BRANCH + FINISH_MODE=pr, PR #1 unita e chiusa con sync), AC-2 (hub + fratelli api/web fino a spec done), AC-3 (guida 3 configurazioni in README/WORKFLOW/AGENTIC allineate allo scaffold), AC-4 (check, test-herdr, test-ignore-branches, test-block-checks verdi; test.sh 681 ok + 13 fail preesistenti in retro da T-015-03/04, zero regressioni). — persona=valerio — membro=n/d — modello=n/d
 - 2026-12-10T11:22Z — valerio/revisore@mac — review approve 8445ca05759b68b40e9fd68c7c962457b479442f — giro 1 — revisore valerio/revisore@mac — reviews/T-015-05/round-1.json — persona=valerio — membro=n/d — modello=n/d
+- 2026-12-10T11:23Z — valerio/claude@mac — done

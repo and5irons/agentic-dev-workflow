@@ -92,6 +92,60 @@ Un task piccolo si prenota, si sviluppa e si rivede in fretta, e non blocca i co
 
 Il blocco `## Log` di ogni task tiene la storia di claim / sospensioni / chiusure.
 
+## Tre configurazioni: dove vive lo stato e dove si integra il codice
+
+Il default non cambia. Le altre due si attivano solo in `.taskflow` (SPEC-015).
+
+### 1. Mono-repo (default)
+Stato e codice sullo stesso repo; `claim`, `deliver` e `finish` fanno push su `develop`.
+```
+BASE_BRANCH=develop
+REMOTE=origin
+BRANCH_PREFIX=task/
+PUSH=1
+BRANCHES=1
+AGENTIC=1
+```
+
+### 2. Ramo base protetto (solo PR approvate)
+`develop` accetta soltanto pull request. Lo stato del flusso (claim, consegne, referti, chiusure) va su un ramo
+separato, `STATE_BRANCH`, che nessuna protezione blocca; il codice arriva su `develop` con una PR aperta da `finish`.
+Installazione: `bash install.sh --agentic --state-branch taskflow/state --finish-mode pr --base develop /percorso`.
+```
+BASE_BRANCH=develop
+STATE_BRANCH=taskflow/state
+FINISH_MODE=pr
+PUSH=1
+BRANCHES=1
+AGENTIC=1
+```
+- `STATE_BRANCH` deve essere diverso dal ramo base (evita `main`, `master`, `lane/`). Il primo comando di stato lo crea
+  dal ramo base; finché non esiste `check` lo segnala.
+- `finish` non pusha su `develop`: pubblica il ramo `integra/…` con lo SHA approvato e apre la PR via `gh`/`glab`.
+  Senza `gh`/`glab` stampa l'URL da aprire a mano. Il task passa a `integrating` con il link della PR.
+- PR unita → `task.sh sync` (o `board`/`block-check`) porta il task a `done` sul ramo di stato.
+  PR chiusa senza merge → il task torna `in-review` con una decisione in postazione.
+- Il merge della PR resta una decisione umana o della CI del progetto.
+
+### 3. Hub con repository fratelli
+Spec, task, referti e postazione stanno in un repo hub; il codice sta in uno o più repo fratelli.
+```
+BASE_BRANCH=develop
+AGENTIC=1
+REPOS="mobile=../app-mobile web=git@github.com:org/web.git"
+BASE_BRANCH_mobile=main
+FINISH_MODE_mobile=pr
+FINISH_MODE_web=pr
+```
+- `REPOS` è `nome=percorso-o-URL`; il nome ha lettere, cifre e `_`, e non può essere `hub`. Richiede `AGENTIC=1`.
+- Ogni task dichiara `repo: <nome>` nel front matter. Una spec con `repo: hub` indica che i suoi task senza `repo:`
+  sono dell'hub. In un hub, un task senza `repo:` è segnalato da `check`.
+- `BASE_BRANCH_<nome>` e `FINISH_MODE_<nome>` valgono per quel repo; senza, valgono `BASE_BRANCH` e `FINISH_MODE`.
+- `worktree` apre il checkout del repo del task (clone locale se manca); `submit`, `deliver`, `review` e `finish`
+  operano su rami e SHA di quel repo. Dallo stesso fratello si lancia sempre `tools/task.sh` dell'hub.
+- `list`, `board` e `board --json` hanno la colonna/campo `repo`.
+- Le configurazioni si combinano: un hub con `STATE_BRANCH` e `FINISH_MODE=pr`.
+
 ## Comandi utili
 ```bash
 tools/task.sh install-hooks     # una volta per clone: attiva il pre-commit

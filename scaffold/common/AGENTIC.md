@@ -191,8 +191,32 @@ rilevamento differisce fra client, registra lo stato e l’evidenza del pane.
 La [guida ai comandi](https://herdr.dev/tui/docs/cli-reference/) descrive
 avvio, rilevamento ed errori del socket.
 
-Un progetto con ramo base protetto che accetta solo PR richiede un adattamento. Questa modalità
-scrive sul ramo di integrazione per prenotazioni, verdetti e chiusure.
+## Tre configurazioni: mono-repo, ramo protetto e hub con fratelli
+
+Con `AGENTIC=1`, `.taskflow` sceglie dove vive lo stato del flusso e come si integra il codice (SPEC-015):
+
+1. **Mono-repo (default):** stato e codice sullo stesso repo; `claim`, `deliver`, `review` e `finish` scrivono su `BASE_BRANCH` (`develop`).
+2. **Ramo base protetto (`STATE_BRANCH` + `FINISH_MODE=pr`):** se `develop` accetta solo PR approvate, lo stato del flusso vive su `STATE_BRANCH` (es. `taskflow/state`, creato al primo comando di stato) e `finish` pubblica il ramo `integra/<ID>`, apre la PR via `gh`/`glab` e porta il task in `integrating`. A PR unita, `bash tools/task.sh sync` (o `board`/`block-check`) chiude il task in `done` sul ramo di stato e rimuove la worktree.
+   ```bash
+   # .taskflow (ramo base protetto)
+   BASE_BRANCH=develop
+   STATE_BRANCH=taskflow/state
+   FINISH_MODE=pr
+   PUSH=1
+   BRANCHES=1
+   AGENTIC=1
+   ```
+3. **Hub con repository fratelli (`REPOS`):** spec, task, referti e postazione stanno nell'hub; il codice sta nei repo dichiarati in `REPOS`. Ogni task dichiara `repo: <nome>` (una spec con `repo: hub` vale per i task dell'hub); `worktree` apre il checkout del fratello e dalla worktree si invoca sempre `tools/task.sh` dell'hub. Per integrare su `main`/`master` occorre `FINISH_MODE_<nome>=pr`.
+   ```bash
+   # .taskflow (hub + fratelli)
+   BASE_BRANCH=develop
+   AGENTIC=1
+   REPOS="mobile=../app-mobile web=git@github.com:org/web.git"
+   BASE_BRANCH_mobile=main
+   FINISH_MODE_mobile=pr
+   ```
+
+Vedi anche la guida in [`WORKFLOW.md`](WORKFLOW.md#tre-configurazioni-dove-vive-lo-stato-e-dove-si-integra-il-codice) e il [collaudo reale](docs/collaudi/SPEC-015.md) nel repository della skill.
 
 ## Adottare il flusso in un progetto esistente
 

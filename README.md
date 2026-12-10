@@ -133,6 +133,12 @@ Quello che è segnato *in arrivo* è già specificato e congelato, ma non ancora
 - **Metriche:** `task.sh retro SPEC-000 --metrics` riporta lavoro, attese e tempo sprecato. `--pilot <TSV>` aggiunge i dati misurati dal client, incluso il coordinamento (T-003-05).
 - ***In arrivo:*** la bozza di retrospettiva con candidati di miglioramento (T-003-06) e le misure per livello e modello (T-006-05).
 
+### 7. Ramo base protetto e repository fratelli (SPEC-015)
+
+- **Quando:** `develop` accetta solo pull request approvate, oppure il codice sta in repository diversi da quello dei task.
+- **Configurazioni:** mono-repo (default), ramo protetto (`STATE_BRANCH` + `FINISH_MODE=pr`), hub con fratelli (`REPOS` e `repo:` nel task), ciascuna con il suo `.taskflow` d'esempio nella [guida](scaffold/common/WORKFLOW.md#tre-configurazioni-dove-vive-lo-stato-e-dove-si-integra-il-codice).
+- **Installazione:** `bash install.sh --agentic --state-branch taskflow/state --finish-mode pr --base develop /percorso/progetto`.
+
 ## La postazione: dove vedere lo stato
 
 ```bash

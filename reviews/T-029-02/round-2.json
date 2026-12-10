@@ -1,0 +1,24 @@
+{
+  "task": "T-029-02",
+  "round": 2,
+  "sha": "862d7ce4489aa5caabe624e6e9579847f6a777ad",
+  "reviewer": "andrea/codex@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Verificato il seam richiesto del merge SPEC-028: in tools/board-view.py:1054 c’è `out.append(render_team(d.get(\"team\")))` e subito dopo in tools/board-view.py:1056 `out.append(open_board_section(\"Chi lavora\"))`, senza conflitti. Il rendering del box squadra è presente in tools/board-view.py:619-656 (`render_team`) con stati bozza/confermata e contenuti membri."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Le pill skill restano applicate nei punti previsti: definizione `skill_pills` in tools/board-view.py:615-616, uso nei task (`extra.extend(...)` in tools/board-view.py:661), nei membri team (`bits.extend(...)` in tools/board-view.py:648) e in “Chi lavora” (`where.extend(...)` in tools/board-view.py:1072). Escaping HTML confermato da `e()` (tools/board-view.py:108-110, `html.escape(..., quote=True)`) e fallback robusto per team assente/non valido in `render_team` (tools/board-view.py:620-625)."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "Artefatti orchestratore sullo SHA 862d7ce4489aa5caabe624e6e9579847f6a777ad confermano: nessun marker di conflitto (`grep -En '^(<<<<<<<|=======|>>>>>>>)' tools/board-view.py` -> 0), identità con scaffold (`diff -u tools/board-view.py scaffold/common/tools/board-view.py` -> exit 0), compilazione/check (`python3 -m py_compile tools/board-view.py && bash tools/task.sh check` -> exit 0), test dedicato (`bash tests/test-board-team-skills.sh` -> `OK: test-board-team-skills`, exit 0)."
+    }
+  ],
+  "verdict": "approve"
+}

@@ -1,7 +1,7 @@
 ---
 id: SPEC-030
 title: Prenotazione atomica ID in new-spec e new-task e blocco duplicati in check
-status: frozen
+status: done
 author: andrea/orchestratore@mac
 created_at: 2026-12-10T15:21Z
 frozen_at: 2026-12-10T15:22Z

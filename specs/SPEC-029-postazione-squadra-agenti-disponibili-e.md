@@ -1,7 +1,7 @@
 ---
 id: SPEC-029
 title: Postazione: squadra, agenti disponibili e skill usate nei task
-status: frozen
+status: done
 author: andrea/orchestratore@mac
 created_at: 2026-12-10T14:55Z
 frozen_at: 2026-12-10T15:15Z

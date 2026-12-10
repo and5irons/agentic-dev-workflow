@@ -47,3 +47,4 @@ Git, Bash e Python 3, con porta loopback e repository temporanei per le prove.
 
 ## Log
 - 2026-12-10T15:44Z — gentili76/pi@mac — claim (era todo)
+- 2026-12-10T15:45Z — gentili76/pi@mac — preflight ok

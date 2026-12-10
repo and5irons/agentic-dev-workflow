@@ -2,7 +2,7 @@
 id: T-035-03
 spec: SPEC-035
 title: Comando task.sh backport e conferma chiusura spec su hub
-status: in-review
+status: done
 owner: valerio-svg/pi@mac
 claimed_at: 2026-12-10T18:04Z
 branch: task/T-035-03-comando-task-sh-backport-e-conferma-chiu
@@ -49,3 +49,4 @@ Implementare `task.sh backport` per eseguire e tracciare i merge secondari sui r
 - 2026-12-10T18:05Z — valerio-svg/pi@mac — preflight ok: git
 - 2026-12-10T18:18Z — valerio-svg/pi@mac — deliver b9cc60b276430cceff241bdf0b96ce2951648b92 — owner valerio-svg/pi@mac — test-hub-multirepo-branches.sh ok, test-init-wizard.sh ok, test-spec-branches.sh ok, task.sh check ok, cmp ok — persona=valerio-svg — membro=n/d — modello=n/d
 - 2026-12-10T18:20Z — valerio-svg/opus-reviewer@mac — review approve b9cc60b276430cceff241bdf0b96ce2951648b92 — giro 1 — revisore valerio-svg/opus-reviewer@mac — reviews/T-035-03/round-1.json — persona=valerio-svg — membro=n/d — modello=n/d
+- 2026-12-10T18:20Z — valerio-svg/pi@mac — done

@@ -466,7 +466,7 @@ _block_check_record() {
   if [ "$result" = passed ]; then
     sf="$(spec_file "$(fm_get "$tf" spec)")" || return 1
     for sibling in $(find "$TASKS_DIR/$(fm_get "$tf" spec)" -name 'T-*.md'); do
-      [ "$(fm_get "$sibling" status)" = done ] || all=0
+      [ "$(fm_get "$sibling" status)" = done ] && [ -z "$(fm_get "$sibling" backport_pending)" ] || all=0
     done
     if [ "$all" = 1 ]; then
       if is_lane_target "$(spec_target "$sf")"; then fm_set "$sf" status ready; else fm_set "$sf" status done; fi
@@ -745,7 +745,7 @@ task_effective_base_branch() {
 }
 
 task_effective_merge_targets() {
-  local tf="$1" tmerge sf smerge repo stype hmerge rel dev
+  local tf="$1" tmerge sf smerge repo stype hmerge rel dev v
   tmerge="$(fm_get "$tf" merge_into | tr -d ' \t')"
   if [ -n "$tmerge" ]; then printf '%s\n' "$tmerge"; return 0; fi
   sf="$(spec_file "$(fm_get "$tf" spec)")" || return 1
@@ -758,11 +758,11 @@ task_effective_merge_targets() {
   stype="$(fm_get "$sf" spec_type)"
   case "$stype" in
     hotfix)
-      hmerge="$(repo_hotfix_merge_into "$repo" | tr -d ' \t')"
+      v="HOTFIX_MERGE_INTO_$repo"; hmerge="$(printf '%s' "${!v:-}" | tr -d ' \t')"
       if [ -n "$hmerge" ]; then
         printf '%s\n' "$hmerge"
       else
-        rel="$(repo_branch_release "$repo")"
+        v="BRANCH_RELEASE_$repo"; rel="${!v:-}"
         if [ -n "$rel" ]; then
           dev="$(repo_branch_dev "$repo")"
           if [ -n "$dev" ] && [ "$dev" != "$rel" ]; then
@@ -771,7 +771,22 @@ task_effective_merge_targets() {
             printf '%s\n' "$rel"
           fi
         else
-          printf '%s\n' "$smerge"
+          hmerge="$(repo_hotfix_merge_into "$repo" | tr -d ' \t')"
+          if [ -n "$hmerge" ]; then
+            printf '%s\n' "$hmerge"
+          else
+            rel="$(repo_branch_release "$repo")"
+            if [ -n "$rel" ]; then
+              dev="$(repo_branch_dev "$repo")"
+              if [ -n "$dev" ] && [ "$dev" != "$rel" ]; then
+                printf '%s,%s\n' "$rel" "$dev"
+              else
+                printf '%s\n' "$rel"
+              fi
+            else
+              printf '%s\n' "$smerge"
+            fi
+          fi
         fi
       fi
       ;;
@@ -1240,14 +1255,19 @@ _release_apply() {
   echo "$tf"
   close_spec_if_done "$tf"
 }
-# Con tutti i task done la spec si chiude (o diventa ready se è di una corsia futura): stampa il file se cambia.
+# Con tutti i task done e nessun backport pendente la spec si chiude (o diventa ready se è di una corsia futura): stampa il file se cambia.
 close_spec_if_done() {
-  local tf="$1" sf all=1 t
+  local tf="$1" sf all=1 t next
   sf="$(spec_file "$(fm_get "$tf" spec)")" || return 1
-  for t in $(find "$TASKS_DIR/$(fm_get "$tf" spec)" -name 'T-*.md'); do [ "$(fm_get "$t" status)" = done ] || all=0; done
+  for t in $(find "$TASKS_DIR/$(fm_get "$tf" spec)" -name 'T-*.md'); do
+    [ "$(fm_get "$t" status)" = done ] && [ -z "$(fm_get "$t" backport_pending)" ] || all=0
+  done
   if [ "$all" = 1 ]; then
-    if is_lane_target "$(spec_target "$sf")"; then fm_set "$sf" status ready; else fm_set "$sf" status done; fi
-    echo "$sf"
+    if is_lane_target "$(spec_target "$sf")"; then next=ready; else next=done; fi
+    if [ "$(fm_get "$sf" status)" != "$next" ]; then
+      fm_set "$sf" status "$next"
+      echo "$sf"
+    fi
   fi
 }
 cmd_release() {
@@ -2108,9 +2128,9 @@ END {
     printf "%s{\"id\":%s,\"spec\":%s,\"title\":%s,\"status\":%s,\"section\":%s,\"lane\":%s,\"owner\":%s,\"branch\":%s,\"claimed_at\":%s,\"estimate\":%s,\"estimated_end\":%s,\"completed_at\":%s,\"external_spec\":%s,\"external_id\":%s,",
       (k > 1 ? "," : ""), esc(T[k, 2]), esc(T[k, 3]), esc(T[k, 4]), esc(T[k, 5]), esc(T_sec[k]),
       esc(spec_tg[T[k, 3]] == "" ? "corrente" : spec_tg[T[k, 3]]), esc(T[k, 6]), esc(T[k, 7]), esc(T[k, 8]), esc(T_est[k]), esc(T_end[k]), esc(T[k, 27]), esc(T[k, 20]), esc(T[k, 21])
-    printf "\"depends_on\":%s,\"blocked_by\":%s,\"delivered_commit\":%s,\"approved_commit\":%s,\"review_round\":%s,\"files\":%s,\"level\":%s,\"skills\":%s,\"repo\":%s,",
+    printf "\"depends_on\":%s,\"blocked_by\":%s,\"delivered_commit\":%s,\"approved_commit\":%s,\"review_round\":%s,\"files\":%s,\"level\":%s,\"skills\":%s,\"repo\":%s,\"backport_pending\":%s,",
       list(T[k, 9]), list(T_why[k]), esc(T[k, 10]), esc(T[k, 11]), esc(T[k, 12]), list(T[k, 14]), esc((T[k, 19] == "" ? "forte" : T[k, 19])),
-      list(task_skills(k)), (T[k, 25] == "" ? "null" : esc(T[k, 25]))
+      list(task_skills(k)), (T[k, 25] == "" ? "null" : esc(T[k, 25])), list(T[k, 28])
     if (T[k, 23] == "") printf "\"integration\":null,"
     else printf "\"integration\":{\"commit\":%s,\"pr_url\":%s,\"merged\":%s},", esc(T[k, 23]), (T[k, 22] == "" ? "null" : esc(T[k, 22])), (T[k, 24] == "1" ? "true" : "false")
     if (T[k, 15] == "") printf "\"branch_head\":null"
@@ -3621,8 +3641,6 @@ _stage_backport() {
   fi
   if [ ! -s "$stage/change.patch" ] || git -C "$checkout" apply --reverse --check --index "$stage/change.patch" 2>/dev/null; then
     STAGED_COMMIT="$tip"
-  elif [ "$(code_finish_mode)" = pr ] || [ "$BACKPORT_TARGET" = main ]; then
-    echo "✗ $ID: $BACKPORT_TARGET richiede il gate umano/PR. Porta la patch sul ramo tramite PR, poi rilancia backport." >&2
   elif git -C "$checkout" apply --3way --index "$stage/change.patch"; then
     if git -C "$checkout" diff --cached --quiet ||
        git -C "$checkout" commit -qm "task($ID): backport in $BACKPORT_TARGET" -m "$marker"; then
@@ -3652,10 +3670,20 @@ _backport_record() {
   fm_set "$tf" backport_pending "$remaining"
   log_line "$tf" "backport su $BACKPORT_TARGET a $STAGED_COMMIT"
   echo "$tf"
+  close_spec_if_done "$tf"
+}
+
+_backport_pr_record() {
+  local tf
+  tf="$(task_file "$ID")" || return 1
+  [ "$(fm_get "$tf" status)" = done ] && [ "$(fm_get "$tf" approved_commit)" = "$BACKPORT_APPROVED" ] ||
+    die "$ID: il task è cambiato durante il backport."
+  log_line "$tf" "PR backport su $BACKPORT_TARGET: ${PR_URL:-da aprire a mano} (ramo $BACKPORT_PR_BRANCH a $STAGED_COMMIT)"
+  echo "$tf"
 }
 
 _backport_one() {
-  local tf="$1" BACKPORT_TARGET="$2" BACKPORT_APPROVED base tip marker checkout targets STAGED_COMMIT=""
+  local tf="$1" BACKPORT_TARGET="$2" BACKPORT_APPROVED base tip marker checkout targets STAGED_COMMIT="" PR_URL="" BACKPORT_PR_BRANCH="" prev_code_base
   valid_spec_branch "$BACKPORT_TARGET" || die "Destinazione backport non valida: $BACKPORT_TARGET"
   targets="$(task_effective_merge_targets "$tf")" || return 1
   case "$targets" in *,*) targets="${targets#*,}" ;; *) targets="" ;; esac
@@ -3672,6 +3700,20 @@ _backport_one() {
   marker="Taskflow-backport: $ID $BACKPORT_APPROVED"
   _stage_backport "$base" "$BACKPORT_APPROVED" "$tip" "$marker" || return 1
   if [ "$STAGED_COMMIT" != "$tip" ]; then
+    if [ "$(code_finish_mode)" = pr ] || [ "$BACKPORT_TARGET" = main ]; then
+      [ "$PUSH_CODE" = 1 ] || die "$ID: $BACKPORT_TARGET richiede il gate umano/PR (PUSH_CODE=0 non può pubblicare il ramo di PR)."
+      BACKPORT_PR_BRANCH="backport/$ID-$(printf '%s' "$BACKPORT_TARGET" | tr '/ ' '--')"
+      code_git push -q "$REMOTE" "+$STAGED_COMMIT:refs/heads/$BACKPORT_PR_BRANCH" ||
+        die "$ID: pubblicazione del ramo di backport $BACKPORT_PR_BRANCH non riuscita."
+      prev_code_base="$CODE_BASE"
+      CODE_BASE="$BACKPORT_TARGET"
+      pr_open "$BACKPORT_PR_BRANCH" "Backport $ID in $BACKPORT_TARGET: $(fm_get "$tf" title)" \
+        "Backport in $BACKPORT_TARGET del commit approvato $BACKPORT_APPROVED del task $ID. Aperta da task.sh backport."
+      CODE_BASE="$prev_code_base"
+      transact "task($ID): PR backport su $BACKPORT_TARGET" _backport_pr_record
+      ok "$ID: PR di backport aperta verso $BACKPORT_TARGET${PR_URL:+ ($PR_URL)}. Dopo il merge, rilancia: task.sh backport $ID --into $BACKPORT_TARGET"
+      return 0
+    fi
     if [ "$PUSH_CODE" = 1 ]; then
       code_git push -q "$REMOTE" "$STAGED_COMMIT:refs/heads/$BACKPORT_TARGET" ||
         die "$BACKPORT_TARGET è cambiato o il push è stato rifiutato; backport ancora pendente."
@@ -3694,8 +3736,25 @@ _backport_one() {
 
 cmd_backport() {
   require_agentic
-  local selector="${1:-}" tf ID target pending found=0 CODE_REPO="" CODE_DIR="" CODE_BASE=""
-  [ "$#" = 1 ] && [[ "$selector" =~ ^(SPEC-[0-9]+|T-[0-9]+-[0-9]+)$ ]] || die "Uso: task.sh backport <SPEC-NNN|T-NNN-NN>"
+  local selector="${1:-}" mode=all only_target="" tf ID target pending found=0 CODE_REPO="" CODE_DIR="" CODE_BASE=""
+  [[ "$selector" =~ ^(SPEC-[0-9]+|T-[0-9]+-[0-9]+)$ ]] ||
+    die "Uso: task.sh backport <SPEC-NNN|T-NNN-NN> [--into <ramo> | --all]"
+  shift
+  case "$#" in
+    0) mode=all ;;
+    1)
+      [ "$1" = --all ] || die "Uso: task.sh backport <SPEC-NNN|T-NNN-NN> [--into <ramo> | --all]"
+      mode=all
+      ;;
+    2)
+      [ "$1" = --into ] && [ -n "$2" ] || die "Uso: task.sh backport <SPEC-NNN|T-NNN-NN> [--into <ramo> | --all]"
+      valid_spec_branch "$2" || die "Destinazione backport non valida: $2"
+      mode=into; only_target="$2"
+      ;;
+    *)
+      die "Uso: task.sh backport <SPEC-NNN|T-NNN-NN> [--into <ramo> | --all]"
+      ;;
+  esac
   require_operator orchestratore
   lock; require_base; require_clean; sync_base
   case "$selector" in SPEC-*) spec_file "$selector" >/dev/null ;; *) task_file "$selector" >/dev/null ;; esac
@@ -3708,11 +3767,12 @@ cmd_backport() {
     task_code_context "$tf" || return 1
     while IFS= read -r target; do
       [ -n "$target" ] || continue
+      if [ "$mode" = into ] && [ "$target" != "$only_target" ]; then continue; fi
       _backport_one "$tf" "$target" || return 1
       found=1
     done <<< "$(printf '%s\n' "$pending" | tr ',' '\n')"
   done
-  [ "$found" = 1 ] || info "Nessun backport pendente per $selector."
+  [ "$found" = 1 ] || info "Nessun backport pendente per $selector${only_target:+ verso $only_target}."
 }
 
 _finish_standalone_apply() {
@@ -4509,14 +4569,23 @@ _retro_apply() {
   git status --porcelain -- docs/retrospettive | awk '{print $2}'
 }
 retro_alla_chiusura() {
-  local arg tid="" tf sf
-  for arg in "$@"; do case "$arg" in T-[0-9]*-[0-9]*) tid="$arg"; break ;; esac; done
+  local arg tid="" sid="" tf sf
+  for arg in "$@"; do
+    case "$arg" in
+      T-[0-9]*-[0-9]*) tid="$arg"; break ;;
+      SPEC-[0-9]*) sid="$arg"; break ;;
+    esac
+  done
   # finish e release senza id risolvono il task corrente e lo lasciano in ID.
-  [ -n "$tid" ] || tid="${ID:-}"
-  [ -n "$tid" ] || return 0
+  [ -n "$tid" ] || [ -n "$sid" ] || tid="${ID:-}"
+  [ -n "$tid" ] || [ -n "$sid" ] || return 0
   command -v python3 >/dev/null 2>&1 || return 0
-  tf="$(task_file "$tid" 2>/dev/null)" || return 0
-  RETRO_SPEC="$(fm_get "$tf" spec)"
+  if [ -n "$tid" ]; then
+    tf="$(task_file "$tid" 2>/dev/null)" || return 0
+    RETRO_SPEC="$(fm_get "$tf" spec)"
+  else
+    RETRO_SPEC="$sid"
+  fi
   sf="$(spec_file "$RETRO_SPEC" 2>/dev/null)" || return 0
   case "$(fm_get "$sf" status)" in done|ready) ;; *) return 0 ;; esac
   [ "$(git rev-parse --abbrev-ref HEAD)" = "$STATE_BRANCH" ] || return 0
@@ -4596,7 +4665,7 @@ Modalità agentica (AGENTIC=1):
                                         (FINISH_MODE=pr: pubblica il merge su integra/T-NNN-NN e apre o aggiorna la PR
                                         verso il ramo base con gh api/glab api, senza push sul ramo base; task integrating)
   sync                                  PR unita → task done; PR chiusa senza merge → in-review (decisione in postazione)
-  backport <SPEC-NNN|T-NNN-NN>            applica le consegne approvate ai rami secondari pendenti
+  backport <SPEC-NNN|T-NNN-NN> [--into <ramo> | --all]  applica le consegne approvate ai rami secondari pendenti
 
 Modalità (.taskflow): PUSH=$PUSH (PUSH_META=$PUSH_META PUSH_CODE=$PUSH_CODE) BRANCHES=$BRANCHES AGENTIC=$AGENTIC MAX_WORKERS=$MAX_WORKERS
 Rami: stato su STATE_BRANCH=$STATE_BRANCH, codice integrato in BASE_BRANCH=$BASE_BRANCH (STATE_BRANCH vuoto = BASE_BRANCH)
@@ -4641,7 +4710,7 @@ case "$cmd" in
   claim) cmd_claim "$@";; finish) cmd_finish "$@"; retro_alla_chiusura "$@";; pause) cmd_pause "$@";; release) cmd_release "$@"; retro_alla_chiusura "$@";; list) cmd_list "$@";; available) cmd_available "$@";;
   lane-sync) cmd_lane_sync "$@";;
   promote) cmd_promote "$@";;
-  sync) cmd_sync "$@";; backport) cmd_backport "$@";;
+  sync) cmd_sync "$@";; backport) cmd_backport "$@" && retro_alla_chiusura "$@";;
   prune-branches) cmd_prune_branches "$@";;
   worktree) cmd_worktree "$@";; preflight) cmd_preflight "$@";; submit) cmd_submit "$@";; deliver) cmd_deliver "$@";; review) cmd_review "$@";; authorize-review) cmd_authorize_review "$@";;
   retro) cmd_retro "$@";;

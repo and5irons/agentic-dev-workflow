@@ -3066,7 +3066,7 @@ t "pr: FINISH_MODE non valido, pr senza agentica o in locale rifiutati (installe
   ! bash "$2/install.sh" --ci none --local --agentic --finish-mode pr "$I" >/dev/null 2>&1
   bash "$2/install.sh" --ci none "$I" >/dev/null 2>&1
   ! grep -q "^FINISH_MODE=" "$I/.taskflow"
-  bash "$2/install.sh" --update --agentic --finish-mode pr "$I" >/dev/null 2>&1
+  bash "$2/install.sh" --update --agentic --state-branch taskflow/state --finish-mode pr "$I" >/dev/null 2>&1
   test "$(grep -c "^FINISH_MODE=" "$I/.taskflow")" = 1 && grep -qx "FINISH_MODE=pr" "$I/.taskflow"
   cd "$I"
   sed -i.bak "s/^FINISH_MODE=.*/FINISH_MODE=boh/" .taskflow; rm -f .taskflow.bak
@@ -3075,6 +3075,31 @@ t "pr: FINISH_MODE non valido, pr senza agentica o in locale rifiutati (installe
   sed -i.bak -e "s/^FINISH_MODE=.*/FINISH_MODE=pr/" -e "s/^AGENTIC=.*/AGENTIC=0/" .taskflow; rm -f .taskflow.bak
   out="$(bash tools/task.sh check 2>&1)" && exit 1
   grep -Fq "FINISH_MODE=pr richiede AGENTIC=1" <<<"$out"
+' _ "$T/pr-lib.sh" "$HERE"
+t "pr: FINISH_MODE=pr senza STATE_BRANCH separato rifiutato (installer e motore), nessun push sul ramo base" bash -c '
+  set -euo pipefail; . "$1"
+  J="$SB/senza-stato"; git init -q --bare "$J.git"; git -C "$J.git" symbolic-ref HEAD refs/heads/develop
+  git clone -q "$J.git" "$J" 2>/dev/null; cd "$J"
+  git config user.name j; git config user.email j@x.it; git switch -q -c develop
+  git commit -q --allow-empty -m init; git push -qu origin develop
+  base="$(git -C "$J.git" rev-parse develop)"
+  out="$(bash "$2/install.sh" --agentic --ci none --finish-mode pr "$J" 2>&1)" && exit 1
+  grep -Fq -- "--finish-mode pr richiede --state-branch diverso dal ramo base (develop" <<<"$out"
+  ! grep -q "^FINISH_MODE=" .taskflow
+  ! grep -q "^STATE_BRANCH=" .taskflow
+  out="$(bash "$2/install.sh" --update --agentic --state-branch develop --finish-mode pr "$J" 2>&1)" && exit 1
+  grep -Fq -- "--state-branch deve essere diverso dal ramo base (develop)" <<<"$out"
+  ! grep -q "^FINISH_MODE=" .taskflow
+  msg="FINISH_MODE=pr richiede STATE_BRANCH diverso da BASE_BRANCH (es. taskflow/state) per non pushare sul ramo base"
+  printf "\nFINISH_MODE=pr\n" >> .taskflow
+  for cmd in check board finish; do
+    out="$(bash tools/task.sh $cmd 2>&1)" && exit 1
+    grep -Fq "$msg" <<<"$out"
+  done
+  printf "\nSTATE_BRANCH=develop\n" >> .taskflow
+  out="$(bash tools/task.sh finish T-000-01 2>&1)" && exit 1
+  grep -Fq "$msg" <<<"$out"
+  test "$(git -C "$J.git" rev-parse develop)" = "$base"
 ' _ "$T/pr-lib.sh" "$HERE"
 TO="$pr_timeout"
 cd "$HERE"

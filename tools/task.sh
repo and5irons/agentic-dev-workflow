@@ -3421,6 +3421,7 @@ case "$FINISH_MODE" in merge|pr) ;; *) die "FINISH_MODE deve essere merge o pr (
 if [ "$FINISH_MODE" = pr ]; then
   [ "$AGENTIC" = 1 ] || die "FINISH_MODE=pr richiede AGENTIC=1: la PR integra lo SHA approvato dalla revisione."
   [ "$PUSH" = 1 ] || die "FINISH_MODE=pr richiede PUSH=1: la PR vive sul remoto."
+  state_split || die "FINISH_MODE=pr richiede STATE_BRANCH diverso da BASE_BRANCH (es. taskflow/state) per non pushare sul ramo base"
 fi
 if [ "$AGENTIC" = 1 ]; then
   [ "$BRANCHES" = 1 ] || die "AGENTIC=1 richiede BRANCHES=1."

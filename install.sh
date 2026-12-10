@@ -16,7 +16,7 @@
 #   --no-claude-md           non crea né modifica CLAUDE.md (per chi non usa Claude Code); AGENTS.md riceve comunque la sezione
 #                            (--claude-md è accettato: CLAUDE.md è già il default)
 #   --state-branch <nome>    stato del flusso (spec, task, referti) su un ramo separato dal ramo base
-#   --finish-mode merge|pr   finish: merge con push sul ramo base (default) o pull request (richiede --agentic, non --local)
+#   --finish-mode merge|pr   finish: merge con push sul ramo base (default) o pull request (richiede --agentic e --state-branch, non --local)
 #
 # Non fa commit e non fa push: li fai tu. Compatibile con bash 3.2 (macOS).
 set -euo pipefail
@@ -151,6 +151,11 @@ enable_finish_mode() {
   if [ "$FINISH_MODE" = pr ]; then
     grep -q '^AGENTIC=1' .taskflow || die "--finish-mode pr richiede la modalità agentica (--agentic)"
     if grep -q '^PUSH=0' .taskflow; then die "--finish-mode pr richiede PUSH=1: la PR vive sul remoto"; fi
+    local base state
+    base="$(sed -n 's/^BASE_BRANCH=//p' .taskflow | tail -1)"
+    state="$(sed -n 's/^STATE_BRANCH=//p' .taskflow | tail -1)"
+    [ -n "$state" ] && [ "$state" != "${base:-develop}" ] ||
+      die "--finish-mode pr richiede --state-branch diverso dal ramo base (${base:-develop}, es. taskflow/state) per non pushare sul ramo base"
   fi
   set_taskflow_option FINISH_MODE "$FINISH_MODE"
   ok ".taskflow: FINISH_MODE=$FINISH_MODE"

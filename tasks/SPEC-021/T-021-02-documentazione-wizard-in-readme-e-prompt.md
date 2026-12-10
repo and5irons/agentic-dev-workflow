@@ -2,13 +2,13 @@
 id: T-021-02
 spec: SPEC-021
 title: Documentazione wizard in README e prompt di avvio AI
-status: in-progress
+status: in-review
 level: base
 estimate: 15m
 owner: gentili76/pi@mac
 claimed_at: 2026-12-10T10:52Z
 branch: task/T-021-02-documentazione-wizard-in-readme-e-prompt
-delivered_commit:
+delivered_commit: b39bdca9d19bd283bf5ff5fcc2fc66660fc4ee44
 approved_commit: 
 review_round:
 criteria_format: ids
@@ -17,6 +17,8 @@ requires:
 external_spec:
 external_id:
 created_at: 2026-12-10T10:29Z
+review_mode: report
+delivery_base: 3df457a8fe2a2561debf51c559de969ccdec5c4d
 ---
 
 # T-021-02 — Documentazione wizard in README e prompt di avvio AI
@@ -40,3 +42,4 @@ Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri 
 ## Log
 - 2026-12-10T10:52Z — gentili76/pi@mac — claim (era todo)
 - 2026-12-10T10:53Z — gentili76/pi@mac — preflight ok
+- 2026-12-10T10:53Z — gentili76/pi@mac — deliver b39bdca9d19bd283bf5ff5fcc2fc66660fc4ee44 — owner gentili76/pi@mac — Passati diff -u delle copie WORKFLOW, task.sh check, test-init-wizard.sh e prova dell’esempio README in un repo temporaneo (dry-run, installazione e check). Diff limitato a tre documenti. — persona=gentili76 — membro=n/d — modello=n/d

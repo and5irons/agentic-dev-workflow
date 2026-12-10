@@ -1,7 +1,7 @@
 ---
 id: SPEC-024
 title: Postazione: testo leggibile decisioni retro e tempistiche nel box Chi lavora
-status: frozen
+status: done
 author: andrea/orchestratore@mac
 created_at: 2026-12-10T14:01Z
 frozen_at: 2026-12-10T14:01Z

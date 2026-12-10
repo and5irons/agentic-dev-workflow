@@ -1,10 +1,10 @@
 ---
 id: SPEC-020
 title: Postazione: filtri e viste task completati (alfabetica, per autore, per tempistiche)
-status: draft
+status: frozen
 author: andrea/orchestratore@mac
 created_at: 2026-12-10T10:11Z
-frozen_at:
+frozen_at: 2026-12-10T10:12Z
 amends:
 target: corrente
 lane_branch:

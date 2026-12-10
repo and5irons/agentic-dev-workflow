@@ -1,0 +1,24 @@
+{
+  "task": "T-017-02",
+  "round": 1,
+  "sha": "ce2bb47d95d8e1027e81e3221bc91d0de9cf94ea",
+  "reviewer": "andrea/codex@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "In `WORKFLOW.md` è presente la sezione `## Task atomici e parallelizzabili` (riga 65) con tutti i punti richiesti: dimensione 1–2 file e effort ≤10–15 min (riga 67), file disgiunti tra task paralleli (riga 69), test nuovi in file dedicati (riga 72), più richiamo nelle regole finali (riga 97). `scaffold/common/WORKFLOW.md` contiene le stesse righe e contenuti; i due file risultano identici anche dall’artefatto fornito `diff -u WORKFLOW.md scaffold/common/WORKFLOW.md` con exit 0."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "In `tasks/_TEMPLATE.md` la sezione `## File toccati` (riga 26) richiama esplicitamente l’atomicità: `Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri task paralleli; test nuovi in file dedicati.` (riga 27). La stessa identica formulazione è presente in `scaffold/common/tasks/_TEMPLATE.md`; confermato anche dall’artefatto `diff -u tasks/_TEMPLATE.md scaffold/common/tasks/_TEMPLATE.md` con exit 0."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "Artefatti di verifica sul commit `ce2bb47d95d8e1027e81e3221bc91d0de9cf94ea`: `bash tools/task.sh check` -> `✓ Controlli superati.` (exit 0) e `bash tests/test.sh` -> `Risultato: 654 ok, 0 falliti` (exit 0), quindi senza regressioni incluse quelle di allineamento radice↔scaffold."
+    }
+  ],
+  "verdict": "approve"
+}

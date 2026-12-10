@@ -1,10 +1,10 @@
 ---
 id: SPEC-028
 title: Postazione: squadra, agenti disponibili e skill usate nei task
-status: draft
+status: frozen
 author: andrea/orchestratore@mac
 created_at: 2026-12-10T14:55Z
-frozen_at:
+frozen_at: 2026-12-10T15:15Z
 amends:
 target: corrente
 lane_branch:

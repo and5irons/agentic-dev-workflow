@@ -9,8 +9,8 @@ owner: andrea/sonnet@mac
 claimed_at: 2026-12-10T13:57Z
 branch: task/T-023-01-elimina-branch-locale-e-remoto-al-finish
 delivered_commit: da87f0fcb462fe40a6378ae5a99ac05409ee0393
-approved_commit: 
-review_round:
+approved_commit: da87f0fcb462fe40a6378ae5a99ac05409ee0393
+review_round: 1
 criteria_format: ids
 depends_on: T-022-01
 requires:
@@ -19,6 +19,7 @@ external_id:
 created_at: 2026-12-10T11:00Z
 review_mode: report
 delivery_base: ef57e7fc9ef19932d1d3be7e6d7b689317339237
+review_report: reviews/T-023-01/round-1.json
 ---
 
 # T-023-01 — Elimina branch locale e remoto al finish e aggiungi task.sh prune-branches
@@ -43,3 +44,4 @@ Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri 
 - 2026-12-10T13:57Z — andrea/sonnet@mac — claim (era todo)
 - 2026-12-10T13:57Z — andrea/sonnet@mac — preflight ok
 - 2026-12-10T14:31Z — andrea/orchestratore@mac — deliver da87f0fcb462fe40a6378ae5a99ac05409ee0393 — owner andrea/sonnet@mac — pulizia automatica branch locale/remoto al finish + task.sh prune-branches [--dry-run]; 40/40 test-prune-branches + check ok — persona=andrea — membro=n/d — modello=github-copilot/claude-sonnet-5.5
+- 2026-12-10T14:36Z — andrea/orchestratore@mac — review approve da87f0fcb462fe40a6378ae5a99ac05409ee0393 — giro 1 — revisore andrea/codex@mac — reviews/T-023-01/round-1.json — persona=andrea — membro=n/d — modello=github-copilot/gpt-5.3-codex

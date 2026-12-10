@@ -20,6 +20,7 @@ integrare si fa con task.sh.
 2 argomenti sbagliati.
 """
 import argparse
+import datetime
 import html
 import json
 import os
@@ -76,6 +77,8 @@ h1{margin:0;font-size:24px}h2{margin:0 0 10px;font-size:15px}h3{margin:28px 0 12
 table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;padding:6px 8px 6px 0;border-top:1px solid #262B36}
 th{color:#9AA3B2;font-weight:500;border-top:0}
 .scroll{overflow-x:auto}
+.claim{color:#BFDBFE}.eta{color:#9AA3B2}
+.late{background:#2A1215;color:#FECACA;border:1px solid #7F1D1D;border-radius:999px;padding:1px 9px}
 """
 
 
@@ -278,7 +281,52 @@ class Cache:
             return self.value
 
 
-def task_line(t):
+def parse_utc(value):
+    """Istante di un campo data del task (ISO, di norma UTC con Z) come datetime con fuso; None se vuoto o illeggibile."""
+    if not isinstance(value, str) or not value.strip():
+        return None
+    text = value.strip()
+    if text.endswith(("Z", "z")):
+        text = text[:-1] + "+00:00"
+    try:
+        moment = datetime.datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=datetime.timezone.utc)
+    return moment
+
+
+def local_text(moment, with_date):
+    """`DD/MM HH:MM` (o solo `HH:MM`) in ora locale di questa macchina: la pagina non ha script, quindi niente ora del browser."""
+    return moment.astimezone().strftime("%d/%m %H:%M" if with_date else "%H:%M")
+
+
+def timing_bits(t, now=None):
+    """Frammenti HTML per un task in corso: presa in carico, stima e fine stimata (evidenziata se superata). Mai segnaposto sporchi."""
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    bits = []
+    claimed_raw = t.get("claimed_at")
+    claimed = parse_utc(claimed_raw)
+    if claimed:
+        bits.append('<span class="claim mono">preso <time datetime="{}">{}</time></span>'.format(
+            e(claimed.isoformat()), e(local_text(claimed, True))))
+    elif isinstance(claimed_raw, str) and claimed_raw.strip():
+        bits.append('<span class="claim mono">preso {}</span>'.format(e(claimed_raw.strip())))
+    estimate = t.get("estimate")
+    estimate = estimate.strip() if isinstance(estimate, str) else ""
+    if estimate:
+        bits.append('<span class="eta mono">stima {}</span>'.format(e(estimate)))
+        end = parse_utc(t.get("estimated_end"))
+        if end:
+            late = end < now
+            bits.append('<span class="{} mono">fine ~{}{}</span>'.format(
+                "late" if late else "eta", e(local_text(end, end.astimezone().date() != now.astimezone().date())),
+                " · superata" if late else ""))
+    return bits
+
+
+def task_line(t, now=None):
     bits = ['<div class="row"><div><span class="mono">{}</span> {}</div><div class="small muted">'.format(e(t.get("id")), e(t.get("title")))]
     extra = []
     if t.get("repo"):
@@ -290,6 +338,8 @@ def task_line(t):
         state = "pubblicato" if head.get("published") else "non pubblicato"
         extra.append('<span class="mono">{}</span> · {}{}'.format(
             e(t["branch"]), state, (" · " + e(head.get("time"))) if head.get("time") else ""))
+    if t.get("section") == "in_corso":
+        extra.extend(timing_bits(t, now))
     for pr in t.get("prs", []):
         extra.append("{} #{} {} · CI {}".format(
             e("MR" if pr.get("provider") == "gitlab" else "PR"),

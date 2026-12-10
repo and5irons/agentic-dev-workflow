@@ -19,9 +19,9 @@ Origine: evolutive pianificate per la **v0.6.0** (dopo il primo giro reale di `v
 - **RF-1 · Configurazione rami per-repo direttamente dalla dashboard (`--allow-config` / `--allow-freeze`).**
   - Nel box `Repo fratelli` di `board-view.py`, aggiungere un pulsante/link `Configura rami` che apre un dialog CSRF-safe per impostare/aggiornare per singolo repo `BRANCH_STORE_<repo>`, `BRANCH_RELEASE_<repo>`, `BRANCH_DEV_<repo>` e `HOTFIX_MERGE_INTO_<repo>` (scrivendo su `.taskflow` e validando con `task.sh check`).
   - Nel dialog pre-freeze di una spec `draft`, consentire di impostare o correggere `base_branch` e `merge_into` per ciascun repo impattato prima di avviare il freeze asincrono.
-- **RF-2 · Riquadro stato e link Knowledge Graph (`graphify-out/`).**
-  - Se nel progetto/hub esiste `graphify-out/graph.json`, `board-view.py` mostra una card compatta **Knowledge Graph (Graphify)** con numero di nodi/archi/comunità principali, data ultimo aggiornamento, link per aprire `graphify-out/graph.html` (servito in sola lettura su localhost se richiesto, o percorso locale) e avviso se il grafo è più vecchio dell'ultima spec chiusa (`graphify --update`).
-  - Se `graphify-out/` non esiste, il riquadro non compare (zero rumore per progetti senza Graphify).
+- **RF-2 · Riquadro stato, creazione e aggiornamento Knowledge Graph (`graphify-out/`).**
+  - Se nel progetto/hub esiste `graphify-out/graph.json`, `board-view.py` mostra la card **Knowledge Graph (Graphify)** con numero di nodi/archi/comunità principali, data ultimo aggiornamento, link/percorso `graphify-out/graph.html`, avviso se il grafo è più vecchio dell'ultima spec chiusa e (con azioni opt-in CSRF-safe) pulsante asincrono **`Aggiorna grafo`** (`graphify --update`, stato `In aggiornamento…`).
+  - Se `graphify-out/` **non esiste ancora** (sia in nuovi progetti sia in progetti già esistenti), la card consente comunque di **crearlo subito dalla dashboard** tramite pulsante asincrono **`Crea grafo (graphify)`** (quando `graphify` è nel `PATH` e le azioni sono abilitate) oppure mostra il comando/istruzione rapida se `graphify` non è installato.
 
 ## 2. Struttura
 - `tools/board-view.py`, `scaffold/common/tools/board-view.py`

@@ -2,14 +2,14 @@
 id: T-027-04
 spec: SPEC-027
 title: UI board-view.py: badge flusso rami sulle Spec e decisione backport leggibile
-status: todo
+status: in-progress
 level: base
 estimate: 15m
-owner:
-claimed_at:
-branch:
+owner: gentili76/pi@mac
+claimed_at: 2026-12-10T15:02Z
+branch: task/T-027-04-ui-board-view-py-badge-flusso-rami-sulle
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-027-02
@@ -37,3 +37,4 @@ Mostrare in `board-view.py` il flusso rami di ciascuna spec (`release → releas
 ## Note
 
 ## Log
+- 2026-12-10T15:02Z — gentili76/pi@mac — claim (era todo)

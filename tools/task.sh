@@ -707,21 +707,101 @@ task_lane() {
 }
 
 spec_merge_targets() { fm_get "$1" merge_into | tr -d ' \t'; }
+
+# Risoluzione per-task di base_branch e merge_into (SPEC-035 RF-2):
+# override esplicito sul task > politica da spec_type + chiavi _<repo> > campi della spec.
+# Senza repo: mantiene il comportamento esistente della spec.
+task_effective_base_branch() {
+  local tf="$1" tbase sf sbase repo stype rel dev
+  tbase="$(fm_get "$tf" base_branch)"
+  if [ -n "$tbase" ]; then printf '%s\n' "$tbase"; return 0; fi
+  sf="$(spec_file "$(fm_get "$tf" spec)")" || return 1
+  sbase="$(fm_get "$sf" base_branch)"
+  repo="$(fm_get "$tf" repo)"
+  if [ -z "$repo" ]; then
+    printf '%s\n' "$sbase"
+    return 0
+  fi
+  stype="$(fm_get "$sf" spec_type)"
+  case "$stype" in
+    hotfix)
+      rel="$(repo_branch_release "$repo")"
+      if [ -n "$rel" ]; then printf '%s\n' "$rel"
+      elif [ -n "$sbase" ]; then printf '%s\n' "$sbase"
+      else repo_base_branch "$repo"; fi
+      ;;
+    standard)
+      if [ -n "$sbase" ]; then printf '%s\n' "$sbase"
+      else
+        dev="$(repo_branch_dev "$repo")"
+        printf '%s\n' "${dev:-$(repo_base_branch "$repo")}"
+      fi
+      ;;
+    *)
+      if [ -n "$sbase" ]; then printf '%s\n' "$sbase"
+      else repo_base_branch "$repo"; fi
+      ;;
+  esac
+}
+
+task_effective_merge_targets() {
+  local tf="$1" tmerge sf smerge repo stype hmerge rel dev
+  tmerge="$(fm_get "$tf" merge_into | tr -d ' \t')"
+  if [ -n "$tmerge" ]; then printf '%s\n' "$tmerge"; return 0; fi
+  sf="$(spec_file "$(fm_get "$tf" spec)")" || return 1
+  smerge="$(spec_merge_targets "$sf")"
+  repo="$(fm_get "$tf" repo)"
+  if [ -z "$repo" ]; then
+    printf '%s\n' "$smerge"
+    return 0
+  fi
+  stype="$(fm_get "$sf" spec_type)"
+  case "$stype" in
+    hotfix)
+      hmerge="$(repo_hotfix_merge_into "$repo" | tr -d ' \t')"
+      if [ -n "$hmerge" ]; then
+        printf '%s\n' "$hmerge"
+      else
+        rel="$(repo_branch_release "$repo")"
+        if [ -n "$rel" ]; then
+          dev="$(repo_branch_dev "$repo")"
+          if [ -n "$dev" ] && [ "$dev" != "$rel" ]; then
+            printf '%s,%s\n' "$rel" "$dev"
+          else
+            printf '%s\n' "$rel"
+          fi
+        else
+          printf '%s\n' "$smerge"
+        fi
+      fi
+      ;;
+    standard)
+      if [ -n "$smerge" ]; then
+        printf '%s\n' "$smerge"
+      else
+        dev="$(repo_branch_dev "$repo")"
+        printf '%s\n' "${dev:-$(repo_base_branch "$repo")}"
+      fi
+      ;;
+    *)
+      printf '%s\n' "$smerge"
+      ;;
+  esac
+}
+
 task_primary_target() {
-  local sf targets
-  sf="$(spec_file "$(fm_get "$1" spec)")" || return 1
-  targets="$(spec_merge_targets "$sf")"
+  local targets
+  targets="$(task_effective_merge_targets "$1")" || return 1
   printf '%s\n' "${targets%%,*}"
 }
 
 # La base da registrare in deliver è quella dell'integrazione primaria. Una
 # spec standalone è revisionata rispetto al suo ramo di partenza, se esplicito.
 task_integration_tip() {
-  local tf="$1" lane="$2" sf target
+  local tf="$1" lane="$2" target
   target="$(task_primary_target "$tf")" || return 1
   if [ "$target" = none ]; then
-    sf="$(spec_file "$(fm_get "$tf" spec)")" || return 1
-    target="$(fm_get "$sf" base_branch)"
+    target="$(task_effective_base_branch "$tf")" || return 1
   fi
   if [ -z "$target" ]; then integration_tip "$lane"; return; fi
   valid_spec_branch "$target" || die "Ramo di integrazione non valido: $target"
@@ -729,9 +809,8 @@ task_integration_tip() {
 }
 
 init_backports() {
-  local tf="$1" sf targets
-  sf="$(spec_file "$(fm_get "$tf" spec)")" || return 1
-  targets="$(spec_merge_targets "$sf")"
+  local tf="$1" targets
+  targets="$(task_effective_merge_targets "$tf")" || return 1
   case "$targets" in *,*) fm_set "$tf" backport_pending "${targets#*,}" ;; esac
 }
 
@@ -1498,6 +1577,13 @@ DUP
       repo_declared "$repo" || e "$id: repo '$repo' non dichiarato in REPOS (dichiarati: ${repo_names:-nessuno})"
     elif [ -n "$repo_names" ] && [ "$st" != done ] && [ "$(fm_get "$spf" repo)" != "$REPO_HUB" ]; then
       e "$id: senza repo: in un hub con REPOS. Indica repo: <nome> ($repo_names) oppure, se il task è dell'hub, repo: $REPO_HUB nella spec $sp"
+    fi
+    # Politica branch per-task opzionale (SPEC-035 RF-2): stesse regole di sicurezza delle spec.
+    local tbase tmerge tpolicy_error
+    tbase="$(fm_get "$f" base_branch)"
+    tmerge="$(fm_get "$f" merge_into)"
+    if tpolicy_error="$(spec_branch_policy_error "" "$tbase" "$tmerge")"; then
+      e "$f: $tpolicy_error"
     fi
     # Livello del modello (SPEC-006): base o forte; senza level: vale forte.
     case "$(fm_get "$f" level)" in ""|base|forte) ;; *) e "$id: level '$(fm_get "$f" level)' non valido (base o forte)" ;; esac
@@ -2434,9 +2520,8 @@ task_code_context() {
   [ -n "$CODE_REPO" ] || return 0
   repo_declared "$CODE_REPO" ||
     { echo "✗ $(fm_get "$1" id): repo '$CODE_REPO' non dichiarato in REPOS." >&2; return 1; }
-  local sf checkout_base
-  sf="$(spec_file "$(fm_get "$1" spec)")" || return 1
-  checkout_base="$(fm_get "$sf" base_branch)"
+  local checkout_base
+  checkout_base="$(task_effective_base_branch "$1")" || return 1
   [ -z "$checkout_base" ] || valid_spec_branch "$checkout_base" || return 1
   CODE_DIR="$(repo_checkout "$CODE_REPO" "$checkout_base")" || return 1
   CODE_BASE="$(repo_base_branch "$CODE_REPO")"
@@ -2632,7 +2717,7 @@ cmd_worktree() {
   lock; require_base; require_clean; sync_base
   tf="$(task_file "$id")"; _assert_mine "$tf" "$id"
   sf="$(spec_file "$(fm_get "$tf" spec)")" || return 1
-  spec_base="$(fm_get "$sf" base_branch)"
+  spec_base="$(task_effective_base_branch "$tf")" || return 1
   [ -z "$spec_base" ] || valid_spec_branch "$spec_base" || die "base_branch non valido: $spec_base"
   lane="$(spec_lane "$sf")" || return 1
   # Repo fratello (SPEC-015 RF-3): checkout, sonde e ramo del task stanno nel repo dichiarato da repo:.
@@ -3570,10 +3655,9 @@ _backport_record() {
 }
 
 _backport_one() {
-  local tf="$1" BACKPORT_TARGET="$2" BACKPORT_APPROVED base tip marker checkout sf targets STAGED_COMMIT=""
+  local tf="$1" BACKPORT_TARGET="$2" BACKPORT_APPROVED base tip marker checkout targets STAGED_COMMIT=""
   valid_spec_branch "$BACKPORT_TARGET" || die "Destinazione backport non valida: $BACKPORT_TARGET"
-  sf="$(spec_file "$(fm_get "$tf" spec)")" || return 1
-  targets="$(spec_merge_targets "$sf")"
+  targets="$(task_effective_merge_targets "$tf")" || return 1
   case "$targets" in *,*) targets="${targets#*,}" ;; *) targets="" ;; esac
   case ",$targets," in *",$BACKPORT_TARGET,"*) ;; *) die "$BACKPORT_TARGET non è una destinazione secondaria della spec." ;; esac
   if [ -z "$CODE_REPO" ] && [ "$BACKPORT_TARGET" = "$STATE_BRANCH" ]; then

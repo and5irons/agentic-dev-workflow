@@ -2,7 +2,7 @@
 id: T-035-02
 spec: SPEC-035
 title: Risoluzione base_branch e merge_into per-task da spec_type e repo
-status: in-review
+status: done
 owner: valerio-svg/pi@mac
 claimed_at: 2026-12-10T17:50Z
 branch: task/T-035-02-risoluzione-base-branch-e-merge-into-per
@@ -49,3 +49,4 @@ Permettere a una singola macro-spec su hub di coordinare task su repo fratelli c
 - 2026-12-10T17:50Z — valerio-svg/pi@mac — preflight ok: git
 - 2026-12-10T18:02Z — valerio-svg/pi@mac — deliver 763605c85162b1f40dca2b53acc22605cd56840d — owner valerio-svg/pi@mac — test-hub-multirepo-branches.sh ok, test-init-wizard.sh ok, test-spec-branches.sh ok, task.sh check ok, cmp ok — persona=valerio-svg — membro=n/d — modello=n/d
 - 2026-12-10T18:04Z — valerio-svg/opus-reviewer@mac — review approve 763605c85162b1f40dca2b53acc22605cd56840d — giro 1 — revisore valerio-svg/opus-reviewer@mac — reviews/T-035-02/round-1.json — persona=valerio-svg — membro=n/d — modello=n/d
+- 2026-12-10T18:04Z — valerio-svg/pi@mac — done

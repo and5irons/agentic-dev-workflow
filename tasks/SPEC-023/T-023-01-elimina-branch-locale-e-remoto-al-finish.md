@@ -2,7 +2,7 @@
 id: T-023-01
 spec: SPEC-023
 title: Elimina branch locale e remoto al finish e aggiungi task.sh prune-branches
-status: in-review
+status: done
 level: base
 estimate: 15m
 owner: andrea/sonnet@mac
@@ -45,3 +45,4 @@ Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri 
 - 2026-12-10T13:57Z — andrea/sonnet@mac — preflight ok
 - 2026-12-10T14:31Z — andrea/orchestratore@mac — deliver da87f0fcb462fe40a6378ae5a99ac05409ee0393 — owner andrea/sonnet@mac — pulizia automatica branch locale/remoto al finish + task.sh prune-branches [--dry-run]; 40/40 test-prune-branches + check ok — persona=andrea — membro=n/d — modello=github-copilot/claude-sonnet-5.5
 - 2026-12-10T14:36Z — andrea/orchestratore@mac — review approve da87f0fcb462fe40a6378ae5a99ac05409ee0393 — giro 1 — revisore andrea/codex@mac — reviews/T-023-01/round-1.json — persona=andrea — membro=n/d — modello=github-copilot/gpt-5.3-codex
+- 2026-12-10T14:36Z — andrea/sonnet@mac — done

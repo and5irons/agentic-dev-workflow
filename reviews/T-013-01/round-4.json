@@ -1,0 +1,5 @@
+{"task":"T-013-01","round":4,"sha":"1179ecab2f65f40e5498ebcbb8c2782d78199c4d","reviewer":"revisore4/claude@mac","criteria":[
+{"id":"AC-1","outcome":"passato","evidence":"retro_alla_chiusura agganciato a finish/release/block-check (status done|ready); test 'AC-1: la spec è chiusa e la bozza nasce senza comandi in più', voce unica nell'indice, commit retro(SPEC-002) e checkout pulito; corsia futura: bozza SPEC-000 con spec ready; suite 683 ok, 0 falliti"},
+{"id":"AC-2","outcome":"passato","evidence":"test 'rigenerare con retro non duplica la voce' e 'la scheda rivista a mano è intatta' (cmp) passano; retro_alla_chiusura salta se la scheda esiste"},
+{"id":"AC-3","outcome":"passato","evidence":"_board_retro_pending: board mostra 'decisione: retrospettiva da rivedere: SPEC-002' e board --json {kind:retro,spec:SPEC-002}; la voce sparisce dopo la registrazione in docs/decisioni.md (test AC-3)"}
+],"verdict":"approve"}

@@ -32,7 +32,7 @@ import time
 import webbrowser
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import quote, urlsplit
+from urllib.parse import parse_qs, quote, urlencode, urlsplit
 
 HOST = "127.0.0.1"
 SECTIONS = [
@@ -78,6 +78,10 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;p
 th{color:#9AA3B2;font-weight:500;border-top:0}
 .scroll{overflow-x:auto}
 .claim{color:#BFDBFE}.eta{color:#9AA3B2}
+.views{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:0 0 10px}
+a.pill{text-decoration:none}a.pill:hover{background:#27364F}
+.pill.on{background:#3B82F6;color:#fff}
+.group{margin:12px 0 0;padding-top:8px;border-top:1px solid #262B36}
 .late{background:#2A1215;color:#FECACA;border:1px solid #7F1D1D;border-radius:999px;padding:1px 9px}
 """
 
@@ -336,6 +340,96 @@ def done_order(ids, by_id):
     return sorted(ids, key=key, reverse=True)
 
 
+DONE_VIEWS = [
+    ("recent", "Più recenti"),
+    ("alpha", "Alfabetica (ID)"),
+    ("author", "Per autore"),
+    ("duration", "Per tempistiche"),
+]
+NO_AUTHOR = "(senza autore)"
+
+
+def query_value(query, name):
+    """Primo valore del parametro nella query string (dict di parse_qs); stringa vuota se assente."""
+    values = (query or {}).get(name) or [""]
+    return values[0] if isinstance(values[0], str) else ""
+
+
+def estimate_minutes(value):
+    """Minuti di una stima come 20m, 1h, 1h30m o minuti interi; None se vuota o non valida."""
+    if not isinstance(value, str):
+        return None
+    match = re.fullmatch(r"(?:(\d+)h)?(?:(\d+)m?)?", value.strip().lower())
+    if not match or not (match.group(1) or match.group(2)):
+        return None
+    minutes = int(match.group(1) or 0) * 60 + int(match.group(2) or 0)
+    return minutes if minutes > 0 else None
+
+
+def minutes_text(minutes):
+    """`12m` sotto l'ora, `1h 05m` da un'ora in su."""
+    return "{}m".format(minutes) if minutes < 60 else "{}h {:02d}m".format(minutes // 60, minutes % 60)
+
+
+def done_duration(t):
+    """(minuti, effettiva?) di un task fatto: completed_at - claimed_at, altrimenti la stima; None se nessuna è disponibile."""
+    start, end = parse_utc(t.get("claimed_at")), parse_utc(t.get("completed_at"))
+    if start and end and end >= start:
+        return int((end - start).total_seconds() // 60), True
+    minutes = estimate_minutes(t.get("estimate"))
+    return (minutes, False) if minutes else None
+
+
+def done_author(t):
+    owner = t.get("owner")
+    return owner.strip() if isinstance(owner, str) and owner.strip() else NO_AUTHOR
+
+
+def done_view_order(ids, by_id, view):
+    """Ordine dei fatti per la vista scelta; ogni vista parte da done_order (più recenti prima) per gli spareggi."""
+    recent = done_order(ids, by_id)
+    if view == "alpha":
+        return sorted(ids, key=lambda tid: (tuple(int(p) for p in re.findall(r"\d+", str(tid))), str(tid)))
+    if view == "author":
+        return sorted(recent, key=lambda tid: done_author(by_id.get(tid) or {}).lower())
+    if view == "duration":
+        def key(tid):
+            found = done_duration(by_id.get(tid) or {})
+            return (found is None, -found[0] if found else 0)
+        return sorted(recent, key=key)
+    return recent
+
+
+def done_url(view, author):
+    params = [(k, v) for k, v in (("done_sort", view if view != "recent" else ""), ("done_author", author)) if v]
+    return "?" + urlencode(params) if params else "?"
+
+
+def done_controls(view, author, authors):
+    """Pill cliccabili (link GET, la pagina non ha script) per vista e autore: restano nell'URL e quindi nel refresh."""
+    def pill(label, view_, author_, on):
+        if on:
+            return '<span class="pill on" aria-current="true">{}</span>'.format(e(label))
+        return '<a class="pill" href="{}">{}</a>'.format(e(done_url(view_, author_)), e(label))
+    out = ['<div class="views small"><span class="muted">Vista</span>']
+    out.extend(pill(label, key, author, key == view) for key, label in DONE_VIEWS)
+    out.append('</div><div class="views small"><span class="muted">Autore</span>')
+    out.append(pill("Tutti", view, "", not author))
+    out.extend(pill(a, view, a, a == author) for a in authors)
+    out.append("</div>")
+    return "".join(out)
+
+
+def done_task_line(t, view):
+    line = task_line(t)
+    found = done_duration(t)
+    if view == "duration" and found:
+        minutes, actual = found
+        line = line[:-len("</div></div>")] + ' · <span class="eta mono">{} {}</span></div></div>'.format(
+            "durata" if actual else "stima", e(minutes_text(minutes)))
+    return line
+
+
 def task_line(t, now=None):
     bits = ['<div class="row"><div><span class="mono">{}</span> {}</div><div class="small muted">'.format(e(t.get("id")), e(t.get("title")))]
     extra = []
@@ -369,7 +463,7 @@ def task_line(t, now=None):
     return "".join(bits)
 
 
-def render_project(entry):
+def render_project(entry, query=None):
     folder = entry["folder"]
     name = os.path.basename(os.path.abspath(folder)) or folder
     if "error" in entry:
@@ -417,7 +511,24 @@ def render_project(entry):
         if not ids:
             out.append('<div class="muted">Nessuno.</div>')
         if key == "fatti":
-            ids = done_order(ids, by_id)
+            view = query_value(query, "done_sort")
+            view = view if view in dict(DONE_VIEWS) else "recent"
+            authors = sorted({done_author(by_id[tid]) for tid in ids if tid in by_id}, key=str.lower)
+            author = query_value(query, "done_author")
+            author = author if author in authors else ""
+            out.append(done_controls(view, author, authors))
+            ids = [tid for tid in done_view_order(ids, by_id, view)
+                   if not author or done_author(by_id.get(tid) or {}) == author]
+            group = None
+            for tid in ids:
+                if tid not in by_id:
+                    continue
+                if view == "author" and done_author(by_id[tid]) != group:
+                    group = done_author(by_id[tid])
+                    out.append('<div class="group mono small muted">{}</div>'.format(e(group)))
+                out.append(done_task_line(by_id[tid], view))
+            out.append("</section>")
+            continue
         for tid in ids:
             if tid in by_id:
                 out.append(task_line(by_id[tid]))
@@ -468,8 +579,8 @@ def render_project(entry):
     return "".join(out)
 
 
-def render_page(entries, every):
-    body = "".join(render_project(x) for x in entries)
+def render_page(entries, every, query=None):
+    body = "".join(render_project(x, query) for x in entries)
     return ('<!doctype html><html lang="it"><head><meta charset="utf-8">'
             '<meta http-equiv="refresh" content="{every}"><meta name="viewport" content="width=device-width,initial-scale=1">'
             '<title>Postazione</title><style>{css}</style></head><body><div class="wrap">'
@@ -508,7 +619,7 @@ def make_handler(cache, every):
                 return self._send(403, "text/plain; charset=utf-8", "Solo richieste a 127.0.0.1 o localhost.\n")
             path = self.path.split("?", 1)[0]
             if path == "/":
-                return self._send(200, "text/html; charset=utf-8", render_page(cache.get(), every))
+                return self._send(200, "text/html; charset=utf-8", render_page(cache.get(), every, parse_qs(self.path.partition("?")[2])))
             if path == "/status.json":
                 return self._send(200, "application/json; charset=utf-8", json.dumps(cache.get(), ensure_ascii=False))
             return self._send(404, "text/plain; charset=utf-8", "Non trovato.\n")

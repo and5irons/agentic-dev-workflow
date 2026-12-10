@@ -2,13 +2,14 @@
 id: T-017-07
 spec: SPEC-017
 title: Ponte post-retrospettiva verso SKILL.md e graphify --update
-status: todo
+status: in-progress
 level: base
-owner:
-claimed_at:
-branch:
+owner: gentili76/pi@mac
+claimed_at: 2026-12-10T10:17Z
+branch: task/T-017-07-ponte-post-retrospettiva-verso-skill-md
 depends_on: T-013-01
 created_at: 2026-12-10T08:12Z
+approved_commit: 
 ---
 
 # T-017-07 — Ponte post-retrospettiva verso SKILL.md e graphify --update
@@ -30,3 +31,4 @@ Fornire uno script autonomo `tools/retro-apply.sh` che trasforma i candidati app
 Dipende da `T-013-01` (retrospettiva automatica a chiusura spec) ed è completamente disgiunto da `tools/task.sh`.
 
 ## Log
+- 2026-12-10T10:17Z — gentili76/pi@mac — claim (era todo)

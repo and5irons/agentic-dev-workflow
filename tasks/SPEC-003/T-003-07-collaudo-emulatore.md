@@ -7,15 +7,15 @@ owner: andrea/sonnet@mac
 claimed_at: 2026-12-10T09:51Z
 branch: task/T-003-07-collaudo-emulatore
 delivered_commit: 0ae24fc867c6a172ca8e9237e40bf3745273aa72
-approved_commit: 
-review_round: 2
+approved_commit: 0ae24fc867c6a172ca8e9237e40bf3745273aa72
+review_round: 3
 criteria_format: ids
 depends_on: T-003-03,T-003-06
 created_at: 2026-12-06
 review_mode: report
 delivery_base: 58bbf75ddda018e90b0dfbb7fe602d1dea7d30b4
-review_report: reviews/T-003-07/round-2.json
-authorized_review_round: 3
+review_report: reviews/T-003-07/round-3.json
+authorized_review_round: 
 ---
 
 # T-003-07 — Collaudo su un task che richiede un emulatore
@@ -49,3 +49,4 @@ Un task che richiede un emulatore non fa partire un agente che non lo ha, e il g
 - 2026-12-10T09:51Z — andrea/sonnet@mac — claim (era changes-requested)
 - 2026-12-10T09:51Z — andrea/sonnet@mac — preflight ok
 - 2026-12-10T09:58Z — andrea/orchestratore@mac — deliver 0ae24fc867c6a172ca8e9237e40bf3745273aa72 — owner andrea/sonnet@mac — giro 3: retrospettiva reale SPEC-003 rigenerata + evidenze collaudo AVD reale su macOS + merge pulito develop — persona=andrea — membro=n/d — modello=github-copilot/claude-sonnet-5.5
+- 2026-12-10T10:00Z — andrea/orchestratore@mac — review approve 0ae24fc867c6a172ca8e9237e40bf3745273aa72 — giro 3 — revisore andrea/codex@mac — reviews/T-003-07/round-3.json — persona=andrea — membro=n/d — modello=github-copilot/gpt-5.3-codex

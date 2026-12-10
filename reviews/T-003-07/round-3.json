@@ -1,0 +1,29 @@
+{
+  "task": "T-003-07",
+  "round": 3,
+  "sha": "0ae24fc867c6a172ca8e9237e40bf3745273aa72",
+  "reviewer": "andrea/codex@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Nel diff `/tmp/T-003-07-r3.diff` (sezione `docs/retrospettive/SPEC-003.md`, trascrizione collaudo) il caso con `ANDROID_AVD_HOME` vuoto mostra: `preflight T-000-01` con `exit=1` e messaggio `manca android-emulator`; `worktree T-000-01 ...` con `exit=1` e `Checkout non aperto`; verifica finale `test ! -e .../work` con `exit=0`. Quindi il fallimento avviene prima dell’apertura checkout."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Nel diff (`docs/retrospettive/SPEC-003.md`) `who-can T-000-01` propone il membro `sviluppatore` che dichiara `android-emulator`; nello stesso collaudo, con AVD reale, `preflight` passa (`✓ Ambiente pronto`) e `worktree` apre il branch `task/T-000-01-collaudo-android-reale`. Artefatti orchestratore confermati direttamente: `sw_vers` genuino su questo Mac e `bash tools/probes/android-emulator.sh` => `ok: 1 AVD ...`."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "Il diff aggiorna `docs/retrospettive/SPEC-003.md` includendo una retro bozza con candidati di miglioramento e, nella sezione di collaudo, esplicita che i 2 preflight KO sono tempo evitato (agente non partito/checkout non aperto) e riporta il candidato `Sonda · android-emulator` con `Stato: aperta.` dalla retro generata del repo di prova. In `tests/test.sh` sono aggiunti test che verificano sia metriche KO (`preflight_falliti >= 2`) sia presenza del candidato aperto (`Sonda · android-emulator`, `Stato: aperta.`)."
+    },
+    {
+      "id": "AC-4",
+      "outcome": "passato",
+      "evidence": "Artefatti orchestratore: `git diff --stat 58bbf75..0ae24fc` limitato ai 2 file autorizzati; `bash -n tests/test.sh` exit 0; `bash tools/task.sh check` => `✓ Controlli superati.` (exit 0); test specifici T-003-07 in `tests/test.sh` verdi. Nessuna regressione segnalata."
+    }
+  ],
+  "verdict": "approve"
+}

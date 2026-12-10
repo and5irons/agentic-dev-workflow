@@ -12,7 +12,7 @@ review_round:
 criteria_format: ids
 depends_on: T-035-02
 level: forte
-requires:
+requires: git
 external_spec:
 external_id:
 created_at: 2026-12-10T16:52Z
@@ -21,23 +21,23 @@ created_at: 2026-12-10T16:52Z
 # T-035-03 — Comando task.sh backport e conferma chiusura spec su hub
 
 ## Obiettivo
-Una frase: cosa esiste/funziona alla fine di questo task.
+Implementare `task.sh backport` per eseguire e tracciare i merge secondari sui repo fratelli e garantire che la macro-spec sull'hub passi a `done` solo dopo la chiusura e conferma di tutti i `backport_pending`.
 
 ## File toccati
-Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri task paralleli; test nuovi in file dedicati.
-- `path/del/file`
+- `tools/task.sh` e `scaffold/common/tools/task.sh`
+- `tests/test-hub-multirepo-branches.sh` *(estensione ciclo completo `finish` → `backport` → chiusura spec)*
 
 ## Ambiente richiesto
-Senza `requires:` il task chiede solo git e shell. Altrimenti una riga per capacità, con il motivo:
-- `android-emulator`: es. i test strumentali girano su un AVD.
+- `git`: test end-to-end multi-repo con cherry-pick/merge e gestione conflitti.
 
 ## Livello del modello
-- `forte`: perché serve un modello forte (es. area nuova, scelte di progetto). Scrivi `level: base` se il lavoro è
-  meccanico e i criteri bastano a guidarlo: costa meno token.
+- `forte`: gestisce transazioni multi-repo, backport idempotente/sicuro, conflitti puliti e chiusura atomica della spec sull'hub.
 
 ## Criteri di accettazione
-- [ ] AC-1: Comportamento osservabile da verificare.
-- [ ] AC-2: Build e test passano, nessuna regressione.
+- [ ] AC-1: `finish` su un task con `backport_pending` non vuoto NON chiude la spec a `done`, ma registra `backport_pending` sul task nell'hub e lo espone in `board` / `board --json`.
+- [ ] AC-2: `bash tools/task.sh backport T-NNN-NN [--into <ramo> | --all]` applica lo SHA approvato sul ramo secondario del repo fratello (o apre PR se `FINISH_MODE_<repo>=pr`), registra l'esito nel log del task e rimuove il ramo completato da `backport_pending` sull'hub.
+- [ ] AC-3: In caso di conflitto durante il backport, il comando interrompe l'operazione senza lasciare il repo fratello in stato sporco e senza rimuovere il ramo da `backport_pending`.
+- [ ] AC-4: Quando tutti i task e tutti i `backport_pending` della spec sono completati e confermati sull'hub, la spec passa automaticamente a `done` (e aggiorna la retrospettiva); `tests/test.sh` e `tests/test-hub-multirepo-branches.sh` passano.
 
 ## Note
 

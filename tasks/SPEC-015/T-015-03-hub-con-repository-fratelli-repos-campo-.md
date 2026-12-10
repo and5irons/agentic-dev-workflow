@@ -2,14 +2,15 @@
 id: T-015-03
 spec: SPEC-015
 title: Hub con repository fratelli: REPOS, campo repo e worktree
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/opus@mac
+claimed_at: 2026-12-10T09:08Z
+branch: task/T-015-03-hub-con-repository-fratelli-repos-campo
 depends_on: T-015-02
 level: forte
 requires:
 created_at: 2026-12-09T07:57Z
+approved_commit: 
 ---
 
 # T-015-03 — Hub con repository fratelli: REPOS, campo repo e worktree
@@ -32,3 +33,4 @@ Un hub dichiara i repository fratelli e i task vi aprono la worktree.
 ## Note
 
 ## Log
+- 2026-12-10T09:08Z — andrea/opus@mac — claim (era todo)

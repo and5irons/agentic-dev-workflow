@@ -3,6 +3,8 @@ id: T-034-01
 spec: SPEC-034
 title: Documenta flusso completo e prompt onboarding collega in README, WORKFLOW e AGENTIC
 status: todo
+level: base
+estimate: 15m
 owner:
 claimed_at:
 branch:
@@ -10,8 +12,7 @@ delivered_commit:
 approved_commit:
 review_round:
 criteria_format: ids
-depends_on: 
-level: forte
+depends_on:
 requires:
 external_spec:
 external_id:
@@ -21,23 +22,19 @@ created_at: 2026-12-10T16:49Z
 # T-034-01 — Documenta flusso completo e prompt onboarding collega in README, WORKFLOW e AGENTIC
 
 ## Obiettivo
-Una frase: cosa esiste/funziona alla fine di questo task.
+Aggiungere in `README.md`, `WORKFLOW.md` e `AGENTIC.md` (radice e scaffold) il flusso chiaro per chi si unisce a un progetto già configurato (senza reinstallare) e il prompt pronto in 5 passi per la sua AI.
 
 ## File toccati
-Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri task paralleli; test nuovi in file dedicati.
-- `path/del/file`
-
-## Ambiente richiesto
-Senza `requires:` il task chiede solo git e shell. Altrimenti una riga per capacità, con il motivo:
-- `android-emulator`: es. i test strumentali girano su un AVD.
-
-## Livello del modello
-- `forte`: perché serve un modello forte (es. area nuova, scelte di progetto). Scrivi `level: base` se il lavoro è
-  meccanico e i criteri bastano a guidarlo: costa meno token.
+- `README.md`
+- `WORKFLOW.md`
+- `scaffold/common/WORKFLOW.md`
+- `AGENTIC.md`
+- `scaffold/common/AGENTIC.md`
 
 ## Criteri di accettazione
-- [ ] AC-1: Comportamento osservabile da verificare.
-- [ ] AC-2: Build e test passano, nessuna regressione.
+- [ ] AC-1: `README.md` spiega chiaramente il flusso tra prima installazione e ingresso di un secondo collega (che non deve rilanciare `install.sh`) e include il prompt pronto da copiare con tutti e 5 i passi sicuri (senza commit, push, freeze o claim): `git pull` su `develop` pulito, `install-hooks` + `check`, verifica percorsi repo fratelli in `.taskflow`, avvio dashboard `avvia.sh`, riepilogo spec/task (`list`) + domanda su `team.tsv`.
+- [ ] AC-2: `WORKFLOW.md` / `scaffold/common/WORKFLOW.md` e `AGENTIC.md` / `scaffold/common/AGENTIC.md` richiamano il flusso di ingresso del collega senza reinstallare e le coppie radice↔scaffold sono identiche byte per byte (`diff -u` exit 0).
+- [ ] AC-3: `bash tools/task.sh check` passa senza regressioni (e nessun nuovo percorso non documentato rompe AC-1 di `T-010-04` in `AGENTIC.md`).
 
 ## Note
 

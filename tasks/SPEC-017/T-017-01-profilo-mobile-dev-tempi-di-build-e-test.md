@@ -2,7 +2,7 @@
 id: T-017-01
 spec: SPEC-017
 title: Profilo mobile-dev: tempi di build e test mirati Android/Robolectric
-status: in-progress
+status: in-review
 level: base
 owner: andrea/sonnet@mac
 claimed_at: 2026-12-10T08:14Z
@@ -10,6 +10,9 @@ branch: task/T-017-01-profilo-mobile-dev-tempi-di-build-e-test
 depends_on:
 created_at: 2026-12-10T08:12Z
 approved_commit: 
+review_mode: report
+delivered_commit: 212a2ed7379367de7e157c122c440136938d2c3c
+delivery_base: 79f561eb03ca241ac699079c05505a3688935219
 ---
 
 # T-017-01 — Profilo mobile-dev: tempi di build e test mirati Android/Robolectric
@@ -32,3 +35,4 @@ Task completamente disgiunto da `tools/task.sh`: lavorabile in parallelo a quals
 ## Log
 - 2026-12-10T08:14Z — andrea/sonnet@mac — claim (era todo)
 - 2026-12-10T08:14Z — andrea/sonnet@mac — preflight ok
+- 2026-12-10T08:26Z — andrea/orchestratore@mac — deliver 212a2ed7379367de7e157c122c440136938d2c3c — owner andrea/sonnet@mac — mobile-dev.md + mobile-dev.toml (build-codex.py); task.sh check ok; tests/test.sh 654 ok 0 fail — persona=andrea — membro=n/d — modello=github-copilot/claude-sonnet-5.5

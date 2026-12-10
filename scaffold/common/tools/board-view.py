@@ -105,6 +105,17 @@ a.pill,a.author-toggle{text-decoration:none}a.pill:hover{background:#27364F}
 .pill.on{background:#3B82F6;color:#fff}
 .group{margin:12px 0 0;padding-top:8px;border-top:1px solid #262B36}
 .late{background:#2A1215;color:#FECACA;border:1px solid #7F1D1D;border-radius:999px;padding:1px 9px}
+.freeze-row{align-items:center}.freeze-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.freezing{background:#1E3A8A;color:#DBEAFE}
+.freeze-error{flex-basis:100%;margin:6px 0 0;padding:8px 10px;border:1px solid #7F1D1D;border-radius:8px;background:#2A1215;color:#FECACA;white-space:pre-wrap;word-break:break-word}
+.spec-dialog{display:none;position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:100;padding:4vh 16px;box-sizing:border-box}
+.spec-dialog:target{display:flex;align-items:center;justify-content:center}
+.spec-dialog-panel{width:100%;max-width:900px;max-height:85vh;overflow:auto;box-sizing:border-box;padding:0 28px 24px;background:#171A21;border:1px solid #262B36;border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.spec-dialog-head{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:18px 0 12px;background:#171A21;border-bottom:1px solid #262B36}
+.spec-dialog-head h2{margin:0;font-size:18px}.spec-dialog h3{margin:22px 0 8px;font-size:15px}
+.spec-text{margin:16px 0 0;padding:16px 18px;background:#0F1115;border:1px solid #262B36;border-radius:8px;white-space:pre-wrap;word-break:break-word;font:14px/1.65 'JetBrains Mono',ui-monospace,Menlo,monospace}
+.spec-dialog li{margin:4px 0}.spec-dialog form{margin-top:18px}
+.spec-dialog button{font:inherit;font-weight:600;padding:8px 16px;border-radius:8px;border:1px solid #3B82F6;background:#3B82F6;color:#fff;cursor:pointer}
 """
 
 
@@ -381,51 +392,108 @@ class Cache:
         self.folders, self.every = folders, every
         self.lock, self.when, self.value = threading.Lock(), 0.0, None
         self.results = {}
+        # Stato dei freeze avviati dalla postazione per (cartella, SPEC-NNN): running, done o error.
+        self.freeze_lock, self.freeze_actions = threading.Lock(), {}
+
+    def _decorate(self, value):
+        with self.freeze_lock:
+            actions = dict(self.freeze_actions)
+        return [dict(entry, sync_result=self.results.get(i),
+                     freeze_actions={spec: dict(state) for (folder, spec), state in actions.items()
+                                     if folder == self.folders[i]})
+                for i, entry in enumerate(value)]
 
     def _entries(self):
         if self.value is None or time.monotonic() - self.when >= self.every:
             self.value = [read_board(f) for f in self.folders]
             self.when = time.monotonic()
-        return [dict(entry, sync_result=self.results.get(i)) for i, entry in enumerate(self.value)]
+        return self._decorate(self.value)
+
+    def freezing(self):
+        with self.freeze_lock:
+            return any(state["state"] == "running" for state in self.freeze_actions.values())
 
     def get(self):
-        with self.lock:
+        # Durante un freeze in background la pagina mostra l'ultima lettura invece di aspettare il lock.
+        if not self.lock.acquire(blocking=not self.freezing()):
+            stale = self.value
+            if stale is not None:
+                return self._decorate(stale)
+            self.lock.acquire()
+        try:
             return self._entries()
+        finally:
+            self.lock.release()
 
-    def freeze(self, index, spec, expected):
-        with self.lock:
-            folder = self.folders[index]
-            entry = read_board(folder)
-            data = entry.get("data", {})
-            src = data.get("source", {})
-            if data.get("offline") or src.get("commit") != expected or spec not in entry.get("freeze_documents", {}):
-                return "La bozza o lo stato Git sono cambiati o non sono verificabili. Riapri la postazione."
-            ref = src.get("ref", "")
-            if src.get("kind") == "remote":
-                ref = ref.partition("/")[2]
-            head = git_develop(folder, "symbolic-ref", "--quiet", "HEAD")
-            commit = git_develop(folder, "rev-parse", "HEAD")
-            status = git_develop(folder, "status", "--porcelain=v1", "--untracked-files=all")
-            if (not head or head.returncode or head.stdout.strip() != "refs/heads/" + ref
-                    or not commit or commit.returncode or commit.stdout.strip() != expected
-                    or not status or status.returncode or status.stdout):
-                return "Serve un checkout pulito e allineato sul ramo di stato."
-            script = os.path.join(folder, "tools", "task.sh")
-            env = dict(os.environ, GIT_TERMINAL_PROMPT="0")
-            try:
-                check = subprocess.run(["bash", script, "check"], cwd=folder, env=env, capture_output=True,
-                                       text=True, errors="replace", timeout=60)
-                if check.returncode:
-                    return "Controlli non superati: " + check.stderr.strip()[:4000]
-                result = subprocess.run(["bash", script, "freeze", spec], cwd=folder, env=env, capture_output=True,
-                                        text=True, errors="replace", timeout=90)
-            except (OSError, subprocess.TimeoutExpired):
-                return "Freeze non confermato. Verifica lo stato del repository prima di riprovare."
-            finally:
-                self.value = None
-            if result.returncode:
-                return "Freeze non riuscito: " + (result.stderr or result.stdout).strip()[:4000]
-            return ""
+    def start_freeze(self, index, spec, expected, guard=None):
+        """Segna il freeze come running e lo esegue in un thread: la richiesta HTTP non aspetta task.sh.
+
+        Un secondo invio sulla stessa spec mentre il primo è running non avvia un altro processo.
+        """
+        key = (self.folders[index], spec)
+        with self.freeze_lock:
+            if self.freeze_actions.get(key, {}).get("state") == "running":
+                return
+            self.freeze_actions[key] = {"state": "running", "message": ""}
+        thread = threading.Thread(target=self._freeze_in_background, args=(index, spec, expected, guard),
+                                  daemon=True)
+        try:
+            thread.start()
+        except RuntimeError:
+            with self.freeze_lock:
+                self.freeze_actions[key] = {"state": "error", "message": "Impossibile avviare il freeze in background."}
+
+    def _freeze_in_background(self, index, spec, expected, guard):
+        # Il guard del riavvio evita di sostituire il worker a metà freeze; un riavvio già in corso lo tiene.
+        if guard is not None:
+            guard.acquire()
+        try:
+            with self.lock:
+                try:
+                    error = self._run_freeze(index, spec, expected)
+                except Exception as exc:  # Lo stato non deve restare running per sempre.
+                    error = "Freeze non riuscito: errore inatteso ({}).".format(exc)
+                finally:
+                    self.value = None
+                with self.freeze_lock:
+                    self.freeze_actions[(self.folders[index], spec)] = {
+                        "state": "error" if error else "done", "message": error}
+        finally:
+            if guard is not None:
+                guard.release()
+
+    def _run_freeze(self, index, spec, expected):
+        """Verifica snapshot e checkout, poi task.sh check e freeze. Da chiamare con self.lock acquisito."""
+        folder = self.folders[index]
+        entry = read_board(folder)
+        data = entry.get("data", {})
+        src = data.get("source", {})
+        if data.get("offline") or src.get("commit") != expected or spec not in entry.get("freeze_documents", {}):
+            return "La bozza o lo stato Git sono cambiati o non sono verificabili. Riapri la postazione."
+        ref = src.get("ref", "")
+        if src.get("kind") == "remote":
+            ref = ref.partition("/")[2]
+        head = git_develop(folder, "symbolic-ref", "--quiet", "HEAD")
+        commit = git_develop(folder, "rev-parse", "HEAD")
+        status = git_develop(folder, "status", "--porcelain=v1", "--untracked-files=all")
+        if (not head or head.returncode or head.stdout.strip() != "refs/heads/" + ref
+                or not commit or commit.returncode or commit.stdout.strip() != expected
+                or not status or status.returncode or status.stdout):
+            return "Serve un checkout pulito e allineato sul ramo di stato."
+        script = os.path.join(folder, "tools", "task.sh")
+        env = dict(os.environ, GIT_TERMINAL_PROMPT="0")
+        try:
+            check = subprocess.run(["bash", script, "check"], cwd=folder, env=env, capture_output=True,
+                                   text=True, errors="replace", timeout=60)
+            if check.returncode:
+                return "Controlli non superati: " + check.stderr.strip()[:4000]
+            result = subprocess.run(["bash", script, "freeze", spec], cwd=folder, env=env, capture_output=True,
+                                    text=True, errors="replace", timeout=90)
+        except (OSError, subprocess.TimeoutExpired):
+            return "Freeze non confermato. Verifica lo stato del repository prima di riprovare."
+        if result.returncode:
+            return "Freeze non riuscito: " + (result.stderr or result.stdout).strip()[:4000]
+        return ""
 
     def align(self, index):
         # Condiviso con le letture: il fetch di un refresh non corre con il pull.
@@ -993,32 +1061,53 @@ def open_board_section(title_html, style=""):
         style, title_html)
 
 
+FREEZE_RUNNING = "In congelamento…"
+
+
 def render_freeze(decision, entry, tasks, index, token):
+    """(riga compatta per Decisioni tue, dialog CSS :target con spec, task in bozza e pulsante di freeze)."""
     spec = decision.get("spec", "")
     if not re.fullmatch(r"SPEC-[0-9]+", spec):
-        return ""
-    out = ['<details class="freeze-spec"><summary>{}</summary>'.format(e(DECISION_TEXT["freeze"](decision)))]
+        return "", ""
+    dialog_id = "spec-dialog-{}-{}".format(index, spec)
+    action = (entry.get("freeze_actions") or {}).get(spec) or {}
+    running = action.get("state") == "running"
+    badge = '<span class="pill freezing" role="status">{}</span>'.format(FREEZE_RUNNING) if running else ""
+    error = ""
+    if action.get("state") == "error":
+        error = ('<div class="freeze-error small" role="alert"><strong>Freeze non completato.</strong> {} '
+                 'Puoi riprovare da Leggi spec.</div>').format(e(action.get("message")))
+    row = ('<div class="row freeze-row"><span>{}</span><span class="freeze-actions">'
+           '<a class="pill" href="#{}">Leggi spec</a>{}</span>{}</div>').format(
+               e(DECISION_TEXT["freeze"](decision)), dialog_id, badge, error)
+    out = ['<div class="spec-dialog" id="{id}" role="dialog" aria-modal="true" aria-labelledby="{id}-title">'
+           '<div class="spec-dialog-panel"><div class="spec-dialog-head"><h2 id="{id}-title">{title}</h2>'
+           '<a class="pill" href="#">Chiudi</a></div>'.format(
+               id=dialog_id, title=e("{} — {}".format(spec, decision.get("title", ""))))]
+    if badge:
+        out.append('<p>{}</p>'.format(badge))
+    out.append(error)
     document = entry.get("freeze_documents", {}).get(spec)
     if document is None:
         out.append('<p>Contenuto della spec non disponibile nello snapshot.</p>')
     else:
-        out.append('<pre style="white-space:pre-wrap;overflow-wrap:anywhere">{}</pre>'.format(e(document)))
-    out.append('<ul>')
+        out.append('<pre class="spec-text">{}</pre>'.format(e(document)))
+    out.append('<h3>Task in bozza</h3><ul>')
     for task in tasks:
         if task.get("spec") == spec:
-            out.append('<li>{} — {} · livello: {} · stima: {} · dipendenze: {}</li>'.format(
+            out.append('<li><span class="mono">{}</span> — {} · livello: {} · stima: {} · dipendenze: {}</li>'.format(
                 e(task.get("id")), e(task.get("title")), e(task.get("level") or "forte"),
                 e(task.get("estimate") or "non indicata"), e(", ".join(task.get("depends_on") or []) or "nessuna")))
     out.append('</ul>')
-    if token and document is not None and not entry["data"].get("offline"):
+    if token and document is not None and not running and not entry["data"].get("offline"):
         out.append('<form method="POST" action="/action/freeze">'
                    '<input type="hidden" name="csrf" value="{}">'
                    '<input type="hidden" name="repo" value="{}">'
                    '<input type="hidden" name="spec_id" value="{}">'
                    '<input type="hidden" name="commit" value="{}">'
-                   '<button type="submit">Congela spec</button></form>'.format(
-                       e(token), index, e(spec), e(entry["data"]["source"]["commit"])))
-    return "".join(out) + '</details>'
+                   '<button type="submit">Congela {}</button></form>'.format(
+                       e(token), index, e(spec), e(entry["data"]["source"]["commit"]), e(spec)))
+    return row, "".join(out) + '</div></div>'
 
 
 def render_project(entry, query=None, index=0, token=None, known_authors=None, freeze_token=None):
@@ -1110,12 +1199,15 @@ def render_project(entry, query=None, index=0, token=None, known_authors=None, f
     out.append('</div><div class="side">')
 
     decisions = d.get("decisions", [])
+    dialogs = []
     out.append(open_board_section("Decisioni tue", " warn"))
     if not decisions:
         out.append('<div class="muted">Nessuna in attesa.</div>')
     for dec in decisions:
         if dec.get("kind") == "freeze" and entry.get("freeze_documents") is not None:
-            out.append('<div class="row">{}</div>'.format(render_freeze(dec, entry, tasks, index, freeze_token)))
+            row, dialog = render_freeze(dec, entry, tasks, index, freeze_token)
+            out.append(row)
+            dialogs.append(dialog)
             continue
         text = DECISION_TEXT.get(dec.get("kind"), lambda x: json.dumps(x, ensure_ascii=False))(dec)
         out.append('<div class="row">{}</div>'.format(e(text)))
@@ -1210,6 +1302,8 @@ def render_project(entry, query=None, index=0, token=None, known_authors=None, f
             if tid in by_id:
                 out.append(task_line(by_id[tid]))
         out.append('</details>')
+    # Fuori dalle colonne: il dialog resta visibile anche con Decisioni tue chiusa.
+    out.extend(dialogs)
     return "".join(out)
 
 
@@ -1259,17 +1353,21 @@ def make_handler(cache, every, restart=None, allow_freeze=False, readonly=False)
 
         def _send(self, code, ctype, body, location=None):
             data = body.encode("utf-8")
-            self.send_response(code)
-            self.send_header("Content-Type", ctype)
-            self.send_header("Content-Length", str(len(data)))
-            self.send_header("Cache-Control", "no-store")
-            self.send_header("X-Content-Type-Options", "nosniff")
-            self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; "
-                             "form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
-            if location is not None:
-                self.send_header("Location", location)
-            self.end_headers()
-            self.wfile.write(data)
+            try:
+                self.send_response(code)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; "
+                                 "form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+                if location is not None:
+                    self.send_header("Location", location)
+                self.end_headers()
+                self.wfile.write(data)
+            except (BrokenPipeError, ConnectionResetError):
+                # Il browser ha chiuso il socket (refresh, navigazione): niente traceback nel log.
+                self.close_connection = True
 
         def do_GET(self):
             if not self._host_ok():
@@ -1341,16 +1439,8 @@ def make_handler(cache, every, restart=None, allow_freeze=False, readonly=False)
             index = int(repo)
             if index >= len(cache.folders):
                 return self._send(404, plain, "Repository non configurato.\n")
-            if restart is not None and not restart.guard.acquire(blocking=False):
-                return self._send(409, plain, "Un aggiornamento della postazione è già in corso.\n")
-            try:
-                error = cache.freeze(index, spec, commit)
-            finally:
-                if restart is not None:
-                    restart.guard.release()
-            if error:
-                return self._send(409, plain, error + "\n")
-            return self._send(303, plain, "Spec congelata.\n", location="/")
+            cache.start_freeze(index, spec, commit, restart.guard if restart is not None else None)
+            return self._send(303, plain, "Freeze avviato: lo stato è nella postazione.\n", location="/")
 
         def _restart_dashboard(self):
             plain = "text/plain; charset=utf-8"

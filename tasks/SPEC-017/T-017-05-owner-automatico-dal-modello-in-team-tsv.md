@@ -2,7 +2,7 @@
 id: T-017-05
 spec: SPEC-017
 title: Owner automatico dal modello in team.tsv e supporto client pi
-status: in-review
+status: done
 level: forte
 owner: gentili76/pi@mac
 claimed_at: 2026-12-10T10:23Z
@@ -42,3 +42,4 @@ Test isolati in `tests/test-clients-pi.sh`.
 - 2026-12-10T10:23Z — gentili76/pi@mac — preflight ok
 - 2026-12-10T10:26Z — gentili76/pi@mac — deliver 8521f4d5991b717b833093ca56c5b6f7e33942fc — owner gentili76/pi@mac — Passati test-clients-pi.sh (mock CLI, modello provider/id, owner su board, claim compatibile e fallback), test-herdr.sh e task.sh check. Suite generale non rieseguita. — persona=gentili76 — membro=n/d — modello=n/d
 - 2026-12-10T10:28Z — gentili76/pi-review@mac — review approve 8521f4d5991b717b833093ca56c5b6f7e33942fc — giro 1 — revisore gentili76/pi-review@mac — reviews/T-017-05/round-1.json — persona=gentili76 — membro=n/d — modello=n/d
+- 2026-12-10T10:28Z — gentili76/pi@mac — done

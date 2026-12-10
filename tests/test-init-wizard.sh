@@ -51,7 +51,7 @@ grep -Fq 'BRANCH_TEMPLATE=' "$TMP/preview"
 cmp "$mono/.git/config" "$TMP/git-config"
 
 # Il questionario interattivo legge anche da stdin; No non scrive nulla.
-python3 -c 'print("\n" * 22 + "no")' > "$TMP/interactive"
+python3 -c 'print("\n" * 26 + "no")' > "$TMP/interactive"
 bash "$WIZARD" "$mono" < "$TMP/interactive" > "$TMP/out" 2> "$TMP/prompts"
 grep -Fq 'Confermi installazione e squadra?' "$TMP/prompts"
 grep -Fq 'Installazione annullata' "$TMP/out"
@@ -118,4 +118,49 @@ bash "$WIZARD" "$literal" --answers "$TMP/literal.env" > "$TMP/out"
 ( cd "$literal"; . ./.taskflow; [[ "$IGNORE_BRANCHES" == '$(touch wizard-unexpected)' ]] )
 [[ ! -e "$literal/wizard-unexpected" && ! -e wizard-unexpected ]]
 
-printf 'OK: wizard mono-repo, ramo protetto e hub, interazione, anteprima e assenza di commit/push\n'
+# Rami permanenti e politica fix: valori espliciti, anteprima e dry-run senza scritture.
+branches="$TMP/branches"
+repo "$branches"
+cat > "$TMP/branches.env" <<'ANSWERS'
+BRANCH_DEV=develop
+BRANCH_RELEASE=release
+BRANCH_STORE=master
+HOTFIX_MERGE_INTO=release, develop
+CONFIRM=yes
+ANSWERS
+bash "$WIZARD" "$branches" --answers "$TMP/branches.env" --dry-run > "$TMP/out"
+grep -Fq 'Rami permanenti e politica fix: BRANCH_DEV=develop; BRANCH_RELEASE=release; BRANCH_STORE=master; HOTFIX_MERGE_INTO=release, develop' "$TMP/out"
+grep -Fq "HOTFIX_MERGE_INTO='release, develop'" "$TMP/out"
+[[ ! -e "$branches/.taskflow" ]]
+bash "$WIZARD" "$branches" --answers "$TMP/branches.env" > "$TMP/out"
+check "$branches"
+( . "$branches/.taskflow"; [[ "$BRANCH_DEV:$BRANCH_RELEASE:$BRANCH_STORE:$HOTFIX_MERGE_INTO" == 'develop:release:master:release, develop' ]] )
+
+# Con solo BRANCH_RELEASE la politica fix di default è "release, <sviluppo>"; ramo singolo esplicito accettato.
+defaults="$TMP/defaults"
+repo "$defaults"
+printf 'BRANCH_RELEASE=release\nCONFIRM=yes\n' > "$TMP/defaults.env"
+bash "$WIZARD" "$defaults" --answers "$TMP/defaults.env" > "$TMP/out"
+( . "$defaults/.taskflow"; [[ "$BRANCH_DEV:$BRANCH_RELEASE:$HOTFIX_MERGE_INTO" == 'develop:release:release, develop' && -z "${BRANCH_STORE:-}" ]] )
+single="$TMP/single"
+repo "$single"
+printf 'HOTFIX_MERGE_INTO=master\nCONFIRM=yes\n' > "$TMP/single.env"
+bash "$WIZARD" "$single" --answers "$TMP/single.env" > "$TMP/out"
+( . "$single/.taskflow"; [[ "$HOTFIX_MERGE_INTO" == 'master' && -z "${BRANCH_RELEASE:-}" ]] )
+
+# Vecchi --answers (mono.env, senza chiavi dei rami): solo BRANCH_DEV=BASE_BRANCH, nessuna politica fix.
+grep -Fq 'BRANCH_DEV=develop' "$mono/.taskflow"
+! grep -Eq '^(BRANCH_RELEASE|BRANCH_STORE|HOTFIX_MERGE_INTO)=' "$mono/.taskflow"
+
+# Valori non validi o duplicati sono rifiutati senza scrivere nulla.
+invalid="$TMP/invalid"
+repo "$invalid"
+for bad in 'BRANCH_RELEASE=develop' 'BRANCH_STORE=bad name' 'HOTFIX_MERGE_INTO=release,release'; do
+  printf '%s\nCONFIRM=yes\n' "$bad" > "$TMP/invalid.env"
+  if bash "$WIZARD" "$invalid" --answers "$TMP/invalid.env" > "$TMP/out" 2>&1; then
+    echo "Risposta non valida accettata: $bad" >&2; exit 1
+  fi
+  [[ ! -e "$invalid/.taskflow" ]]
+done
+
+printf 'OK: wizard mono-repo, ramo protetto e hub, rami permanenti, politica fix, interazione, anteprima e assenza di commit/push\n'

@@ -4,23 +4,63 @@ Skill autonoma per coordinare sviluppo umano e agentico su un repository Git con
 
 ## Per la tua AI
 
-Incolla questo prompt in Claude Code, Codex o Cursor, aperto nella cartella del tuo progetto.
+Incolla questo prompt in Claude Code, Codex, Cursor o pi, aperto nella cartella del tuo progetto.
 L'AI controlla gli strumenti, clona questo repository, esamina il progetto **senza modificarlo** e ti propone come installare il flusso; installa solo dopo il tuo OK.
 Non installa programmi di sistema, non fa commit né push, non congela spec, non avvia agenti e non prenota task: quelle decisioni restano tue.
 
 ```text
 Installa e avvia nel mio progetto il flusso Agentic Dev Workflow (spec → freeze → task, con revisione indipendente e prenotazione via Git).
 
-1. Controlla che git e bash funzionino; segnala se ci sono anche python3, gh o glab, herdr. Se manca git o bash, fermati e dimmelo: non installare nulla da solo.
+1. Controlla git, bash e python3 (richiesto per il wizard); segnala se ci sono anche gh, glab o Herdr. Se manca un prerequisito, dimmelo e non installare programmi di sistema.
 2. Clona https://github.com/and5irons/agentic-dev-workflow in ~/agentic-dev-workflow (se esiste già, aggiornalo con git pull). Leggi README.md, WORKFLOW.md e AGENTIC.md.
-3. Esamina il mio progetto senza cambiare nulla: remoto e hosting (GitHub o GitLab), ramo di integrazione (develop se esiste), tecnologia. Proponimi: modalità (classica, locale per più agenti nella stessa cartella, o agentica con worktree e revisione), ramo base, CI, stack (godot o generic, con `--stack`), squadra (`--team kmp|godot|web|generic`), e il comando install.sh esatto. Aspetta il mio OK.
-4. Dopo l'OK esegui l'installer dalla cartella clonata sul mio progetto. Poi bash tools/task.sh install-hooks e bash tools/task.sh check. Non fare commit né push senza che io lo chieda.
-5. Prepara con me SPEC-000 di avvio con tools/task.sh new-spec e new-task: obiettivo, requisiti osservabili, task atomici con i file toccati e criteri verificabili. Lasciala in draft: il freeze lo faccio io.
-6. Non avviare agenti e non prenotare task. Chiudi con: cosa hai installato, la modalità scelta, cosa manca, e i comandi per partire (bash tools/task.sh board, available, claim, worktree).
+3. Esamina progetto, remoto, hosting e tecnologia senza cambiare nulla. Prima di scegliere la configurazione, chiedimi:
+   - È un solo repo o un hub con repo fratelli? Per ciascun fratello: nome, percorso/URL, ramo base e integrazione via merge o PR.
+   - Qual è il ramo base? È protetto e accetta solo PR? Serve un ramo di stato separato? Quali template e filtri dei rami, CI, politica di push e limite di worker voglio?
+   - Quale preset (generic, godot, kmp, web) e quali persone/macchine formano la squadra? Quali client e modelli voglio per i task base, i task forte e il revisore indipendente?
+4. Per una nuova installazione agentica mostra l'anteprima con install.sh --wizard <progetto> --dry-run (con --answers <file> se prepari le risposte). Fammi vedere .taskflow, team.tsv e il comando esatto: non applicare nulla finché non approvo installazione e squadra. Se preferisco la modalità classica o locale senza worktree, proponimi invece i flag manuali dell'installer.
+5. Dopo l'OK applica la configurazione scelta, poi esegui bash tools/task.sh check dalla radice del progetto. Rispetta gli hook già configurati. Non fare commit né push senza che io lo chieda.
+6. Prepara con me SPEC-000 di avvio con tools/task.sh new-spec e new-task: obiettivo, requisiti osservabili, task atomici con i file toccati e criteri verificabili. Lasciala in draft: il freeze lo faccio io.
+7. Non avviare agenti e non prenotare task. Chiudi con: cosa hai installato, la modalità scelta, cosa manca, e i comandi per partire (bash tools/task.sh board, available, claim, worktree).
 ```
 
 Repository: [github.com/and5irons/agentic-dev-workflow](https://github.com/and5irons/agentic-dev-workflow) (pubblico).
-Servono `git` 2.23 o successivo (per `git switch`) e `bash`, anche la 3.2 di macOS; su Windows Git Bash. `python3` serve solo per alcuni strumenti facoltativi, `gh` o `glab` e Herdr sono facoltativi.
+Servono `git` 2.23 o successivo (per `git switch`) e `bash`, anche la 3.2 di macOS; su Windows Git Bash. Il wizard richiede anche `python3`. `gh`, `glab` e Herdr sono facoltativi.
+
+## Configurazione guidata
+
+Dal clone di **agentic-dev-workflow**, usa il wizard per una nuova installazione agentica in un progetto già inizializzato con Git. Il progetto non deve avere già `.taskflow` o `team.tsv`.
+
+```bash
+bash install.sh --wizard /percorso/del/progetto
+# In alternativa, invoca direttamente lo stesso questionario:
+bash tools/init-wizard.sh /percorso/del/progetto
+```
+
+Il questionario distingue fra `mono-repo`, `protected-pr` (ramo base protetto, stato separato e integrazione via PR) e `hub-multi-repo` (hub con repo fratelli). Ti chiede rami, CI, squadra, client e modelli per lavorazioni `base`, `forte` e revisione. Mostra il comando d’installazione, `.taskflow` e `team.tsv` prima di chiedere conferma. Non esegue commit o push e non modifica le protezioni configurate sul remoto.
+
+- **`--dry-run`** mostra l’anteprima senza scrivere file o creare rami. Funziona con il questionario interattivo o con un file di risposte.
+- **`--answers <file>`** usa risposte non interattive in formato `CHIAVE=valore`, con commenti su righe che iniziano con `#`. Il file viene letto come dati, non eseguito; alle chiavi omesse si applicano i default. Consulta `bash tools/init-wizard.sh --help` per le chiavi, comprese `REPOS`, `BASE_BRANCH_<repo>` e `FINISH_MODE_<repo>` per l’hub.
+
+Esempio `risposte.env` per un progetto locale:
+
+```ini
+STRUCTURE=mono-repo
+CI=none
+PUSH=0
+TEAM=generic
+PERSON=ada@mac
+CLIENT_BASE=pi
+MODEL_BASE=default
+CONFIRM=yes
+```
+
+```bash
+bash install.sh --wizard /percorso/del/progetto --answers risposte.env --dry-run
+# Solo dopo aver controllato anteprima e squadra:
+bash install.sh --wizard /percorso/del/progetto --answers risposte.env
+```
+
+In modalità non interattiva, `CONFIRM=yes` approva sia l’installazione sia la squadra; con `--dry-run` non applica comunque nulla. Dopo l’installazione esegui `bash tools/task.sh check` dalla radice del progetto. Per un ramo protetto porta la configurazione sul ramo di stato indicato prima di gestire spec e task. Per un progetto già configurato usa le opzioni manuali dell’installer, non il wizard.
 
 ## Per iniziare a lavorare
 

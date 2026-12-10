@@ -38,3 +38,4 @@ Mostrare in `board-view.py` il flusso rami di ciascuna spec (`release → releas
 
 ## Log
 - 2026-12-10T15:02Z — gentili76/pi@mac — claim (era todo)
+- 2026-12-10T15:02Z — gentili76/pi@mac — preflight ok

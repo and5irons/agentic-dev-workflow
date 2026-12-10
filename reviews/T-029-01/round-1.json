@@ -1,0 +1,24 @@
+{
+  "task": "T-029-01",
+  "round": 1,
+  "sha": "2e79ce7c341fc8ce64d36b1a0745b255d03f44e6",
+  "reviewer": "andrea/codex@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Il blocco team viene letto dalla ref di stato: `_board_team` usa `git cat-file -e \"$1:team.tsv\"` e `git show \"$1:team.tsv\"` (tools/task.sh:1635-1637) ed è invocato come `_board_team \"$sref\"` in `cmd_board` (tools/task.sh:2098). L’output JSON include sempre `team.present/confirmed/confirmed_by/preset/members` con default `present:false` e `members:[]` se assente (tools/task.sh:1947-1952). Il test dedicato verifica sia assenza che presenza/conferma (`tests/test-board-team-skills.sh`:43,63,73) ed è stato eseguito con esito OK."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "fallito",
+      "evidence": "La deduplica c’è (`uniq`, tools/task.sh:1767-1770) e `skills` viene serializzato per ogni task (tools/task.sh:1979), ma il match con team.tsv in `task_skills` non considera il modello del membro: confronta solo `owner==member`, `owner==persona@macchina` o `persona/member@macchina` (tools/task.sh:1773-1778). Invece l’owner standard con `--member` usa il modello come componente agente (`_claim_member_identity`, tools/task.sh:2452-2477) e i test esistenti mostrano owner tipo `ada/github-copilot-claude-sonnet-4.5@mac` (tests/test-clients-pi.sh:51-53). Quindi, con membri tipici `sviluppatore/revisore` e owner `persona/modello@macchina`, le skill del membro corrispondente non vengono integrate."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "Artefatti orchestratore sullo SHA: `diff -u tools/task.sh scaffold/common/tools/task.sh` exit 0, `bash -n tools/task.sh` exit 0, `bash tests/test-board-team-skills.sh` OK, `bash tools/task.sh check` exit 0. Inoltre il test dedicato include esplicitamente questi controlli (tests/test-board-team-skills.sh:76-78)."
+    }
+  ],
+  "verdict": "changes"
+}

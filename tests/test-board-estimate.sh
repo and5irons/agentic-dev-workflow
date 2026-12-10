@@ -181,4 +181,68 @@ python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$J" || fail "board -
 [ -z "$(json_task_field "$(id 1)" estimate < "$J")" ] || fail "estimate vuoto senza campo"
 tf board >/dev/null 2>&1 || fail "board testuale senza estimate"
 
+# SPEC-018 / T-018-02: board-view.py (rendering lato server, ora locale della macchina; TZ fissato per il test)
+BV="$HERE/tools/board-view.py"
+python3 -m py_compile "$BV" || fail "py_compile board-view.py"
+rm -rf "$HERE/tools/__pycache__" 2>/dev/null || true
+cmp -s "$HERE/tools/board-view.py" "$HERE/scaffold/common/tools/board-view.py" || fail "board-view.py diverge dallo scaffold"
+TZ=UTC BV="$BV" python3 - <<'PY' || fail "rendering board-view.py"
+import datetime, importlib.util, os, sys
+sys.dont_write_bytecode = True
+spec = importlib.util.spec_from_file_location("board_view", os.environ["BV"])
+bv = importlib.util.module_from_spec(spec); spec.loader.exec_module(bv)
+utc = datetime.timezone.utc
+dirty = ("undefined", "NaN", "None", "null")
+def line(task, now):
+    task = dict({"id": "T-9-01", "title": "Titolo", "section": "in_corso", "owner": "a@b"}, **task)
+    return bv.task_line(task, now)
+def check(cond, msg):
+    if not cond: sys.exit("FAIL: " + msg)
+
+# Con stima, fine nel futuro: preso, stima, fine, nessuno stile di superamento
+now = datetime.datetime(2026, 12, 10, 11, 0, tzinfo=utc)
+h = line({"claimed_at": "2026-12-10T10:13Z", "estimate": "1h30m", "estimated_end": "2026-12-10T11:43Z"}, now)
+check("preso" in h and "10/12 10:13" in h, "data/ora di presa in carico: " + h)
+check("stima 1h30m" in h, "macrostima: " + h)
+check("fine ~11:43" in h, "fine stimata: " + h)
+check("late" not in h and "superata" not in h, "fine futura non deve essere evidenziata: " + h)
+# Fine stimata superata: stile dedicato
+now = datetime.datetime(2026, 12, 10, 12, 0, tzinfo=utc)
+h = line({"claimed_at": "2026-12-10T10:13Z", "estimate": "1h30m", "estimated_end": "2026-12-10T11:43Z"}, now)
+check('class="late mono"' in h and "superata" in h and "fine ~11:43" in h, "fine superata: " + h)
+# Fine in un altro giorno: mostra anche la data
+h = line({"claimed_at": "2026-12-10T23:50Z", "estimate": "30m", "estimated_end": "2026-12-11T00:20Z"}, now)
+check("fine ~11/12 00:20" in h, "fine oltre mezzanotte: " + h)
+# Senza stima (assente, vuota, None, spazi, estimated_end vuoto): solo presa in carico, niente segnaposti
+for extra in ({}, {"estimate": ""}, {"estimate": None, "estimated_end": None}, {"estimate": "  ", "estimated_end": ""}):
+    h = line(dict({"claimed_at": "2026-12-10T10:13Z"}, **extra), now)
+    check("preso" in h and "10/12 10:13" in h, "presa in carico senza stima %r: %s" % (extra, h))
+    check("stima" not in h and "fine ~" not in h and "late" not in h, "senza stima nulla da mostrare %r: %s" % (extra, h))
+    check(not any(d in h for d in dirty), "segnaposto sporco %r: %s" % (extra, h))
+# Stima valida ma estimated_end vuoto: stima senza fine
+h = line({"claimed_at": "2026-12-10T10:13Z", "estimate": "20m", "estimated_end": ""}, now)
+check("stima 20m" in h and "fine ~" not in h, "stima senza fine: " + h)
+# claimed_at assente, vuoto, None o illeggibile: nessun errore né segnaposto
+for claimed in ({}, {"claimed_at": ""}, {"claimed_at": None}, {"claimed_at": "ieri"}):
+    h = line(dict(claimed, estimate="15m", estimated_end="garbage"), now)
+    check(not any(d in h for d in dirty), "segnaposto sporco %r: %s" % (claimed, h))
+    check("fine ~" not in h, "fine illeggibile non va mostrata %r: %s" % (claimed, h))
+# Solo in_corso: gli altri stati non mostrano il blocco
+h = line({"section": "lavorabili", "claimed_at": "2026-12-10T10:13Z", "estimate": "15m"}, now)
+check("preso" not in h and "stima" not in h, "solo in_corso mostra gli orari: " + h)
+# Ora locale: con TZ=Europe/Rome +1 d'inverno
+os.environ["TZ"] = "Europe/Rome"
+import time; time.tzset()
+h = line({"claimed_at": "2026-12-10T10:13Z", "estimate": "15m", "estimated_end": "2026-12-10T10:28Z"}, now)
+check("10/12 11:13" in h and "fine ~11:28" in h, "ora locale: " + h)
+# Pagina intera con dati di board --json
+entry = {"folder": "/x/prog", "data": {"source": {}, "sections": {"in_corso": ["T-9-01", "T-9-02"]},
+         "tasks": [{"id": "T-9-01", "title": "A", "section": "in_corso", "owner": "o", "claimed_at": "2026-12-10T10:13Z",
+                    "estimate": "15m", "estimated_end": "2026-12-10T10:28Z"},
+                   {"id": "T-9-02", "title": "B", "section": "in_corso", "owner": "o", "claimed_at": "2026-12-10T10:13Z", "estimate": ""}]}}
+page = bv.render_page([entry], 20)
+check("stima 15m" in page and page.count("preso <time") == 2, "pagina completa")
+check(not any(d in page for d in dirty), "segnaposto sporchi nella pagina")
+PY
+
 echo "OK: test-board-estimate"

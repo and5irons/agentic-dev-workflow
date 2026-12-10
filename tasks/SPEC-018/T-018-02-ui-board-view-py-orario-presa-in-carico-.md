@@ -2,7 +2,7 @@
 id: T-018-02
 spec: SPEC-018
 title: UI board-view.py: orario presa in carico, macrostima e fine stimata
-status: in-review
+status: done
 level: base
 owner: andrea/sonnet@mac
 claimed_at: 2026-12-10T10:46Z
@@ -45,3 +45,4 @@ Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri 
 - 2026-12-10T10:46Z — andrea/sonnet@mac — preflight ok
 - 2026-12-10T10:49Z — andrea/orchestratore@mac — deliver 030a3707a63f5dcde9e2462f2f7e49189435e07a — owner andrea/sonnet@mac — UI in_corso con preso DD/MM HH:MM, stima e fine ~HH:MM (+ badge .late superata), HTML puro CSP-safe; test-board-estimate ok — persona=andrea — membro=n/d — modello=github-copilot/claude-sonnet-5.5
 - 2026-12-10T10:51Z — andrea/orchestratore@mac — review approve 030a3707a63f5dcde9e2462f2f7e49189435e07a — giro 1 — revisore andrea/codex@mac — reviews/T-018-02/round-1.json — persona=andrea — membro=n/d — modello=github-copilot/gpt-5.3-codex
+- 2026-12-10T10:51Z — andrea/sonnet@mac — done

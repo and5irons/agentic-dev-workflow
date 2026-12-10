@@ -29,3 +29,4 @@ Chi usa la fattoria trova nel README il ciclo completo, retrospettiva e scelta d
 
 ## Log
 - 2026-12-10T12:18Z — valerio/claude@mac — claim (era todo)
+- 2026-12-10T12:18Z — valerio/claude@mac — preflight ok

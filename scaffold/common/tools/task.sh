@@ -541,12 +541,71 @@ cmd_block_check() {
 }
 
 # ---------- comandi ----------
+valid_spec_branch() {
+  local branch="$1" checked
+  case "$branch" in ''|-*|*@\{*|*[[:space:]]*) return 1 ;; esac
+  checked="$(git check-ref-format --branch "$branch" 2>/dev/null)" && [ "$checked" = "$branch" ]
+}
+
+# Valori assenti mantengono le regole storiche. Gli elementi della lista sono nomi
+# di rami, non revisioni Git; `none` è un valore autonomo, non un elemento.
+spec_branch_policy_error() {
+  local kind="$1" base="$2" destinations="$3" current rest seen=" "
+  case "$kind" in ''|standard|hotfix|standalone|custom) ;;
+    *) printf 'spec_type non valido: %s (standard, hotfix, standalone o custom)\n' "$kind"; return 0 ;; esac
+  if [ -n "$base" ] && ! valid_spec_branch "$base"; then
+    printf 'base_branch non valido: %s\n' "$base"; return 0
+  fi
+  case "$destinations" in ''|none) return 1 ;; *$'\n'*|*$'\r'*) printf 'merge_into deve stare su una riga.\n'; return 0 ;; esac
+  rest="$destinations"
+  while :; do
+    current="$(printf '%s' "${rest%%,*}" | sed 's/^[[:blank:]]*//; s/[[:blank:]]*$//')"
+    if [ "$current" = none ] || ! valid_spec_branch "$current"; then
+      printf 'merge_into non valida: indica rami separati da virgola, oppure none.\n'; return 0
+    fi
+    case "$seen" in *" $current "*) printf 'merge_into: ramo ripetuto: %s\n' "$current"; return 0 ;; esac
+    seen="$seen$current "
+    case "$rest" in *,*) rest="${rest#*,}" ;; *) break ;; esac
+  done
+  return 1
+}
+
+spec_wizard_answer() {
+  local label="$1" default="$2" answer
+  printf '%s [%s]: ' "$label" "$default" >&2
+  IFS= read -r answer || die "Questionario interrotto: spec non creata."
+  printf '%s\n' "${answer:-$default}"
+}
+
 cmd_new_spec() {
-  local title="${1:-}"; [ -n "$title" ] || die "Uso: task.sh new-spec \"Titolo\""
+  local usage='Uso: task.sh new-spec "Titolo" [--type standard|hotfix|standalone|custom] [--base <ramo>] [--merge-into <rami|none>] [--wizard]'
+  local title="${1:-}" kind="" base="" destinations="" wizard=0 msg
+  [ -n "$title" ] || die "$usage"
+  shift
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --wizard) wizard=1; shift ;;
+      --type|--base|--merge-into)
+        [ "$#" -ge 2 ] && [[ "$2" != --* ]] || die "$usage"
+        case "$1" in --type) kind="$2" ;; --base) base="$2" ;; --merge-into) destinations="$2" ;; esac
+        shift 2 ;;
+      *) die "$usage" ;;
+    esac
+  done
+  if [ "$wizard" = 1 ]; then
+    kind="$(spec_wizard_answer 'Tipo di spec (standard/hotfix/standalone/custom)' "${kind:-standard}")" || exit 1
+    base="$(spec_wizard_answer 'Ramo di partenza' "${base:-$BASE_BRANCH}")" || exit 1
+    local target_default="$base"; [ "$kind" != standalone ] || target_default=none
+    destinations="$(spec_wizard_answer 'Rami di integrazione (virgole, oppure none)' "${destinations:-$target_default}")" || exit 1
+  fi
+  if msg="$(spec_branch_policy_error "$kind" "$base" "$destinations")"; then die "$msg"; fi
   local n last; last="$(all_specs | sed -n 's/.*SPEC-\([0-9]*\).*/\1/p' | sort -n | tail -1)"
   if [ -z "$last" ]; then n=000; else n="$(printf '%03d' $((10#$last + 1)))"; fi
   local f="$SPECS_DIR/SPEC-$n-$(slug "$title").md"
   sed -e "s/{{ID}}/SPEC-$n/g" -e "s/{{TITLE}}/$(esc "$title")/g" -e "s/{{AUTHOR}}/$(esc "$(me)")/g" -e "s/{{DATE}}/$(now)/g" "$SPECS_DIR/_TEMPLATE.md" > "$f"
+  [ -z "$kind" ] || fm_set "$f" spec_type "$kind"
+  [ -z "$base" ] || fm_set "$f" base_branch "$base"
+  [ -z "$destinations" ] || fm_set "$f" merge_into "$destinations"
   mkdir -p "$TASKS_DIR/SPEC-$n"
   ok "Creata $f — compilala, poi aggiungi i task con: task.sh new-task SPEC-$n \"Titolo\""
 }
@@ -1330,6 +1389,10 @@ EOF
     local id st; id="$(fm_get "$f" id)"; st="$(fm_get "$f" status)"
     case "$(basename "$f")" in "$id"-*|"$id".md) ;; *) e "$f: id '$id' non coerente col nome file";; esac
     in_list "$st" "$SPEC_STATUSES" || e "$f: stato spec non valido '$st'"
+    local policy_error
+    if policy_error="$(spec_branch_policy_error "$(fm_get "$f" spec_type)" "$(fm_get "$f" base_branch)" "$(fm_get "$f" merge_into)")"; then
+      e "$f: $policy_error"
+    fi
     spec_is_editable "$st" || [ -n "$(fm_get "$f" frozen_at)" ] || e "$f: manca frozen_at"
     local tg lb; tg="$(fm_get "$f" target)"; lb="$(fm_get "$f" lane_branch)"
     valid_target "$tg" || e "$f: target sconosciuto '$tg' (corrente, futura o un nome di versione)"
@@ -2135,16 +2198,16 @@ repo_dir_path() {
   case "$src" in /*|[A-Za-z]:[\\/]*) printf '%s\n' "$src" ;; *) printf '%s\n' "$(main_checkout)/$src" ;; esac
 }
 # Checkout locale del repo fratello $1. Un percorso (relativo al checkout principale dell'hub, o assoluto)
-# si usa così com'è; un URL si clona, se manca, in <progetto>.worktrees/.repos/<nome> sul suo ramo base.
+# si usa così com'è; un URL si clona, se manca, in <progetto>.worktrees/.repos/<nome> sul ramo richiesto o su quello base.
 repo_checkout() {
-  local name="$1" src dir
+  local name="$1" clone_branch="${2:-}" src dir
   src="$(repo_source "$name")"; [ -n "$src" ] || die "Repo '$name' non dichiarato in REPOS."
   dir="$(repo_dir_path "$name")" || exit 1
   if repo_is_url "$src"; then
     if [ ! -e "$dir" ]; then
       mkdir -p -- "$(dirname "$dir")"
       info "Clono il repo $name da $src in $dir." >&2
-      git clone -q -o "$REMOTE" -b "$(repo_base_branch "$name")" "$src" "$dir" >&2 ||
+      git clone -q -o "$REMOTE" -b "${clone_branch:-$(repo_base_branch "$name")}" "$src" "$dir" >&2 ||
         die "Clone del repo $name da $src non riuscito."
     fi
   else
@@ -2342,9 +2405,21 @@ cmd_preflight() {
   fi
 }
 
+# Risolvi solo il ramo richiesto, mai HEAD o un ramo di fallback. Con PUSH_CODE=1
+# conta il ramo remoto; i metadati possono seguire una politica diversa (PUSH_META).
+worktree_spec_base_tip() {
+  local dir="$1" branch="$2" ref="refs/heads/$2"
+  if [ "$PUSH_CODE" = 1 ]; then
+    ref="refs/remotes/$REMOTE/$branch"
+    git -C "$dir" fetch -q "$REMOTE" "refs/heads/$branch:$ref" ||
+      die "base_branch '$branch' non disponibile sul remoto $REMOTE ($dir)."
+  fi
+  git -C "$dir" rev-parse --verify --quiet "$ref^{commit}" || die "base_branch '$branch' non disponibile in $dir."
+}
+
 cmd_worktree() {
   require_agentic
-  local id="${1:-}" path="" tf br published="" skip="" lane base started default_path=0 repo dir
+  local id="${1:-}" path="" tf sf spec_base br published="" skip="" lane base started default_path=0 repo dir
   local usage='Uso: task.sh worktree T-NNN-NN [percorso] [--skip-preflight "motivo"]'
   [[ "$id" =~ ^T-[0-9]+-[0-9]+$ ]] || die "$usage"
   shift
@@ -2362,13 +2437,16 @@ cmd_worktree() {
   case "$path" in /*|[A-Za-z]:[\\/]*) ;; *) path="$ROOT/$path" ;; esac
   lock; require_base; require_clean; sync_base
   tf="$(task_file "$id")"; _assert_mine "$tf" "$id"
-  lane="$(task_lane "$tf")" || return 1
+  sf="$(spec_file "$(fm_get "$tf" spec)")" || return 1
+  spec_base="$(fm_get "$sf" base_branch)"
+  [ -z "$spec_base" ] || valid_spec_branch "$spec_base" || die "base_branch non valido: $spec_base"
+  lane="$(spec_lane "$sf")" || return 1
   # Repo fratello (SPEC-015 RF-3): checkout, sonde e ramo del task stanno nel repo dichiarato da repo:.
   repo="$(fm_get "$tf" repo)"
   if [ -n "$repo" ]; then
     repo_declared "$repo" || die "$id: repo '$repo' non dichiarato in REPOS."
     [ -z "$lane" ] || die "$id: le corsie non sono disponibili per i task di un repo fratello (repo: $repo): usa la corsia corrente."
-    dir="$(repo_checkout "$repo")" || exit 1
+    dir="$(repo_checkout "$repo" "$spec_base")" || exit 1
   else
     dir="$ROOT"
   fi
@@ -2404,7 +2482,8 @@ cmd_worktree() {
   elif [ -n "$published" ]; then
     git -C "$dir" worktree add --track -b "$br" "$path" "$REMOTE/$br"
   else
-    if [ -n "$repo" ]; then base="$(repo_base_tip "$dir" "$repo")" || return 1
+    if [ -n "$spec_base" ]; then base="$(worktree_spec_base_tip "$dir" "$spec_base")" || return 1
+    elif [ -n "$repo" ]; then base="$(repo_base_tip "$dir" "$repo")" || return 1
     else base="$(integration_tip "$lane")" || return 1; fi
     git -C "$dir" worktree add -b "$br" "$path" "$base"
   fi
@@ -3959,7 +4038,8 @@ cmd_brief() {
 usage() { cat <<EOF
 Uso: tools/task.sh <comando>
 
-  new-spec "Titolo"                     crea specs/SPEC-NNN-*.md (draft)
+  new-spec "Titolo" [--type <tipo>] [--base <ramo>] [--merge-into <rami|none>] [--wizard]
+                                       crea una bozza (tipi: standard, hotfix, standalone, custom)
   new-task SPEC-NNN "Titolo" [--depends T-..,T-..]
   freeze SPEC-NNN [--target T]          congela la spec (commit su $BASE_BRANCH; push se PUSH=1);
                                         target futura o una versione: crea il ramo di corsia lane/SPEC-NNN-…

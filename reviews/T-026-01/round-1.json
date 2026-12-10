@@ -1,0 +1,24 @@
+{
+  "task": "T-026-01",
+  "round": 1,
+  "sha": "a3c4279256af7eff2f1db9dad3cd73ac09cdb87f",
+  "reviewer": "andrea/codex@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "tools/board-view.py:617-636 implementa il box Repo fratelli con conteggi per stato (REPO_COUNTS a 425-426) e branch attivi con owner/stato (ACTIVE_SECTIONS a 423, filtro active a 628-636); tools/board-view.py:650-656 aggiunge repo/branch in Chi lavora; tools/board-view.py:668-675 aggiunge le pill repo nel box Spec. Verifica funzionale dedicata in tests/test-board-multirepo-view.sh:64-90."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Filtro repo con fallback sicuro: selected_repo consente solo hub o repo noti (tools/board-view.py:440-443), matching task via repo_matches (446-450), barra GET che preserva done_sort/done_author tramite done_url (429-432, 453-460), filtro applicato a KPI/sezioni/parked con visible (542-543, 571, 577, 679). Valori invalidi normalizzati per done_sort/done_author (536-540, 586-588). Copertura test su combinazione parametri, invalidi/XSS e refresh senza script in tests/test-board-multirepo-view.sh:95-141, 158-165."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "Artefatti orchestratore sullo SHA confermano: tools/board-view.py identico a scaffold/common/tools/board-view.py (diff -u exit 0), py_compile OK, tools/task.sh check OK, tests/test-board-multirepo-view.sh OK, più test board aggiuntivi verdi. Il test include anche controllo esplicito di parità file e assenza <script> (tests/test-board-multirepo-view.sh:10-13) e verifica CSP/meta-refresh (163-165; tools/board-view.py:697, 725, 734)."
+    }
+  ],
+  "verdict": "approve"
+}

@@ -1,0 +1,24 @@
+{
+  "task": "T-021-01",
+  "round": 1,
+  "sha": "dfb7b3f5bb5fd149fddd0a58b87185910ca51968",
+  "reviewer": "gentili76/pi-review@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Verifica statica di tools/init-wizard.sh (righe 95-155 e 194-285) e prove eseguite in tmp: `install.sh --wizard <repo> --answers <file> --dry-run` (test del file e di ~8 casi di risposte) produce anteprima con .taskflow, team.tsv proposto e comando install, senza modifiche al repo (git status pulito). Copertura: STRUCTURE (mono-repo/protected-pr/hub-multi-repo), BASE_BRANCH, STATE_BRANCH, BRANCH_TEMPLATE, IGNORE_BRANCHES, PUSH, PUSH_META/PUSH_CODE, MAX_WORKERS, REPOS con BASE_BRANCH_<nome>/FINISH_MODE_<nome>, CI, TEAM, client e modelli per BASE/FORTE/REVIEWER, conferma CONFIRM. Chiavi sconosciute, valori non validi e duplicati rifiutati con errore e rc=1. Interattivo: `python3 -c 'print(\"\\n\"*22+\"no\")' | bash tools/init-wizard.sh <repo>` mostra la conferma e annulla senza scrivere. Rilievi non bloccanti: categoria=config-non-supportata (PUSH_META/PUSH_CODE vengono salvati in .taskflow ma tools/task.sh non li legge; il wizard lo segnala con una nota in anteprima); categoria=validazione-parziale (in REPOS la sorgente nome=percorso-o-URL viene solo controllata come non vuota, non come percorso o URL valido)."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Comando eseguito: `bash tests/test-init-wizard.sh` (rc=0) con i tre scenari: mono-repo (verifica .taskflow con PUSH=0, BRANCH_TEMPLATE, IGNORE_BRANCHES, MAX_WORKERS=6, team.tsv con sviluppatore-base/revisore), ramo protetto (STATE_BRANCH=workflow/status creato da origin/develop, FINISH_MODE=pr, PUSH=1, AGENTIC=1, remote bare temporaneo), hub multi-repo (REPOS, BASE_BRANCH_app, FINISH_MODE_backend=pr, kmp con mobile-dev). Ogni scenario supera `bash tools/task.sh check` nel repo temporaneo. install.sh riceve --wizard via exec verso tools/init-wizard.sh; con .taskflow preesistente install.sh non lo sovrascrive. Categorie rilevate, non bloccanti: categoria=scrittura-non-atomica (.taskflow, team.tsv e branch di stato sono scritti prima di eseguire install.sh; un errore di install.sh lascia file parziali); categoria=cli-flag-posizione (install.sh riconosce --wizard solo come primo argomento)."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "Comandi rieseguiti nella checkout in sola lettura: `bash -n tools/init-wizard.sh` rc=0; `bash -n install.sh` rc=0; `bash tests/test-init-wizard.sh` rc=0 con stampa 'OK: wizard mono-repo, ramo protetto e hub, interazione, anteprima e assenza di commit/push'; `bash tools/task.sh check` rc=0 ('Controlli superati.'); `cmp tools/init-wizard.sh scaffold/common/tools/init-wizard.sh` rc=0 (identici). Il diff 9ab963d..dfb7b3f tocca solo install.sh, tools/init-wizard.sh, scaffold/common/tools/init-wizard.sh e tests/test-init-wizard.sh, tutti previsti dal task. git status dopo le prove: pulito. Punta locale e origin di task/T-021-01 = dfb7b3f. Rilievo non bloccante: categoria=registrazione-consegna (tasks/SPEC-021/T-021-01 non registra delivered_commit, review_round né una voce di log per la consegna; lo stato resta in-progress)."
+    }
+  ],
+  "verdict": "approve"
+}

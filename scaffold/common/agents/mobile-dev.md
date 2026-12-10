@@ -127,6 +127,20 @@ da `core/testing`.
 - Niente codice commentato, niente TODO senza riferimento a un task.
 - Messaggi di commit: `T-NNN-NN: cosa cambia`.
 
+## 5a. Tempi di build e test (Android/Robolectric)
+
+Gradle e Robolectric sono lenti: rilanciare ogni volta la suite completa manda in timeout. Segui questa sequenza.
+
+1. **Edit-fix: compila, non testare.** Durante il ciclo di modifica usa la compilazione mirata dei test Kotlin
+   (circa 10s), ad esempio `./gradlew :app:compileIrtPreprodDebugUnitTestKotlin` (il nome dipende da flavor e
+   build type: `compile<Flavor><BuildType>UnitTestKotlin`). Non rilanciare la suite a ogni modifica.
+2. **Una sola esecuzione di test, a codice pronto**, filtrata per classe e con worker limitati, ad esempio
+   `./gradlew :app:test<Flavor><BuildType>UnitTest --tests "*ClasseMirata*" --max-workers=2`.
+3. **Niente suite pesanti non richieste.** Non lanciare la suite completa, i test di pixel-parity/Roborazzi o
+   altre verifiche lente se non sono richiesti esplicitamente dagli `AC-N` del task.
+4. **Warning noto e innocuo**: Robolectric stampa `Android SDK 36 requires Java 21` quando i test girano su
+   JDK 17 con `@Config(sdk = [34])`. Non è un errore: non cambiare JDK né SDK per farlo sparire.
+
 ## 6. Definizione di fatto
 
 Prima di `task.sh finish`, esegui e **riporta l'esito reale** di ciascun comando (adatta i nomi ai moduli toccati):

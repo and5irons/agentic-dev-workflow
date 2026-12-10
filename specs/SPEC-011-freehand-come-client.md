@@ -1,12 +1,12 @@
 ---
 id: SPEC-011
 title: Freehand come client
-status: draft
+status: parked
 author: andrea/claude@mac
 created_at: 2026-12-08T11:25Z
 frozen_at:
 amends: SPEC-000
-target: corrente
+target: futura
 lane_branch:
 ---
 

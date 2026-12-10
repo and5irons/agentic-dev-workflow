@@ -1,0 +1,24 @@
+{
+  "task": "T-017-06",
+  "round": 1,
+  "sha": "a373bf5edfba9b965971df9ffd073d7a620352f9",
+  "reviewer": "valerio/revisore@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "tools/task.sh legge PUSH_META e PUSH_CODE da .taskflow ereditando PUSH se omessi o vuoti, valida 0|1; scaffold/common/.taskflow documenta entrambi i parametri."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Con PUSH_META=1 e PUSH_CODE=0, freeze, claim, pause metadati, deliver e review pushano su origin, mentre submit e finish non pushano il codice e stampano messaggio esplicito PUSH_CODE=0 (anche con retro_alla_chiusura e STATE_BRANCH)."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "diff -q conferma tools/task.sh == scaffold/common/tools/task.sh; bash tests/test-push-policy.sh: 20 ok, 0 falliti; bash tools/task.sh check superato; solo i 4 file autorizzati toccati."
+    }
+  ],
+  "verdict": "approve"
+}

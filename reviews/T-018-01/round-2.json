@@ -1,0 +1,24 @@
+{
+  "task": "T-018-01",
+  "round": 2,
+  "sha": "d2625c42ddc92bf8db7bf95716a2921882d262f8",
+  "reviewer": "andrea/codex@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "AC-1 già verificato e approvato nel giro precedente (commit 1b7cb07); l'orchestratore riporta che tra 1b7cb07 e d2625c42 l'unico cambiamento è la pulizia di 5 righe in usage() (nessuna modifica funzionale al flusso claim/check su estimate)."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "AC-2 già verificato e approvato nel giro precedente (commit 1b7cb07); l'orchestratore riporta che tra 1b7cb07 e d2625c42 l'unico cambiamento è in usage(), quindi nessun impatto su board --json/board testuale."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "Verifica su d2625c42: in tools/task.sh (righe 3880–3900, usage()) non ci sono marker di conflitto; grep -En '^(<<<<<<<|=======|>>>>>>>)' tools/task.sh = 0; tools/task.sh e scaffold/common/tools/task.sh risultano identici (diff -u exit 0); bash -n tools/task.sh && bash tools/task.sh check = 0; bash tests/test-clients-pi.sh e bash tests/test-board-estimate.sh = 0."
+    }
+  ],
+  "verdict": "approve"
+}

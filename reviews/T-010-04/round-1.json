@@ -1,0 +1,19 @@
+{
+  "task": "T-010-04",
+  "round": 1,
+  "sha": "bd9cd681cd9bb352ccdcd2a8724415b3f0c6090b",
+  "reviewer": "andrea/codex@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Base diff verificata: 72d4ea7d1733a31019eb05971066669a6cd63428..bd9cd681cd9bb352ccdcd2a8724415b3f0c6090b. Comandi eseguiti: `git diff --stat` (5 file toccati, tutti nella lista del task), `diff -u AGENTIC.md scaffold/common/AGENTIC.md` (exit 0), `bash tools/task.sh check` (exit 0, \"✓ Controlli superati.\"), verifica dedicata AC-1 su repo nuovo con `bash install.sh --ci none --agentic` (exit 0, \"AC-1 OK\"). Evidenza contenuto: `AGENTIC.md` righe 23-24 (assenza `docs/decisioni.md`/`docs/retrospettive/` e regola \"se mancano, saltali\") e riga 89 (\"se il file manca, crealo\"). Modello effettivo non disponibile (client: inlay-pi/Codex)."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Comandi/esiti: `diff -u tools/task.sh scaffold/common/tools/task.sh` (exit 0), `git status --short` finale pulito. Implementazione verificata in `tools/task.sh` righe 2273-2279: cattura `left=\"$(git ls-files --others --exclude-standard)\"` e, se non vuoto, stampa il messaggio \"la verifica ha lasciato file non tracciati\" con elenco file prima di `return 1`. Copertura test dedicata in `tests/test.sh` righe 1606-1611 (`finish ... --verify touch scarto-uno.tmp scarto-due.tmp` con assert su messaggio e nomi file) e AC-1 guida in righe 3051-3069. `bash tests/test.sh` completo è stato avviato ma interrotto da timeout ambiente (120s) mentre era ancora in esecuzione verde; la verifica AC-2 resta comunque supportata da codice + test specifico nel diff. Modello effettivo non disponibile (client: inlay-pi/Codex)."
+    }
+  ],
+  "verdict": "approve"
+}

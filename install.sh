@@ -3,12 +3,15 @@
 #
 #   ./install.sh [opzioni] [cartella-del-progetto]      (default: cartella corrente)
 #
+#   --wizard <target> [--answers <file>] [--dry-run]  configurazione guidata
 #   --stack godot|generic    template e CLAUDE.md adatti al progetto (default: generic)
 #   --base  <ramo>           ramo di integrazione (default: develop)
 #   --ci    github|gitlab|none   workflow di controllo (default: github)
 #   --local                  commit locali (PUSH=0); senza --agentic usa un checkout condiviso
 #   --agentic                abilita worktree e revisione indipendente (BRANCHES=1)
 #   --team  kmp|godot|web|generic  squadra proposta per la tecnologia in team.tsv, da confermare (senza: nessuna squadra)
+#   --client claude          con --team: tutti i membri su un solo client (specialista e revisore opus, worker sonnet,
+#                            un worker haiku solo base); senza --client la squadra resta quella del preset
 #   --update                 aggiorna gli strumenti; con --local --agentic attiva le worktree locali
 #   --force                  sovrascrive anche i file già presenti
 #   --hooks-path <percorso>  forza core.hooksPath (senza: non tocca un hook già configurato altrove)
@@ -16,18 +19,25 @@
 #   --no-claude-md           non crea né modifica CLAUDE.md (per chi non usa Claude Code); AGENTS.md riceve comunque la sezione
 #                            (--claude-md è accettato: CLAUDE.md è già il default)
 #   --state-branch <nome>    stato del flusso (spec, task, referti) su un ramo separato dal ramo base
+#   --finish-mode merge|pr   finish: merge con push sul ramo base (default) o pull request (richiede --agentic e --state-branch, non --local)
 #
 # Non fa commit e non fa push: li fai tu. Compatibile con bash 3.2 (macOS).
 set -euo pipefail
 
-SRC="$(cd "$(dirname "$0")" && pwd)/scaffold"
-TEAM=""; STACK=generic; BASE=develop; CI=github; UPDATE=0; FORCE=0; LOCAL=0; AGENTIC=0; TARGET=""
-HOOKS_PATH=""; RELEASE_BRANCH=""; NO_CLAUDE_MD=0; STATE_BRANCH=""
+INSTALL_ROOT="$(cd "$(dirname "$0")" && pwd)"
+if [ "${1:-}" = --wizard ]; then
+  shift
+  exec bash "$INSTALL_ROOT/tools/init-wizard.sh" "$@"
+fi
+SRC="$INSTALL_ROOT/scaffold"
+TEAM=""; CLIENT=""; STACK=generic; BASE=develop; CI=github; UPDATE=0; FORCE=0; LOCAL=0; AGENTIC=0; TARGET=""
+HOOKS_PATH=""; RELEASE_BRANCH=""; NO_CLAUDE_MD=0; STATE_BRANCH=""; FINISH_MODE=""
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --stack) STACK="${2:-}"; shift ;;
     --team)  TEAM="${2:-}"; [ -n "$TEAM" ] || { echo "✗ --team: kmp, godot, web oppure generic" >&2; exit 1; }; shift ;;
+    --client) CLIENT="${2:-}"; [ -n "$CLIENT" ] || { echo "✗ --client: claude" >&2; exit 1; }; shift ;;
     --base)  BASE="${2:-}"; shift ;;
     --ci)    CI="${2:-}"; shift ;;
     --update) UPDATE=1 ;;
@@ -39,7 +49,8 @@ while [ $# -gt 0 ]; do
     --no-claude-md) NO_CLAUDE_MD=1 ;;
     --claude-md) ;; # compatibilità: CLAUDE.md è già creato di default
     --state-branch) STATE_BRANCH="${2:-}"; [ -n "$STATE_BRANCH" ] || { echo "✗ --state-branch: nome richiesto" >&2; exit 1; }; shift ;;
-    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
+    --finish-mode) FINISH_MODE="${2:-}"; [ -n "$FINISH_MODE" ] || { echo "✗ --finish-mode: merge oppure pr" >&2; exit 1; }; shift ;;
+    -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
     -*) echo "✗ Opzione sconosciuta: $1" >&2; exit 1 ;;
     *) TARGET="$1" ;;
   esac
@@ -53,12 +64,16 @@ info(){ echo "→ $*"; }
 case "$STACK" in godot|generic) ;; *) die "--stack: godot oppure generic" ;; esac
 case "$CI" in github|gitlab|none) ;; *) die "--ci: github, gitlab oppure none" ;; esac
 case "$TEAM" in ""|kmp|godot|web|generic) ;; *) die "--team: kmp, godot, web oppure generic" ;; esac
+case "$CLIENT" in ""|claude) ;; *) die "--client: client sconosciuto '$CLIENT' (supportato: claude)" ;; esac
+[ -z "$CLIENT" ] || [ -n "$TEAM" ] || die "--client richiede --team kmp|godot|web|generic"
 if [ -n "$RELEASE_BRANCH" ]; then git check-ref-format --branch "$RELEASE_BRANCH" >/dev/null 2>&1 || die "--release-branch: nome di ramo non valido"; fi
 if [ -n "$STATE_BRANCH" ]; then
   git check-ref-format --branch "$STATE_BRANCH" >/dev/null 2>&1 || die "--state-branch: nome di ramo non valido"
   case "$STATE_BRANCH" in main|master|lane/*) die "--state-branch: evita main, master e lane/" ;; esac
   [ "$LOCAL:$AGENTIC" != 1:0 ] || die "--state-branch richiede i rami: non si combina con --local senza --agentic"
 fi
+case "$FINISH_MODE" in ""|merge|pr) ;; *) die "--finish-mode: merge oppure pr" ;; esac
+[ "$FINISH_MODE:$LOCAL" != pr:1 ] || die "--finish-mode pr richiede il remoto: non si combina con --local"
 [ -d "$SRC" ] || die "Cartella scaffold/ non trovata accanto a install.sh"
 
 TARGET="${TARGET:-$PWD}"
@@ -141,6 +156,21 @@ enable_state_branch() {
   set_taskflow_option STATE_BRANCH "$STATE_BRANCH"
   ok ".taskflow: STATE_BRANCH=$STATE_BRANCH (stato separato da ${base:-develop}: lo crea il primo comando di stato)"
 }
+# Finish con pull request (SPEC-015 RF-2): la PR integra lo SHA approvato, quindi serve la modalità agentica col remoto.
+enable_finish_mode() {
+  [ -n "$FINISH_MODE" ] || return 0
+  if [ "$FINISH_MODE" = pr ]; then
+    grep -q '^AGENTIC=1' .taskflow || die "--finish-mode pr richiede la modalità agentica (--agentic)"
+    if grep -q '^PUSH=0' .taskflow; then die "--finish-mode pr richiede PUSH=1: la PR vive sul remoto"; fi
+    local base state
+    base="$(sed -n 's/^BASE_BRANCH=//p' .taskflow | tail -1)"
+    state="$(sed -n 's/^STATE_BRANCH=//p' .taskflow | tail -1)"
+    [ -n "$state" ] && [ "$state" != "${base:-develop}" ] ||
+      die "--finish-mode pr richiede --state-branch diverso dal ramo base (${base:-develop}, es. taskflow/state) per non pushare sul ramo base"
+  fi
+  set_taskflow_option FINISH_MODE "$FINISH_MODE"
+  ok ".taskflow: FINISH_MODE=$FINISH_MODE"
+}
 enable_agentic() {
   [ "$AGENTIC" = 1 ] || return 0
   if [ "$LOCAL" = 1 ]; then
@@ -148,6 +178,17 @@ enable_agentic() {
     set_taskflow_option BRANCHES 1
   fi
   set_taskflow_option AGENTIC 1
+}
+# Squadra con un solo client (SPEC-013 RF-3): stesso preset, client e modelli per ruolo; il worker haiku solo base
+# è un membro in più. Le righe commento e l'intestazione passano invariate.
+team_on_one_client() { # team_on_one_client <origine> <destinazione>
+  awk -F'\t' -v OFS='\t' -v client="$CLIENT" '
+    /^#/ || NF == 0 || $1 == "membro" { print; next }
+    $3 == "specialista" || $3 == "revisore" { $5 = client; $6 = "opus"; $7 = "high" }
+    $3 == "worker" { $5 = client; $6 = "sonnet"; $7 = "medium" }
+    { print }
+    END { printf "sviluppatore-leggero\ttu@macchina\tworker\t-\t%s\thaiku\tlow\t-\tgit\tbase\n", client }
+  ' "$1" > "$2"
 }
 # Squadra proposta per la tecnologia (SPEC-003 RF-4): scritta da confermare, mai sovrascritta.
 TEAM_WRITTEN=0
@@ -157,7 +198,8 @@ install_team() {
   [ "$TEAM" != generic ] || from="$SRC/common/team.tsv"
   if [ -e team.tsv ] && [ "$FORCE" = 0 ]; then info "Esiste già, lo lascio: team.tsv"
   else
-    cp -f "$from" team.tsv; chmod u+w team.tsv; TEAM_WRITTEN=1
+    if [ -n "$CLIENT" ]; then team_on_one_client "$from" team.tsv; else cp -f "$from" team.tsv; fi
+    chmod u+w team.tsv; TEAM_WRITTEN=1
     ok "team.tsv: squadra proposta per $TEAM — rivedila e confermala (riga '# confermato:'), finché non lo fai check fallisce"
   fi
   # Profili agente dello stack: Markdown per Claude Code, TOML generato per Codex.
@@ -171,6 +213,7 @@ if [ "$UPDATE" = 1 ]; then
   install_team
   enable_agentic
   enable_state_branch
+  enable_finish_mode
   bash tools/task.sh check || true
   ok "Aggiornato. Controlla con: git diff tools/ WORKFLOW.md"
   exit 0
@@ -187,6 +230,7 @@ else
 fi
 enable_agentic
 enable_state_branch
+enable_finish_mode
 
 install_team
 

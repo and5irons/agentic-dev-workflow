@@ -40,3 +40,4 @@ Aggiungere in `README.md`, `WORKFLOW.md` e `AGENTIC.md` (radice e scaffold) il f
 
 ## Log
 - 2026-12-10T16:55Z — andrea/sonnet@mac — claim (era todo)
+- 2026-12-10T16:56Z — andrea/sonnet@mac — preflight ok

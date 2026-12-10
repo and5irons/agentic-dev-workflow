@@ -1769,12 +1769,15 @@ function uniq(csv,   a, n, i, o, seen) { o = ""; n = split(csv, a, /[][ ,"]+/)
   for (i = 1; i <= n; i++) if (a[i] != "" && a[i] != "-" && !(a[i] in seen)) { seen[a[i]] = 1; o = o (o == "" ? "" : ",") a[i] }
   return o }
 # skill del task k: campo skills: del task più quelle dei membri di team.tsv che corrispondono all owner
-# (owner == membro, owner == persona@macchina del membro, o persona/membro@macchina)
+# (owner == membro, owner == persona@macchina del membro, o persona/agente@macchina con agente = nome del membro,
+# modello sanitizzato come in _claim_member_identity o, se il modello è default/-, il client)
+function agent_slug(v) { v = tolower(v); gsub(/[^a-z0-9._-]+/, "-", v); gsub(/^[._-]+/, "", v); gsub(/[._-]+$/, "", v); return v }
+function member_agent(j,   m) { m = M[j, 7]; return agent_slug(m == "" || m == "default" || m == "-" ? M[j, 6] : m) }
 function task_skills(k,   o, sl, at, s, j, ag) { o = T[k, 6]; s = T[k, 29]
   sl = index(o, "/"); at = 0; for (j = length(o); j > 0; j--) if (substr(o, j, 1) == "@") { at = j; break }
   ag = (sl > 0 && at > sl ? substr(o, sl + 1, at - sl - 1) : "")
   if (o != "") for (j = 1; j <= nm; j++)
-    if (o == M[j, 2] || o == M[j, 3] || (ag != "" && ag == M[j, 2] && substr(o, 1, sl - 1) "@" substr(o, at + 1) == M[j, 3]))
+    if (o == M[j, 2] || o == M[j, 3] || (ag != "" && (ag == M[j, 2] || ag == member_agent(j)) && substr(o, 1, sl - 1) "@" substr(o, at + 1) == M[j, 3]))
       s = s "," M[j, 9]
   return uniq(s) }
 function list(csv,   a, n, i, o) { o = ""; n = split(csv, a, /[ ,]+/)

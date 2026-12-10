@@ -2,13 +2,13 @@
 id: T-029-02
 spec: SPEC-029
 title: UI board-view.py: box Agenti/squadra disponibili e pill skill nei task
-status: in-progress
+status: in-review
 level: base
 estimate: 5m
 owner: andrea/sonnet@mac
 claimed_at: 2026-12-10T16:02Z
 branch: task/T-029-02-ui-board-view-py-box-agenti-squadra-disp
-delivered_commit: 
+delivered_commit: 862d7ce4489aa5caabe624e6e9579847f6a777ad
 approved_commit: 
 review_round: 1
 criteria_format: ids
@@ -18,7 +18,7 @@ external_spec:
 external_id:
 created_at: 2026-12-10T14:55Z
 review_mode: report
-delivery_base: e527357d7f7b734c995b2a4056b75748b44af637
+delivery_base: e38b14373bba1f721bf4b4d95c949914d3f7b29f
 review_report: reviews/T-029-02/round-1.json
 ---
 
@@ -46,3 +46,4 @@ Mostrare nella dashboard `board-view.py` gli agenti disponibili della squadra (`
 - 2026-12-10T15:51Z — andrea/orchestratore@mac — review approve e626e7c10cc5e43aa6ea33ea7cb6fb1eb8e35360 — giro 1 — revisore andrea/codex@mac — reviews/T-029-02/round-1.json — persona=andrea — membro=n/d — modello=github-copilot/gpt-5.3-codex
 - 2026-12-10T16:01Z — andrea/sonnet@mac — suspended: riallineamento merge SPEC-028 su board-view.py
 - 2026-12-10T16:02Z — andrea/sonnet@mac — claim (era suspended)
+- 2026-12-10T16:02Z — andrea/orchestratore@mac — deliver 862d7ce4489aa5caabe624e6e9579847f6a777ad — owner andrea/sonnet@mac — riallineamento merge SPEC-028 (2 righe open_board_section + render_team); test-board-team-skills + py_compile + check ok — persona=andrea — membro=n/d — modello=github-copilot/claude-sonnet-5.5

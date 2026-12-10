@@ -1,7 +1,7 @@
 ---
 id: SPEC-025
 title: Postazione: ritardo e allineamento di develop
-status: frozen
+status: done
 author: gentili76/pi@mac
 created_at: 2026-12-10T14:11Z
 frozen_at: 2026-12-10T14:15Z

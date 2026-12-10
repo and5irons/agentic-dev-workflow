@@ -2,7 +2,7 @@
 id: T-017-07
 spec: SPEC-017
 title: Ponte post-retrospettiva verso SKILL.md e graphify --update
-status: in-review
+status: done
 level: base
 owner: gentili76/pi@mac
 claimed_at: 2026-12-10T10:17Z
@@ -40,3 +40,4 @@ Dipende da `T-013-01` (retrospettiva automatica a chiusura spec) ed è completam
 - 2026-12-10T10:17Z — gentili76/pi@mac — preflight ok
 - 2026-12-10T10:20Z — gentili76/pi@mac — deliver 3208b84554c721608a565b95fa3e19f0312dba5d — owner gentili76/pi@mac — Passati bash tests/test-retro-apply.sh, task.sh check, bash -n e diff --check. Graphify verificato con mock e assenza simulata; suite generale non rieseguita. — persona=gentili76 — membro=n/d — modello=n/d
 - 2026-12-10T10:21Z — gentili76/pi-review@mac — review approve 3208b84554c721608a565b95fa3e19f0312dba5d — giro 1 — revisore gentili76/pi-review@mac — reviews/T-017-07/round-1.json — persona=gentili76 — membro=n/d — modello=n/d
+- 2026-12-10T10:21Z — gentili76/pi@mac — done

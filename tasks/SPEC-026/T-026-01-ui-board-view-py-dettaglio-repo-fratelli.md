@@ -2,13 +2,13 @@
 id: T-026-01
 spec: SPEC-026
 title: UI board-view.py: dettaglio Repo fratelli, pill repo su Spec, Chi lavora e filtro ?repo=
-status: in-progress
+status: in-review
 level: base
 estimate: 25m
 owner: andrea/sonnet2@mac
 claimed_at: 2026-12-10T14:15Z
 branch: task/T-026-01-ui-board-view-py-dettaglio-repo-fratelli
-delivered_commit:
+delivered_commit: a3c4279256af7eff2f1db9dad3cd73ac09cdb87f
 approved_commit: 
 review_round:
 criteria_format: ids
@@ -17,6 +17,8 @@ requires:
 external_spec:
 external_id:
 created_at: 2026-12-10T14:15Z
+review_mode: report
+delivery_base: 826dc3e6f3458d839a5d9e920ecbaab191a379a8
 ---
 
 # T-026-01 — UI board-view.py: dettaglio Repo fratelli, pill repo su Spec, Chi lavora e filtro ?repo=
@@ -40,3 +42,4 @@ Atomico: 1–2 file applicativi logici, disgiunti dagli altri task paralleli; te
 ## Log
 - 2026-12-10T14:15Z — andrea/sonnet2@mac — claim (era todo)
 - 2026-12-10T14:15Z — andrea/sonnet2@mac — preflight ok
+- 2026-12-10T14:20Z — andrea/orchestratore@mac — deliver a3c4279256af7eff2f1db9dad3cd73ac09cdb87f — owner andrea/sonnet2@mac — vista multi-repo: dettaglio Repo fratelli, pill repo su Spec, repo/branch in Chi lavora, filtro ?repo=; test-board-multirepo-view + regressioni board + check ok — persona=andrea — membro=n/d — modello=github-copilot/claude-sonnet-5.5

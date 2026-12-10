@@ -33,3 +33,4 @@ Test isolati in `tests/test-push-policy.sh`.
 
 ## Log
 - 2026-12-10T11:30Z — valerio/claude@mac — claim (era todo)
+- 2026-12-10T11:30Z — valerio/claude@mac — preflight ok

@@ -1,7 +1,7 @@
 ---
 id: SPEC-010
 title: Rifiniture emerse dalle revisioni
-status: frozen
+status: done
 author: andrea/claude@mac
 created_at: 2026-12-08T11:21Z
 frozen_at: 2026-12-08T22:40Z

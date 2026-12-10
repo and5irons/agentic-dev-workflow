@@ -20,6 +20,10 @@ o tramite la separazione fra checkout di controllo e checkout di lavoro.
 | Worker | Brief, spec congelata, file del task e worktree assegnata | Commit sul ramo del task, SHA completo pubblicato, esito delle prove mirate e verifiche rinviate al blocco. |
 | Revisore | Brief, spec congelata, file del task, diff e worktree separata allo SHA consegnato | Referto JSON per criterio con evidenze indipendenti. Il profilo `agents/reviewer.md` nel sorgente della skill descrive la sequenza di verifica. |
 
+Un progetto appena installato non ha `docs/decisioni.md` né `docs/retrospettive/`:
+se mancano, saltali, non crearli di tua iniziativa e registra l’assenza nel brief
+dell’evolutiva. Li crea una persona, o `bash tools/task.sh retro SPEC-NNN`
+quando prepara la prima retrospettiva.
 Se un progetto nuovo è ancora privo di retrospettive, registralo nel brief
 dell’evolutiva. Il freeze, la decisione su un giro oltre il budget e il merge su
 `main` spettano a una persona abilitata. Un profilo di ruolo descrive
@@ -91,7 +95,8 @@ manuali ripetuti. In ogni rilievo del referto, il revisore aggiunge
 `categoria=nome` al campo `evidence`. La stessa categoria aiuta a
 raggruppare descrizioni diverse dello stesso problema. Registra i passi
 manuali con `manuale=nome` nel log o nelle note del task. I candidati propongono prima il riuso di risorse pertinenti.
-Registra una decisione in `docs/decisioni.md` citando il riferimento
+Registra una decisione in `docs/decisioni.md` (se il file manca, crealo con un
+titolo e una riga di spiegazione) citando il riferimento
 riportato nella bozza. Per conservare una scheda curata a mano rimuovi il
 commento iniziale che la identifica come bozza generata.
 

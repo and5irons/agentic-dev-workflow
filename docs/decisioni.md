@@ -2,6 +2,13 @@
 
 Registro delle decisioni tecniche e di processo, la più recente in alto. Ogni voce: data, decisione, motivo, riferimenti.
 
+## 2026-12-10 — Chiusura dei rilievi della retrospettiva SPEC-003
+
+- `retro:SPEC-003:revisione-provenienza-misure` — **Risolto, senza nuovo task.** Il terzo giro di T-003-07 ha approvato il collaudo reale dell’AVD su macOS, con versioni dell’ambiente, comandi, output ed esiti del preflight. Per i prossimi collaudi, conserva queste evidenze insieme all’identificativo del task. I tempi e i token non misurati restano `n/d`.
+- `retro:SPEC-003:revisione-retro-non-generata` — **Risolto, senza nuovo task.** La retrospettiva riporta le metriche generate per la vera SPEC-003 e separa esplicitamente i dati del repository di prova. Per i prossimi collaudi, indica il repository e la spec di origine per ogni misura; non attribuire alla spec reale i preflight falliti nella fixture.
+
+Evidenza della chiusura: T-003-07, revisione approvata al giro 3, commit `0ae24fc867c6a172ca8e9237e40bf3745273aa72`.
+
 ## 2026-12-07 — Brief dei ruoli portabile fra client
 
 Il modello del brief vive nella guida `AGENTIC.md` dello scaffold. Spec,

@@ -48,7 +48,19 @@ SECTIONS = [
     ("altro", "Stato non previsto", "#F87171"),
     ("fatti", "Fatti", "#9AA3B2"),
 ]
+def backport_decision_text(decision):
+    spec = decision.get("spec")
+    target = decision.get("target")
+    task = decision.get("task")
+    return "Riallineare {}{}{}{}".format(
+        spec or task or "la consegna",
+        " su " + target if target else "",
+        " (task.sh backport {})".format(spec or task) if spec or task else "",
+        " · task " + task if spec and task else "")
+
+
 DECISION_TEXT = {
+    "backport": backport_decision_text,
     "freeze": lambda d: "Congelare {} — {}".format(d.get("spec", ""), d.get("title", "")),
     "promote": lambda d: "Promuovere la corsia {} — {}".format(d.get("spec", ""), d.get("title", "")),
     "escalation": lambda d: "Escalation {} — {} giri respinti".format(d.get("task", ""), d.get("review_round", "")),
@@ -84,7 +96,9 @@ th{color:#9AA3B2;font-weight:500;border-top:0}
 .scroll{overflow-x:auto}
 .claim{color:#BFDBFE}.eta{color:#9AA3B2}
 .views{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:0 0 10px}
-a.pill{text-decoration:none}a.pill:hover{background:#27364F}
+a.pill,a.author-toggle{text-decoration:none}a.pill:hover{background:#27364F}
+.board-details>summary{cursor:pointer}.board-details>summary h2{display:inline;margin:0}
+.board-details[open]>summary{margin-bottom:10px}
 .pill.on{background:#3B82F6;color:#fff}
 .group{margin:12px 0 0;padding-top:8px;border-top:1px solid #262B36}
 .late{background:#2A1215;color:#FECACA;border:1px solid #7F1D1D;border-radius:999px;padding:1px 9px}
@@ -523,10 +537,16 @@ REPO_COUNTS = [("in_corso", "in corso"), ("in_revisione", "in revisione"),
                ("lavorabili", "lavorabili"), ("bloccati", "bloccati")]
 
 
-def done_url(view, author, repo=""):
-    params = [(k, v) for k, v in (("repo", repo), ("done_sort", view if view != "recent" else ""),
-                                  ("done_author", author)) if v]
+def done_url(view, authors, repo=""):
+    params = [(k, v) for k, v in (("repo", repo), ("done_sort", view if view != "recent" else "")) if v]
+    params.extend(("done_author", author) for author in authors)
     return "?" + urlencode(params) if params else "?"
+
+
+def selected_authors(query, known_authors):
+    """Una chiave GET ripetuta per autore; ignora i valori sconosciuti e i duplicati."""
+    return tuple(dict.fromkeys(author for author in (query or {}).get("done_author", ())
+                               if isinstance(author, str) and author in known_authors))
 
 
 def repo_names(repos):
@@ -547,29 +567,37 @@ def repo_matches(t, repo):
     return not t.get("repo") if repo == HUB_REPO else t.get("repo") == repo
 
 
-def repo_controls(repo, names, view, author):
+def repo_controls(repo, names, view, authors):
     """Barra di filtro per repo (link GET, nessuno script): conserva done_sort e done_author nei link."""
     def pill(label, value):
         if value == repo:
             return '<span class="pill on" aria-current="true">{}</span>'.format(e(label))
-        return '<a class="pill" href="{}">{}</a>'.format(e(done_url(view, author, value)), e(label))
+        return '<a class="pill" href="{}">{}</a>'.format(e(done_url(view, authors, value)), e(label))
     out = ['<div class="views small"><span class="muted">Repo</span>', pill("Tutti", ""), pill(HUB_REPO, HUB_REPO)]
     out.extend(pill(name, name) for name in names)
     out.append("</div>")
     return "".join(out)
 
 
-def done_controls(view, author, authors, repo=""):
-    """Pill cliccabili (link GET, la pagina non ha script) per vista e autore: restano nell'URL e quindi nel refresh."""
-    def pill(label, view_, author_, on):
-        if on:
-            return '<span class="pill on" aria-current="true">{}</span>'.format(e(label))
-        return '<a class="pill" href="{}">{}</a>'.format(e(done_url(view_, author_, repo)), e(label))
+def done_controls(view, selected, authors, repo=""):
+    """Le viste mantengono la selezione; i link degli autori aggiungono o tolgono un solo nome."""
+    def active(label):
+        return '<span class="pill on" aria-current="true">{}</span>'.format(e(label))
+
+    def link(label, view_, authors_):
+        return '<a class="pill" href="{}">{}</a>'.format(e(done_url(view_, authors_, repo)), e(label))
+
     out = ['<div class="views small"><span class="muted">Vista</span>']
-    out.extend(pill(label, key, author, key == view) for key, label in DONE_VIEWS)
+    out.extend(active(label) if key == view else link(label, key, selected) for key, label in DONE_VIEWS)
     out.append('</div><div class="views small"><span class="muted">Autore</span>')
-    out.append(pill("Tutti", view, "", not author))
-    out.extend(pill(a, view, a, a == author) for a in authors)
+    out.append(link("Tutti", view, ()) if selected else active("Tutti"))
+    for author in authors:
+        if author in selected:
+            remaining = tuple(a for a in selected if a != author)
+            out.append('<a class="author-toggle" href="{}" aria-label="{}">{}</a>'.format(
+                e(done_url(view, remaining, repo)), e("Deseleziona " + author), active(author)))
+        else:
+            out.append(link(author, view, selected + (author,)))
     out.append("</div>")
     return "".join(out)
 
@@ -841,7 +869,29 @@ def render_develop(entry, index, token):
     return "".join(parts) + '</section>'
 
 
-def render_project(entry, query=None, index=0, token=None):
+def spec_branch_label(spec, default_base):
+    base = (spec.get("base_branch") or "").strip()
+    targets = [branch.strip() for branch in (spec.get("merge_into") or "").split(",") if branch.strip()]
+    if targets == ["none"]:
+        return "standalone"
+    if not base and not targets:
+        return ""
+    if (spec.get("spec_type") or "standard") == "standard" and default_base and (
+            not base or base == default_base) and (not targets or targets == [default_base]):
+        return ""
+    if base and targets:
+        return "{} → {}".format(base, ", ".join(targets))
+    if base:
+        return "Base: " + base
+    return "Destinazione: " + ", ".join(targets)
+
+
+def open_board_section(title_html, style=""):
+    return '<section class="card{}"><details class="board-details" open><summary><h2>{}</h2></summary>'.format(
+        style, title_html)
+
+
+def render_project(entry, query=None, index=0, token=None, known_authors=None):
     folder = entry["folder"]
     name = os.path.basename(os.path.abspath(folder)) or folder
     if "error" in entry:
@@ -857,16 +907,16 @@ def render_project(entry, query=None, index=0, token=None):
     repo = selected_repo(query, names) if repos else ""
     view = query_value(query, "done_sort")
     view = view if view in dict(DONE_VIEWS) else "recent"
-    all_authors = {done_author(t) for t in tasks if t.get("section") == "fatti"}
-    link_author = query_value(query, "done_author")
-    link_author = link_author if link_author in all_authors else ""
+    if known_authors is None:
+        known_authors = {done_author(t) for t in tasks if t.get("section") == "fatti"}
+    authors_selected = selected_authors(query, known_authors)
 
     def visible(ids):
         return [tid for tid in ids if repo_matches(by_id.get(tid) or {}, repo)] if repo else ids
 
     out = ['<h3>{} <span class="small muted mono">{}</span></h3>'.format(e(name), e(folder))]
     if repos:
-        out.append(repo_controls(repo, names, view, link_author))
+        out.append(repo_controls(repo, names, view, authors_selected))
     meta = ['ramo <b class="mono">{}</b> ({})'.format(e(src.get("ref")), e(src.get("kind"))),
             "aggiornato {}".format(e(d.get("fetched_at") or "mai"))]
     # Ramo di stato separato (STATE_BRANCH): lo stato viene da source.ref, il codice si integra in base_ref.
@@ -900,17 +950,19 @@ def render_project(entry, query=None, index=0, token=None):
         ids = visible(sections.get(key, []))
         if not ids and key in ("altro", "fatti", "in_integrazione"):
             continue
-        out.append('<section class="card"><h2><span class="dot" style="background:{}"></span>{} '
-                   '<span class="muted small">· {}</span></h2>'.format(color, e(label), len(ids)))
+        out.append(open_board_section('<span class="dot" style="background:{}"></span>{} '
+                                      '<span class="muted small">· {}</span>'.format(color, e(label), len(ids))))
         if not ids:
             out.append('<div class="muted">Nessuno.</div>')
         if key == "fatti":
-            authors = sorted({done_author(by_id[tid]) for tid in ids if tid in by_id}, key=str.lower)
-            author = query_value(query, "done_author")
-            author = author if author in authors else ""
-            out.append(done_controls(view, author, authors, repo))
+            authors = {done_author(by_id[tid]) for tid in ids if tid in by_id}
+            # Tieni visibili (e deselezionabili) anche gli autori senza risultati nel repo corrente.
+            authors.update(authors_selected)
+            out.append(done_controls(view, authors_selected, sorted(authors, key=lambda a: (a.lower(), a)), repo))
             ids = [tid for tid in done_view_order(ids, by_id, view)
-                   if not author or done_author(by_id.get(tid) or {}) == author]
+                   if not authors_selected or done_author(by_id.get(tid) or {}) in authors_selected]
+            if not ids:
+                out.append('<div class="muted">Nessun task per gli autori selezionati.</div>')
             group = None
             for tid in ids:
                 if tid not in by_id:
@@ -919,25 +971,25 @@ def render_project(entry, query=None, index=0, token=None):
                     group = done_author(by_id[tid])
                     out.append('<div class="group mono small muted">{}</div>'.format(e(group)))
                 out.append(done_task_line(by_id[tid], view))
-            out.append("</section>")
+            out.append("</details></section>")
             continue
         for tid in ids:
             if tid in by_id:
                 out.append(task_line(by_id[tid]))
-        out.append("</section>")
+        out.append("</details></section>")
     out.append('</div><div class="side">')
 
     decisions = d.get("decisions", [])
-    out.append('<section class="card warn"><h2>Decisioni tue</h2>')
+    out.append(open_board_section("Decisioni tue", " warn"))
     if not decisions:
         out.append('<div class="muted">Nessuna in attesa.</div>')
     for dec in decisions:
         text = DECISION_TEXT.get(dec.get("kind"), lambda x: json.dumps(x, ensure_ascii=False))(dec)
         out.append('<div class="row">{}</div>'.format(e(text)))
-    out.append("</section>")
+    out.append("</details></section>")
 
     if repos:
-        out.append('<section class="card"><h2>Repo fratelli</h2>')
+        out.append(open_board_section("Repo fratelli"))
         for r in repos:
             prs = r.get("prs") or {}
             own = [t for t in tasks if t.get("repo") and t.get("repo") == r.get("name")]
@@ -957,9 +1009,9 @@ def render_project(entry, query=None, index=0, token=None):
                                e(t["branch"]), e(t.get("owner") or "senza owner"), e(t.get("id")),
                                e(t.get("section"))))
             out.append("</div>")
-        out.append("</section>")
+        out.append("</details></section>")
 
-    out.append('<section class="card"><h2>Chi lavora</h2>')
+    out.append(open_board_section("Chi lavora"))
     owners = {}
     for t in tasks:
         if t.get("section") in ("in_corso", "in_revisione", "da_correggere") and t.get("owner"):
@@ -978,9 +1030,14 @@ def render_project(entry, query=None, index=0, token=None):
             out.append('<div class="small" style="margin-top:4px"><span class="muted mono">{}</span> {}</div>'.format(
                 e(t.get("id")), " ".join(where + timing_bits(by_id.get(t.get("id")) or t, now, False))))
         out.append("</div>")
-    out.append("</section>")
+    out.append("</details></section>")
 
-    out.append('<section class="card"><h2>Spec</h2>')
+    out.append(open_board_section("Spec"))
+    hub_base = src.get("base_ref") or src.get("ref") or ""
+    if src.get("kind") == "remote" or hub_base.startswith("origin/"):
+        hub_base = hub_base.partition("/")[2]
+    bases_by_repo = {r.get("name"): r.get("base_branch") for r in repos}
+    bases_by_repo[HUB_REPO] = hub_base
     parked_specs = []
     for s in d.get("specs", []):
         if s.get("status") == "parked":
@@ -991,14 +1048,19 @@ def render_project(entry, query=None, index=0, token=None):
         spec_repos = sorted({t["repo"] for t in tasks if t.get("spec") == s.get("id") and t.get("repo")})
         if repos and any(t.get("spec") == s.get("id") and not t.get("repo") for t in tasks):
             spec_repos.insert(0, HUB_REPO)
-        impacted = ('<div class="views small" style="margin:6px 0 0">{}</div>'.format(
-            "".join('<span class="pill mono">repo {}</span>'.format(e(x)) for x in spec_repos))) if spec_repos else ""
+        spec_defaults = {bases_by_repo.get(name) for name in spec_repos or [HUB_REPO]}
+        default_base = next(iter(spec_defaults)) if len(spec_defaults) == 1 else ""
+        branch_label = spec_branch_label(s, default_base)
+        pills = ['<span class="pill mono">repo {}</span>'.format(e(name)) for name in spec_repos]
+        if branch_label:
+            pills.append('<span class="pill mono" title="Flusso rami">{}</span>'.format(e(branch_label)))
+        impacted = ('<div class="views small" style="margin:6px 0 0">{}</div>'.format("".join(pills))) if pills else ""
         out.append('<div class="row" style="display:block"><div style="display:flex;justify-content:space-between;gap:12px">'
                    '<span><span class="mono muted">{}</span> {} <span class="small muted">({}, {})</span></span>'
                    '<span class="mono muted" style="white-space:nowrap">{} / {}</span></div>{}<div class="bar" style="margin-top:6px">'
                    '<i style="width:{}%"></i></div></div>'.format(
                        e(s.get("id")), e(s.get("title")), e(s.get("status")), e(s.get("lane")), done, total, impacted, pct))
-    out.append("</section></div></div>")
+    out.append("</details></section></div></div>")
     out.append(render_dep_graph(tasks, d.get("specs") or [], bool(repos), repo, index))
     parked_tasks = visible(sections.get("parcheggiati", []))
     if parked_specs or parked_tasks:
@@ -1016,7 +1078,9 @@ def render_project(entry, query=None, index=0, token=None):
 
 
 def render_page(entries, every, query=None, token=None):
-    body = "".join(render_project(x, query, i, token) for i, x in enumerate(entries))
+    known_authors = {done_author(t) for entry in entries for t in entry.get("data", {}).get("tasks", [])
+                     if t.get("section") == "fatti"}
+    body = "".join(render_project(x, query, i, token, known_authors) for i, x in enumerate(entries))
     return ('<!doctype html><html lang="it"><head><meta charset="utf-8">'
             '<meta http-equiv="refresh" content="{every}"><meta name="viewport" content="width=device-width,initial-scale=1">'
             '<title>Postazione</title><style>{css}</style></head><body><div class="wrap">'

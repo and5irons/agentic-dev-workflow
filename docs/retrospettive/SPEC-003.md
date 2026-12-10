@@ -1,5 +1,6 @@
-<!-- taskflow: retrospettiva in bozza -->
-# Retrospettiva di SPEC-003 (bozza)
+# Retrospettiva di SPEC-003
+
+Finalizzata il 2026-12-10 dopo la revisione approvata di T-003-07 (giro 3). I due rilievi sono risolti; non occorre aprire nuovi task.
 
 Misure dallo snapshot Git 5467a4d268e72a54ea1089a063c5f364976db000. Tempi in secondi.
 
@@ -21,31 +22,26 @@ Misure dallo snapshot Git 5467a4d268e72a54ea1089a063c5f364976db000. Tempi in sec
 ### Revisione · provenienza-misure
 
 Riferimento per la decisione: retro:SPEC-003:revisione-provenienza-misure.
-Stato: aperta.
+Stato: risolto con il collaudo reale approvato. Le misure mancanti restano `n/d`.
 
 - [T-003-07, giro 1](../../reviews/T-003-07/round-1.json)
 - [T-003-07, giro 2](../../reviews/T-003-07/round-2.json)
 
-Nessuna corrispondenza tra profili, skill installate e squadra. Valuta una nuova skill o un nuovo profilo.
+Per i prossimi collaudi, conservare le versioni dell’ambiente, i comandi, l’output e gli esiti insieme al task. Non serve una nuova skill.
 
 ### Revisione · retro-non-generata
 
 Riferimento per la decisione: retro:SPEC-003:revisione-retro-non-generata.
-Stato: aperta.
+Stato: risolto separando le metriche reali dalle evidenze del repository di prova.
 
 - [T-003-07, giro 1](../../reviews/T-003-07/round-1.json)
 - [T-003-07, giro 2](../../reviews/T-003-07/round-2.json)
 
-Riuso da verificare: agents/reviewer.md, scaffold/common/agents/codex/mobile-dev.toml, scaffold/common/agents/mobile-dev.md.
-Se il riuso non copre il problema, valuta una nuova skill o un nuovo profilo.
+Per i prossimi collaudi, identificare sempre repository e spec di origine. I preflight falliti nel repository di prova non vanno conteggiati in SPEC-003.
 
 ## Evidenze del collaudo reale su macOS (AVD)
 
-Questa sezione è curata a mano. Tutto ciò che sta sopra è l'output di
-`bash tools/task.sh retro SPEC-003` sul repository reale, senza modifiche:
-la tabella `T-003-01..T-003-08` e i candidati appartengono al vero SPEC-003.
-La sezione è stata aggiunta dopo la generazione. Se si rigenera la bozza con
-`retro`, va ricopiata.
+La tabella `T-003-01..T-003-08` e i candidati qui sopra provengono dalla retrospettiva generata per la vera SPEC-003. Le evidenze seguenti sono state aggiunte a mano e includono una retrospettiva del repository di prova: il suo candidato `Sonda · android-emulator` è parte della trascrizione, non una decisione aperta di SPEC-003.
 
 Il collaudo è stato eseguito su questo Mac in un repository di prova
 temporaneo (`/tmp/adw-T-003-07-giro3/repo`, creato con

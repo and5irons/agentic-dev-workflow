@@ -2140,6 +2140,19 @@ cmd_worktree() {
     else base="$(integration_tip "$lane")" || return 1; fi
     git -C "$dir" worktree add -b "$br" "$path" "$base"
   fi
+  post_worktree_hook "$id" "$path"
+}
+# Hook locale facoltativo del clone principale (non versionato): prepara la worktree appena creata,
+# per esempio file gitignored come local.properties o codegen. Argomenti: clone principale, worktree.
+post_worktree_hook() {
+  local id="$1" worktree="$2" main hook rc=0
+  main="$(main_checkout)" || return 1
+  hook="$main/tools/hooks.local/post-worktree.sh"
+  [ -e "$hook" ] || return 0
+  [ -x "$hook" ] || { info "Hook $hook non eseguibile: lo salto (chmod +x per attivarlo)."; return 0; }
+  info "Hook post-worktree: $hook"
+  TASKFLOW_TASK_ID="$id" "$hook" "$main" "$worktree" || rc=$?
+  [ "$rc" = 0 ] || die "Hook post-worktree fallito (exit $rc): $hook. La worktree $worktree esiste già: correggi l'hook e rieseguilo a mano."
 }
 cmd_submit() {
   require_agentic

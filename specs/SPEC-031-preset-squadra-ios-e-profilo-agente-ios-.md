@@ -8,7 +8,7 @@ frozen_at: 2026-12-10T15:26Z
 amends: SPEC-003
 target: corrente
 lane_branch:
-spec_type: feature
+spec_type: standard
 base_branch: develop
 merge_into: develop
 ---

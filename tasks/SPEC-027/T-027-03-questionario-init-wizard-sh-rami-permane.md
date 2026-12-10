@@ -38,3 +38,4 @@ Estendere il questionario `tools/init-wizard.sh` con la configurazione dei rami 
 
 ## Log
 - 2026-12-10T14:45Z — andrea/sonnet@mac — claim (era todo)
+- 2026-12-10T14:45Z — andrea/sonnet@mac — preflight ok

@@ -2,7 +2,7 @@
 id: T-013-02
 spec: SPEC-013
 title: Squadra con un solo client: install --client claude
-status: in-progress
+status: in-review
 owner: valerio/claude@mac
 claimed_at: 2026-12-10T12:15Z
 branch: task/T-013-02-squadra-con-un-solo-client-install-clien
@@ -10,8 +10,8 @@ depends_on:
 created_at: 2026-12-08T22:53Z
 approved_commit: 
 review_mode: report
-delivered_commit: 
-delivery_base: e1237d3af1f3dda23732f3257083f70c3aec7591
+delivered_commit: c9a8b037b9c4c5be2f32f13212c3ca7fb05151e2
+delivery_base: 08c4eba518976b69a8d1243934897c4fd3fa84d0
 review_round: 2
 review_report: reviews/T-013-02/round-2.json
 authorized_review_round: 3
@@ -48,3 +48,4 @@ Si installa una squadra che usa solo Claude, con il modello giusto per ruolo.
 - 2026-12-10T12:15Z — valerio/claude@mac — decisione umana: autorizzato giro 3 — Riallineamento con develop dopo approvazione al giro 2 (autorizzato da Valerio)
 - 2026-12-10T12:15Z — valerio/claude@mac — claim (era suspended)
 - 2026-12-10T12:15Z — valerio/claude@mac — preflight ok
+- 2026-12-10T12:17Z — valerio/claude@mac — deliver c9a8b037b9c4c5be2f32f13212c3ca7fb05151e2 — owner valerio/claude@mac — Riallineato con develop (risolto conflitto in install.sh), verificati i 4 preset --team kmp|godot|web|generic --client claude, client sconosciuto rifiutato, default multi-client invariato, task.sh check verde. — persona=valerio — membro=n/d — modello=n/d

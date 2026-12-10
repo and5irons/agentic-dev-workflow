@@ -2,14 +2,14 @@
 id: T-036-01
 spec: SPEC-036
 title: UI board-view.py: dialog leggibile per spec e freeze asincrono non bloccante
-status: todo
+status: in-progress
 level: forte
 estimate: 25m
-owner:
-claimed_at:
-branch:
+owner: andrea/opus@mac
+claimed_at: 2026-12-10T17:06Z
+branch: task/T-036-01-ui-board-view-py-dialog-leggibile-per-sp
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on:
@@ -37,3 +37,4 @@ Sostituire il dettaglio stretto in colonna laterale con un dialog CSS `:target` 
 ## Note
 
 ## Log
+- 2026-12-10T17:06Z — andrea/opus@mac — claim (era todo)

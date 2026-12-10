@@ -2,7 +2,7 @@
 id: T-010-04
 spec: SPEC-010
 title: Guida per progetti nuovi e finish pulito dopo --verify
-status: in-review
+status: done
 owner: andrea/sonnet2@mac
 claimed_at: 2026-12-10T15:07Z
 branch: task/T-010-04-guida-per-progetti-nuovi-e-finish-pulito
@@ -46,3 +46,4 @@ Un progetto appena installato non rimanda a file assenti e finish dice cosa ha l
 - 2026-12-10T15:07Z — andrea/sonnet2@mac — preflight ok
 - 2026-12-10T15:22Z — andrea/orchestratore@mac — deliver bc029ea29b7a93726a217173627b2c5bd053cfbe — owner andrea/sonnet2@mac — riallineamento merge origin/develop + aggiornamento ok_missing in test AC-1; AC-1 e AC-2 ok, copie allineate, check ok — persona=andrea — membro=n/d — modello=github-copilot/claude-sonnet-5.5
 - 2026-12-10T15:24Z — andrea/orchestratore@mac — review approve bc029ea29b7a93726a217173627b2c5bd053cfbe — giro 2 — revisore andrea/codex@mac — reviews/T-010-04/round-2.json — persona=andrea — membro=n/d — modello=github-copilot/gpt-5.3-codex
+- 2026-12-10T15:24Z — andrea/sonnet2@mac — done

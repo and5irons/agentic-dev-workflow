@@ -7,6 +7,7 @@ di test. Quando emerge lo stesso problema, aggiorna la voce e aggiungi la nuova 
 | Ciclo | Scheda | Da riprendere |
 |---|---|---|
 | Bootstrap di SPEC-000 | [Bootstrap locale](bootstrap.md) | Codice di uscita di `available`, verifica Herdr reale |
+| Pilota di SPEC-000 | [SPEC-000](SPEC-000.md) | Aggiungere `categoria=nome` ai rilievi del referto (A-2); merge di `develop` e prove mirate prima di `deliver` (A-3); raccogliere token, modello effettivo, build e baseline reali, oggi `n/d` (A-4); task di collaudo atomici con prerequisiti dichiarati (A-5) |
 
 Per una nuova voce registra:
 

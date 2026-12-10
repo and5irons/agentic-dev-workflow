@@ -2,14 +2,14 @@
 id: T-029-02
 spec: SPEC-029
 title: UI board-view.py: box Agenti/squadra disponibili e pill skill nei task
-status: todo
+status: in-progress
 level: base
 estimate: 20m
-owner:
-claimed_at:
-branch:
+owner: andrea/sonnet@mac
+claimed_at: 2026-12-10T15:35Z
+branch: task/T-029-02-ui-board-view-py-box-agenti-squadra-disp
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-029-01
@@ -37,3 +37,4 @@ Mostrare nella dashboard `board-view.py` gli agenti disponibili della squadra (`
 ## Note
 
 ## Log
+- 2026-12-10T15:35Z — andrea/sonnet@mac — claim (era todo)

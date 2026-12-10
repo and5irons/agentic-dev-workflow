@@ -1,7 +1,7 @@
 ---
 id: SPEC-019
 title: Postazione: ordinamento task completati dal più recente al più remoto
-status: frozen
+status: done
 author: andrea/orchestratore@mac
 created_at: 2026-12-10T10:09Z
 frozen_at: 2026-12-10T10:09Z

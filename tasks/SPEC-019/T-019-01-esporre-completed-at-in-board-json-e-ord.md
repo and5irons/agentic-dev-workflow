@@ -2,7 +2,7 @@
 id: T-019-01
 spec: SPEC-019
 title: Esporre completed_at in board --json e ordinare fatti dal più recente in board-view.py
-status: in-review
+status: done
 level: base
 estimate: 15m
 owner: andrea/sonnet@mac
@@ -47,3 +47,4 @@ Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri 
 - 2026-12-10T10:52Z — andrea/sonnet@mac — preflight ok
 - 2026-12-10T11:23Z — andrea/orchestratore@mac — deliver 242a3857ad3c958c25155392c7a959c2b99e0287 — owner andrea/sonnet@mac — completed_at in board --json + ordinamento fatti dal più recente in board-view.py; test-board-done-order + test-board-estimate + check ok — persona=andrea — membro=n/d — modello=github-copilot/claude-sonnet-5.5
 - 2026-12-10T12:05Z — valerio/revisore@mac — review approve 242a3857ad3c958c25155392c7a959c2b99e0287 — giro 1 — revisore valerio/revisore@mac — reviews/T-019-01/round-1.json — persona=valerio — membro=n/d — modello=n/d
+- 2026-12-10T13:48Z — andrea/sonnet@mac — done

@@ -2,7 +2,7 @@
 id: T-017-04
 spec: SPEC-017
 title: Hook opzionale post-worktree.sh alla creazione della worktree
-status: in-review
+status: done
 level: base
 owner: luca/claude@mac
 claimed_at: 2026-12-10T10:11Z
@@ -40,3 +40,4 @@ Tocca la sezione `worktree` di `tools/task.sh`. Test isolati in `tests/test-post
 - 2026-12-10T10:11Z — luca/claude@mac — preflight ok
 - 2026-12-10T10:18Z — luca/orchestratore@mac — deliver f955e15a9301951d5ba396f4c3d501dd9071cbb4 — owner luca/claude@mac — hook post-worktree locale e facoltativo; suite 687 ok — persona=luca — membro=n/d — modello=n/d
 - 2026-12-10T10:23Z — luca/orchestratore@mac — review approve f955e15a9301951d5ba396f4c3d501dd9071cbb4 — giro 1 — revisore revisore/claude@mac — reviews/T-017-04/round-1.json — persona=revisore — membro=n/d — modello=n/d
+- 2026-12-10T10:55Z — luca/claude@mac — done

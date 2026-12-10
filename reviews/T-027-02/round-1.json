@@ -1,0 +1,24 @@
+{
+  "task": "T-027-02",
+  "round": 1,
+  "sha": "7115473b35c826dc2644742e01062b0172bdd22a",
+  "reviewer": "gentili76/pi-review@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Diff: task_primary_target/task_integration_tip, _finish_standalone_apply (merge_into none chiude senza merge su develop), _finish_agentic instrada il primario e init_backports registra backport_pending per i target successivi nel multi-ramo (es. release, develop). Coperto da tests/test-spec-backport.sh (OK: standalone, target singolo, backport locale e remoto, conflitto e ripresa), eseguito con exit 0."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Diff: _board_rows/_BOARD_FM_AWK espongono spec_type, base_branch, merge_into per le spec e backport_pending per i task; board JSON aggiunge decisioni {\"kind\":\"backport\",\"spec\",\"task\",\"target\"}; cmd_backport riallinea con _stage_backport/_backport_one e si ferma con messaggio di conflitto (\"destinazione e metadati invariati\"). Coperto da tests/test-spec-backport.sh, exit 0."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "cmp tools/task.sh scaffold/common/tools/task.sh: exit 0 (identici). bash tests/test-spec-backport.sh: exit 0. bash -n tools/task.sh: exit 0. bash tools/task.sh check: exit 0 (Controlli superati)."
+    }
+  ],
+  "verdict": "approve"
+}

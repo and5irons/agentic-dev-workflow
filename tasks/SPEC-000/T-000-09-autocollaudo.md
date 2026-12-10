@@ -2,7 +2,7 @@
 id: T-000-09
 spec: SPEC-000
 title: Autocollaudo con sostituzione del client
-status: in-progress
+status: suspended
 owner: valerio/claude@mac
 claimed_at: 2026-12-10T13:52Z
 branch: task/T-000-09-autocollaudo
@@ -38,3 +38,4 @@ RF-1–RF-8, RF-10. Durante il bootstrap, i primi task usano le operazioni dispo
 - 2026-12-08T22:38Z — andrea/codex@mac — suspended: Pilota automatico verde e file singolo 0.2.0 pubblicato sul ramo. Restano il ciclo con sessioni reali sul Mac e il passaggio Mac-Dell con misure e baseline.
 - 2026-12-10T13:52Z — valerio/claude@mac — claim (era suspended)
 - 2026-12-10T13:52Z — valerio/claude@mac — preflight ok
+- 2026-12-10T14:05Z — valerio/claude@mac — suspended: Riallineato a develop v0.3.0, rigenerato dist/SKILL.single.md (86 blocchi), esteso e verificato tests/pilot.sh --fast (clone fresco, fixture locale MAX_WORKERS=1 e blocco 3° giro, fixture due cloni con handoff, tutte le suite dedicate verdi) e aggiornato docs/pilota-esiti.md. Restano solo le prove fisiche con Herdr e macchina Dell + baseline.

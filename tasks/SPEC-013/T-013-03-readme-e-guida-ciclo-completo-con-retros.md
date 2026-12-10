@@ -2,7 +2,7 @@
 id: T-013-03
 spec: SPEC-013
 title: README e guida: ciclo completo con retrospettiva e scelta dei modelli
-status: in-review
+status: done
 owner: valerio/claude@mac
 claimed_at: 2026-12-10T12:18Z
 branch: task/T-013-03-readme-e-guida-ciclo-completo-con-retros
@@ -37,3 +37,4 @@ Chi usa la fattoria trova nel README il ciclo completo, retrospettiva e scelta d
 - 2026-12-10T12:18Z — valerio/claude@mac — preflight ok
 - 2026-12-10T12:20Z — valerio/claude@mac — deliver f653ebee4b0a53f817aa7e193746e3324dee86e9 — owner valerio/claude@mac — Documentato nel README e in AGENTIC.md/scaffold il ciclo completo (avvio, task, chiusura con retrospettiva automatica e decisioni in docs/decisioni.md), squadra multi-client come standard, variante --client claude e scelta dei modelli per ruolo/livello. task.sh check verde. — persona=valerio — membro=n/d — modello=n/d
 - 2026-12-10T12:20Z — valerio/revisore@mac — review approve f653ebee4b0a53f817aa7e193746e3324dee86e9 — giro 1 — revisore valerio/revisore@mac — reviews/T-013-03/round-1.json — persona=valerio — membro=n/d — modello=n/d
+- 2026-12-10T12:21Z — valerio/claude@mac — done

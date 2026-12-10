@@ -2,14 +2,14 @@
 id: T-022-01
 spec: SPEC-022
 title: Stato parked in task.sh e board-view.py; SPEC-011 parcheggiata
-status: todo
+status: in-progress
 level: base
 estimate: 15m
-owner:
-claimed_at:
-branch:
+owner: gentili76/pi@mac
+claimed_at: 2026-12-10T13:49Z
+branch: task/T-022-01-stato-parked-in-task-sh-e-board-view-py
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-019-01
@@ -41,3 +41,4 @@ Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri 
 Nota: l'aggiornamento di `specs/SPEC-011-freehand-come-client.md` a `status: parked` verrà committato sul ramo base `develop` subito dopo il `finish` di questo task (poiché i rami task non modificano file in `specs/`).
 
 ## Log
+- 2026-12-10T13:49Z — gentili76/pi@mac — claim (era todo)

@@ -1,0 +1,19 @@
+{
+  "task": "T-013-03",
+  "round": 1,
+  "sha": "f653ebee4b0a53f817aa7e193746e3324dee86e9",
+  "reviewer": "valerio/revisore@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "README.md descrive il ciclo completo con i comandi esatti: avvio (tools/avvia.sh), spec/task (new-spec, new-task, freeze), giro task (claim, worktree, submit, deliver, review, finish), chiusura con retrospettiva automatica (docs/retrospettive/SPEC-NNN.md) e revisione delle proposte in docs/decisioni.md."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "README.md presenta la squadra multi-client (--team) come standard, --client claude come variante con indipendenza del revisore e la scelta dei modelli per ruolo/livello (forte per specialista/revisore, medio per worker, leggero per level: base); AGENTIC.md e scaffold/common/AGENTIC.md sono identici e coerenti; solo i 3 file autorizzati toccati; task.sh check verde."
+    }
+  ],
+  "verdict": "approve"
+}

@@ -2,14 +2,14 @@
 id: T-026-01
 spec: SPEC-026
 title: UI board-view.py: dettaglio Repo fratelli, pill repo su Spec, Chi lavora e filtro ?repo=
-status: todo
+status: in-progress
 level: base
 estimate: 25m
-owner:
-claimed_at:
-branch:
+owner: andrea/sonnet2@mac
+claimed_at: 2026-12-10T14:15Z
+branch: task/T-026-01-ui-board-view-py-dettaglio-repo-fratelli
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on:
@@ -38,3 +38,4 @@ Atomico: 1–2 file applicativi logici, disgiunti dagli altri task paralleli; te
 ## Note
 
 ## Log
+- 2026-12-10T14:15Z — andrea/sonnet2@mac — claim (era todo)

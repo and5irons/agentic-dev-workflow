@@ -2,18 +2,18 @@
 id: T-003-07
 spec: SPEC-003
 title: Collaudo su un task che richiede un emulatore
-status: in-progress
+status: in-review
 owner: andrea/sonnet@mac
 claimed_at: 2026-12-10T09:51Z
 branch: task/T-003-07-collaudo-emulatore
-delivered_commit: 
+delivered_commit: 0ae24fc867c6a172ca8e9237e40bf3745273aa72
 approved_commit: 
 review_round: 2
 criteria_format: ids
 depends_on: T-003-03,T-003-06
 created_at: 2026-12-06
 review_mode: report
-delivery_base: f503a44183dccb0a872f39d6ea99b189d5d63d98
+delivery_base: 58bbf75ddda018e90b0dfbb7fe602d1dea7d30b4
 review_report: reviews/T-003-07/round-2.json
 authorized_review_round: 3
 ---
@@ -48,3 +48,4 @@ Un task che richiede un emulatore non fa partire un agente che non lo ha, e il g
 - 2026-12-10T09:51Z — andrea/orchestratore@mac — decisione umana: autorizzato giro 3 — Autorizzato giro 3 da Andrea: riprendiamo in carico da agente fermo da ieri
 - 2026-12-10T09:51Z — andrea/sonnet@mac — claim (era changes-requested)
 - 2026-12-10T09:51Z — andrea/sonnet@mac — preflight ok
+- 2026-12-10T09:58Z — andrea/orchestratore@mac — deliver 0ae24fc867c6a172ca8e9237e40bf3745273aa72 — owner andrea/sonnet@mac — giro 3: retrospettiva reale SPEC-003 rigenerata + evidenze collaudo AVD reale su macOS + merge pulito develop — persona=andrea — membro=n/d — modello=github-copilot/claude-sonnet-5.5

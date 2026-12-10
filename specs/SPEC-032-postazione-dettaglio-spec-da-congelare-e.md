@@ -1,10 +1,10 @@
 ---
 id: SPEC-032
 title: Postazione: dettaglio spec da congelare e pulsante freeze in Decisioni tue
-status: draft
+status: frozen
 author: andrea/orchestratore@mac
 created_at: 2026-12-10T15:39Z
-frozen_at:
+frozen_at: 2026-12-10T15:46Z
 amends:
 target: corrente
 lane_branch:

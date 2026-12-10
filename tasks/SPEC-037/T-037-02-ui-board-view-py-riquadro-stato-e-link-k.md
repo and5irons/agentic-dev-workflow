@@ -3,6 +3,8 @@ id: T-037-02
 spec: SPEC-037
 title: UI board-view.py: riquadro stato e link Knowledge Graph (graphify-out)
 status: todo
+level: base
+estimate: 20m
 owner:
 claimed_at:
 branch:
@@ -10,8 +12,7 @@ delivered_commit:
 approved_commit:
 review_round:
 criteria_format: ids
-depends_on: 
-level: forte
+depends_on:
 requires:
 external_spec:
 external_id:
@@ -21,23 +22,17 @@ created_at: 2026-12-10T17:17Z
 # T-037-02 — UI board-view.py: riquadro stato e link Knowledge Graph (graphify-out)
 
 ## Obiettivo
-Una frase: cosa esiste/funziona alla fine di questo task.
+Mostrare nella dashboard `board-view.py` un riquadro leggero sullo stato del Knowledge Graph (`graphify-out/graph.json`) quando presente nel progetto/hub, con conteggi, data aggiornamento e segnalazione se datato rispetto all'ultima spec chiusa.
 
 ## File toccati
-Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri task paralleli; test nuovi in file dedicati.
-- `path/del/file`
-
-## Ambiente richiesto
-Senza `requires:` il task chiede solo git e shell. Altrimenti una riga per capacità, con il motivo:
-- `android-emulator`: es. i test strumentali girano su un AVD.
-
-## Livello del modello
-- `forte`: perché serve un modello forte (es. area nuova, scelte di progetto). Scrivi `level: base` se il lavoro è
-  meccanico e i criteri bastano a guidarlo: costa meno token.
+- `tools/board-view.py`
+- `scaffold/common/tools/board-view.py`
+- `tests/test-board-graphify.sh`
 
 ## Criteri di accettazione
-- [ ] AC-1: Comportamento osservabile da verificare.
-- [ ] AC-2: Build e test passano, nessuna regressione.
+- [ ] AC-1: Se `graphify-out/graph.json` esiste, `board-view.py` mostra la card `Knowledge Graph (Graphify)` con nodi/archi, data ultima modifica e avviso se più vecchio dell'ultima spec `done` (`graphify --update`); se assente, non mostra nulla.
+- [ ] AC-2: Tutto HTML puro CSP-safe (nessun `<script>`, solo libreria standard Python, escaping con `html.escape`, tollerante a JSON incompleto/corrotto).
+- [ ] AC-3: Copie radice↔scaffold identiche; `python3 -m py_compile tools/board-view.py`, `bash tests/test-board-graphify.sh` e `bash tools/task.sh check` passano.
 
 ## Note
 

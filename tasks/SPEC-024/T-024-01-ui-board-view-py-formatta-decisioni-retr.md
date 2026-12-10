@@ -2,14 +2,14 @@
 id: T-024-01
 spec: SPEC-024
 title: UI board-view.py: formatta decisioni retro e mostra presa/da quanto/stima in Chi lavora
-status: todo
+status: in-progress
 level: base
 estimate: 10m
-owner:
-claimed_at:
-branch:
+owner: andrea/sonnet2@mac
+claimed_at: 2026-12-10T14:02Z
+branch: task/T-024-01-ui-board-view-py-formatta-decisioni-retr
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on:
@@ -38,3 +38,4 @@ Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri 
 ## Note
 
 ## Log
+- 2026-12-10T14:02Z — andrea/sonnet2@mac — claim (era todo)

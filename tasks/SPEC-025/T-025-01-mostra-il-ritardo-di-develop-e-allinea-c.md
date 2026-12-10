@@ -2,11 +2,11 @@
 id: T-025-01
 spec: SPEC-025
 title: Mostra il ritardo di develop e allinea con pull fast-forward
-status: in-progress
+status: in-review
 owner: gentili76/pi@mac
 claimed_at: 2026-12-10T14:15Z
 branch: task/T-025-01-mostra-il-ritardo-di-develop-e-allinea-c
-delivered_commit:
+delivered_commit: df7d0803ec49a84b8ab73a3ba70106f371192f1c
 approved_commit: 
 review_round:
 criteria_format: ids
@@ -16,6 +16,8 @@ requires:
 external_spec:
 external_id:
 created_at: 2026-12-10T14:11Z
+review_mode: report
+delivery_base: d9c89225766f81f7c86496d2131ff56f1b455730
 ---
 
 # T-025-01 — Mostra il ritardo di develop e allinea con pull fast-forward
@@ -46,3 +48,4 @@ I test non devono pubblicare nulla né usare un repository di lavoro come fixtur
 ## Log
 - 2026-12-10T14:15Z — gentili76/pi@mac — claim (era todo)
 - 2026-12-10T14:16Z — gentili76/pi@mac — preflight ok
+- 2026-12-10T14:20Z — gentili76/pi@mac — deliver df7d0803ec49a84b8ab73a3ba70106f371192f1c — owner gentili76/pi@mac — Passati test-board-develop-sync.sh (fixture HTTP e remoto bare: refresh, POST protetta, blocchi Git, fast-forward e isolamento), test-board-filters.sh, test-board-ui-polish.sh, test-spec-parked.sh e task.sh check. — persona=gentili76 — membro=n/d — modello=n/d

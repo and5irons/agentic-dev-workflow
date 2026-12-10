@@ -1,0 +1,24 @@
+{
+  "task": "T-024-01",
+  "round": 1,
+  "sha": "8cca5048882efc29740d784ec7383dbe5ba3a58b",
+  "reviewer": "andrea/codex@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Nel diff di tools/board-view.py (hunk su DECISION_TEXT, intorno a riga 49) è stata aggiunta la chiave \"retro\" che produce testo leggibile: \"Rivedere retrospettiva ... (docs/retrospettive/<SPEC>.md)\"; quindi per kind=retro non si usa il fallback JSON in render_project (riga ~563). Il test tests/test-board-ui-polish.sh valida sia il testo retro sia l’assenza di JSON grezzo della decisione."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "In tools/board-view.py sono stati introdotti elapsed_text() e l’estensione di timing_bits() (hunk @@ -306,+308): ora mostra \"preso DD/MM HH:MM\" + \"da Xm/da Xh Ym\" + \"stima ...\" + \"fine ~HH:MM\" con classe \"late\" se superata. task_line() usa timing_bits() per \"In corso\" (riga ~466), quindi anche il box centrale include \"da ...\". In render_project, sezione \"Chi lavora\" (hunk @@ -558,+578), ogni owner mostra i task con timing_bits(..., with_time_tag=False). Il test tests/test-board-ui-polish.sh verifica casi con/senza stima/presa e assenza di None/NaN/undefined."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "Artefatti orchestratore sullo SHA 8cca5048882efc29740d784ec7383dbe5ba3a58b: diff -u tools/board-view.py scaffold/common/tools/board-view.py con exit 0 (identici); python3 -m py_compile tools/board-view.py OK; bash tools/task.sh check OK; bash tests/test-board-ui-polish.sh OK; bash tests/test-board-estimate.sh OK; bash tests/test-board-filters.sh OK."
+    }
+  ],
+  "verdict": "approve"
+}

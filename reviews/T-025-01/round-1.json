@@ -1,0 +1,29 @@
+{
+  "task": "T-025-01",
+  "round": 1,
+  "sha": "df7d0803ec49a84b8ab73a3ba70106f371192f1c",
+  "reviewer": "gentili76/pi-review@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Diff d9c8922..df7d080 in tools/board-view.py: develop_state() confronta refs/heads/develop...refs/remotes/origin/develop con git rev-list --left-right --count e produce allineato, N commit indietro, N commit avanti, divergente con entrambi i conteggi, oppure stato remoto non verificabile (offline, modalità locale, riferimento mancante). Il refresh (GET /, /status.json) chiama solo read_board e non invoca align. Eseguito: bash tests/test-board-develop-sync.sh -> exit 0, 'OK: indicatore, POST protetta, fast-forward e separazione dei repository'; l'asserzione iniziale verifica behind [2,2,0,2] e non verificabile per i repo offline, locale e mancante, e che HEAD di selected resti base dopo le GET. Stato git del checkout prima e dopo le prove: identico (md5 di git status --porcelain d41d8cd9...). Modello effettivo del client: github-copilot/claude-haiku-5.5 (PI_PROVIDER, PI_MODEL)."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "align() in tools/board-view.py ricontrolla sotto lock: repo configurato, checkout_blocker (ramo su develop, nessun MERGE_HEAD/rebase/cherry-pick/revert/sequencer, status pulito), behind>0, poi esegue solo git pull --ff-only --no-rebase origin develop con merge.autostash=false e credential.interactive=false; rilegge lo stato e salva il messaggio di esito in sync_result. Nessun push o recupero automatico nel codice. Test: post su repo non su develop, con modifiche locali, con ahead/divergente/allineato/locale/offline restituisce 303 con 'Pull non eseguito' e HEAD invariato; pull riuscito porta selected a latest con messaggio 'Pull completato: develop allineato.' e contatore aggiornato. Evidenza: bash tests/test-board-develop-sync.sh exit 0."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "Test in tests/test-board-develop-sync.sh, eseguito con exit 0: GET /align-develop -> 404; GET/POST con metodo PUT o POST senza campi -> 405 dove previsto; POST con token errato -> 403; POST con Origin https://example.invalid -> 403; POST senza Origin -> 403; repo 88 non configurato -> 404; repo '../selected' -> 400. POST valido solo su indice 0 e repo 1 (untouched) resta a base con behind 2. Il token non compare in /status.json. Il server ascolta su 127.0.0.1 e Host ammesso solo localhost o 127.0.0.1."
+    },
+    {
+      "id": "AC-4",
+      "outcome": "passato",
+      "evidence": "cmp tools/board-view.py scaffold/common/tools/board-view.py: copie identiche (nessun output, SAME_COPY). bash tests/test-board-develop-sync.sh: exit 0. bash tools/task.sh check: '✓ Controlli superati.', exit 0. Rilievo non bloccante categoria=doc-obsoleta: README.md righe 185 e 249 descrivono ancora la postazione come 'in sola lettura' e dist/SKILL.single.md e tools/task.sh riga 1453 mantengono la dicitura precedente; il file del task non registra ancora delivered_commit (campo vuoto), verifica di processo non eseguita dal revisore."
+    }
+  ],
+  "verdict": "approve"
+}

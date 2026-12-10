@@ -2,7 +2,7 @@
 id: T-020-01
 spec: SPEC-020
 title: UI board-view.py: filtri e viste alfabetica, per autore e per tempistiche
-status: in-review
+status: done
 level: base
 estimate: 20m
 owner: andrea/sonnet@mac
@@ -45,3 +45,4 @@ Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri 
 - 2026-12-10T13:48Z — andrea/sonnet@mac — preflight ok
 - 2026-12-10T13:52Z — andrea/orchestratore@mac — deliver 3031adadeeca5276a24d061bbb9b0bb07b7cf46b — owner andrea/sonnet@mac — viste recent/alpha/author/duration + filtro done_author HTML puro CSP-safe; test-board-filters + test-board-done-order + test-board-estimate + check ok — persona=andrea — membro=n/d — modello=github-copilot/claude-sonnet-5.5
 - 2026-12-10T13:56Z — andrea/orchestratore@mac — review approve 3031adadeeca5276a24d061bbb9b0bb07b7cf46b — giro 1 — revisore andrea/codex@mac — reviews/T-020-01/round-1.json — persona=andrea — membro=n/d — modello=github-copilot/gpt-5.3-codex
+- 2026-12-10T13:56Z — andrea/sonnet@mac — done

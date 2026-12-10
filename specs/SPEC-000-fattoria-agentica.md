@@ -1,7 +1,7 @@
 ---
 id: SPEC-000
 title: Fattoria agentica di sviluppo
-status: frozen
+status: done
 author: Codex
 created_at: 2026-12-04
 frozen_at: 2026-12-06T01:00Z

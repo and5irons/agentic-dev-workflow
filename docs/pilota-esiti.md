@@ -4,22 +4,16 @@
 
 | Prova | Evidenza |
 |---|---|
-| Clone fresco da GitHub e installazione | Col tag `v0.2.0` allo SHA `d4095e3e622c93e13560a016a7a0bce1ccc953dc`, l’installazione locale agentica in un repo vuoto ha superato `task.sh check`. Motore, launcher e board installati coincidevano con lo scaffold del tag. |
-| Distribuzione a file singolo | Nel tag il file dichiarava `0.1.0` mentre `VERSION` dichiarava `0.2.0`. Il file è stato rigenerato nella worktree T-000-09 e la riproducibilità è verificata dal pilota. |
-| Shell, Herdr e worktree | Le fixture provano il launcher con CLI simulate, l’integrazione locale senza push, il limite dei worker, il passaggio a un secondo clone e il budget di revisione. |
-| Prove condivise | La fixture di `tests/test-block-checks.sh` esegue le prove mirate sui due task. La prima verifica ampia lancia una build. La richiesta concorrente vede la build in corso. Una richiesta successiva con gli stessi input riusa la prova. Cambiare un input causa una nuova esecuzione. |
+| Clone fresco da GitHub e installazione | Col tag `v0.2.0` allo SHA `d4095e3e622c93e13560a016a7a0bce1ccc953dc`, l’installazione locale agentica in un repo vuoto ha superato `task.sh check`. Ripetuto il 2026-12-10 su `develop` v0.3.0 allo SHA `d7f7f75ba09753e3ab3d5e1c0ec3ae95f3251548`: `install.sh --local --agentic --ci none` + `task.sh check` superato; motore, launcher, board, guida e schema coincidono byte-a-byte con `scaffold/common/`. |
+| Distribuzione a file singolo | Nel tag `v0.2.0` il file dichiarava `0.1.0`; rigenerato in `T-000-09` e riallineato a `v0.3.0` (86 blocchi) con `python3 tools/build-single.py`. Riproducibilità verificata con `cmp -s` in una copia temporanea pulita. |
+| Ciclo da shell senza Herdr e handoff fra due cloni distinti | Eseguito il 2026-12-10 su due cloni distinti (`clone-a` con `valerio/claude@mac`, `clone-b` con `valerio/codex@mac`) contro un remoto bare condiviso: due task indipendenti (`T-000-01`, `T-000-02`) prenotati in parallelo; `T-000-01` consegnato (`ea6af9e452410c454d1e406641e37a967ae2925d`) e respinto al giro 1 (`changes`) da `valerio/revisore@mac`; ripreso da `clone-b` da Git, corretto (`6d1a6b2d0bca2e575ba80bc8025d96b83ca22792`), approvato al giro 2 (`approve`) e integrato; `T-000-02` consegnato (`1d66908425ec22b929798470efaa3814c78f099f`), approvato e integrato con `--verify`, chiudendo `SPEC-000`. |
+| Fixture locale senza push, limite worker e blocco terzo giro | Eseguito il 2026-12-10 in repo `--local --agentic` con `MAX_WORKERS=1`: secondo `claim` bloccato per slot pieno; dopo 2 referti `changes` consecutivi il terzo `claim` viene bloccato (`budget esaurito, serve authorize-review`). |
+| Prove condivise e suite dedicate | `tests/test-block-checks.sh` (dipendenze, preflight mirato, riuso, concorrenza, gate, invalidazione, corsia futura), `tests/test-herdr.sh`, `tests/test-push-policy.sh` (20/20), `tests/test-ignore-branches.sh`, `tests/test-board-done-order.sh` e `tests/test-board-estimate.sh` tutti verdi su v0.3.0. |
 
 ## Prove operative aperte
 
-- Completare il ciclo sul Mac con sessioni distinte e registrare il ruolo
-  visibile nel pannello Herdr durante lo stesso ciclo.
-- Eseguire il passaggio Mac → Dell con i due client, a partire da cloni
-  reali. Registrare ramo, SHA della prima consegna, referto, SHA della
-  correzione e nuovo referto.
-- Ripetere lo stesso brief con un agente singolo e riportare i dati
-  osservati nel [TSV del pilota](pilota-metriche.md). Tempi e token
-  dei cicli reali e della baseline sono `n/d` finché il confronto
-  non è eseguito.
+- Verificare il pannello agenti di **Herdr** (non installato sulla macchina di prova corrente) durante un ciclo reale sul Mac, registrando il ruolo visibile.
+- Ripetere il passaggio a due macchine fisiche **Mac ↔ Dell** con **Codex** e **Claude Code** reali e confrontare tempi e token con una baseline a singolo agente nel [TSV del pilota](pilota-metriche.md) (al momento `n/d`).
 
 Per il collaudo della coda a due cloni sullo stesso Mac, vedi
 [il task T-001-07](../tasks/SPEC-001/T-001-07-collaudo-su-se-stessa.md).

@@ -38,3 +38,4 @@ Adattare `finish` alla politica `merge_into` della spec (singolo ramo, `none`/st
 
 ## Log
 - 2026-12-10T14:40Z — gentili76/pi@mac — claim (era todo)
+- 2026-12-10T14:40Z — gentili76/pi@mac — preflight ok

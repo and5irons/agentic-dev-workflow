@@ -27,7 +27,7 @@ Se `.taskflow` ha `PUSH=0` e `BRANCHES=0` (installazione con `--local`):
  1. SPEC (draft)        task.sh new-spec "Titolo"           → specs/SPEC-NNN-*.md
     compila: requisito funzionale · struttura · impatto sul codice · fuori scopo
  2. TASK                task.sh new-task SPEC-NNN "Titolo" [--depends T-..]
-    atomici: 1 task = 1 ramo = 1 PR, ≤ 1 giorno, criteri di accettazione verificabili
+    atomici: 1 task = 1 ramo = 1 PR, criteri di accettazione verificabili (vedi «Task atomici e parallelizzabili»)
     → commit + push della spec in draft, revisione dei colleghi
  3. FREEZE              task.sh freeze SPEC-NNN             (push su develop)
     da qui la spec NON si modifica: hook e CI lo bloccano.
@@ -62,6 +62,16 @@ il comando integra l’intera evolutiva in un merge e registra la spec come
 `done` con target `corrente`. La promozione verso un ramo `release/…` lascia
 il codice su quel ramo e aggiorna in `develop` lo stato della spec.
 
+## Task atomici e parallelizzabili
+Un task piccolo si prenota, si sviluppa e si rivede in fretta, e non blocca i colleghi.
+- **Dimensione**: 1–2 file applicativi logici per task, con effort breve (≤ 10–15 minuti dove possibile).
+  Se servono più file o più tempo, spezza il lavoro in più task.
+- **File disgiunti**: progetta i task di una spec in modo che gli elenchi di "File toccati" non si sovrappongano,
+  così colleghi e agenti lavorano in parallelo senza conflitti. Se due task devono toccare lo stesso file,
+  dichiara la dipendenza con `--depends` e integrali in sequenza.
+- **Test in file dedicati**: metti i test nuovi in un file proprio (es. `tests/test-<tema>.sh`) invece di
+  accodarli sempre alla stessa suite monolitica: è il punto in cui i task paralleli confliggono più spesso.
+
 ## Stati
 | Spec | significato | Task | significato |
 |---|---|---|---|
@@ -84,4 +94,5 @@ tools/task.sh check             # validazioni (le fa anche la CI)
 - Non modificare a mano `status/owner/claimed_at/branch`: usa lo script.
 - Non lavorare su un task che `list` mostra in-progress di un altro. `--force` solo se concordato (es. collega assente).
 - Un task tocca solo i file elencati in "File toccati"; se serve altro, parlane o apri un task nuovo.
+- Task atomici: 1–2 file applicativi logici, ≤ 10–15 minuti, file disgiunti dai task paralleli, test nuovi in file dedicati.
 - Ogni commit sul ramo: `T-NNN-NN: descrizione`.

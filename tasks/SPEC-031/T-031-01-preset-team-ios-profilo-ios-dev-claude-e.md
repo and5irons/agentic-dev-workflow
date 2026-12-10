@@ -2,14 +2,15 @@
 id: T-031-01
 spec: SPEC-031
 title: Preset --team ios, profilo ios-dev (Claude e Codex), init-wizard e test
-status: todo
+status: in-progress
 level: base
 estimate: 15m
-owner:
-branch:
-claimed_at:
+owner: valerio/claude@mac
+branch: task/T-031-01-preset-team-ios-profilo-ios-dev-claude-e
+claimed_at: 2026-12-10T15:26Z
 depends_on:
 created_at: 2026-12-10T16:10Z
+approved_commit: 
 ---
 
 # T-031-01 — Preset --team ios, profilo ios-dev (Claude e Codex), init-wizard e test
@@ -36,3 +37,4 @@ Aggiungere il preset `--team ios` e il profilo agente `ios-dev` (Markdown Claude
 Test isolati in `tests/test-team-ios.sh`.
 
 ## Log
+- 2026-12-10T15:26Z — valerio/claude@mac — claim (era todo)

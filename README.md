@@ -173,7 +173,7 @@ bloccati
 | in_revisione / da_correggere | consegne registrate con `deliver` in attesa del referto; task con un referto negativo, con il giro di revisione |
 | bloccati | con il motivo: la dipendenza aperta, la spec ancora in bozza, oppure `slot` |
 | fatti | task chiusi |
-| decisioni | ciò che aspetta una persona: freeze, escalation dopo due giri respinti, promozione di una corsia, merge su `main` |
+| decisioni | ciò che aspetta una persona: freeze, escalation dopo due giri respinti, retrospettiva da rivedere (`SPEC-NNN`), promozione di una corsia, merge su `main` |
 | attenzione | prenotazione senza commit, ramo mai pubblicato o fermo, verdetto su uno SHA superato, due task attivi sugli stessi file, corsia indietro o in conflitto; soglie in ore in `.taskflow` (`ATTN_CLAIM_HOURS`, `ATTN_PUBLISH_HOURS`, `ATTN_IDLE_HOURS`) |
 | non_collegati | rami che nessun task dichiara, con la proposta: `adopt <ramo> T-…` o un task nuovo |
 | altro | task con uno stato che questa versione non conosce: segnalati, non nascosti |
@@ -217,10 +217,16 @@ Da questa cartella, per un progetto nuovo:
 bash install.sh --agentic --base develop --ci github /percorso/del/progetto
 ```
 
-Con la squadra proposta per la tecnologia del progetto (da confermare, vedi caso 6):
+Con la squadra multi-client proposta per la tecnologia del progetto (standard, da confermare, vedi caso 6):
 
 ```bash
 bash install.sh --agentic --team kmp --base develop --ci github /percorso/del/progetto
+```
+
+Variante con un solo client (`--client claude`, tutti i membri su Claude con modello calibrato per ruolo):
+
+```bash
+bash install.sh --agentic --team kmp --client claude --base develop --ci github /percorso/del/progetto
 ```
 
 Per aggiornare un progetto con il flusso spec/task già installato (aggiungi `--team …` per proporre la squadra):
@@ -238,13 +244,37 @@ La modalità richiede che gli operatori possano scrivere sul ramo di integrazion
 
 ## Flusso del team
 
-1. Lo **specialista** prepara la spec e i task con criteri verificabili.
-2. L'**orchestratore** prenota i task pronti e prepara una worktree per ciascuno.
-3. Ogni **worker** parte in una sessione nuova, committa il lavoro e lo pubblica con `submit`.
-4. Il **revisore** legge i requisiti e il diff dello SHA, ripete le verifiche pertinenti e registra il verdetto.
-5. Il responsabile integra il commit approvato. Con `submit → pause → claim → worktree` può passare il lavoro a un collega prima della chiusura.
+### Ciclo completo: avvio, task, chiusura e retrospettiva
 
-La [guida operativa](scaffold/common/AGENTIC.md) contiene i comandi e il passaggio a metà task. Git
+1. **Avvio:** `bash tools/avvia.sh` apre la postazione in sola lettura su `http://127.0.0.1:4790/` (per fermarla: `bash tools/avvia.sh --stop`).
+2. **Spec e task:** lo **specialista** prepara la spec e i task con criteri verificabili, poi congela:
+   ```bash
+   bash tools/task.sh new-spec "Titolo"
+   bash tools/task.sh new-task SPEC-NNN "Titolo"
+   bash tools/task.sh freeze SPEC-NNN
+   ```
+3. **Giro dei task:** l'**orchestratore** prenota i task pronti (`bash tools/task.sh available`) e apre una worktree per ciascuno; ogni **worker** lavora in una sessione nuova, committa e pubblica; il **revisore** (identità diversa e sessione nuova) verifica lo SHA consegnato e registra il referto; l'owner integra:
+   ```bash
+   bash tools/task.sh claim T-NNN-NN
+   bash tools/task.sh worktree T-NNN-NN
+   # nella worktree: commit sui file autorizzati, poi
+   bash tools/task.sh submit T-NNN-NN
+   # dal ramo base:
+   bash tools/task.sh deliver T-NNN-NN <SHA> <owner> "comandi eseguiti ed esiti"
+   bash tools/task.sh review T-NNN-NN --report referto.json
+   bash tools/task.sh finish T-NNN-NN
+   ```
+   Con `submit → pause → claim → worktree` il lavoro può passare a un collega prima della chiusura.
+4. **Chiusura della spec e retrospettiva automatica:** quando `finish` integra l'ultimo task della spec, questa passa a `done` (o `ready` su una corsia futura) e il flusso genera o aggiorna automaticamente la bozza in `docs/retrospettive/SPEC-NNN.md` e l'indice `docs/retrospettive/README.md`, senza comandi in più. L'operazione è idempotente e non sovrascrive una scheda già curata a mano (`bash tools/task.sh retro SPEC-NNN [--metrics]` resta disponibile per rieseguirla o leggere le metriche TSV).
+5. **Revisione delle proposte in `docs/decisioni.md`:** finché una persona non conferma o scarta le proposte della bozza registrandole in `docs/decisioni.md`, la postazione mostra `retrospettiva da rivedere: SPEC-NNN` nella sezione *decisioni*. Le spec successive della stessa area partono leggendo quella retrospettiva.
+
+### Squadra multi-client, variante a un solo client e scelta dei modelli
+
+- **Standard (multi-client):** i preset `--team kmp|godot|web|generic` propongono una squadra multi-client (es. Claude Code e Codex) così sviluppo e revisione usano anche client diversi.
+- **Variante a un solo client (`--client claude`):** per chi ha un solo abbonamento, `bash install.sh --agentic --team <stack> --client claude /percorso/progetto` genera un `team.tsv` da confermare con tutti i membri su `claude`. L'indipendenza della revisione resta invariata: revisore con identità diversa dall'owner e sessione nuova per ogni giro.
+- **Scegliere i modelli per consumare meno:** riserva il modello **forte** (es. `opus`) ad analisi, scomposizione (`specialista`) e `revisore`; usa un modello **medio** (es. `sonnet`, livelli `base, forte`) per i worker generici; assegna i task meccanici con criteri chiari (`level: base`) a un worker **leggero** (es. `haiku`). Se un task `base` viene respinto in revisione, sale automaticamente a `forte`.
+
+La [guida operativa](scaffold/common/AGENTIC.md) contiene tutti i comandi, il passaggio a metà task e i dettagli della retrospettiva. Git
 conserva la coda, l'ownership, il codice e i verdetti indipendentemente dal client.
 
 ## Herdr

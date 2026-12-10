@@ -74,9 +74,18 @@ del referto. Quando il dato manca, scrivi «modello effettivo non disponibile».
 
 ## Preparare la retrospettiva del giro
 
-Esegui `bash tools/task.sh retro SPEC-NNN` per aggiornare la bozza e
-l’indice in `docs/retrospettive/`. Usa `--metrics` per leggere i tempi
-in TSV e `--pilot <file TSV>` per aggiungere le misure del client.
+Quando una spec si chiude (`finish` dell’ultimo task: stato `done`, oppure
+`ready` su una corsia futura), il flusso genera automaticamente la bozza
+in `docs/retrospettive/SPEC-NNN.md` e aggiorna l’indice
+`docs/retrospettive/README.md`, senza comandi in più. L’operazione è
+idempotente e non sovrascrive una scheda già rivista a mano. Finché una
+persona non conferma o scarta le proposte registrandole in
+`docs/decisioni.md`, la postazione mostra `retrospettiva da rivedere: SPEC-NNN`
+tra le *decisioni*.
+
+Puoi comunque eseguire `bash tools/task.sh retro SPEC-NNN` a mano per
+rigenerare la bozza, `--metrics` per leggere i tempi in TSV e
+`--pilot <file TSV>` per aggiungere le misure del client.
 La bozza cita i preflight falliti, le categorie di revisione e i passi
 manuali ripetuti. In ogni rilievo del referto, il revisore aggiunge
 `categoria=nome` al campo `evidence`. La stessa categoria aiuta a
@@ -85,6 +94,17 @@ manuali con `manuale=nome` nel log o nelle note del task. I candidati propongono
 Registra una decisione in `docs/decisioni.md` citando il riferimento
 riportato nella bozza. Per conservare una scheda curata a mano rimuovi il
 commento iniziale che la identifica come bozza generata.
+
+### Squadra multi-client, variante a un solo client e modelli
+
+I preset `--team kmp|godot|web|generic` configurano una squadra multi-client
+come standard. Chi usa un solo abbonamento può installare la variante
+`bash install.sh --agentic --team <stack> --client claude /percorso/progetto`:
+tutti i membri usano `claude` con modello calibrato per ruolo (forte per
+specialista e revisore, medio `base, forte` per i worker, leggero solo `base`
+per i task meccanici), così i modelli più costosi si riservano ad analisi,
+scomposizione e revisione. Anche con un solo client, il revisore usa sempre
+un’identità distinta dall’owner e una sessione nuova per ogni giro.
 
 ## Eseguire una verifica condivisa
 

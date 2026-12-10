@@ -1,0 +1,29 @@
+{
+  "task": "T-035-02",
+  "round": 1,
+  "sha": "763605c85162b1f40dca2b53acc22605cd56840d",
+  "reviewer": "valerio-svg/opus-reviewer@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "tools/task.sh:1578-1587: cmd_check legge base_branch e merge_into dal front matter del task e li valida con spec_branch_policy_error. tests/test-hub-multirepo-branches.sh verifica rifiuti e accettazione di merge_into: none; test e check verdi."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "tools/task.sh:714-790: task_effective_base_branch e task_effective_merge_targets applicano override del task, poi politica per-repo da spec_type (hotfix/standard) e retrocompatibilità senza repo:. Usate in task_primary_target, task_integration_tip, init_backports, task_code_context, cmd_worktree e _backport_one."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "tests/test-hub-multirepo-branches.sh verifica una singola spec hotfix con T-000-01 (repo: android -> release) e T-000-02 (repo: ios -> develop-4.0.n): worktree partono dai rami corretti, finish integra nei rispettivi rami primari e registra backport_pending: develop su entrambi."
+    },
+    {
+      "id": "AC-4",
+      "outcome": "passato",
+      "evidence": "tools/task.sh e scaffold/common/tools/task.sh hanno lo stesso blob 4d165c67f362eed7eb1a1e70511736dfb7977286 (cmp OK). tests/test-hub-multirepo-branches.sh, test-init-wizard.sh, test-spec-branches.sh e task.sh check verdi; nessuna modifica al percorso senza repo:."
+    }
+  ],
+  "verdict": "approve"
+}

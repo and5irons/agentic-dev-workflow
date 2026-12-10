@@ -2,13 +2,14 @@
 id: T-017-05
 spec: SPEC-017
 title: Owner automatico dal modello in team.tsv e supporto client pi
-status: todo
+status: in-progress
 level: forte
-owner:
-claimed_at:
-branch:
+owner: gentili76/pi@mac
+claimed_at: 2026-12-10T10:23Z
+branch: task/T-017-05-owner-automatico-dal-modello-in-team-tsv
 depends_on:
 created_at: 2026-12-10T08:12Z
+approved_commit: 
 ---
 
 # T-017-05 — Owner automatico dal modello in team.tsv e supporto client pi
@@ -32,3 +33,4 @@ Aggiungere il supporto nativo al client `pi` (inclusi modelli `provider/id` come
 Test isolati in `tests/test-clients-pi.sh`.
 
 ## Log
+- 2026-12-10T10:23Z — gentili76/pi@mac — claim (era todo)

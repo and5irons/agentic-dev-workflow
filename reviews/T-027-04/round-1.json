@@ -1,0 +1,24 @@
+{
+  "task": "T-027-04",
+  "round": 1,
+  "sha": "4fc04351d20a6f27b1b92e969ca0c1a553a2cb0f",
+  "reviewer": "gentili76/pi-review@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Diff: spec_branch_label() e il blocco in render_project aggiungono la pill title=\"Flusso rami\" solo quando la spec ha base_branch/merge_into non standard; `targets == [\"none\"]` produce \"standalone\", e le spec standard con base/destinazione di default restituiscono \"\" (nessuna pill). tests/test-board-spec-branches.sh (eseguito, exit 0) asserisce le etichette 'release/qa → release/qa, develop', 'standalone', 'Base: release/&lt;x&gt;', 'Destinazione: maintenance' e che 'Flusso rami' non compaia per la spec standard di fixture."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Diff: backport_decision_text() registrato in DECISION_TEXT[\"backport\"] produce 'Riallineare SPEC-NNN su <target> (task.sh backport SPEC-NNN)' con ' · task T-NNN' opzionale; nessun JSON grezzo. Il test (exit 0) asserisce 'Riallineare SPEC-003 su develop (task.sh backport SPEC-003) · task T-003-01', 'Riallineare SPEC-003 su release/&lt;x&gt; (task.sh backport SPEC-003)' e l'assenza di '\"kind\"' nella sezione Decisioni."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "cmp tools/board-view.py scaffold/common/tools/board-view.py -> identici (CMP_OK). PYTHONPYCACHEPREFIX=<tmp> python3 -m py_compile tools/board-view.py -> exit 0. bash tests/test-board-spec-branches.sh -> exit 0 ('OK: badge del flusso rami e decisioni di backport leggibili'). bash tools/task.sh check -> exit 0 ('Controlli superati.'). Tutte e quattro le prove eseguite localmente sul checkout a 4fc0435, albero pulito."
+    }
+  ],
+  "verdict": "approve"
+}

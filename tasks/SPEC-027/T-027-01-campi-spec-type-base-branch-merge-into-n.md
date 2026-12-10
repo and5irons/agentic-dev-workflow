@@ -38,3 +38,4 @@ Introdurre nelle spec i campi opzionali `spec_type:`, `base_branch:` e `merge_in
 
 ## Log
 - 2026-12-10T14:30Z — gentili76/pi@mac — claim (era todo)
+- 2026-12-10T14:30Z — gentili76/pi@mac — preflight ok

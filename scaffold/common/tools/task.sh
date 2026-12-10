@@ -45,7 +45,7 @@ INTEGRATION_PREFIX=integra/
 [ -n "$BRANCH_TEMPLATE" ] || BRANCH_TEMPLATE="{prefix}{id}-{slug}"
 FINISH_AS_ORCHESTRATOR=0
 SPECS_DIR=specs; TASKS_DIR=tasks
-SPEC_STATUSES="draft frozen ready done"
+SPEC_STATUSES="draft parked frozen ready done"
 TASK_STATUSES="todo in-progress in-review integrating changes-requested suspended done"
 
 # ---------- utilità ----------
@@ -587,6 +587,7 @@ known_capability() {
 valid_target() { case "$1" in ""|corrente|futura) return 0 ;; esac; printf '%s' "$1" | grep -Eq '^v?[0-9][0-9A-Za-z._-]*$'; }
 is_lane_target() { [ -n "$1" ] && [ "$1" != corrente ]; }
 spec_target() { local t; t="$(fm_get "$1" target)"; echo "${t:-corrente}"; }
+spec_is_editable() { case "$1" in draft|parked) return 0 ;; *) return 1 ;; esac; }
 
 spec_lane() {
   local lane
@@ -877,7 +878,11 @@ review_delivery_is_stale() {
 
 _claim_apply() {
   local tf sf st owner dep; tf="$(task_file "$ID")" || return 1; sf="$(spec_file "$(fm_get "$tf" spec)")" || return 1
-  [ "$(fm_get "$sf" status)" = "frozen" ] || { echo "✗ La spec $(fm_get "$tf" spec) non è congelata: niente sviluppo." >&2; return 1; }
+  case "$(fm_get "$sf" status)" in
+    frozen) ;;
+    parked) echo "✗ La spec $(fm_get "$tf" spec) è parcheggiata (parked): riportala in draft e congelala prima di prenotare." >&2; return 1 ;;
+    *) echo "✗ La spec $(fm_get "$tf" spec) non è congelata: niente sviluppo." >&2; return 1 ;;
+  esac
   if [ -n "$(fm_get "$tf" block_profile)" ]; then
     echo "✗ $ID è un task di verifica: usa block-check dal ramo base." >&2; return 1
   fi
@@ -1325,10 +1330,10 @@ EOF
     local id st; id="$(fm_get "$f" id)"; st="$(fm_get "$f" status)"
     case "$(basename "$f")" in "$id"-*|"$id".md) ;; *) e "$f: id '$id' non coerente col nome file";; esac
     in_list "$st" "$SPEC_STATUSES" || e "$f: stato spec non valido '$st'"
-    [ "$st" = draft ] || [ -n "$(fm_get "$f" frozen_at)" ] || e "$f: manca frozen_at"
+    spec_is_editable "$st" || [ -n "$(fm_get "$f" frozen_at)" ] || e "$f: manca frozen_at"
     local tg lb; tg="$(fm_get "$f" target)"; lb="$(fm_get "$f" lane_branch)"
     valid_target "$tg" || e "$f: target sconosciuto '$tg' (corrente, futura o un nome di versione)"
-    if [ "$st" != draft ] && is_lane_target "$tg" && [ -z "$lb" ]; then e "$f: target '$tg' senza lane_branch"; fi
+    if ! spec_is_editable "$st" && is_lane_target "$tg" && [ -z "$lb" ]; then e "$f: target '$tg' senza lane_branch"; fi
     case "$lb" in ""|lane/*) ;; *) e "$f: lane_branch '$lb' deve iniziare con lane/";; esac
     case "$(fm_get "$f" repo)" in ""|"$REPO_HUB") ;; *) e "$f: repo '$(fm_get "$f" repo)' non valido nella spec (vuoto oppure $REPO_HUB)";; esac
   done
@@ -1339,7 +1344,8 @@ EOF
     in_list "$st" "$TASK_STATUSES" || { e "$f: stato task non valido '$st'"; continue; }
     local spf; spf="$(find "$SPECS_DIR" -maxdepth 1 -name "$sp-*.md" | head -1)"
     [ -n "$spf" ] || { e "$f: spec '$sp' inesistente"; continue; }
-    [ "$st" = todo ] || [ "$(fm_get "$spf" status)" != draft ] || e "$id è '$st' ma $sp è ancora draft"
+    local sp_st; sp_st="$(fm_get "$spf" status)"
+    [ "$st" = todo ] || ! spec_is_editable "$sp_st" || e "$id è '$st' ma $sp è ancora $sp_st"
     # Repo del task: uno di REPOS; in un hub, senza repo: solo se la spec indica l'hub (repo: hub).
     local repo; repo="$(fm_get "$f" repo)"
     if [ -n "$repo" ]; then
@@ -1389,8 +1395,12 @@ EOF
       local old new oldst
       old="$(git show "$base:$f" 2>/dev/null)" || continue
       oldst="$(printf '%s\n' "$old" | awk '/^---/{n++;next} n==1&&/^status:/{print $2;exit}')"
-      [ "$oldst" = draft ] && continue
+      spec_is_editable "$oldst" && continue
       if [ "$mode" = --staged ]; then new="$(git show ":$f")"; else new="$(cat "$f")"; fi
+      if [ "$(printf '%s\n' "$new" | spec_transition_field status)" = parked ]; then
+        e "$f è congelata ($oldst): non può tornare parked."
+        continue
+      fi
       if [ "$(printf '%s\n' "$old" | spec_frozen_part)" = "$(printf '%s\n' "$new" | spec_frozen_part)" ] ||
          valid_spec_promotion "$old" "$new"; then continue; fi
       local lane_version="" merge_parent=""
@@ -1648,12 +1658,13 @@ $1 == "H" {
   agent_name[$2,a] = $3; agent_state[$2,a] = $4; next
 }
 END {
-  nsec = split("lavorabili in_corso in_revisione in_integrazione da_correggere bloccati fatti altro", SEC, " ")
+  nsec = split("lavorabili in_corso in_revisione in_integrazione da_correggere bloccati fatti altro parcheggiati", SEC, " ")
   active = 0; for (k = 1; k <= nt; k++) if (T[k, 5] == "in-progress") active++
   full = (agentic == 1 && active >= maxw)
   for (k = 1; k <= nt; k++) {
     st = T[k, 5]; sp = T[k, 3]; why = ""
-    if (st == "done") sec = "fatti"
+    if (spec_st[sp] == "parked") sec = "parcheggiati"
+    else if (st == "done") sec = "fatti"
     else if (st == "in-progress") sec = "in_corso"
     else if (st == "in-review") sec = "in_revisione"
     else if (st == "integrating") sec = "in_integrazione"
@@ -1740,7 +1751,7 @@ END {
     if (nu > 0) { printf "\nnon_collegati\n"; for (i = 1; i <= nu; i++) printf "  %-30s → %s\n", U_br[i], U_cmd[i] }
     if (na > 0) { printf "\nattenzione\n"; for (i = 1; i <= na; i++) printf "  %-10s %s\n", (A_task[i] != "" ? A_task[i] : A_spec[i]), A_why[i] }
     for (s = 1; s <= nsec; s++) {
-      name = SEC[s]; if (ids[name] == "" && (name == "altro" || name == "in_integrazione")) continue
+      name = SEC[s]; if (ids[name] == "" && (name == "altro" || name == "in_integrazione" || name == "parcheggiati")) continue
       printf "\n%s\n", name
       for (k = 1; k <= nt; k++) if (T_sec[k] == name) {
         printf "  %-10s %-18s %s", T[k, 2], T[k, 6], T[k, 4]
@@ -2261,6 +2272,8 @@ _claim_level_check() {
   local tf lvl reqs person
   [ "$AGENTIC" = 1 ] && [ -f team.tsv ] || return 0
   tf="$(task_file "$ID")" || return 0
+  local sf; sf="$(spec_file "$(fm_get "$tf" spec)")" || return 0
+  [ "$(fm_get "$sf" status)" != parked ] || return 0  # _claim_apply segnala il parcheggio.
   lvl="$(fm_get "$tf" level)"; [ "${lvl:-forte}" = forte ] || return 0
   reqs="$(task_requires "$tf")"; person="$(me_person)"
   # shellcheck disable=SC2086

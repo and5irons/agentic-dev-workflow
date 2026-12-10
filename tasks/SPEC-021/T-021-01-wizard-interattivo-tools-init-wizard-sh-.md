@@ -2,13 +2,13 @@
 id: T-021-01
 spec: SPEC-021
 title: Wizard interattivo tools/init-wizard.sh e install.sh --wizard
-status: in-progress
+status: in-review
 level: forte
 estimate: 45m
 owner: gentili76/pi@mac
 claimed_at: 2026-12-10T10:43Z
 branch: task/T-021-01-wizard-interattivo-tools-init-wizard-sh
-delivered_commit:
+delivered_commit: dfb7b3f5bb5fd149fddd0a58b87185910ca51968
 approved_commit: 
 review_round:
 criteria_format: ids
@@ -17,6 +17,8 @@ requires:
 external_spec:
 external_id:
 created_at: 2026-12-10T10:29Z
+review_mode: report
+delivery_base: 9ab963dc59c698c92f539ac3622b6ff064f5767b
 ---
 
 # T-021-01 — Wizard interattivo tools/init-wizard.sh e install.sh --wizard
@@ -41,3 +43,4 @@ Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri 
 ## Log
 - 2026-12-10T10:43Z — gentili76/pi@mac — claim (era todo)
 - 2026-12-10T10:43Z — gentili76/pi@mac — preflight ok
+- 2026-12-10T10:47Z — gentili76/pi@mac — deliver dfb7b3f5bb5fd149fddd0a58b87185910ca51968 — owner gentili76/pi@mac — Passati test-init-wizard.sh su Bash 3.2 (3 scenari, dry-run, interazione, protezione risposte e assenza di commit/push), bash -n dei due script, test-clients-pi.sh e task.sh check. PUSH_META/PUSH_CODE vengono registrati e riportati in anteprima; enforcement nel task dedicato T-017-06. Suite generale non rieseguita. — persona=gentili76 — membro=n/d — modello=n/d

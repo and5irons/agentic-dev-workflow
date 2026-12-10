@@ -2,12 +2,13 @@
 id: T-013-03
 spec: SPEC-013
 title: README e guida: ciclo completo con retrospettiva e scelta dei modelli
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: valerio/claude@mac
+claimed_at: 2026-12-10T12:18Z
+branch: task/T-013-03-readme-e-guida-ciclo-completo-con-retros
 depends_on: T-013-01,T-013-02
 created_at: 2026-12-08T22:53Z
+approved_commit: 
 ---
 
 # T-013-03 — README e guida: ciclo completo con retrospettiva e scelta dei modelli
@@ -27,3 +28,4 @@ Chi usa la fattoria trova nel README il ciclo completo, retrospettiva e scelta d
 ## Note
 
 ## Log
+- 2026-12-10T12:18Z — valerio/claude@mac — claim (era todo)

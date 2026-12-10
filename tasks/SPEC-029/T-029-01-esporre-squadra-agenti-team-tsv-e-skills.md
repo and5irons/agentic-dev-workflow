@@ -2,12 +2,12 @@
 id: T-029-01
 spec: SPEC-029
 title: Esporre squadra/agenti (team.tsv) e skills dei task in board --json
-status: todo
+status: in-progress
 level: base
 estimate: 20m
-owner:
-claimed_at:
-branch:
+owner: andrea/sonnet@mac
+claimed_at: 2026-12-10T15:18Z
+branch: task/T-029-01-esporre-squadra-agenti-team-tsv-e-skills
 delivered_commit:
 approved_commit: 
 review_round:
@@ -37,3 +37,4 @@ Esporre in `task.sh board --json` il blocco `team` letto da `team.tsv` (preset, 
 ## Note
 
 ## Log
+- 2026-12-10T15:18Z — andrea/sonnet@mac — claim (era todo)

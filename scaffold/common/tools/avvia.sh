@@ -4,12 +4,13 @@ set -euo pipefail
 
 die() { printf '✗ %s\n' "$*" >&2; exit 1; }
 usage() {
-  printf '%s\n' 'Uso: avvia.sh [--port N] [cartella ...] | avvia.sh [--port N] --stato|--stop'
+  printf '%s\n' 'Uso: avvia.sh [--port N] [--allow-freeze | --readonly] [cartella ...] | avvia.sh [--port N] --stato|--stop'
   printf '%s\n' '     avvia.sh [--port N] [cartella ...] --ruolo <nome> {--member <membro> | --agente <client> [--model <modello>]} [--brief <file>] [--direct] [--checkout <cartella>]'
 }
 
 mode=start
 port=4790
+policy=""
 folders=()
 role=""; agent=""; role_args=(); checkout=""
 while [ "$#" -gt 0 ]; do
@@ -18,6 +19,9 @@ while [ "$#" -gt 0 ]; do
     --stato|--stop)
       [ "$mode" = start ] || die "Scegli una sola azione."
       mode="$1" ;;
+    --allow-freeze|--readonly)
+      [ -z "$policy" ] || die "Scegli una sola modalità tra --allow-freeze e --readonly."
+      policy="$1" ;;
     --port)
       [ "$#" -ge 2 ] || die "Manca la porta."
       port="$2"; shift ;;
@@ -56,6 +60,7 @@ log="$state/board.log"
 pid_file="$state/pid"
 signature_file="$state/process"
 url_file="$state/url"
+policy_file="$state/policy"
 
 # Abbina PID, data di avvio e comando. Un PID riciclato non identifica la postazione.
 process_signature() { LC_ALL=C ps -ww -p "$1" -o lstart= -o command=; }
@@ -133,12 +138,16 @@ done
 if read_running; then
   cmp -s "$state/projects" <(printf '%s\0' "${projects[@]}") ||
     die "Questa porta mostra altri progetti. Usa --stop o scegli un'altra porta."
+  if [ -n "$policy" ]; then
+    [ -f "$policy_file" ] && grep -Fxq -- "$policy" "$policy_file" ||
+      die "La postazione è già attiva con una modalità diversa. Usa --stop prima di cambiarla."
+  fi
 else
   board="$root/tools/board-view.py"
   [ -f "$board" ] || die "Aggiorna l'installazione: manca tools/board-view.py."
-  rm -f -- "$pid_file" "$signature_file" "$url_file" "$state/projects"
+  rm -f -- "$pid_file" "$signature_file" "$url_file" "$state/projects" "$policy_file"
   : > "$log"
-  nohup python3 "$board" --port "$port" "${projects[@]}" > "$log" 2>&1 < /dev/null &
+  nohup python3 "$board" --managed-restart ${policy:+"$policy"} --port "$port" "${projects[@]}" > "$log" 2>&1 < /dev/null &
   pid=$!
   pending_pid="$pid"
   url=""
@@ -154,6 +163,7 @@ else
   process_signature "$pid" > "$signature_file" || die "La postazione si è chiusa. Consulta $log."
   printf '%s\n' "$url" > "$url_file"
   printf '%s\0' "${projects[@]}" > "$state/projects"
+  printf '%s\n' "$policy" > "$policy_file"
   printf '%s\n' "$pid" > "$pid_file"
   pending_pid=""
 fi

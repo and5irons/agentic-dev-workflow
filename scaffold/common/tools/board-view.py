@@ -10,8 +10,9 @@ Lo stato viene dal remoto (lo legge task.sh), quindi include i colleghi su altre
 Senza cartelle mostra il progetto in cui si trova questo script (tools/..). Ascolta solo su
 127.0.0.1 e risponde solo a richieste indirizzate a 127.0.0.1 o localhost.
 Per guardarla da un'altra macchina: un tunnel ssh. Il refresh non modifica il checkout.
-Solo il pulsante Allinea develop può eseguire un pull fast-forward; prenotare,
-approvare e integrare si fa con task.sh.
+Allinea develop può eseguire un pull fast-forward del singolo progetto. Avviata con
+avvia.sh su macOS/Linux, la postazione può anche aggiornare e riavviare sé stessa.
+Prenotare, approvare e integrare si fa con task.sh.
 
   /             la pagina, che si ricarica ogni --every secondi (20)
   /status.json  la stessa lettura come dati: una voce per cartella, con "data" o "error"
@@ -28,6 +29,8 @@ import json
 import os
 import re
 import secrets
+import signal
+import socket
 import subprocess
 import sys
 import threading
@@ -328,6 +331,29 @@ def checkout_blocker(folder):
     return "il checkout contiene modifiche locali" if status.stdout else ""
 
 
+def freeze_documents(folder, data):
+    """Mostra lo stesso snapshot Git da cui provengono le decisioni, non il checkout."""
+    commit = data.get("source", {}).get("commit", "")
+    ids = {d.get("spec", "") for d in data.get("decisions", []) if d.get("kind") == "freeze"}
+    if not ids or not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", commit):
+        return {}
+    tree = git_develop(folder, "ls-tree", "-r", "--name-only", "-z", commit, "--", "specs")
+    if tree is None or tree.returncode != 0:
+        return {}
+    matches = {}
+    for path in tree.stdout.split("\0"):
+        match = re.fullmatch(r"specs/(SPEC-[0-9]+)(?:-[^/]+)?\.md", path)
+        if match and match[1] in ids:
+            matches.setdefault(match[1], []).append(path)
+    documents = {}
+    for spec, paths in matches.items():
+        if len(paths) == 1:
+            content = git_develop(folder, "show", commit + ":" + paths[0])
+            if content is not None and content.returncode == 0:
+                documents[spec] = content.stdout
+    return documents
+
+
 def read_board(folder):
     script = os.path.join(folder, "tools", "task.sh")
     if not os.path.isfile(script):
@@ -344,7 +370,8 @@ def read_board(folder):
         data = json.loads(out.stdout)
     except ValueError:
         return {"folder": folder, "error": "task.sh board non ha restituito JSON (versione del flusso senza board?)"}
-    return {"folder": folder, "data": data, "develop": develop_state(folder, data)}
+    return {"folder": folder, "data": data, "develop": develop_state(folder, data),
+            "freeze_documents": freeze_documents(folder, data)}
 
 
 class Cache:
@@ -364,6 +391,41 @@ class Cache:
     def get(self):
         with self.lock:
             return self._entries()
+
+    def freeze(self, index, spec, expected):
+        with self.lock:
+            folder = self.folders[index]
+            entry = read_board(folder)
+            data = entry.get("data", {})
+            src = data.get("source", {})
+            if data.get("offline") or src.get("commit") != expected or spec not in entry.get("freeze_documents", {}):
+                return "La bozza o lo stato Git sono cambiati o non sono verificabili. Riapri la postazione."
+            ref = src.get("ref", "")
+            if src.get("kind") == "remote":
+                ref = ref.partition("/")[2]
+            head = git_develop(folder, "symbolic-ref", "--quiet", "HEAD")
+            commit = git_develop(folder, "rev-parse", "HEAD")
+            status = git_develop(folder, "status", "--porcelain=v1", "--untracked-files=all")
+            if (not head or head.returncode or head.stdout.strip() != "refs/heads/" + ref
+                    or not commit or commit.returncode or commit.stdout.strip() != expected
+                    or not status or status.returncode or status.stdout):
+                return "Serve un checkout pulito e allineato sul ramo di stato."
+            script = os.path.join(folder, "tools", "task.sh")
+            env = dict(os.environ, GIT_TERMINAL_PROMPT="0")
+            try:
+                check = subprocess.run(["bash", script, "check"], cwd=folder, env=env, capture_output=True,
+                                       text=True, errors="replace", timeout=60)
+                if check.returncode:
+                    return "Controlli non superati: " + check.stderr.strip()[:4000]
+                result = subprocess.run(["bash", script, "freeze", spec], cwd=folder, env=env, capture_output=True,
+                                        text=True, errors="replace", timeout=90)
+            except (OSError, subprocess.TimeoutExpired):
+                return "Freeze non confermato. Verifica lo stato del repository prima di riprovare."
+            finally:
+                self.value = None
+            if result.returncode:
+                return "Freeze non riuscito: " + (result.stderr or result.stdout).strip()[:4000]
+            return ""
 
     def align(self, index):
         # Condiviso con le letture: il fetch di un refresh non corre con il pull.
@@ -612,6 +674,45 @@ def done_task_line(t, view):
     return line
 
 
+def skill_pills(skills):
+    return ["<span class=\"pill mono\">skill {}</span>".format(e(s)) for s in (skills or []) if s]
+
+
+def render_team(team):
+    team = team if isinstance(team, dict) else {}
+    members = team.get("members") or []
+    if not team.get("present"):
+        return ('<details open class="card"><summary><strong>Agenti e squadra</strong> '
+                '<span class="muted small">· nessun team.tsv</span></summary>'
+                '<div class="muted">Nessun team.tsv configurato.</div></details>')
+    if team.get("confirmed"):
+        state = "confermata" + (" da {}".format(team["confirmed_by"]) if team.get("confirmed_by") else "")
+    else:
+        state = "in bozza"
+    head = "preset {} · {}".format(team["preset"], state) if team.get("preset") else state
+    out = ['<details open class="card"><summary><strong>Agenti e squadra</strong> '
+           '<span class="muted small">· {} · {} membri</span></summary>'.format(e(head), len(members))]
+    if not members:
+        out.append('<div class="muted">Nessun membro.</div>')
+    for m in members:
+        who = " · ".join(e(x) for x in (m.get("role"), m.get("person_machine")) if x and x != "-")
+        out.append('<div class="row" style="display:block"><div style="display:flex;flex-wrap:wrap;'
+                   'justify-content:space-between;gap:4px 16px"><span class="mono">{}</span>'
+                   '<span class="muted small">{}</span></div>'.format(e(m.get("member")), who))
+        bits = []
+        if m.get("profile") and m["profile"] != "-":
+            bits.append('<span class="pill mono">profilo {}</span>'.format(e(m["profile"])))
+        bits.append('<span class="pill mono">{}/{}</span>'.format(e(m.get("client") or "-"), e(m.get("model") or "-")))
+        for lvl in m.get("levels") or []:
+            bits.append('<span class="pill mono">livello {}</span>'.format(e(lvl)))
+        for cap in m.get("capabilities") or []:
+            bits.append('<span class="pill mono">cap {}</span>'.format(e(cap)))
+        bits.extend(skill_pills(m.get("skills")))
+        out.append('<div class="views small" style="margin:6px 0 0">{}</div></div>'.format("".join(bits)))
+    out.append("</details>")
+    return "".join(out)
+
+
 def task_line(t, now=None):
     bits = ['<div class="row"><div><span class="mono">{}</span> {}</div><div class="small muted">'.format(e(t.get("id")), e(t.get("title")))]
     extra = []
@@ -619,6 +720,7 @@ def task_line(t, now=None):
         extra.append('<span class="pill mono">repo {}</span>'.format(e(t["repo"])))
     if t.get("owner"):
         extra.append('<span class="pill mono">{}</span>'.format(e(t["owner"])))
+    extra.extend(skill_pills(t.get("skills")))
     if t.get("branch") and t.get("section") in ("in_corso", "in_revisione", "da_correggere"):
         head = t.get("branch_head") or {}
         state = "pubblicato" if head.get("published") else "non pubblicato"
@@ -891,7 +993,35 @@ def open_board_section(title_html, style=""):
         style, title_html)
 
 
-def render_project(entry, query=None, index=0, token=None, known_authors=None):
+def render_freeze(decision, entry, tasks, index, token):
+    spec = decision.get("spec", "")
+    if not re.fullmatch(r"SPEC-[0-9]+", spec):
+        return ""
+    out = ['<details class="freeze-spec"><summary>{}</summary>'.format(e(DECISION_TEXT["freeze"](decision)))]
+    document = entry.get("freeze_documents", {}).get(spec)
+    if document is None:
+        out.append('<p>Contenuto della spec non disponibile nello snapshot.</p>')
+    else:
+        out.append('<pre style="white-space:pre-wrap;overflow-wrap:anywhere">{}</pre>'.format(e(document)))
+    out.append('<ul>')
+    for task in tasks:
+        if task.get("spec") == spec:
+            out.append('<li>{} — {} · livello: {} · stima: {} · dipendenze: {}</li>'.format(
+                e(task.get("id")), e(task.get("title")), e(task.get("level") or "forte"),
+                e(task.get("estimate") or "non indicata"), e(", ".join(task.get("depends_on") or []) or "nessuna")))
+    out.append('</ul>')
+    if token and document is not None and not entry["data"].get("offline"):
+        out.append('<form method="POST" action="/action/freeze">'
+                   '<input type="hidden" name="csrf" value="{}">'
+                   '<input type="hidden" name="repo" value="{}">'
+                   '<input type="hidden" name="spec_id" value="{}">'
+                   '<input type="hidden" name="commit" value="{}">'
+                   '<button type="submit">Congela spec</button></form>'.format(
+                       e(token), index, e(spec), e(entry["data"]["source"]["commit"])))
+    return "".join(out) + '</details>'
+
+
+def render_project(entry, query=None, index=0, token=None, known_authors=None, freeze_token=None):
     folder = entry["folder"]
     name = os.path.basename(os.path.abspath(folder)) or folder
     if "error" in entry:
@@ -984,6 +1114,9 @@ def render_project(entry, query=None, index=0, token=None, known_authors=None):
     if not decisions:
         out.append('<div class="muted">Nessuna in attesa.</div>')
     for dec in decisions:
+        if dec.get("kind") == "freeze" and entry.get("freeze_documents") is not None:
+            out.append('<div class="row">{}</div>'.format(render_freeze(dec, entry, tasks, index, freeze_token)))
+            continue
         text = DECISION_TEXT.get(dec.get("kind"), lambda x: json.dumps(x, ensure_ascii=False))(dec)
         out.append('<div class="row">{}</div>'.format(e(text)))
     out.append("</details></section>")
@@ -1011,6 +1144,8 @@ def render_project(entry, query=None, index=0, token=None, known_authors=None):
             out.append("</div>")
         out.append("</details></section>")
 
+    out.append(render_team(d.get("team")))
+
     out.append(open_board_section("Chi lavora"))
     owners = {}
     for t in tasks:
@@ -1027,6 +1162,7 @@ def render_project(entry, query=None, index=0, token=None, known_authors=None):
                 where.append('<span class="pill mono">repo {}</span>'.format(e(t["repo"])))
             if t.get("branch"):
                 where.append('<span class="mono">{}</span>'.format(e(t["branch"])))
+            where.extend(skill_pills(t.get("skills")))
             out.append('<div class="small" style="margin-top:4px"><span class="muted mono">{}</span> {}</div>'.format(
                 e(t.get("id")), " ".join(where + timing_bits(by_id.get(t.get("id")) or t, now, False))))
         out.append("</div>")
@@ -1077,22 +1213,37 @@ def render_project(entry, query=None, index=0, token=None, known_authors=None):
     return "".join(out)
 
 
-def render_page(entries, every, query=None, token=None):
+def render_restart(restart, token):
+    if restart is None:
+        return ""
+    commit = restart.commit or "non disponibile"
+    return ('<div class="card" aria-label="Versione della dashboard">'
+            '<form method="post" action="/restart-dashboard">'
+            '<input type="hidden" name="token" value="{}">'
+            '<button type="submit">Aggiorna e riavvia dashboard</button></form>'
+            '<p class="small muted">Aggiorna solo il clone che esegue la dashboard.</p>'
+            '<p role="status" class="small">{}Commit caricato: <code data-loaded-commit="{}">{}</code></p></div>').format(
+                e(token), "Dashboard aggiornata e riavviata. " if restart.restarted else "",
+                e(commit), e(commit[:12]) if restart.commit else e(commit))
+
+
+def render_page(entries, every, query=None, token=None, restart=None, freeze_token=None):
     known_authors = {done_author(t) for entry in entries for t in entry.get("data", {}).get("tasks", [])
                      if t.get("section") == "fatti"}
-    body = "".join(render_project(x, query, i, token, known_authors) for i, x in enumerate(entries))
+    body = "".join(render_project(x, query, i, token, known_authors, freeze_token) for i, x in enumerate(entries))
     return ('<!doctype html><html lang="it"><head><meta charset="utf-8">'
             '<meta http-equiv="refresh" content="{every}"><meta name="viewport" content="width=device-width,initial-scale=1">'
             '<title>Postazione</title><style>{css}</style></head><body><div class="wrap">'
             '<header><div><div class="small muted" style="text-transform:uppercase;letter-spacing:.08em">Postazione</div>'
             '<h1>Stato dei progetti</h1></div><div class="small muted">si aggiorna ogni {every} s · '
-            '{now}</div></header>{body}'
+            '{now}</div></header>{restart}{body}'
             '<p class="small muted" style="margin-top:28px">Prenotare, approvare e integrare si fa con '
             '<span class="mono">tools/task.sh</span>.</p></div></body></html>').format(
-                every=int(every), css=CSS, body=body, now=e(time.strftime("%d/%m %H:%M:%S")))
+                every=int(every), css=CSS, body=body, now=e(time.strftime("%d/%m %H:%M:%S")),
+                restart=render_restart(restart, token))
 
 
-def make_handler(cache, every):
+def make_handler(cache, every, restart=None, allow_freeze=False, readonly=False):
     token = secrets.token_urlsafe(32)
     token_bytes = token.encode('ascii')
 
@@ -1126,13 +1277,16 @@ def make_handler(cache, every):
             path = self.path.split("?", 1)[0]
             if path == "/":
                 return self._send(200, "text/html; charset=utf-8", render_page(
-                    cache.get(), every, parse_qs(self.path.partition("?")[2]), token))
+                    cache.get(), every, parse_qs(self.path.partition("?")[2]),
+                    None if readonly else token, restart, token if allow_freeze and not readonly else None))
             if path == "/status.json":
                 return self._send(200, "application/json; charset=utf-8", json.dumps(cache.get(), ensure_ascii=False))
             return self._send(404, "text/plain; charset=utf-8", "Non trovato.\n")
 
         def do_POST(self):
-            if self.path != "/align-develop":
+            updating = self.path == "/restart-dashboard" and restart is not None
+            freezing = self.path == "/action/freeze" and allow_freeze
+            if readonly or (self.path != "/align-develop" and not updating and not freezing):
                 return self._refuse()
             plain = "text/plain; charset=utf-8"
             host = self.headers.get("Host", "")
@@ -1147,19 +1301,78 @@ def make_handler(cache, every):
             self.connection.settimeout(5)
             try:
                 fields = parse_qs(self.rfile.read(int(length)).decode('ascii'), keep_blank_values=True,
-                                  strict_parsing=True, max_num_fields=2)
+                                  strict_parsing=True, max_num_fields=4 if freezing else 2)
             except (OSError, ValueError):
                 return self._send(400, plain, "Modulo non valido.\n")
-            if len(fields.get("token", [])) != 1 or not secrets.compare_digest(fields["token"][0].encode(), token_bytes):
+            key = "csrf" if freezing else "token"
+            if len(fields.get(key, [])) != 1 or not secrets.compare_digest(fields[key][0].encode(), token_bytes):
                 return self._send(403, plain, "Token non valido.\n")
+            if freezing:
+                return self._freeze(fields)
+            if updating:
+                if set(fields) != {"token"}:
+                    return self._send(400, plain, "Modulo di riavvio non valido.\n")
+                return self._restart_dashboard()
             repo = fields.get("repo", [])
             if set(fields) != {"repo", "token"} or len(repo) != 1 or not re.fullmatch(r"[0-9]{1,8}", repo[0]):
                 return self._send(400, plain, "Repository non valido.\n")
             index = int(repo[0])
             if not 0 <= index < len(cache.folders):
                 return self._send(404, plain, "Repository non configurato.\n")
-            cache.align(index)
+            if restart is not None:
+                if not restart.guard.acquire(blocking=False):
+                    return self._send(409, plain, "Un aggiornamento della postazione è già in corso.\n")
+                try:
+                    cache.align(index)
+                finally:
+                    restart.guard.release()
+            else:
+                cache.align(index)
             return self._send(303, plain, "Verifica l'esito nella postazione.\n", location="/")
+
+        def _freeze(self, fields):
+            plain = "text/plain; charset=utf-8"
+            if set(fields) != {"csrf", "repo", "spec_id", "commit"} or any(len(v) != 1 for v in fields.values()):
+                return self._send(400, plain, "Modulo di freeze non valido.\n")
+            repo, spec, commit = (fields[k][0] for k in ("repo", "spec_id", "commit"))
+            if not (re.fullmatch(r"[0-9]{1,8}", repo) and re.fullmatch(r"SPEC-[0-9]+", spec)
+                    and re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", commit)):
+                return self._send(400, plain, "Repository, spec o commit non valido.\n")
+            index = int(repo)
+            if index >= len(cache.folders):
+                return self._send(404, plain, "Repository non configurato.\n")
+            if restart is not None and not restart.guard.acquire(blocking=False):
+                return self._send(409, plain, "Un aggiornamento della postazione è già in corso.\n")
+            try:
+                error = cache.freeze(index, spec, commit)
+            finally:
+                if restart is not None:
+                    restart.guard.release()
+            if error:
+                return self._send(409, plain, error + "\n")
+            return self._send(303, plain, "Spec congelata.\n", location="/")
+
+        def _restart_dashboard(self):
+            plain = "text/plain; charset=utf-8"
+            if not restart.guard.acquire(blocking=False):
+                return self._send(409, plain, "Un aggiornamento della postazione è già in corso.\n")
+            replaced = False
+            try:
+                # Niente fetch del refresh mentre il clone di origine è in pull.
+                with cache.lock:
+                    problem = restart.update()
+                if problem:
+                    return self._send(409, "text/html; charset=utf-8",
+                                      '<!doctype html><html lang="it"><meta charset="utf-8">'
+                                      '<h1>Dashboard non riavviata</h1><p>{}</p>'
+                                      '<a href="/">Torna alla dashboard</a>'.format(e(problem)))
+                replaced = True
+                # Prima del redirect smetti di accettare richieste su questo worker.
+                self.server.shutdown()
+                return self._send(303, plain, "Dashboard aggiornata.\n", location="/")
+            finally:
+                if not replaced:
+                    restart.guard.release()
 
         def _refuse(self):
             self._send(405, "text/plain; charset=utf-8", "Metodo non ammesso.\n")
@@ -1169,11 +1382,174 @@ def make_handler(cache, every):
     return Handler
 
 
+class DashboardRestart:
+    """La richiesta HTTP può usare soltanto il clone del renderer e il suo supervisore."""
+
+    def __init__(self, control, restarted):
+        self.control, self.restarted = control, restarted
+        self.root = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+        self.guard = threading.Lock()
+        commit = git_develop(self.root, "rev-parse", "--verify", "HEAD")
+        self.commit = commit.stdout.strip() if commit is not None and commit.returncode == 0 else ""
+
+    def update(self):
+        repo = git_develop(self.root, "rev-parse", "--show-toplevel")
+        if repo is None or repo.returncode != 0 or os.path.realpath(repo.stdout.strip()) != self.root:
+            return "Il clone che esegue la dashboard non è un checkout Git verificabile."
+        problem = checkout_blocker(self.root)
+        if problem:
+            return problem
+        fetched = git_develop(self.root, "fetch", "--no-tags", "origin",
+                              "refs/heads/develop:refs/remotes/origin/develop", timeout=35)
+        if fetched is None or fetched.returncode != 0:
+            return "origin/develop non raggiungibile o non disponibile."
+        ahead = git_develop(self.root, "rev-list", "--count", "refs/remotes/origin/develop..refs/heads/develop")
+        if ahead is None or ahead.returncode != 0:
+            return "Impossibile confrontare develop con origin/develop."
+        if ahead.stdout.strip() != "0":
+            return "develop è avanti o divergente: conserva prima i commit locali."
+        problem = checkout_blocker(self.root)
+        if problem:
+            return problem
+        pull = git_develop(self.root, "-c", "merge.autostash=false", "-c", "submodule.recurse=false",
+                           "-c", "credential.interactive=false", "pull", "--ff-only", "--no-rebase",
+                           "origin", "develop", timeout=60)
+        if pull is None or pull.returncode != 0:
+            return "Pull fast-forward non riuscito: verifica origin/develop e lo stato del checkout."
+        problem = checkout_blocker(self.root)
+        if problem:
+            return problem
+        counts = git_develop(self.root, "rev-list", "--left-right", "--count",
+                             "refs/heads/develop...refs/remotes/origin/develop")
+        if counts is None or counts.returncode != 0 or counts.stdout.split() != ["0", "0"]:
+            return "develop non risulta allineato dopo il pull: il processo non è stato sostituito."
+        try:
+            self.control.sendall(b"U")
+            if self.control.recv(1) == b"S":
+                return ""
+        except OSError:
+            pass
+        return "La nuova versione non è partita. La dashboard precedente resta attiva; controlla il log di avvia.sh."
+
+
+def stop_worker(worker, grace=0):
+    process, control = worker
+    try:
+        if grace:
+            try:
+                process.wait(timeout=grace)
+            except subprocess.TimeoutExpired:
+                pass
+        if process.poll() is None:
+            process.terminate()
+            try:
+                process.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+    finally:
+        control.close()
+
+
+def start_worker(listener, folders, every, restarted=False, allow_freeze=False):
+    # Il listener resta aperto nel supervisore e passa al nuovo worker senza bind.
+    control, child = socket.socketpair()
+    process = None
+    started = False
+    try:
+        fds = listener.fileno(), child.fileno()
+        cmd = [sys.executable, os.path.realpath(__file__), "--restart-worker", *map(str, fds),
+               "--every", str(every)]
+        if restarted:
+            cmd.append("--restarted")
+        if allow_freeze:
+            cmd.append("--allow-freeze")
+        process = subprocess.Popen(cmd + ["--", *folders], pass_fds=fds)
+        child.close()
+        control.settimeout(8)
+        if control.recv(1) != b"R":
+            raise OSError("Worker non pronto")
+        control.sendall(b"G")
+        if control.recv(1) != b"A":
+            raise OSError("Worker non avviato")
+        control.settimeout(None)
+        started = True
+        return process, control
+    finally:
+        child.close()
+        if not started:
+            if process is not None:
+                stop_worker((process, control))
+            else:
+                control.close()
+
+
+def supervise_dashboard(port, folders, every, open_browser=False, allow_freeze=False):
+    """Mantiene PID e listener di avvia.sh; sostituisce il worker solo dopo il suo handshake."""
+    def terminate(_signal, _frame):
+        raise SystemExit(0)
+
+    signal.signal(signal.SIGTERM, terminate)
+    active = replacement = None
+    with socket.create_server((HOST, port)) as listener:
+        try:
+            active = start_worker(listener, folders, every, allow_freeze=allow_freeze)
+            url = "http://{}:{}/".format(HOST, listener.getsockname()[1])
+            print(url, flush=True)
+            if open_browser:
+                webbrowser.open(url)
+            while active[1].recv(1) == b"U":
+                try:
+                    replacement = start_worker(listener, folders, every, restarted=True, allow_freeze=allow_freeze)
+                except OSError as error:
+                    print("Riavvio dashboard non riuscito: {}".format(error), file=sys.stderr, flush=True)
+                    active[1].sendall(b"F")
+                    continue
+                try:
+                    active[1].sendall(b"S")
+                except OSError:
+                    pass  # Il worker in uscita può aver già perso la connessione.
+                stop_worker(active, grace=5)
+                active, replacement = replacement, None
+        finally:
+            for worker in (active, replacement):
+                if worker is not None:
+                    stop_worker(worker)
+    return 0
+
+
+def run_worker(fds, folders, every, restarted, allow_freeze=False):
+    listen_fd, control_fd = fds
+    with socket.socket(fileno=control_fd) as control:
+        restart = DashboardRestart(control, restarted)
+        handler = make_handler(Cache(folders, every), every, restart, allow_freeze=allow_freeze)
+        with ThreadingHTTPServer((HOST, 0), handler, bind_and_activate=False) as server:
+            server.socket.close()
+            server.socket = socket.socket(fileno=listen_fd)
+            server.server_address = server.socket.getsockname()
+            server.server_name, server.server_port = server.server_address[:2]
+            # Il POST in uscita deve poter inviare il redirect dopo lo shutdown.
+            server.daemon_threads = False
+            render_page([{"folder": folders[0], "data": {}}], every, restart=restart)
+            control.sendall(b"R")
+            if control.recv(1) != b"G":
+                return 1
+            control.sendall(b"A")
+            server.serve_forever()
+    return 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="La postazione in una pagina del browser locale.")
     parser.add_argument("--port", type=int, default=4790)
     parser.add_argument("--every", type=int, default=20, help="secondi interi tra un aggiornamento e l'altro, da 1 a 3600 (20)")
     parser.add_argument("--open", action="store_true", help="apre il browser di questa macchina")
+    parser.add_argument("--managed-restart", action="store_true", help="abilita aggiornamento e riavvio (macOS/Linux)")
+    parser.add_argument("--restart-worker", nargs=2, type=int, help=argparse.SUPPRESS)
+    parser.add_argument("--restarted", action="store_true", help=argparse.SUPPRESS)
+    policy = parser.add_mutually_exclusive_group()
+    policy.add_argument("--allow-freeze", action="store_true", help="consente il freeze esplicito dalla postazione")
+    policy.add_argument("--readonly", action="store_true", help="disabilita tutte le azioni POST")
     parser.add_argument("folders", nargs="*")
     args = parser.parse_args(argv)
     if not (1 <= args.every <= 3600) or not (0 <= args.port <= 65535):
@@ -1181,7 +1557,12 @@ def main(argv=None):
     folders = args.folders or [os.path.dirname(os.path.dirname(os.path.abspath(__file__)))]
     folders = [os.path.abspath(f) for f in folders]
     try:
-        server = ThreadingHTTPServer((HOST, args.port), make_handler(Cache(folders, args.every), args.every))
+        if args.restart_worker:
+            return run_worker(args.restart_worker, folders, args.every, args.restarted, args.allow_freeze)
+        if args.managed_restart and not args.readonly and os.name == "posix":
+            return supervise_dashboard(args.port, folders, args.every, args.open, args.allow_freeze)
+        server = ThreadingHTTPServer((HOST, args.port), make_handler(
+            Cache(folders, args.every), args.every, allow_freeze=args.allow_freeze, readonly=args.readonly))
     except OSError as exc:
         print("Non posso ascoltare su {}:{}: {}".format(HOST, args.port, exc), file=sys.stderr)
         return 1

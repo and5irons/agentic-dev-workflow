@@ -9,10 +9,12 @@ claimed_at: 2026-12-10T11:30Z
 branch: task/T-017-06-politica-push-separata-push-meta-e-push
 depends_on:
 created_at: 2026-12-10T08:12Z
-approved_commit: 
+approved_commit: a373bf5edfba9b965971df9ffd073d7a620352f9
 review_mode: report
 delivered_commit: a373bf5edfba9b965971df9ffd073d7a620352f9
 delivery_base: 2dd962b78a86c7f307b1c53e206db468f35f514e
+review_round: 1
+review_report: reviews/T-017-06/round-1.json
 ---
 
 # T-017-06 — Politica push separata PUSH_META e PUSH_CODE
@@ -38,3 +40,4 @@ Test isolati in `tests/test-push-policy.sh`.
 - 2026-12-10T11:30Z — valerio/claude@mac — claim (era todo)
 - 2026-12-10T11:30Z — valerio/claude@mac — preflight ok
 - 2026-12-10T11:43Z — valerio/claude@mac — deliver a373bf5edfba9b965971df9ffd073d7a620352f9 — owner valerio/claude@mac — Implementata politica push separata PUSH_META/PUSH_CODE con retrocompatibilità PUSH=0|1, documentazione in scaffold/common/.taskflow, suite tests/test-push-policy.sh (20 ok, 0 fail), check e test-herdr/ignore-branches/block-checks verdi. — persona=valerio — membro=n/d — modello=n/d
+- 2026-12-10T11:43Z — valerio/revisore@mac — review approve a373bf5edfba9b965971df9ffd073d7a620352f9 — giro 1 — revisore valerio/revisore@mac — reviews/T-017-06/round-1.json — persona=valerio — membro=n/d — modello=n/d

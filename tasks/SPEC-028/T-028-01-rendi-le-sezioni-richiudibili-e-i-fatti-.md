@@ -2,12 +2,12 @@
 id: T-028-01
 spec: SPEC-028
 title: Rendi le sezioni richiudibili e i Fatti filtrabili per più autori
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: gentili76/pi@mac
+claimed_at: 2026-12-10T15:22Z
+branch: task/T-028-01-rendi-le-sezioni-richiudibili-e-i-fatti
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on:
@@ -45,3 +45,5 @@ Git e Python 3 per i test del renderer.
 
 ## Log
 - 2026-12-10T15:15Z — andrea/sonnet@mac — preflight ok
+- 2026-12-10T15:22Z — gentili76/pi@mac — claim (era todo)
+- 2026-12-10T15:22Z — gentili76/pi@mac — preflight ok

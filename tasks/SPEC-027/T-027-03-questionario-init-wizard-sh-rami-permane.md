@@ -2,14 +2,14 @@
 id: T-027-03
 spec: SPEC-027
 title: Questionario init-wizard.sh: rami permanenti e politica fix release -> develop
-status: todo
+status: in-progress
 level: base
 estimate: 20m
-owner:
-claimed_at:
-branch:
+owner: andrea/sonnet@mac
+claimed_at: 2026-12-10T14:45Z
+branch: task/T-027-03-questionario-init-wizard-sh-rami-permane
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-027-01
@@ -37,3 +37,4 @@ Estendere il questionario `tools/init-wizard.sh` con la configurazione dei rami 
 ## Note
 
 ## Log
+- 2026-12-10T14:45Z — andrea/sonnet@mac — claim (era todo)

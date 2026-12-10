@@ -41,6 +41,7 @@ cd "$ROOT"
 BASE_BRANCH=develop; REMOTE=origin; BRANCH_PREFIX=task/; PUSH=1; PUSH_META=""; PUSH_CODE=""; BRANCHES=1; AGENTIC=0; MAX_WORKERS=2
 ORCHESTRATOR_ID=""; HUMAN_ID=""
 BRANCH_TEMPLATE=""; STATE_BRANCH=""; FINISH_MODE=""; REPOS=""
+BRANCH_DEV=""; BRANCH_RELEASE=""; BRANCH_STORE=""; HOTFIX_MERGE_INTO=""
 [ -f .taskflow ] && . ./.taskflow
 # Politica push separata (SPEC-017 RF-6): se omessi o vuoti, ereditano PUSH (retrocompatibilità 100%).
 [ -n "$PUSH_META" ] || PUSH_META="$PUSH"
@@ -2297,6 +2298,13 @@ repo_declared() { [ -n "$1" ] && [ -n "$(repo_source "$1")" ]; }
 repo_setting() { local v="$1_$2"; printf '%s\n' "${!v:-$3}"; }
 repo_base_branch() { repo_setting BASE_BRANCH "$1" "$BASE_BRANCH"; }
 repo_finish_mode() { repo_setting FINISH_MODE "$1" "$FINISH_MODE"; }
+repo_branch_dev() {
+  local d="${BRANCH_DEV:-$(repo_base_branch "$1")}"
+  repo_setting BRANCH_DEV "$1" "$d"
+}
+repo_branch_release() { repo_setting BRANCH_RELEASE "$1" "$BRANCH_RELEASE"; }
+repo_branch_store() { repo_setting BRANCH_STORE "$1" "$BRANCH_STORE"; }
+repo_hotfix_merge_into() { repo_setting HOTFIX_MERGE_INTO "$1" "$HOTFIX_MERGE_INTO"; }
 # URL (schema://… o scp host:percorso) da clonare; altrimenti percorso locale (C:/… è un percorso).
 repo_is_url() {
   case "$1" in *://*) return 0 ;; [A-Za-z]:[\\/]*) return 1 ;; *:*) case "${1%%:*}" in ""|*/*) return 1 ;; esac; return 0 ;; esac
@@ -2310,7 +2318,7 @@ main_checkout() {
 }
 # Errori di configurazione di REPOS, uno per riga; nessuna riga se la configurazione è valida.
 repos_errors() {
-  local w name src seen=" " v mode br
+  local w name src seen=" " v mode br rdev rrel rsto rfix rest cur fseen
   while IFS= read -r w; do
     [ -n "$w" ] || continue
     name="${w%%=*}"; src="${w#*=}"
@@ -2329,13 +2337,53 @@ repos_errors() {
       pr) [ "$PUSH_CODE" = 1 ] || echo "FINISH_MODE_$name=pr richiede PUSH_CODE=1: la PR vive sul remoto del repo $name." ;;
       *) echo "FINISH_MODE_$name deve essere merge o pr (valore: '$mode')" ;;
     esac
+    # Rami permanenti per-repo opzionali (SPEC-035 RF-1).
+    v="BRANCH_DEV_$name"; rdev="${!v:-}"
+    v="BRANCH_RELEASE_$name"; rrel="${!v:-}"
+    v="BRANCH_STORE_$name"; rsto="${!v:-}"
+    v="HOTFIX_MERGE_INTO_$name"; rfix="${!v:-}"
+    if [ -n "$rdev" ]; then
+      case "$rdev" in -*) echo "BRANCH_DEV_$name '$rdev' non è un nome di ramo valido" ;;
+        *) git check-ref-format --branch "$rdev" >/dev/null 2>&1 || echo "BRANCH_DEV_$name '$rdev' non è un nome di ramo valido" ;; esac
+    fi
+    if [ -n "$rrel" ]; then
+      case "$rrel" in -*) echo "BRANCH_RELEASE_$name '$rrel' non è un nome di ramo valido" ;;
+        *) git check-ref-format --branch "$rrel" >/dev/null 2>&1 || echo "BRANCH_RELEASE_$name '$rrel' non è un nome di ramo valido" ;; esac
+    fi
+    if [ -n "$rsto" ]; then
+      case "$rsto" in -*) echo "BRANCH_STORE_$name '$rsto' non è un nome di ramo valido" ;;
+        *) git check-ref-format --branch "$rsto" >/dev/null 2>&1 || echo "BRANCH_STORE_$name '$rsto' non è un nome di ramo valido" ;; esac
+    fi
+    if { [ -n "$rdev" ] && [ -n "$rrel" ] && [ "$rdev" = "$rrel" ]; } ||
+       { [ -n "$rdev" ] && [ -n "$rsto" ] && [ "$rdev" = "$rsto" ]; } ||
+       { [ -n "$rrel" ] && [ -n "$rsto" ] && [ "$rrel" = "$rsto" ]; }; then
+      echo "BRANCH_DEV_$name, BRANCH_RELEASE_$name e BRANCH_STORE_$name devono essere rami distinti"
+    fi
+    if [ -n "$rfix" ]; then
+      case "$rfix" in *$'\n'*|*$'\r'*) echo "HOTFIX_MERGE_INTO_$name deve stare su una riga" ;;
+        *)
+          rest="$rfix"; fseen=" "
+          while :; do
+            cur="$(printf '%s' "${rest%%,*}" | sed 's/^[[:blank:]]*//; s/[[:blank:]]*$//')"
+            if [ -z "$cur" ] || [ "${cur#-}" != "$cur" ] || ! git check-ref-format --branch "$cur" >/dev/null 2>&1; then
+              echo "HOTFIX_MERGE_INTO_$name: nome ramo non valido '$cur'"
+            else
+              case "$fseen" in *" $cur "*) echo "HOTFIX_MERGE_INTO_$name: ramo duplicato '$cur'" ;; esac
+              fseen="$fseen$cur "
+            fi
+            case "$rest" in *,*) rest="${rest#*,}" ;; *) break ;; esac
+          done ;;
+      esac
+    fi
   done <<EOF
 $(repos_entries)
 EOF
   if [ -n "$REPOS" ] && [ "$AGENTIC" != 1 ]; then echo "REPOS richiede AGENTIC=1: i task dei repo fratelli si aprono con task.sh worktree."; fi
   # Impostazioni per un repo non dichiarato: quasi sempre un refuso nel nome.
-  for v in $(compgen -v BASE_BRANCH_; compgen -v FINISH_MODE_); do
+  for v in $(compgen -v BASE_BRANCH_; compgen -v FINISH_MODE_; compgen -v BRANCH_DEV_; compgen -v BRANCH_RELEASE_; compgen -v BRANCH_STORE_; compgen -v HOTFIX_MERGE_INTO_); do
     name="${v#BASE_BRANCH_}"; name="${name#FINISH_MODE_}"
+    name="${name#BRANCH_DEV_}"; name="${name#BRANCH_RELEASE_}"
+    name="${name#BRANCH_STORE_}"; name="${name#HOTFIX_MERGE_INTO_}"
     case "$seen" in *" $name "*) ;; *) echo "$v: repo '$name' non dichiarato in REPOS" ;; esac
   done
   return 0

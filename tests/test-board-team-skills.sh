@@ -68,6 +68,26 @@ check_json "skills task senza owner" 't["T-000-01"]["skills"] == ["walden", "gra
 check_json "merge skill del membro senza duplicati" 't["T-000-02"]["skills"] == ["graphify", "walden", "irt-android-kmp-cmp-dev"]'
 check_json "task senza skills né owner" 't["T-000-03"]["skills"] == []'
 
+# 2b) owner persona/agente@macchina: agente = modello sanitizzato (o client se il modello è default/-)
+{
+  printf 'membro\tpersona@macchina\truolo\tprofilo\tclient\tmodello\teffort\tskill\tcapacità\tlivelli\n'
+  printf 'copilot\tada@mac\tworker\t-\tcopilot\tgithub-copilot/claude-sonnet-4.5\tmedium\tgraphify, skill-copilot\tgit\tbase, forte\n'
+  printf 'codexer\tada@mac\tworker\t-\tcodex\tdefault\tmedium\tskill-codex, walden\tgit\tbase, forte\n'
+  printf 'altro\tbob@mac\tworker\t-\tcodex\tdefault\tmedium\tskill-altro\tgit\tbase, forte\n'
+} > team.tsv
+git add team.tsv; git commit -q --no-verify -m "team modelli"
+set_owner() { sed -i.bak "s|^owner:.*|owner: $2|" "$(taskfile "$1")"; rm -f "$(taskfile "$1")".bak; git add tasks; git commit -qm "owner $2" --no-verify; }
+set_owner T-000-02 'ada/github-copilot-claude-sonnet-4.5@mac'
+check_json "owner persona/modello@macchina" 't["T-000-02"]["skills"] == ["graphify", "walden", "skill-copilot"]'
+set_owner T-000-02 'ada/codex@mac'
+check_json "owner persona/client@macchina con modello default" 't["T-000-02"]["skills"] == ["graphify", "walden", "skill-codex"]'
+set_owner T-000-02 'ada/copilot@mac'
+check_json "owner persona/membro@macchina" 't["T-000-02"]["skills"] == ["graphify", "walden", "skill-copilot"]'
+set_owner T-000-02 'ada/altro-modello@mac'
+check_json "owner con agente sconosciuto" 't["T-000-02"]["skills"] == ["graphify", "walden"]'
+set_owner T-000-02 'bob/github-copilot-claude-sonnet-4.5@mac'
+check_json "owner di un'altra persona" 't["T-000-02"]["skills"] == ["graphify", "walden"]'
+
 # 3) team.tsv in bozza
 write_team ""
 check_json "team in bozza" 'd["team"]["present"] is True and d["team"]["confirmed"] is False and d["team"]["confirmed_by"] == "" and len(d["team"]["members"]) == 3'

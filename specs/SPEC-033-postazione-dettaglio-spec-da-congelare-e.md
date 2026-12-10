@@ -1,5 +1,5 @@
 ---
-id: SPEC-032
+id: SPEC-033
 title: Postazione: dettaglio spec da congelare e pulsante freeze in Decisioni tue
 status: frozen
 author: andrea/orchestratore@mac
@@ -10,7 +10,7 @@ target: corrente
 lane_branch:
 ---
 
-# SPEC-032 — Postazione: dettaglio spec da congelare e pulsante freeze in Decisioni tue
+# SPEC-033 — Postazione: dettaglio spec da congelare e pulsante freeze in Decisioni tue
 
 Origine: feedback diretto sulla dashboard (`http://127.0.0.1:4790/`). Quando in `Decisioni tue` compare una nuova spec da congelare (`congelare SPEC-NNN`), l'utente vuole poterne vedere subito il dettaglio completo (contenuto della spec + elenco dei task in bozza) e premere un pulsante dedicato per avviare il `freeze` e abilitare la lavorazione.
 
@@ -43,4 +43,4 @@ Origine: feedback diretto sulla dashboard (`http://127.0.0.1:4790/`). Quando in 
 ## 5. Task
 | Task | Titolo | Livello | Stima | Dipende da |
 |---|---|---|---|---|
-| T-032-01 | UI board-view.py e avvia.sh: dettaglio spec in Decisioni tue e freeze CSRF-safe (--allow-freeze) | forte | 25m | T-029-02 |
+| T-033-01 | UI board-view.py e avvia.sh: dettaglio spec in Decisioni tue e freeze CSRF-safe (--allow-freeze) | forte | 25m | T-029-02 |

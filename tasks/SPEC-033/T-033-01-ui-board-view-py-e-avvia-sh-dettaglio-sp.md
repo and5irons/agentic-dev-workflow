@@ -1,6 +1,6 @@
 ---
-id: T-032-01
-spec: SPEC-032
+id: T-033-01
+spec: SPEC-033
 title: UI board-view.py e avvia.sh: dettaglio spec in Decisioni tue e freeze CSRF-safe (--allow-freeze)
 status: todo
 level: forte
@@ -19,7 +19,7 @@ external_id:
 created_at: 2026-12-10T15:39Z
 ---
 
-# T-032-01 — UI board-view.py e avvia.sh: dettaglio spec in Decisioni tue e freeze CSRF-safe (--allow-freeze)
+# T-033-01 — UI board-view.py e avvia.sh: dettaglio spec in Decisioni tue e freeze CSRF-safe (--allow-freeze)
 
 ## Obiettivo
 Mostrare in `Decisioni tue` il dettaglio completo di ogni spec da congelare e, con `--allow-freeze`, abilitare un pulsante HTML puro CSRF-safe che esegue `task.sh freeze SPEC-NNN` e aggiorna la dashboard.

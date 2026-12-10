@@ -2,13 +2,14 @@
 id: T-017-01
 spec: SPEC-017
 title: Profilo mobile-dev: tempi di build e test mirati Android/Robolectric
-status: todo
+status: in-progress
 level: base
-owner:
-claimed_at:
-branch:
+owner: andrea/sonnet@mac
+claimed_at: 2026-12-10T08:14Z
+branch: task/T-017-01-profilo-mobile-dev-tempi-di-build-e-test
 depends_on:
 created_at: 2026-12-10T08:12Z
+approved_commit: 
 ---
 
 # T-017-01 — Profilo mobile-dev: tempi di build e test mirati Android/Robolectric
@@ -29,3 +30,4 @@ Aggiornare il profilo `mobile-dev` (Markdown e TOML Codex) con linee guida concr
 Task completamente disgiunto da `tools/task.sh`: lavorabile in parallelo a qualsiasi altro task.
 
 ## Log
+- 2026-12-10T08:14Z — andrea/sonnet@mac — claim (era todo)

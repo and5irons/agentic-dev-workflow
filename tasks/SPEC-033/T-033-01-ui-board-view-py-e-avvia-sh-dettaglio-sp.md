@@ -9,8 +9,8 @@ owner: gentili76/pi@mac
 claimed_at: 2026-12-10T16:06Z
 branch: task/T-033-01-ui-board-view-py-e-avvia-sh-dettaglio-sp
 delivered_commit: 9886b8e1546ed2ea9a581832bba244b1d1b88165
-approved_commit: 
-review_round:
+approved_commit: 9886b8e1546ed2ea9a581832bba244b1d1b88165
+review_round: 1
 criteria_format: ids
 depends_on: T-029-02
 requires:
@@ -19,6 +19,7 @@ external_id:
 created_at: 2026-12-10T15:39Z
 review_mode: report
 delivery_base: d38c3fb41ca5294fc260852a92c5bebcd81cbac6
+review_report: reviews/T-033-01/round-1.json
 ---
 
 # T-033-01 — UI board-view.py e avvia.sh: dettaglio spec in Decisioni tue e freeze CSRF-safe (--allow-freeze)
@@ -44,3 +45,4 @@ Mostrare in `Decisioni tue` il dettaglio completo di ogni spec da congelare e, c
 - 2026-12-10T16:06Z — gentili76/pi@mac — claim (era todo)
 - 2026-12-10T16:06Z — gentili76/pi@mac — preflight ok
 - 2026-12-10T16:09Z — gentili76/pi@mac — deliver 9886b8e1546ed2ea9a581832bba244b1d1b88165 — owner gentili76/pi@mac — Passati test-board-freeze-action.sh (dettagli, protezioni, opt-in, freeze reale su repo temporaneo), py_compile, test-board-develop-sync.sh, test-board-restart.sh e task.sh check. In avvio normale il solo freeze è disabilitato; --readonly disabilita tutte le POST. — persona=gentili76 — membro=n/d — modello=n/d
+- 2026-12-10T16:10Z — gentili76/pi-review@mac — review approve 9886b8e1546ed2ea9a581832bba244b1d1b88165 — giro 1 — revisore gentili76/pi-review@mac — reviews/T-033-01/round-1.json — persona=gentili76 — membro=n/d — modello=n/d

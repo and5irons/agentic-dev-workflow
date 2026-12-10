@@ -2,14 +2,14 @@
 id: T-020-01
 spec: SPEC-020
 title: UI board-view.py: filtri e viste alfabetica, per autore e per tempistiche
-status: todo
+status: in-progress
 level: base
 estimate: 20m
-owner:
-claimed_at:
-branch:
+owner: andrea/sonnet@mac
+claimed_at: 2026-12-10T13:48Z
+branch: task/T-020-01-ui-board-view-py-filtri-e-viste-alfabeti
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-019-01
@@ -38,3 +38,4 @@ Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri 
 ## Note
 
 ## Log
+- 2026-12-10T13:48Z — andrea/sonnet@mac — claim (era todo)

@@ -49,6 +49,8 @@ DECISION_TEXT = {
     "freeze": lambda d: "Congelare {} — {}".format(d.get("spec", ""), d.get("title", "")),
     "promote": lambda d: "Promuovere la corsia {} — {}".format(d.get("spec", ""), d.get("title", "")),
     "escalation": lambda d: "Escalation {} — {} giri respinti".format(d.get("task", ""), d.get("review_round", "")),
+    "retro": lambda d: "Rivedere retrospettiva{}".format(
+        " {} (docs/retrospettive/{}.md)".format(d["spec"], d["spec"]) if str(d.get("spec") or "").strip() else ""),
     "merge_main": lambda d: "Merge su main — {} commit in attesa".format(d.get("commits", "")),
     "pr_closed": lambda d: "PR chiusa senza merge {} — {}: finish di nuovo o nuova consegna".format(
         d.get("task", ""), d.get("pr_url") or "PR aperta a mano"),
@@ -306,15 +308,33 @@ def local_text(moment, with_date):
     return moment.astimezone().strftime("%d/%m %H:%M" if with_date else "%H:%M")
 
 
-def timing_bits(t, now=None):
-    """Frammenti HTML per un task in corso: presa in carico, stima e fine stimata (evidenziata se superata). Mai segnaposto sporchi."""
+def elapsed_text(claimed, now):
+    """`da Xm` / `da Xh Ym` / `da <1m` dalla presa in carico; None se l'istante è nel futuro."""
+    seconds = (now - claimed).total_seconds()
+    if seconds < 0:
+        return None
+    minutes = int(seconds // 60)
+    if minutes < 1:
+        return "da <1m"
+    hours, minutes = divmod(minutes, 60)
+    return "da {}h {}m".format(hours, minutes) if hours else "da {}m".format(minutes)
+
+
+def timing_bits(t, now=None, with_time_tag=True):
+    """Frammenti HTML per un task in corso: presa in carico, tempo trascorso, stima e fine stimata (evidenziata se superata). Mai segnaposto sporchi."""
     now = now or datetime.datetime.now(datetime.timezone.utc)
     bits = []
     claimed_raw = t.get("claimed_at")
     claimed = parse_utc(claimed_raw)
     if claimed:
-        bits.append('<span class="claim mono">preso <time datetime="{}">{}</time></span>'.format(
-            e(claimed.isoformat()), e(local_text(claimed, True))))
+        if with_time_tag:
+            bits.append('<span class="claim mono">preso <time datetime="{}">{}</time></span>'.format(
+                e(claimed.isoformat()), e(local_text(claimed, True))))
+        else:
+            bits.append('<span class="claim mono">preso {}</span>'.format(e(local_text(claimed, True))))
+        elapsed = elapsed_text(claimed, now)
+        if elapsed:
+            bits.append('<span class="claim mono">{}</span>'.format(e(elapsed)))
     elif isinstance(claimed_raw, str) and claimed_raw.strip():
         bits.append('<span class="claim mono">preso {}</span>'.format(e(claimed_raw.strip())))
     estimate = t.get("estimate")
@@ -558,12 +578,16 @@ def render_project(entry, query=None):
     owners = {}
     for t in tasks:
         if t.get("section") in ("in_corso", "in_revisione", "da_correggere") and t.get("owner"):
-            owners.setdefault(t["owner"], []).append(t.get("id"))
+            owners.setdefault(t["owner"], []).append(t)
     if not owners:
         out.append('<div class="muted">Nessuno al lavoro.</div>')
+    now = datetime.datetime.now(datetime.timezone.utc)
     for owner in sorted(owners):
-        out.append('<div class="row"><span class="mono">{}</span><span class="muted mono small">{}</span></div>'.format(
-            e(owner), e(", ".join(owners[owner]))))
+        out.append('<div class="row" style="display:block"><div class="mono">{}</div>'.format(e(owner)))
+        for t in owners[owner]:
+            out.append('<div class="small" style="margin-top:4px"><span class="muted mono">{}</span> {}</div>'.format(
+                e(t.get("id")), " ".join(timing_bits(by_id.get(t.get("id")) or t, now, False))))
+        out.append("</div>")
     out.append("</section>")
 
     out.append('<section class="card"><h2>Spec</h2>')

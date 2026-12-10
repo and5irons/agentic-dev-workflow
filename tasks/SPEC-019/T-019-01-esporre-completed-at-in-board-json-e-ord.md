@@ -41,3 +41,4 @@ Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri 
 
 ## Log
 - 2026-12-10T10:51Z — andrea/sonnet@mac — claim (era todo)
+- 2026-12-10T10:52Z — andrea/sonnet@mac — preflight ok

@@ -2,13 +2,13 @@
 id: T-035-01
 spec: SPEC-035
 title: Rami permanenti per-repo in .taskflow, init-wizard e task.sh check
-status: in-review
+status: changes-requested
 owner: valerio-svg/pi@mac
 claimed_at: 2026-12-10T17:21Z
 branch: task/T-035-01-rami-permanenti-per-repo-in-taskflow-ini
 delivered_commit: 2c1d162c770e42e9a7dbb79b7727312a81106307
 approved_commit: 
-review_round: 1
+review_round: 2
 criteria_format: ids
 depends_on:
 level: forte
@@ -18,7 +18,7 @@ external_id:
 created_at: 2026-12-10T16:52Z
 review_mode: report
 delivery_base: 3375510d8d065877281a0fd9580ab70f01f130f2
-review_report: reviews/T-035-01/round-1.json
+review_report: reviews/T-035-01/round-2.json
 ---
 
 # T-035-01 — Rami permanenti per-repo in .taskflow, init-wizard e task.sh check
@@ -53,3 +53,5 @@ Supportare la configurazione e la validazione dei rami permanenti per singolo re
 - 2026-12-10T17:21Z — valerio-svg/opus-reviewer@mac — review changes 8dc0c5d5fc496c9f0c0b8c4fccd189ec2544c5c3 — giro 1 — revisore valerio-svg/opus-reviewer@mac — reviews/T-035-01/round-1.json — persona=valerio-svg — membro=n/d — modello=n/d
 - 2026-12-10T17:21Z — valerio-svg/pi@mac — claim (era changes-requested)
 - 2026-12-10T17:24Z — valerio-svg/pi@mac — deliver 2c1d162c770e42e9a7dbb79b7727312a81106307 — owner valerio-svg/pi@mac — test-hub-multirepo-branches.sh ok, test-init-wizard.sh ok, test-spec-branches.sh ok, task.sh check ok, cmp ok — persona=valerio-svg — membro=n/d — modello=n/d
+- 2026-12-10T17:26Z — valerio-svg/opus-reviewer@mac — review changes 2c1d162c770e42e9a7dbb79b7727312a81106307 — giro 2 — revisore valerio-svg/opus-reviewer@mac — reviews/T-035-01/round-2.json — persona=valerio-svg — membro=n/d — modello=n/d
+- 2026-12-10T17:26Z — valerio-svg/opus-reviewer@mac — escalation: serve una decisione umana per un nuovo giro

@@ -1,0 +1,29 @@
+{
+  "task": "T-035-01",
+  "round": 2,
+  "sha": "2c1d162c770e42e9a7dbb79b7727312a81106307",
+  "reviewer": "valerio-svg/opus-reviewer@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "repos_errors (tools/task.sh ~2341-2372) valida BRANCH_DEV_/BRANCH_RELEASE_/BRANCH_STORE_<repo> in un unico ciclo, impone che i tre rami siano distinti e controlla HOTFIX_MERGE_INTO_<repo> voce per voce. compgen -v sui quattro prefissi segnala i repo non dichiarati in REPOS. tests/test-hub-multirepo-branches.sh copre 7 casi di errore ed è verde."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Helper repo_branch_dev/release/store/hotfix_merge_into in tools/task.sh:2301-2308; repo_branch_dev risolve BRANCH_DEV_<repo> -> BASE_BRANCH_<repo> -> BRANCH_DEV -> BASE_BRANCH. Il test copre i tre repo più il caso ios-base-over-global=main."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "permanent_branches_for in tools/init-wizard.sh supporta repo=name in modalità interattiva e --answers, anteprima --dry-run, --help e rifiuto valori non validi/duplicati; test-init-wizard.sh verde."
+    },
+    {
+      "id": "AC-4",
+      "outcome": "non verificabile",
+      "evidence": "Copie identiche byte per byte (task.sh blob 313f09f2b4e2, init-wizard.sh blob 4dc123db1655) e test-hub-multirepo-branches.sh verde, ma AC-4 richiede l'esito di bash tests/test.sh senza ancora confronto base (3375510d) vs SHA (2c1d162c) che dimostri che i failure sono pre-esistenti su develop."
+    }
+  ],
+  "verdict": "changes"
+}

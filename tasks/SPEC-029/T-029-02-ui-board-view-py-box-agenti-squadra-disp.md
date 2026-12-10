@@ -2,7 +2,7 @@
 id: T-029-02
 spec: SPEC-029
 title: UI board-view.py: box Agenti/squadra disponibili e pill skill nei task
-status: in-review
+status: done
 level: base
 estimate: 5m
 owner: andrea/sonnet@mac
@@ -48,3 +48,4 @@ Mostrare nella dashboard `board-view.py` gli agenti disponibili della squadra (`
 - 2026-12-10T16:02Z — andrea/sonnet@mac — claim (era suspended)
 - 2026-12-10T16:02Z — andrea/orchestratore@mac — deliver 862d7ce4489aa5caabe624e6e9579847f6a777ad — owner andrea/sonnet@mac — riallineamento merge SPEC-028 (2 righe open_board_section + render_team); test-board-team-skills + py_compile + check ok — persona=andrea — membro=n/d — modello=github-copilot/claude-sonnet-5.5
 - 2026-12-10T16:04Z — andrea/orchestratore@mac — review approve 862d7ce4489aa5caabe624e6e9579847f6a777ad — giro 2 — revisore andrea/codex@mac — reviews/T-029-02/round-2.json — persona=andrea — membro=n/d — modello=github-copilot/gpt-5.3-codex
+- 2026-12-10T16:04Z — andrea/sonnet@mac — done

@@ -615,6 +615,45 @@ def done_task_line(t, view):
     return line
 
 
+def skill_pills(skills):
+    return ["<span class=\"pill mono\">skill {}</span>".format(e(s)) for s in (skills or []) if s]
+
+
+def render_team(team):
+    team = team if isinstance(team, dict) else {}
+    members = team.get("members") or []
+    if not team.get("present"):
+        return ('<details open class="card"><summary><strong>Agenti e squadra</strong> '
+                '<span class="muted small">· nessun team.tsv</span></summary>'
+                '<div class="muted">Nessun team.tsv configurato.</div></details>')
+    if team.get("confirmed"):
+        state = "confermata" + (" da {}".format(team["confirmed_by"]) if team.get("confirmed_by") else "")
+    else:
+        state = "in bozza"
+    head = "preset {} · {}".format(team["preset"], state) if team.get("preset") else state
+    out = ['<details open class="card"><summary><strong>Agenti e squadra</strong> '
+           '<span class="muted small">· {} · {} membri</span></summary>'.format(e(head), len(members))]
+    if not members:
+        out.append('<div class="muted">Nessun membro.</div>')
+    for m in members:
+        who = " · ".join(e(x) for x in (m.get("role"), m.get("person_machine")) if x and x != "-")
+        out.append('<div class="row" style="display:block"><div style="display:flex;flex-wrap:wrap;'
+                   'justify-content:space-between;gap:4px 16px"><span class="mono">{}</span>'
+                   '<span class="muted small">{}</span></div>'.format(e(m.get("member")), who))
+        bits = []
+        if m.get("profile") and m["profile"] != "-":
+            bits.append('<span class="pill mono">profilo {}</span>'.format(e(m["profile"])))
+        bits.append('<span class="pill mono">{}/{}</span>'.format(e(m.get("client") or "-"), e(m.get("model") or "-")))
+        for lvl in m.get("levels") or []:
+            bits.append('<span class="pill mono">livello {}</span>'.format(e(lvl)))
+        for cap in m.get("capabilities") or []:
+            bits.append('<span class="pill mono">cap {}</span>'.format(e(cap)))
+        bits.extend(skill_pills(m.get("skills")))
+        out.append('<div class="views small" style="margin:6px 0 0">{}</div></div>'.format("".join(bits)))
+    out.append("</details>")
+    return "".join(out)
+
+
 def task_line(t, now=None):
     bits = ['<div class="row"><div><span class="mono">{}</span> {}</div><div class="small muted">'.format(e(t.get("id")), e(t.get("title")))]
     extra = []
@@ -622,6 +661,7 @@ def task_line(t, now=None):
         extra.append('<span class="pill mono">repo {}</span>'.format(e(t["repo"])))
     if t.get("owner"):
         extra.append('<span class="pill mono">{}</span>'.format(e(t["owner"])))
+    extra.extend(skill_pills(t.get("skills")))
     if t.get("branch") and t.get("section") in ("in_corso", "in_revisione", "da_correggere"):
         head = t.get("branch_head") or {}
         state = "pubblicato" if head.get("published") else "non pubblicato"
@@ -1014,6 +1054,8 @@ def render_project(entry, query=None, index=0, token=None, known_authors=None):
             out.append("</div>")
         out.append("</details></section>")
 
+    out.append(render_team(d.get("team")))
+
     out.append(open_board_section("Chi lavora"))
     owners = {}
     for t in tasks:
@@ -1030,6 +1072,7 @@ def render_project(entry, query=None, index=0, token=None, known_authors=None):
                 where.append('<span class="pill mono">repo {}</span>'.format(e(t["repo"])))
             if t.get("branch"):
                 where.append('<span class="mono">{}</span>'.format(e(t["branch"])))
+            where.extend(skill_pills(t.get("skills")))
             out.append('<div class="small" style="margin-top:4px"><span class="muted mono">{}</span> {}</div>'.format(
                 e(t.get("id")), " ".join(where + timing_bits(by_id.get(t.get("id")) or t, now, False))))
         out.append("</div>")

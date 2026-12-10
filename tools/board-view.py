@@ -331,6 +331,29 @@ def checkout_blocker(folder):
     return "il checkout contiene modifiche locali" if status.stdout else ""
 
 
+def freeze_documents(folder, data):
+    """Mostra lo stesso snapshot Git da cui provengono le decisioni, non il checkout."""
+    commit = data.get("source", {}).get("commit", "")
+    ids = {d.get("spec", "") for d in data.get("decisions", []) if d.get("kind") == "freeze"}
+    if not ids or not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", commit):
+        return {}
+    tree = git_develop(folder, "ls-tree", "-r", "--name-only", "-z", commit, "--", "specs")
+    if tree is None or tree.returncode != 0:
+        return {}
+    matches = {}
+    for path in tree.stdout.split("\0"):
+        match = re.fullmatch(r"specs/(SPEC-[0-9]+)(?:-[^/]+)?\.md", path)
+        if match and match[1] in ids:
+            matches.setdefault(match[1], []).append(path)
+    documents = {}
+    for spec, paths in matches.items():
+        if len(paths) == 1:
+            content = git_develop(folder, "show", commit + ":" + paths[0])
+            if content is not None and content.returncode == 0:
+                documents[spec] = content.stdout
+    return documents
+
+
 def read_board(folder):
     script = os.path.join(folder, "tools", "task.sh")
     if not os.path.isfile(script):
@@ -347,7 +370,8 @@ def read_board(folder):
         data = json.loads(out.stdout)
     except ValueError:
         return {"folder": folder, "error": "task.sh board non ha restituito JSON (versione del flusso senza board?)"}
-    return {"folder": folder, "data": data, "develop": develop_state(folder, data)}
+    return {"folder": folder, "data": data, "develop": develop_state(folder, data),
+            "freeze_documents": freeze_documents(folder, data)}
 
 
 class Cache:
@@ -367,6 +391,41 @@ class Cache:
     def get(self):
         with self.lock:
             return self._entries()
+
+    def freeze(self, index, spec, expected):
+        with self.lock:
+            folder = self.folders[index]
+            entry = read_board(folder)
+            data = entry.get("data", {})
+            src = data.get("source", {})
+            if data.get("offline") or src.get("commit") != expected or spec not in entry.get("freeze_documents", {}):
+                return "La bozza o lo stato Git sono cambiati o non sono verificabili. Riapri la postazione."
+            ref = src.get("ref", "")
+            if src.get("kind") == "remote":
+                ref = ref.partition("/")[2]
+            head = git_develop(folder, "symbolic-ref", "--quiet", "HEAD")
+            commit = git_develop(folder, "rev-parse", "HEAD")
+            status = git_develop(folder, "status", "--porcelain=v1", "--untracked-files=all")
+            if (not head or head.returncode or head.stdout.strip() != "refs/heads/" + ref
+                    or not commit or commit.returncode or commit.stdout.strip() != expected
+                    or not status or status.returncode or status.stdout):
+                return "Serve un checkout pulito e allineato sul ramo di stato."
+            script = os.path.join(folder, "tools", "task.sh")
+            env = dict(os.environ, GIT_TERMINAL_PROMPT="0")
+            try:
+                check = subprocess.run(["bash", script, "check"], cwd=folder, env=env, capture_output=True,
+                                       text=True, errors="replace", timeout=60)
+                if check.returncode:
+                    return "Controlli non superati: " + check.stderr.strip()[:4000]
+                result = subprocess.run(["bash", script, "freeze", spec], cwd=folder, env=env, capture_output=True,
+                                        text=True, errors="replace", timeout=90)
+            except (OSError, subprocess.TimeoutExpired):
+                return "Freeze non confermato. Verifica lo stato del repository prima di riprovare."
+            finally:
+                self.value = None
+            if result.returncode:
+                return "Freeze non riuscito: " + (result.stderr or result.stdout).strip()[:4000]
+            return ""
 
     def align(self, index):
         # Condiviso con le letture: il fetch di un refresh non corre con il pull.
@@ -934,7 +993,35 @@ def open_board_section(title_html, style=""):
         style, title_html)
 
 
-def render_project(entry, query=None, index=0, token=None, known_authors=None):
+def render_freeze(decision, entry, tasks, index, token):
+    spec = decision.get("spec", "")
+    if not re.fullmatch(r"SPEC-[0-9]+", spec):
+        return ""
+    out = ['<details class="freeze-spec"><summary>{}</summary>'.format(e(DECISION_TEXT["freeze"](decision)))]
+    document = entry.get("freeze_documents", {}).get(spec)
+    if document is None:
+        out.append('<p>Contenuto della spec non disponibile nello snapshot.</p>')
+    else:
+        out.append('<pre style="white-space:pre-wrap;overflow-wrap:anywhere">{}</pre>'.format(e(document)))
+    out.append('<ul>')
+    for task in tasks:
+        if task.get("spec") == spec:
+            out.append('<li>{} — {} · livello: {} · stima: {} · dipendenze: {}</li>'.format(
+                e(task.get("id")), e(task.get("title")), e(task.get("level") or "forte"),
+                e(task.get("estimate") or "non indicata"), e(", ".join(task.get("depends_on") or []) or "nessuna")))
+    out.append('</ul>')
+    if token and document is not None and not entry["data"].get("offline"):
+        out.append('<form method="POST" action="/action/freeze">'
+                   '<input type="hidden" name="csrf" value="{}">'
+                   '<input type="hidden" name="repo" value="{}">'
+                   '<input type="hidden" name="spec_id" value="{}">'
+                   '<input type="hidden" name="commit" value="{}">'
+                   '<button type="submit">Congela spec</button></form>'.format(
+                       e(token), index, e(spec), e(entry["data"]["source"]["commit"])))
+    return "".join(out) + '</details>'
+
+
+def render_project(entry, query=None, index=0, token=None, known_authors=None, freeze_token=None):
     folder = entry["folder"]
     name = os.path.basename(os.path.abspath(folder)) or folder
     if "error" in entry:
@@ -1027,6 +1114,9 @@ def render_project(entry, query=None, index=0, token=None, known_authors=None):
     if not decisions:
         out.append('<div class="muted">Nessuna in attesa.</div>')
     for dec in decisions:
+        if dec.get("kind") == "freeze" and entry.get("freeze_documents") is not None:
+            out.append('<div class="row">{}</div>'.format(render_freeze(dec, entry, tasks, index, freeze_token)))
+            continue
         text = DECISION_TEXT.get(dec.get("kind"), lambda x: json.dumps(x, ensure_ascii=False))(dec)
         out.append('<div class="row">{}</div>'.format(e(text)))
     out.append("</details></section>")
@@ -1137,10 +1227,10 @@ def render_restart(restart, token):
                 e(commit), e(commit[:12]) if restart.commit else e(commit))
 
 
-def render_page(entries, every, query=None, token=None, restart=None):
+def render_page(entries, every, query=None, token=None, restart=None, freeze_token=None):
     known_authors = {done_author(t) for entry in entries for t in entry.get("data", {}).get("tasks", [])
                      if t.get("section") == "fatti"}
-    body = "".join(render_project(x, query, i, token, known_authors) for i, x in enumerate(entries))
+    body = "".join(render_project(x, query, i, token, known_authors, freeze_token) for i, x in enumerate(entries))
     return ('<!doctype html><html lang="it"><head><meta charset="utf-8">'
             '<meta http-equiv="refresh" content="{every}"><meta name="viewport" content="width=device-width,initial-scale=1">'
             '<title>Postazione</title><style>{css}</style></head><body><div class="wrap">'
@@ -1153,7 +1243,7 @@ def render_page(entries, every, query=None, token=None, restart=None):
                 restart=render_restart(restart, token))
 
 
-def make_handler(cache, every, restart=None):
+def make_handler(cache, every, restart=None, allow_freeze=False, readonly=False):
     token = secrets.token_urlsafe(32)
     token_bytes = token.encode('ascii')
 
@@ -1187,14 +1277,16 @@ def make_handler(cache, every, restart=None):
             path = self.path.split("?", 1)[0]
             if path == "/":
                 return self._send(200, "text/html; charset=utf-8", render_page(
-                    cache.get(), every, parse_qs(self.path.partition("?")[2]), token, restart))
+                    cache.get(), every, parse_qs(self.path.partition("?")[2]),
+                    None if readonly else token, restart, token if allow_freeze and not readonly else None))
             if path == "/status.json":
                 return self._send(200, "application/json; charset=utf-8", json.dumps(cache.get(), ensure_ascii=False))
             return self._send(404, "text/plain; charset=utf-8", "Non trovato.\n")
 
         def do_POST(self):
             updating = self.path == "/restart-dashboard" and restart is not None
-            if self.path != "/align-develop" and not updating:
+            freezing = self.path == "/action/freeze" and allow_freeze
+            if readonly or (self.path != "/align-develop" and not updating and not freezing):
                 return self._refuse()
             plain = "text/plain; charset=utf-8"
             host = self.headers.get("Host", "")
@@ -1209,11 +1301,14 @@ def make_handler(cache, every, restart=None):
             self.connection.settimeout(5)
             try:
                 fields = parse_qs(self.rfile.read(int(length)).decode('ascii'), keep_blank_values=True,
-                                  strict_parsing=True, max_num_fields=2)
+                                  strict_parsing=True, max_num_fields=4 if freezing else 2)
             except (OSError, ValueError):
                 return self._send(400, plain, "Modulo non valido.\n")
-            if len(fields.get("token", [])) != 1 or not secrets.compare_digest(fields["token"][0].encode(), token_bytes):
+            key = "csrf" if freezing else "token"
+            if len(fields.get(key, [])) != 1 or not secrets.compare_digest(fields[key][0].encode(), token_bytes):
                 return self._send(403, plain, "Token non valido.\n")
+            if freezing:
+                return self._freeze(fields)
             if updating:
                 if set(fields) != {"token"}:
                     return self._send(400, plain, "Modulo di riavvio non valido.\n")
@@ -1234,6 +1329,28 @@ def make_handler(cache, every, restart=None):
             else:
                 cache.align(index)
             return self._send(303, plain, "Verifica l'esito nella postazione.\n", location="/")
+
+        def _freeze(self, fields):
+            plain = "text/plain; charset=utf-8"
+            if set(fields) != {"csrf", "repo", "spec_id", "commit"} or any(len(v) != 1 for v in fields.values()):
+                return self._send(400, plain, "Modulo di freeze non valido.\n")
+            repo, spec, commit = (fields[k][0] for k in ("repo", "spec_id", "commit"))
+            if not (re.fullmatch(r"[0-9]{1,8}", repo) and re.fullmatch(r"SPEC-[0-9]+", spec)
+                    and re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", commit)):
+                return self._send(400, plain, "Repository, spec o commit non valido.\n")
+            index = int(repo)
+            if index >= len(cache.folders):
+                return self._send(404, plain, "Repository non configurato.\n")
+            if restart is not None and not restart.guard.acquire(blocking=False):
+                return self._send(409, plain, "Un aggiornamento della postazione è già in corso.\n")
+            try:
+                error = cache.freeze(index, spec, commit)
+            finally:
+                if restart is not None:
+                    restart.guard.release()
+            if error:
+                return self._send(409, plain, error + "\n")
+            return self._send(303, plain, "Spec congelata.\n", location="/")
 
         def _restart_dashboard(self):
             plain = "text/plain; charset=utf-8"
@@ -1334,7 +1451,7 @@ def stop_worker(worker, grace=0):
         control.close()
 
 
-def start_worker(listener, folders, every, restarted=False):
+def start_worker(listener, folders, every, restarted=False, allow_freeze=False):
     # Il listener resta aperto nel supervisore e passa al nuovo worker senza bind.
     control, child = socket.socketpair()
     process = None
@@ -1345,6 +1462,8 @@ def start_worker(listener, folders, every, restarted=False):
                "--every", str(every)]
         if restarted:
             cmd.append("--restarted")
+        if allow_freeze:
+            cmd.append("--allow-freeze")
         process = subprocess.Popen(cmd + ["--", *folders], pass_fds=fds)
         child.close()
         control.settimeout(8)
@@ -1365,7 +1484,7 @@ def start_worker(listener, folders, every, restarted=False):
                 control.close()
 
 
-def supervise_dashboard(port, folders, every, open_browser=False):
+def supervise_dashboard(port, folders, every, open_browser=False, allow_freeze=False):
     """Mantiene PID e listener di avvia.sh; sostituisce il worker solo dopo il suo handshake."""
     def terminate(_signal, _frame):
         raise SystemExit(0)
@@ -1374,14 +1493,14 @@ def supervise_dashboard(port, folders, every, open_browser=False):
     active = replacement = None
     with socket.create_server((HOST, port)) as listener:
         try:
-            active = start_worker(listener, folders, every)
+            active = start_worker(listener, folders, every, allow_freeze=allow_freeze)
             url = "http://{}:{}/".format(HOST, listener.getsockname()[1])
             print(url, flush=True)
             if open_browser:
                 webbrowser.open(url)
             while active[1].recv(1) == b"U":
                 try:
-                    replacement = start_worker(listener, folders, every, restarted=True)
+                    replacement = start_worker(listener, folders, every, restarted=True, allow_freeze=allow_freeze)
                 except OSError as error:
                     print("Riavvio dashboard non riuscito: {}".format(error), file=sys.stderr, flush=True)
                     active[1].sendall(b"F")
@@ -1399,11 +1518,11 @@ def supervise_dashboard(port, folders, every, open_browser=False):
     return 0
 
 
-def run_worker(fds, folders, every, restarted):
+def run_worker(fds, folders, every, restarted, allow_freeze=False):
     listen_fd, control_fd = fds
     with socket.socket(fileno=control_fd) as control:
         restart = DashboardRestart(control, restarted)
-        handler = make_handler(Cache(folders, every), every, restart)
+        handler = make_handler(Cache(folders, every), every, restart, allow_freeze=allow_freeze)
         with ThreadingHTTPServer((HOST, 0), handler, bind_and_activate=False) as server:
             server.socket.close()
             server.socket = socket.socket(fileno=listen_fd)
@@ -1428,6 +1547,9 @@ def main(argv=None):
     parser.add_argument("--managed-restart", action="store_true", help="abilita aggiornamento e riavvio (macOS/Linux)")
     parser.add_argument("--restart-worker", nargs=2, type=int, help=argparse.SUPPRESS)
     parser.add_argument("--restarted", action="store_true", help=argparse.SUPPRESS)
+    policy = parser.add_mutually_exclusive_group()
+    policy.add_argument("--allow-freeze", action="store_true", help="consente il freeze esplicito dalla postazione")
+    policy.add_argument("--readonly", action="store_true", help="disabilita tutte le azioni POST")
     parser.add_argument("folders", nargs="*")
     args = parser.parse_args(argv)
     if not (1 <= args.every <= 3600) or not (0 <= args.port <= 65535):
@@ -1436,10 +1558,11 @@ def main(argv=None):
     folders = [os.path.abspath(f) for f in folders]
     try:
         if args.restart_worker:
-            return run_worker(args.restart_worker, folders, args.every, args.restarted)
-        if args.managed_restart and os.name == "posix":
-            return supervise_dashboard(args.port, folders, args.every, args.open)
-        server = ThreadingHTTPServer((HOST, args.port), make_handler(Cache(folders, args.every), args.every))
+            return run_worker(args.restart_worker, folders, args.every, args.restarted, args.allow_freeze)
+        if args.managed_restart and not args.readonly and os.name == "posix":
+            return supervise_dashboard(args.port, folders, args.every, args.open, args.allow_freeze)
+        server = ThreadingHTTPServer((HOST, args.port), make_handler(
+            Cache(folders, args.every), args.every, allow_freeze=args.allow_freeze, readonly=args.readonly))
     except OSError as exc:
         print("Non posso ascoltare su {}:{}: {}".format(HOST, args.port, exc), file=sys.stderr)
         return 1

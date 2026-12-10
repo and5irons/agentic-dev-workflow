@@ -2,7 +2,7 @@
 id: T-033-01
 spec: SPEC-033
 title: UI board-view.py e avvia.sh: dettaglio spec in Decisioni tue e freeze CSRF-safe (--allow-freeze)
-status: in-review
+status: done
 level: forte
 estimate: 25m
 owner: gentili76/pi@mac
@@ -46,3 +46,4 @@ Mostrare in `Decisioni tue` il dettaglio completo di ogni spec da congelare e, c
 - 2026-12-10T16:06Z — gentili76/pi@mac — preflight ok
 - 2026-12-10T16:09Z — gentili76/pi@mac — deliver 9886b8e1546ed2ea9a581832bba244b1d1b88165 — owner gentili76/pi@mac — Passati test-board-freeze-action.sh (dettagli, protezioni, opt-in, freeze reale su repo temporaneo), py_compile, test-board-develop-sync.sh, test-board-restart.sh e task.sh check. In avvio normale il solo freeze è disabilitato; --readonly disabilita tutte le POST. — persona=gentili76 — membro=n/d — modello=n/d
 - 2026-12-10T16:10Z — gentili76/pi-review@mac — review approve 9886b8e1546ed2ea9a581832bba244b1d1b88165 — giro 1 — revisore gentili76/pi-review@mac — reviews/T-033-01/round-1.json — persona=gentili76 — membro=n/d — modello=n/d
+- 2026-12-10T16:11Z — gentili76/pi@mac — done

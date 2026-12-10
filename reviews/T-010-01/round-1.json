@@ -1,0 +1,12 @@
+{
+  "task": "T-010-01",
+  "round": 1,
+  "sha": "29a1b4b5e08bdba7b6d152b8ab8c6f4573d23db5",
+  "reviewer": "andrea/revisore@cloud",
+  "criteria": [
+    {"id": "AC-1", "outcome": "passato", "evidence": "categoria=copie-allineate. Worktree a 29a1b4b: cmp di tools/task.sh, tools/task-herdr.sh, tools/board-view.py, AGENTIC.md con scaffold/common identici; diff -r tools/probes (con param/) identico. Nuovo test 'motore, launcher, board, sonde e guida sono identici allo scaffold'. Prova del contrario: riga aggiunta a tools/board-view.py -> suite rc=1, 500 ok, 1 fallito proprio su quel test. Modello: claude-opus-5-5."},
+    {"id": "AC-2", "outcome": "passato", "evidence": "categoria=suite-unica. tests/test.sh esegue tests/test-herdr.sh e tests/test-block-checks.sh come test 'contratto del launcher Herdr' e 'prove di blocco e riuso delle evidenze' (entrambi ok). Prova del contrario: exit 1 inserito in test-block-checks.sh -> suite rc=1 con FAIL su quel test."},
+    {"id": "AC-3", "outcome": "passato", "evidence": "categoria=sonda-timeout. Suite lanciata con 'sleep 37 &' estraneo attivo: test 'al timeout si fermano i figli della sonda e resta attivo un sleep estraneo' ok e l'estraneo sopravvive (pgrep dopo la suite); il test stesso avvia un sleep 37 esterno e controlla kill -0 sul suo PID, e verifica solo il PID del figlio scritto dalla sonda. Prova del contrario: tolto kill del gruppo (-$pid) da run.sh (scaffold e radice) -> FAIL su quel test. bash -n ok su tools, sonde e test; suite completa 501 ok, 0 falliti."}
+  ],
+  "verdict": "approve"
+}

@@ -1,0 +1,12 @@
+{
+  "task": "T-003-08",
+  "round": 1,
+  "sha": "136f0b649516da6ca15650993cdb1d2b9f675535",
+  "reviewer": "andrea/revisore@cloud",
+  "criteria": [
+    {"id": "AC-1", "outcome": "passato", "evidence": "categoria=collaudo-postazione. docs/retrospettive/postazione.md: l'owner andrea/codex@mac esegue `pause T-002-04 \"motivo\"` dal ramo base, poi il clone B fa `claim T-002-04`. Coerente con task.sh (AGENTIC=1): _pause_agentic richiede ID+motivo, require_base e _release_apply con owner_is_me; _claim_apply accetta lo stato suspended."},
+    {"id": "AC-2", "outcome": "passato", "evidence": "categoria=categoria-rilievi. agents/reviewer.md e AGENTIC.md chiedono `categoria=nome` in evidence per ogni rilievo; cmp AGENTIC.md scaffold/common/AGENTIC.md identici. recurring_problems in cmd_retro usa re.search(r\"\\bcategoria=([\\w.-]+)\", evidence): formato coincidente."},
+    {"id": "AC-3", "outcome": "passato", "evidence": "categoria=retro-referto-mancante. git show con stderr=DEVNULL e continue su CalledProcessError. bash tests/test.sh allo SHA: 498 ok, 0 falliti, incluso 'retro ignora in silenzio un referto citato ma assente' (exit 0, stderr vuoto). Prova del contrario in worktree con tools/task.sh di origin/develop: 497 ok, 1 fallito (proprio quel test). cmp tools/task.sh scaffold/common/tools/task.sh ok; bash -n ok."}
+  ],
+  "verdict": "approve"
+}

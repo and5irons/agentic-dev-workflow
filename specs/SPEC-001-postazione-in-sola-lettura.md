@@ -1,7 +1,7 @@
 ---
 id: SPEC-001
 title: Postazione di stato in sola lettura
-status: frozen
+status: done
 author: Claude
 created_at: 2026-12-06
 frozen_at: 2026-12-06T01:00Z

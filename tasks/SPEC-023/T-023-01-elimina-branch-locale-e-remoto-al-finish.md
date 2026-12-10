@@ -1,0 +1,40 @@
+---
+id: T-023-01
+spec: SPEC-023
+title: Elimina branch locale e remoto al finish e aggiungi task.sh prune-branches
+status: todo
+level: base
+estimate: 15m
+owner:
+claimed_at:
+branch:
+delivered_commit:
+approved_commit:
+review_round:
+criteria_format: ids
+depends_on: T-022-01
+requires:
+external_spec:
+external_id:
+created_at: 2026-12-10T11:00Z
+---
+
+# T-023-01 — Elimina branch locale e remoto al finish e aggiungi task.sh prune-branches
+
+## Obiettivo
+Eliminare automaticamente branch locale e remoto del task al completamento di `finish` (e al `sync` di una PR unita) e aggiungere `tools/task.sh prune-branches [--dry-run]` per ripulire in sicurezza i rami dei task già `done` e mergiati.
+
+## File toccati
+Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri task paralleli; test nuovi in file dedicati.
+- `tools/task.sh`
+- `scaffold/common/tools/task.sh`
+- `tests/test-prune-branches.sh`
+
+## Criteri di accettazione
+- [ ] AC-1: `task.sh finish T-NNN-NN` (dopo l'integrazione riuscita su `$BASE_BRANCH` o sul repo fratello) elimina il branch locale del task (`git branch -d`) e, se `PUSH=1`, anche il branch remoto su `$REMOTE` (senza fallire se già rimosso).
+- [ ] AC-2: `task.sh prune-branches [--dry-run]` elimina solo i branch locali/remoti associati a task `done` il cui tip è già antenato del ramo di integrazione; con `--dry-run` stampa l'elenco senza cancellare nulla; non tocca mai branch di task non `done` o non mergiati.
+- [ ] AC-3: `tools/task.sh` e `scaffold/common/tools/task.sh` identici; `bash tests/test-prune-branches.sh`, `bash -n tools/task.sh` e `bash tools/task.sh check` passano.
+
+## Note
+
+## Log

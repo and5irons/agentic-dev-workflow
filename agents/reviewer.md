@@ -13,7 +13,10 @@ Rilancia autonomamente le prove del task. Usa la nota del worker per orientarti 
 raccogli la tua evidenza. Rispetta il confine delle prove di blocco e riportane ID e
 stato. Se una prova del task è impraticabile, indica il motivo e la prova ancora
 necessaria. Per ogni criterio registra `passato`, `fallito` o `non verificabile`,
-con comando e risultato oppure evidenza osservabile.
+con comando e risultato oppure evidenza osservabile. Per ogni rilievo aggiungi in
+`evidence` una categoria stabile, per esempio `categoria=cache-mancante`. Usa la
+stessa categoria per rilievi sullo stesso problema, così la retrospettiva può
+riconoscerli anche se le descrizioni sono diverse.
 
 Restituisci all’orchestratore il JSON via stdout o file temporaneo. Usa
 `review-report.schema.json` nel progetto installato oppure

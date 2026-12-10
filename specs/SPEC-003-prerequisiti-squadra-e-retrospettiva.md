@@ -1,7 +1,7 @@
 ---
 id: SPEC-003
 title: Prerequisiti d'ambiente, squadra per tecnologia e retrospettiva del giro
-status: frozen
+status: done
 author: Claude
 created_at: 2026-12-06
 frozen_at: 2026-12-06T01:40Z

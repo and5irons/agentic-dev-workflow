@@ -3,8 +3,8 @@ id: T-000-09
 spec: SPEC-000
 title: Autocollaudo con sostituzione del client
 status: in-progress
-owner: andrea/codex@mac
-claimed_at: 2026-12-08T11:52Z
+owner: valerio/claude@mac
+claimed_at: 2026-12-10T13:52Z
 branch: task/T-000-09-autocollaudo
 depends_on: T-000-08,T-000-11
 created_at: 2026-12-04
@@ -35,3 +35,6 @@ RF-1–RF-8, RF-10. Durante il bootstrap, i primi task usano le operazioni dispo
 ## Log
 - 2026-12-08T11:52Z — andrea/codex@mac — claim (era todo)
 - 2026-12-08T11:52Z — andrea/codex@mac — preflight ok
+- 2026-12-08T22:38Z — andrea/codex@mac — suspended: Pilota automatico verde e file singolo 0.2.0 pubblicato sul ramo. Restano il ciclo con sessioni reali sul Mac e il passaggio Mac-Dell con misure e baseline.
+- 2026-12-10T13:52Z — valerio/claude@mac — claim (era suspended)
+- 2026-12-10T13:52Z — valerio/claude@mac — preflight ok

@@ -1,0 +1,24 @@
+{
+  "task": "T-017-01",
+  "round": 1,
+  "sha": "212a2ed7379367de7e157c122c440136938d2c3c",
+  "reviewer": "andrea/codex@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "In scaffold/common/agents/mobile-dev.md la sezione 5a è presente (riga 130) e include tutti i punti richiesti: compilazione mirata compile<Flavor><BuildType>UnitTestKotlin (riga 136), singola esecuzione test filtrata con --tests e --max-workers=2 (riga 138), esclusione suite pesanti/pixel-parity/Roborazzi (riga 139), nota sul warning Robolectric Android SDK 36 requires Java 21 con JDK 17 e @Config(sdk = [34]) (righe 141-142)."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "scaffold/common/agents/codex/mobile-dev.toml è marcato come generato da agents/build-codex.py (riga 1) e riporta le stesse indicazioni operative della sezione 5a: compile<Flavor><BuildType>UnitTestKotlin (riga 132), test filtrati con --max-workers=2 (riga 134), esclusione suite pesanti/Roborazzi (riga 135), warning Robolectric + @Config(sdk = [34]) (righe 137-138). Artefatto orchestratore: esecuzione python3 scaffold/common/agents/build-codex.py con output identico al file committato."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "Artefatti orchestratore sul commit 212a2ed7379367de7e157c122c440136938d2c3c: bash tools/task.sh check => '✓ Controlli superati.' (exit 0) e bash tests/test.sh => 'Risultato: 654 ok, 0 falliti' (exit 0), senza regressioni."
+    }
+  ],
+  "verdict": "approve"
+}

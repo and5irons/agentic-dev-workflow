@@ -46,12 +46,16 @@ Ramo e checkout assegnato (percorso nel clone o della worktree):
 SHA completo di partenza per il worker:
 SHA completo della base per il diff e SHA consegnato per il revisore:
 Giro atteso e referti precedenti (per una revisione):
+Specifica esterna collegata (external_spec / external_id di spec e task, se presenti):
 Criteri (ID, comportamento atteso, evidenza richiesta):
 Verifiche del task (criterio, comando, ambiente, risultato atteso):
 Verifiche di blocco (ID del task dedicato, comando o pipeline, stato):
 Retrospettive pertinenti (scheda e criterio, prova o decisione aggiornata):
 Esito del passaggio e prossimo passo:
 ```
+
+L’orchestratore può compilare file, criteri, ramo e collegamento con
+`bash tools/task.sh brief T-NNN-NN [worker|revisore]`.
 
 Per prove di blocco non assegnate scrivi «nessuna verifica di blocco assegnata».
 Se la spec indica una prova di blocco senza un task identificato, chiedi
@@ -68,6 +72,40 @@ del ruolo indica il modello effettivo quando il client lo comunica. Per il
 worker va nella nota di consegna, per il revisore in `evidence` di un criterio
 del referto. Quando il dato manca, scrivi «modello effettivo non disponibile».
 
+## Preparare la retrospettiva del giro
+
+Quando una spec si chiude (`finish` dell’ultimo task: stato `done`, oppure
+`ready` su una corsia futura), il flusso genera automaticamente la bozza
+in `docs/retrospettive/SPEC-NNN.md` e aggiorna l’indice
+`docs/retrospettive/README.md`, senza comandi in più. L’operazione è
+idempotente e non sovrascrive una scheda già rivista a mano. Finché una
+persona non conferma o scarta le proposte registrandole in
+`docs/decisioni.md`, la postazione mostra `retrospettiva da rivedere: SPEC-NNN`
+tra le *decisioni*.
+
+Puoi comunque eseguire `bash tools/task.sh retro SPEC-NNN` a mano per
+rigenerare la bozza, `--metrics` per leggere i tempi in TSV e
+`--pilot <file TSV>` per aggiungere le misure del client.
+La bozza cita i preflight falliti, le categorie di revisione e i passi
+manuali ripetuti. In ogni rilievo del referto, il revisore aggiunge
+`categoria=nome` al campo `evidence`. La stessa categoria aiuta a
+raggruppare descrizioni diverse dello stesso problema. Registra i passi
+manuali con `manuale=nome` nel log o nelle note del task. I candidati propongono prima il riuso di risorse pertinenti.
+Registra una decisione in `docs/decisioni.md` citando il riferimento
+riportato nella bozza. Per conservare una scheda curata a mano rimuovi il
+commento iniziale che la identifica come bozza generata.
+
+### Squadra multi-client, variante a un solo client e modelli
+
+I preset `--team kmp|godot|web|generic` configurano una squadra multi-client
+come standard. Chi usa un solo abbonamento può installare la variante
+`bash install.sh --agentic --team <stack> --client claude /percorso/progetto`:
+tutti i membri usano `claude` con modello calibrato per ruolo (forte per
+specialista e revisore, medio `base, forte` per i worker, leggero solo `base`
+per i task meccanici), così i modelli più costosi si riservano ad analisi,
+scomposizione e revisione. Anche con un solo client, il revisore usa sempre
+un’identità distinta dall’owner e una sessione nuova per ogni giro.
+
 ## Eseguire una verifica condivisa
 
 Lo specialista assegna un task di verifica con `block_profile:` e le dipendenze
@@ -81,7 +119,8 @@ con `--status` per ogni verifica di blocco obbligatoria.
 
 1. Dal checkout pulito del ramo base, l’orchestratore usa l’identità del writer
    per `bash tools/task.sh claim <task>` e
-   `bash tools/task.sh worktree <task> <percorso>`. Fornisce al worker il brief
+   `bash tools/task.sh worktree <task>` apre `../<repo>.worktrees/<task>`.
+   Per usare un’altra cartella, passa il percorso dopo l’ID. Fornisce al worker il brief
    con SHA di partenza e file autorizzati. Per ogni task apre una sessione nuova.
 2. Nella worktree, il worker esegue le prove assegnate, committa i file autorizzati
    e pubblica con `bash tools/task.sh submit <task>` da un checkout pulito.
@@ -113,6 +152,10 @@ con `--status` per ogni verifica di blocco obbligatoria.
 6. L’orchestratore integra sul ramo base con `bash tools/task.sh finish <task>`,
    con l’identità dell’owner richiesta dal comando. Se la punta del ramo è
    cambiata dopo l’approvazione, prepara una nuova consegna e revisione.
+   A integrazione riuscita, `finish` rimuove la worktree locale del task se è
+   pulita e accessibile. Se contiene modifiche o file locali, stampa il percorso
+   e la conserva. Esegui `git worktree prune` solo dalla macchina che vede
+   i percorsi effettivi delle worktree.
    Le prove di blocco si eseguono sul codice integrato secondo gli ID del brief.
 
 ## Passaggio di consegne
@@ -168,5 +211,129 @@ rilevamento differisce fra client, registra lo stato e l’evidenza del pane.
 La [guida ai comandi](https://herdr.dev/tui/docs/cli-reference/) descrive
 avvio, rilevamento ed errori del socket.
 
-Un progetto con ramo base protetto che accetta solo PR richiede un adattamento. Questa modalità
-scrive sul ramo di integrazione per prenotazioni, verdetti e chiusure.
+## Tre configurazioni: mono-repo, ramo protetto e hub con fratelli
+
+Con `AGENTIC=1`, `.taskflow` sceglie dove vive lo stato del flusso e come si integra il codice (SPEC-015):
+
+1. **Mono-repo (default):** stato e codice sullo stesso repo; `claim`, `deliver`, `review` e `finish` scrivono su `BASE_BRANCH` (`develop`).
+2. **Ramo base protetto (`STATE_BRANCH` + `FINISH_MODE=pr`):** se `develop` accetta solo PR approvate, lo stato del flusso vive su `STATE_BRANCH` (es. `taskflow/state`, creato al primo comando di stato) e `finish` pubblica il ramo `integra/<ID>`, apre la PR via `gh`/`glab` e porta il task in `integrating`. A PR unita, `bash tools/task.sh sync` (o `board`/`block-check`) chiude il task in `done` sul ramo di stato e rimuove la worktree.
+   ```bash
+   # .taskflow (ramo base protetto)
+   BASE_BRANCH=develop
+   STATE_BRANCH=taskflow/state
+   FINISH_MODE=pr
+   PUSH=1
+   BRANCHES=1
+   AGENTIC=1
+   ```
+3. **Hub con repository fratelli (`REPOS`):** spec, task, referti e postazione stanno nell'hub; il codice sta nei repo dichiarati in `REPOS`. Ogni task dichiara `repo: <nome>` (una spec con `repo: hub` vale per i task dell'hub); `worktree` apre il checkout del fratello e dalla worktree si invoca sempre `tools/task.sh` dell'hub. Per integrare su `main`/`master` occorre `FINISH_MODE_<nome>=pr`.
+   ```bash
+   # .taskflow (hub + fratelli)
+   BASE_BRANCH=develop
+   AGENTIC=1
+   REPOS="mobile=../app-mobile web=git@github.com:org/web.git"
+   BASE_BRANCH_mobile=main
+   FINISH_MODE_mobile=pr
+   ```
+
+Vedi anche la guida in [`WORKFLOW.md`](WORKFLOW.md#tre-configurazioni-dove-vive-lo-stato-e-dove-si-integra-il-codice) e il [collaudo reale](docs/collaudi/SPEC-015.md) nel repository della skill.
+
+## Adottare il flusso in un progetto esistente
+
+Il default non cambia: ogni adattamento è una riga o un file esplicito, e `bash tools/task.sh check` lo controlla.
+Gli esempi sono stati eseguiti su un progetto di prova con `install.sh` di questa versione. `install.sh` sta nel repo
+del flusso, non nel progetto: nei comandi sotto `/percorso/agentic-dev-workflow/install.sh` è il suo percorso, e il
+progetto da adottare è la cartella corrente (`.`).
+
+### Hook già configurati
+
+`install.sh` legge `core.hooksPath` prima di cambiarlo. Se è vuoto o già `tools/hooks`, lo imposta. Se punta altrove
+(`.githooks`, Husky, Lefthook…) non lo tocca e stampa la riga da aggiungere al pre-commit esistente:
+
+```bash
+bash /percorso/agentic-dev-workflow/install.sh --ci none .
+# ⚠ core.hooksPath è già ".githooks": non lo cambio, per non disattivare i hook esistenti.
+#   Aggiungi questa riga al pre-commit già in uso in .githooks:
+#     bash tools/hooks/pre-commit || exit $?
+#   Oppure rilancia con --hooks-path tools/hooks per forzare il cambio.
+```
+
+Per forzare il cambio, con una scelta esplicita: `bash /percorso/agentic-dev-workflow/install.sh --hooks-path tools/hooks .`.
+Il percorso degli hook sta in `git config core.hooksPath`, non in `.taskflow`.
+
+### Convenzioni dei rami
+
+In `.taskflow` la riga `BRANCH_TEMPLATE` decide il nome del ramo al claim. Segnaposto: `{prefix}`, `{id}`, `{slug}`,
+`{spec}`, `{date}`. Il default è `{prefix}{id}-{slug}`. Il template deve contenere `{id}` o `{slug}`, altrimenti `check`
+lo rifiuta.
+
+```bash
+# .taskflow
+BRANCH_TEMPLATE='feat/{id}-{slug}'
+```
+
+Con questa riga, `bash tools/task.sh claim T-000-01` crea `feat/T-000-01-checkout-carta`. Il task ritrova il suo ramo dal
+campo `branch:` del file del task, non dal nome del ramo.
+
+Il ramo di release si sceglie con l'installer, che lo scrive nella CI:
+`bash /percorso/agentic-dev-workflow/install.sh --ci github --release-branch master .` fa partire la CI su
+`[develop, master]`. Senza l'opzione, il nome viene da `origin/HEAD`, poi da `main` o `master` se esistono.
+
+### Client aggiuntivi
+
+I client noti sono `claude`, `codex`, `cursor` e `grok`, nella mappa `tools/clients.sh`. Un client del progetto va in
+`tools/clients.local.sh`, che `install.sh --update` non tocca mai. Ogni voce ha nome, comando, flag del modello, modo del
+prompt (oggi solo `arg`) e, facoltativo, un comando di ripiego:
+
+```bash
+# tools/clients.local.sh
+client_define aider aider-cli --model arg
+```
+
+L'esempio usa `aider-cli` come comando fittizio: sostituiscilo con il comando reale del client. Poi il nome va in `team.tsv`
+nella colonna `client` della riga del membro, oppure si passa come agente:
+
+```bash
+bash tools/task-herdr.sh "$PWD" revisore --member revisore --brief brief.txt --direct
+bash tools/avvia.sh --ruolo revisore --agente aider --direct --brief brief.txt
+```
+
+`task.sh check` rifiuta un client assente dalla mappa e indica dove aggiungerlo. `-` o vuoto significa nessun client agente.
+Il launcher passa il nome del client a Herdr con `--kind`: Herdr deve riconoscerlo. Prova prima con `--direct`.
+Il profilo di ruolo non viene generato dal launcher. Per Claude Code e Codex i profili stanno in `.claude/agents/` e
+`.codex/agents/`, se lo stack li installa; per un altro client va scritto nel formato di quel client.
+
+### Spec esterne collegate
+
+Spec e task accettano due campi facoltativi nel front matter, `external_spec` (percorso o URL della fonte) ed
+`external_id`. Li scrivi nella spec del flusso e nel task del flusso, non nella fonte esterna: il flusso non copia né
+modifica la fonte. Esempio nella spec `SPEC-000` e nel task `T-000-01`, con un ID proprio per il task:
+
+```yaml
+# specs/SPEC-000-pagamenti.md
+external_spec: .walden/specs/pagamenti.md
+external_id: WAL-12
+
+# tasks/SPEC-000/T-000-01-checkout-carta.md
+external_id: WAL-12-b
+```
+
+Il brief mostra i collegamenti della spec e del task:
+
+```bash
+bash tools/task.sh brief T-000-01 worker
+# Specifica esterna della spec: WAL-12 .walden/specs/pagamenti.md
+# Specifica esterna del task: WAL-12-b
+```
+
+### CLAUDE.md
+
+Con `--no-claude-md`, `install.sh` non crea né modifica `CLAUDE.md`, per chi non usa Claude Code. Un `AGENTS.md` esistente
+riceve comunque la sezione del flusso, una sola volta: `bash /percorso/agentic-dev-workflow/install.sh --no-claude-md .`.
+
+### Verifica dell'adozione
+
+```bash
+bash tools/task.sh check    # validazioni, anche team.tsv e BRANCH_TEMPLATE
+bash tools/task.sh mine     # i tuoi task in corso
+```

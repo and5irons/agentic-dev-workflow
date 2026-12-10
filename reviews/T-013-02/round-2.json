@@ -1,0 +1,11 @@
+{
+  "task": "T-013-02",
+  "round": 2,
+  "sha": "4190565e12029368acd3ac04a45ce141739eed95",
+  "reviewer": "andrea/revisore@cloud",
+  "criteria": [
+    {"id": "AC-1", "outcome": "passato", "evidence": "install.sh e tests/test.sh identici a a6adf45f (diff vuoto); il diff da a6adf45f tocca solo il file del task. tests/test.sh su 4190565e: 518 ok, 0 falliti. Prova manuale: install.sh --team kmp --client claude produce un team.tsv con tutti i membri su claude (specialista opus/forte, sviluppatore e sviluppatore-ios sonnet/base+forte, revisore opus/forte, sviluppatore-leggero haiku/solo base). Dopo un merge di prova con develop (conflitto in install.sh risolto tenendo entrambi i lati) la suite e' 625 ok, 0 falliti."},
+    {"id": "AC-2", "outcome": "passato", "evidence": "Senza --client il team.tsv resta il preset (sviluppatore-ios e revisore su codex, default invariato); --client foo e' rifiutato con uscita 1. Codice e test identici al giro 1; suite 518 ok, 0 falliti su 4190565e."}
+  ],
+  "verdict": "approve"
+}

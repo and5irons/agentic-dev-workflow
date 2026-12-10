@@ -1,0 +1,34 @@
+{
+  "task": "T-014-01",
+  "round": 1,
+  "sha": "69091f5f36c35c231375b47b44e4a52df25068c6",
+  "reviewer": "andrea/revisore@cloud",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Provato in repo /tmp: con core.hooksPath=.githooks install.sh lo lascia invariato, avvisa e stampa 'bash tools/hooks/pre-commit || exit $?'; con --hooks-path tools/hooks lo forza; vuoto o già tools/hooks come prima, senza avvisi. Test del worker presenti e verdi. Suite completa: 'Risultato: 540 ok, 0 falliti', exit 0 (/tmp/rev-T-014-01-test.out)."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Repo con master: CI 'branches: [develop, master]'; con main: [develop, main]; origin/HEAD=trunk e --release-branch trunk (precedenza sul rilevamento) coperti dai test; nome non valido rifiutato. La CI installata non contiene il nome sbagliato. Limite minore: repo senza commit con HEAD su master ricade su main."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "AGENTS.md esistente riceve la sezione una sola volta (marcatore) anche con reinstallazione, --update e --update --force (provati a mano: 1 marcatore, contenuto originale intatto). CLAUDE.md esistente riceve la sezione una volta; non creato senza squadra claude né --claude-md; creato con --claude-md o con squadra claude. Il diff rispetta il criterio come scritto."
+    },
+    {
+      "id": "AC-4",
+      "outcome": "passato",
+      "evidence": "README riga 3 del prompt guidato: 'stack (godot o generic, con --stack), squadra (--team kmp|godot|web|generic)'."
+    },
+    {
+      "id": "AC-5",
+      "outcome": "passato",
+      "evidence": "Suite completa nel clone del revisore: 'Risultato: 540 ok, 0 falliti', exit 0 (/tmp/rev-T-014-01-test.out). Nessuna regressione osservata nelle prove manuali."
+    }
+  ],
+  "verdict": "approve"
+}

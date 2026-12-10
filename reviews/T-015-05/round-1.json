@@ -1,0 +1,29 @@
+{
+  "task": "T-015-05",
+  "round": 1,
+  "sha": "8445ca05759b68b40e9fd68c7c962457b479442f",
+  "reviewer": "valerio/revisore@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "docs/collaudi/SPEC-015.md Parte 1 documenta il collaudo reale su https://github.com/valerio-svg/taskflow-collaudo-spec015-pr con develop protetto (GH006 sul push diretto), STATE_BRANCH=taskflow/state, FINISH_MODE=pr, apertura e merge PR #1 (0981671) e chiusura via task.sh sync -> done."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "docs/collaudi/SPEC-015.md Parte 2 documenta il collaudo reale su hub + due repo fratelli (api su develop, web su integration) con T-000-01 (api) e T-000-02 (web, depends_on T-000-01) integrati fino a SPEC-000 done."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "WORKFLOW.md, AGENTIC.md e README.md descrivono le tre configurazioni (mono-repo, ramo protetto, hub + fratelli) con .taskflow d'esempio; diff -q conferma identità tra copie in radice e scaffold/common/."
+    },
+    {
+      "id": "AC-4",
+      "outcome": "passato",
+      "evidence": "Solo i 6 file autorizzati toccati; tools/task.sh check, test-herdr.sh, test-ignore-branches.sh e test-block-checks.sh verdi; test.sh 681 ok e 13 fail preesistenti in retro (SPEC-900/901) verificati su develop pulito senza regressioni."
+    }
+  ],
+  "verdict": "approve"
+}

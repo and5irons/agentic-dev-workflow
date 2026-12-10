@@ -3,12 +3,18 @@ id: T-013-02
 spec: SPEC-013
 title: Squadra con un solo client: install --client claude
 status: in-progress
-owner: andrea/haiku@cloud
-claimed_at: 2026-12-09T06:34Z
+owner: valerio/claude@mac
+claimed_at: 2026-12-10T12:15Z
 branch: task/T-013-02-squadra-con-un-solo-client-install-clien
 depends_on: 
 created_at: 2026-12-08T22:53Z
 approved_commit: 
+review_mode: report
+delivered_commit: 
+delivery_base: e1237d3af1f3dda23732f3257083f70c3aec7591
+review_round: 2
+review_report: reviews/T-013-02/round-2.json
+authorized_review_round: 3
 ---
 
 # T-013-02 — Squadra con un solo client: install --client claude
@@ -31,3 +37,14 @@ Si installa una squadra che usa solo Claude, con il modello giusto per ruolo.
 ## Log
 - 2026-12-09T06:34Z — andrea/haiku@cloud — claim (era todo)
 - 2026-12-09T06:34Z — andrea/haiku@cloud — preflight ok
+- 2026-12-09T06:44Z — andrea/orchestratore@cloud — deliver a6adf45fb2edf8a9ac57889d5883bf0580e6bb3e — owner andrea/haiku@cloud — install --client claude, 518 test verdi — persona=andrea — membro=n/d — modello=haiku
+- 2026-12-09T06:48Z — andrea/orchestratore@cloud — review approve a6adf45fb2edf8a9ac57889d5883bf0580e6bb3e — giro 1 — revisore andrea/revisore@cloud — reviews/T-013-02/round-1.json — persona=andrea — membro=n/d — modello=sonnet
+- 2026-12-09T10:58Z — andrea/haiku@cloud — suspended: ramo ripulito dal file del task, nuovo SHA da consegnare
+- 2026-12-09T10:59Z — andrea/haiku@cloud — claim (era suspended)
+- 2026-12-09T10:59Z — andrea/haiku@cloud — preflight ok
+- 2026-12-09T10:59Z — andrea/orchestratore@cloud — deliver 4190565e12029368acd3ac04a45ce141739eed95 — owner andrea/haiku@cloud — ramo ripulito dal file del task; codice identico a a6adf45 — persona=andrea — membro=n/d — modello=haiku
+- 2026-12-09T11:12Z — andrea/orchestratore@cloud — review approve 4190565e12029368acd3ac04a45ce141739eed95 — giro 2 — revisore andrea/revisore@cloud — reviews/T-013-02/round-2.json — persona=andrea — membro=n/d — modello=sonnet
+- 2026-12-09T11:12Z — andrea/haiku@cloud — suspended: merge di develop nel ramo
+- 2026-12-10T12:15Z — valerio/claude@mac — decisione umana: autorizzato giro 3 — Riallineamento con develop dopo approvazione al giro 2 (autorizzato da Valerio)
+- 2026-12-10T12:15Z — valerio/claude@mac — claim (era suspended)
+- 2026-12-10T12:15Z — valerio/claude@mac — preflight ok

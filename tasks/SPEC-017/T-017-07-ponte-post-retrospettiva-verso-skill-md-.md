@@ -1,0 +1,32 @@
+---
+id: T-017-07
+spec: SPEC-017
+title: Ponte post-retrospettiva verso SKILL.md e graphify --update
+status: todo
+level: base
+owner:
+claimed_at:
+branch:
+depends_on: T-013-01
+created_at: 2026-12-10T08:12Z
+---
+
+# T-017-07 — Ponte post-retrospettiva verso SKILL.md e graphify --update
+
+## Obiettivo
+Fornire uno script autonomo `tools/retro-apply.sh` che trasforma i candidati approvati di una retrospettiva in bozze `SKILL.md` e, se `graphify` è installato, aggiorna il knowledge graph con `graphify --update`.
+
+## File toccati
+- `tools/retro-apply.sh`
+- `scaffold/common/tools/retro-apply.sh`
+- `tests/test-retro-apply.sh`
+
+## Criteri di accettazione
+- [ ] AC-1: `tools/retro-apply.sh <file-retrospettiva> [--skills-dir <dir>] [--dry-run]` estrae i candidati `crea` marcati come approvati nella retrospettiva e genera una bozza `SKILL.md` valida (con frontmatter `name` e `description`) per ciascuno, senza sovrascrivere file esistenti salvo `--force`.
+- [ ] AC-2: Con `--graphify` (o automaticamente se `graphify-out/` esiste e il comando `graphify` è nel `PATH`), invoca `graphify --update`; se `graphify` non è installato stampa un avviso non bloccante e termina con exit 0.
+- [ ] AC-3: `tools/retro-apply.sh` e `scaffold/common/tools/retro-apply.sh` sono identici; `bash tests/test-retro-apply.sh` copre generazione `SKILL.md`, `--dry-run`, assenza e mock di `graphify`; `bash tools/task.sh check` passa.
+
+## Note
+Dipende da `T-013-01` (retrospettiva automatica a chiusura spec) ed è completamente disgiunto da `tools/task.sh`.
+
+## Log

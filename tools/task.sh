@@ -20,16 +20,20 @@ cd "$ROOT"
 
 BASE_BRANCH=develop; REMOTE=origin; BRANCH_PREFIX=task/; PUSH=1; BRANCHES=1; AGENTIC=0; MAX_WORKERS=2
 ORCHESTRATOR_ID=""; HUMAN_ID=""
-BRANCH_TEMPLATE=""; STATE_BRANCH=""
+BRANCH_TEMPLATE=""; STATE_BRANCH=""; FINISH_MODE=""; REPOS=""
 [ -f .taskflow ] && . ./.taskflow
 # Ramo di stato (SPEC-015 RF-1): senza STATE_BRANCH lo stato resta su BASE_BRANCH, come sempre.
 [ -n "$STATE_BRANCH" ] || STATE_BRANCH="$BASE_BRANCH"
+# Finish (SPEC-015 RF-2): merge (default) integra in BASE_BRANCH con un push; pr apre una pull request.
+[ -n "$FINISH_MODE" ] || FINISH_MODE=merge
+# Con FINISH_MODE=pr il merge dello SHA approvato si pubblica su questo ramo, testa della PR.
+INTEGRATION_PREFIX=integra/
 # Nome dei rami: senza BRANCH_TEMPLATE vale {prefix}{id}-{slug}, cioè il nome di sempre.
 [ -n "$BRANCH_TEMPLATE" ] || BRANCH_TEMPLATE="{prefix}{id}-{slug}"
 FINISH_AS_ORCHESTRATOR=0
 SPECS_DIR=specs; TASKS_DIR=tasks
 SPEC_STATUSES="draft frozen ready done"
-TASK_STATUSES="todo in-progress in-review changes-requested suspended done"
+TASK_STATUSES="todo in-progress in-review integrating changes-requested suspended done"
 
 # ---------- utilità ----------
 die()  { echo "✗ $*" >&2; exit 1; }
@@ -459,6 +463,8 @@ cmd_block_check() {
     die "$ID blocco non pronto (${result:-prova mancante})."
   fi
   require_operator orchestratore
+  # Una dipendenza in integrating con la PR già unita si chiude prima di controllare il blocco.
+  integration_sync
   BLOCK_RUN="$(printf '%s\0' "$(me)" "$(date +%s)" "$$" "$RANDOM" "$RANDOM" | git hash-object --stdin)"
   transact "task($ID): prenota verifica di blocco" _block_check_reserve
   BLOCK_TASK="$(task_file "$ID")"
@@ -878,6 +884,8 @@ _claim_apply() {
   if [ "$AGENTIC" = 1 ]; then
     fm_set "$tf" approved_commit ""
     if [ -n "$(fm_get "$tf" delivered_commit)" ]; then fm_set "$tf" delivered_commit ""; fi
+    # Una PR chiusa senza merge appartiene alla consegna precedente.
+    if [ -n "$(fm_get "$tf" integration_commit)" ]; then fm_set "$tf" integration_commit ""; fm_set "$tf" pr_url ""; fi
   fi
   log_line "$tf" "claim${st:+ (era $st)}"
   echo "$tf"
@@ -913,7 +921,7 @@ cmd_claim() {
 }
 
 _release_apply() {
-  local tf owner sf all state; tf="$(task_file "$ID")" || return 1; owner="$(fm_get "$tf" owner)"
+  local tf owner state; tf="$(task_file "$ID")" || return 1; owner="$(fm_get "$tf" owner)"
   state="$(fm_get "$tf" status)"
   if [ "$state" != in-progress ] && [ "$AGENTIC:$state" != 1:in-review ]; then
     echo "✗ $ID non può essere rilasciato dallo stato $state." >&2
@@ -929,7 +937,12 @@ _release_apply() {
     fm_set "$tf" status suspended; log_line "$tf" "suspended: $REASON"
   fi
   echo "$tf"
-  sf="$(spec_file "$(fm_get "$tf" spec)")" || return 1; all=1
+  close_spec_if_done "$tf"
+}
+# Con tutti i task done la spec si chiude (o diventa ready se è di una corsia futura): stampa il file se cambia.
+close_spec_if_done() {
+  local tf="$1" sf all=1 t
+  sf="$(spec_file "$(fm_get "$tf" spec)")" || return 1
   for t in $(find "$TASKS_DIR/$(fm_get "$tf" spec)" -name 'T-*.md'); do [ "$(fm_get "$t" status)" = done ] || all=0; done
   if [ "$all" = 1 ]; then
     if is_lane_target "$(spec_target "$sf")"; then fm_set "$sf" status ready; else fm_set "$sf" status done; fi
@@ -1055,7 +1068,7 @@ check_review_metadata() {
   round="$(fm_get "$f" review_round)"
 
   case "$st" in
-    in-progress|in-review|changes-requested)
+    in-progress|in-review|integrating|changes-requested)
       [ -n "$(fm_get "$f" owner)" ] && [ -n "$(fm_get "$f" claimed_at)" ] ||
         e "$id $st senza owner/claimed_at"
       ;;
@@ -1094,6 +1107,16 @@ check_review_metadata() {
     done)
       [ -z "$delivered" ] || [ -n "$approval" ] || e "$id: consegna chiusa senza approved_commit"
       ;;
+    integrating)
+      [ -n "$(fm_get "$f" branch)" ] && [ -n "$delivered" ] && [ -n "$approval" ] ||
+        e "$id integrating senza branch/delivered_commit/approved_commit"
+      is_commit_id "$(fm_get "$f" integration_commit)" ||
+        e "$id: integrating richiede integration_commit (SHA completo)"
+      ;;
+  esac
+  case "$(fm_get "$f" pr_url)" in
+    ""|http://?*|https://?*) ;;
+    *) e "$id: pr_url deve essere un indirizzo http(s)" ;;
   esac
 }
 
@@ -1200,6 +1223,12 @@ cmd_check() {
   # Ramo di stato (SPEC-015 RF-1): deve esistere e spec/task non devono divergere da BASE_BRANCH in modo
   # incoerente. Il pre-commit (--staged) non lo ripete: serve la rete e riguarda i rami, non il commit.
   if state_split && [ "$mode" != --staged ]; then check_state_branch; fi
+  # Repository fratelli (SPEC-015 RF-3): REPOS e le impostazioni per repo devono essere valide.
+  local rmsg repo_names
+  while IFS= read -r rmsg; do [ -z "$rmsg" ] || e "$rmsg"; done <<EOF
+$(repos_errors)
+EOF
+  repo_names="$(repos_entries | sed 's/=.*//' | paste -sd' ' -)"
   for f in $(all_specs); do
     local id st; id="$(fm_get "$f" id)"; st="$(fm_get "$f" status)"
     case "$(basename "$f")" in "$id"-*|"$id".md) ;; *) e "$f: id '$id' non coerente col nome file";; esac
@@ -1209,6 +1238,7 @@ cmd_check() {
     valid_target "$tg" || e "$f: target sconosciuto '$tg' (corrente, futura o un nome di versione)"
     if [ "$st" != draft ] && is_lane_target "$tg" && [ -z "$lb" ]; then e "$f: target '$tg' senza lane_branch"; fi
     case "$lb" in ""|lane/*) ;; *) e "$f: lane_branch '$lb' deve iniziare con lane/";; esac
+    case "$(fm_get "$f" repo)" in ""|"$REPO_HUB") ;; *) e "$f: repo '$(fm_get "$f" repo)' non valido nella spec (vuoto oppure $REPO_HUB)";; esac
   done
   for f in $(all_tasks); do
     local id st sp; id="$(fm_get "$f" id)"; st="$(fm_get "$f" status)"; sp="$(fm_get "$f" spec)"
@@ -1218,6 +1248,13 @@ cmd_check() {
     local spf; spf="$(find "$SPECS_DIR" -maxdepth 1 -name "$sp-*.md" | head -1)"
     [ -n "$spf" ] || { e "$f: spec '$sp' inesistente"; continue; }
     [ "$st" = todo ] || [ "$(fm_get "$spf" status)" != draft ] || e "$id è '$st' ma $sp è ancora draft"
+    # Repo del task: uno di REPOS; in un hub, senza repo: solo se la spec indica l'hub (repo: hub).
+    local repo; repo="$(fm_get "$f" repo)"
+    if [ -n "$repo" ]; then
+      repo_declared "$repo" || e "$id: repo '$repo' non dichiarato in REPOS (dichiarati: ${repo_names:-nessuno})"
+    elif [ -n "$repo_names" ] && [ "$st" != done ] && [ "$(fm_get "$spf" repo)" != "$REPO_HUB" ]; then
+      e "$id: senza repo: in un hub con REPOS. Indica repo: <nome> ($repo_names) oppure, se il task è dell'hub, repo: $REPO_HUB nella spec $sp"
+    fi
     # Livello del modello (SPEC-006): base o forte; senza level: vale forte.
     case "$(fm_get "$f" level)" in ""|base|forte) ;; *) e "$id: level '$(fm_get "$f" level)' non valido (base o forte)" ;; esac
     # Ambiente richiesto: ogni capacità deve avere una sonda. Senza requires: solo git e shell.
@@ -1319,17 +1356,21 @@ n >= 2 && /^##[[:space:]]/ { infiles = ($0 ~ /^##[[:space:]]+File toccati/); nex
 n >= 2 && infiles && /^- `/ { s = $0; sub(/^- `/, "", s); sub(/`.*$/, "", s); files = files (files == "" ? "" : ",") s }
 END { printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s", kind, f["id"], f["spec"], f["title"], f["status"],
       f["owner"], f["branch"], f["claimed_at"], f["depends_on"], f["delivered_commit"], f["approved_commit"],
-      f["review_round"], f["target"], files "\t" f["level"] "\t" f["external_spec"] "\t" f["external_id"] }'
+      f["review_round"], f["target"], files "\t" f["level"] "\t" f["external_spec"] "\t" f["external_id"] \
+      "\t" f["pr_url"] "\t" f["integration_commit"] }'
 
-# Una riga per spec (S) e per task (T); i task hanno in coda sha, ora e pubblicazione del ramo
-# e i commit propri del ramo rispetto al ramo di integrazione. Poi una riga per corsia (L).
+# Una riga per spec (S) e per task (T); i task hanno in coda sha, ora e pubblicazione del ramo,
+# i commit propri del ramo rispetto al ramo di integrazione e, con FINISH_MODE=pr, PR, commit di
+# integrazione e se questo è già nel ramo di integrazione. Poi una riga per corsia (L).
 _board_rows() {
-  local ref="$1" sref="${2:-$1}" path row br head pub own lref level xspec xid
+  local ref="$1" sref="${2:-$1}" path row br head pub own lref level xspec xid pr ic merged
   git ls-tree -r --name-only "$sref" -- "$SPECS_DIR" "$TASKS_DIR" 2>/dev/null | while IFS= read -r path; do
     case "$path" in
       "$SPECS_DIR"/SPEC-*.md) git show "$sref:$path" | awk -v kind=S "$_BOARD_FM_AWK"; printf '\t\t\t\t\n' ;;
       "$TASKS_DIR"/SPEC-*/T-*.md)
         row="$(git show "$sref:$path" | awk -v kind=T "$_BOARD_FM_AWK")"
+        ic="${row##*	}"; row="${row%	*}"
+        pr="${row##*	}"; row="${row%	*}"
         xid="${row##*	}"; row="${row%	*}"
         xspec="${row##*	}"; row="${row%	*}"
         level="${row##*	}"; row="${row%	*}"
@@ -1344,7 +1385,9 @@ _board_rows() {
           own="$(git rev-list --count "$ref..$lref" 2>/dev/null || true)"
         fi
         [ -n "$head" ] || head="$(printf '\t')"
-        printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$row" "$head" "$pub" "$own" "$level" "$xspec" "$xid" ;;
+        merged=0
+        if [ -n "$ic" ] && git merge-base --is-ancestor "$ic" "$ref" 2>/dev/null; then merged=1; fi
+        printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$row" "$head" "$pub" "$own" "$level" "$xspec" "$xid" "$pr" "$ic" "$merged" ;;
     esac
   done
   _board_lanes "$ref"
@@ -1359,7 +1402,7 @@ _board_branches() {
   git for-each-ref --format='%(refname)%09%(objectname)%09%(committerdate:iso-strict)' "$pfx" 2>/dev/null |
     while IFS="$(printf '\t')" read -r r sha t; do
       name="${r#"$pfx"}"
-      case "$name" in HEAD|"$BASE_BRANCH"|"$STATE_BRANCH"|main|master|lane/*) continue ;; esac
+      case "$name" in HEAD|"$BASE_BRANCH"|"$STATE_BRANCH"|main|master|lane/*|"$INTEGRATION_PREFIX"*) continue ;; esac
       printf 'B\t%s\t%s\t%s\n' "$name" "$sha" "$t"
     done
 }
@@ -1415,7 +1458,7 @@ function list(csv,   a, n, i, o) { o = ""; n = split(csv, a, /[ ,]+/)
   for (i = 1; i <= n; i++) if (a[i] != "") o = o (o == "" ? "" : ",") esc(a[i]); return "[" o "]" }
 $1 == "S" { ns++; S_id[ns] = $2; S_title[ns] = $4; S_st[ns] = $5; S_tg[ns] = ($13 == "" ? "corrente" : $13); S_xs[ns] = $16; S_xi[ns] = $17
             spec_st[$2] = $5; spec_tg[$2] = S_tg[ns]; spec_xs[$2] = $16; spec_xi[$2] = $17; next }
-$1 == "T" { nt++; for (i = 2; i <= 21; i++) T[nt, i] = $i; task_st[$2] = $5; next }
+$1 == "T" { nt++; for (i = 2; i <= 24; i++) T[nt, i] = $i; task_st[$2] = $5; next }
 $1 == "B" { nb++; B_name[nb] = $2; B_sha[nb] = $3; B_time[nb] = $4; next }
 $1 == "L" { nlb++; L_spec[nlb] = $2; L_br[nlb] = $3; L_behind[nlb] = $4 + 0; L_conf[nlb] = $5 + 0; next }
 $1 == "X" { layer[$2] = $3; next }
@@ -1428,7 +1471,7 @@ $1 == "H" {
   agent_name[$2,a] = $3; agent_state[$2,a] = $4; next
 }
 END {
-  split("lavorabili in_corso in_revisione da_correggere bloccati fatti altro", SEC, " ")
+  nsec = split("lavorabili in_corso in_revisione in_integrazione da_correggere bloccati fatti altro", SEC, " ")
   active = 0; for (k = 1; k <= nt; k++) if (T[k, 5] == "in-progress") active++
   full = (agentic == 1 && active >= maxw)
   for (k = 1; k <= nt; k++) {
@@ -1436,6 +1479,7 @@ END {
     if (st == "done") sec = "fatti"
     else if (st == "in-progress") sec = "in_corso"
     else if (st == "in-review") sec = "in_revisione"
+    else if (st == "integrating") sec = "in_integrazione"
     else if (st == "changes-requested") sec = "da_correggere"
     else if (st == "todo" || st == "suspended") {
       if (spec_st[sp] != "frozen") why = sp
@@ -1466,6 +1510,9 @@ END {
         attn("referto_superato", T[k, 2], T[k, 3], sprintf("in revisione %s, ma il ramo è a %s", substr(T[k, 10], 1, 7), substr(T[k, 15], 1, 7)))
     }
   }
+  # FINISH_MODE=pr: il commit di integrazione è già nel ramo di integrazione, sync chiude il task.
+  for (k = 1; k <= nt; k++) if (T[k, 5] == "integrating" && T[k, 24] == "1")
+    attn("integrazione_unita", T[k, 2], T[k, 3], sprintf("integrazione %s unita in %s: task.sh sync chiude il task", substr(T[k, 23], 1, 7), base))
   for (k = 1; k <= nt; k++) {
     if (T[k, 5] != "in-progress" && T[k, 5] != "in-review" && T[k, 5] != "changes-requested") continue
     nf = split(T[k, 14], fk, ",")
@@ -1501,11 +1548,12 @@ END {
     for (i = 1; i <= ns; i++) if (S_st[i] == "ready") printf "  decisione: promuovere %s — %s\n", S_id[i], S_title[i]
     nrt = split(retros, RT, " "); for (i = 1; i <= nrt; i++) printf "  decisione: retrospettiva da rivedere: %s\n", RT[i]
     for (k = 1; k <= nt; k++) if (T[k, 5] == "changes-requested" && T[k, 12] + 0 >= budget) printf "  decisione: escalation %s — %d giri respinti\n", T[k, 2], T[k, 12]
+    for (k = 1; k <= nt; k++) if (T[k, 5] == "in-review" && T[k, 23] != "") printf "  decisione: PR chiusa senza merge %s — %s (finish di nuovo o nuova consegna)\n", T[k, 2], T[k, 22]
     if (ahead > 0) printf "  decisione: merge su main — %d commit in attesa\n", ahead
     if (nu > 0) { printf "\nnon_collegati\n"; for (i = 1; i <= nu; i++) printf "  %-30s → %s\n", U_br[i], U_cmd[i] }
     if (na > 0) { printf "\nattenzione\n"; for (i = 1; i <= na; i++) printf "  %-10s %s\n", (A_task[i] != "" ? A_task[i] : A_spec[i]), A_why[i] }
-    for (s = 1; s <= 7; s++) {
-      name = SEC[s]; if (ids[name] == "" && name == "altro") continue
+    for (s = 1; s <= nsec; s++) {
+      name = SEC[s]; if (ids[name] == "" && (name == "altro" || name == "in_integrazione")) continue
       printf "\n%s\n", name
       for (k = 1; k <= nt; k++) if (T_sec[k] == name) {
         printf "  %-10s %-18s %s", T[k, 2], T[k, 6], T[k, 4]
@@ -1513,6 +1561,7 @@ END {
         xs = T[k, 20]; xi = T[k, 21]
         if (xs == "" && xi == "") { xs = spec_xs[T[k, 3]]; xi = spec_xi[T[k, 3]] }
         if (xs != "" || xi != "") printf "  [spec esterna: %s]", (xi != "" && xs != "" ? xi " " xs : xi xs)
+        if (T[k, 5] == "integrating") printf "  [PR: %s%s]", (T[k, 22] != "" ? T[k, 22] : "da aprire a mano"), (T[k, 24] == "1" ? ", unita" : "")
         br = T[k, 7]; sha = T[k, 15]
         for (i = 1; i <= pr_count[br,sha]; i++)
           printf " · %s #%d %s · CI %s", (layer["prs"] == "gitlab" ? "MR" : "PR"),
@@ -1557,6 +1606,8 @@ END {
       esc(spec_tg[T[k, 3]] == "" ? "corrente" : spec_tg[T[k, 3]]), esc(T[k, 6]), esc(T[k, 7]), esc(T[k, 8]), esc(T[k, 20]), esc(T[k, 21])
     printf "\"depends_on\":%s,\"blocked_by\":%s,\"delivered_commit\":%s,\"approved_commit\":%s,\"review_round\":%s,\"files\":%s,\"level\":%s,",
       list(T[k, 9]), list(T_why[k]), esc(T[k, 10]), esc(T[k, 11]), esc(T[k, 12]), list(T[k, 14]), esc((T[k, 19] == "" ? "forte" : T[k, 19]))
+    if (T[k, 23] == "") printf "\"integration\":null,"
+    else printf "\"integration\":{\"commit\":%s,\"pr_url\":%s,\"merged\":%s},", esc(T[k, 23]), (T[k, 22] == "" ? "null" : esc(T[k, 22])), (T[k, 24] == "1" ? "true" : "false")
     if (T[k, 15] == "") printf "\"branch_head\":null"
     else printf "\"branch_head\":{\"sha\":%s,\"time\":%s,\"published\":%s}", esc(T[k, 15]), esc(T[k, 16]), (T[k, 17] == "1" ? "true" : "false")
     br = T[k, 7]; sha = T[k, 15]
@@ -1576,13 +1627,15 @@ END {
     printf "}"
   }
   printf "],\"sections\":{"
-  for (s = 1; s <= 7; s++) printf "%s%s:%s", (s > 1 ? "," : ""), esc(SEC[s]), list(ids[SEC[s]])
+  for (s = 1; s <= nsec; s++) printf "%s%s:%s", (s > 1 ? "," : ""), esc(SEC[s]), list(ids[SEC[s]])
   printf "},\"decisions\":["; c = 0
   for (i = 1; i <= ns; i++) if (S_st[i] == "draft") printf "%s{\"kind\":\"freeze\",\"spec\":%s,\"title\":%s}", (c++ ? "," : ""), esc(S_id[i]), esc(S_title[i])
   for (i = 1; i <= ns; i++) if (S_st[i] == "ready") printf "%s{\"kind\":\"promote\",\"spec\":%s,\"title\":%s}", (c++ ? "," : ""), esc(S_id[i]), esc(S_title[i])
   nrt = split(retros, RT, " "); for (i = 1; i <= nrt; i++) printf "%s{\"kind\":\"retro\",\"spec\":%s}", (c++ ? "," : ""), esc(RT[i])
   for (k = 1; k <= nt; k++) if (T[k, 5] == "changes-requested" && T[k, 12] + 0 >= budget)
     printf "%s{\"kind\":\"escalation\",\"task\":%s,\"title\":%s,\"review_round\":%d}", (c++ ? "," : ""), esc(T[k, 2]), esc(T[k, 4]), T[k, 12]
+  for (k = 1; k <= nt; k++) if (T[k, 5] == "in-review" && T[k, 23] != "")
+    printf "%s{\"kind\":\"pr_closed\",\"task\":%s,\"title\":%s,\"pr_url\":%s}", (c++ ? "," : ""), esc(T[k, 2]), esc(T[k, 4]), (T[k, 22] == "" ? "null" : esc(T[k, 22]))
   if (ahead > 0) printf "%s{\"kind\":\"merge_main\",\"commits\":%d}", (c++ ? "," : ""), ahead
   printf "],\"thresholds\":{\"claim_hours\":%d,\"publish_hours\":%d,\"idle_hours\":%d},\"attention\":[", claimh, pubh, idleh
   for (i = 1; i <= na; i++) printf "%s{\"rule\":%s,\"task\":%s,\"spec\":%s,\"reason\":%s}", (i > 1 ? "," : ""),
@@ -1727,7 +1780,8 @@ _assert_mine() {
     git show "$REMOTE/$STATE_BRANCH:$rel" > "$tmp" 2>/dev/null || cat "$tf" > "$tmp"
   fi
   st="$(fm_get "$tmp" status)"; owner="$(fm_get "$tmp" owner)"; br="$(fm_get "$tmp" branch)"; rm -f "$tmp"
-  if [ "$st" != in-progress ] && [ "$allow_review:$st" != 1:in-review ]; then
+  if [ "$st" != in-progress ] && [ "$allow_review:$st" != 1:in-review ] &&
+     { [ "$allow_review:$st" != 1:integrating ] || [ "$FINISH_MODE" != pr ]; }; then
     die "$id non è in-progress (stato: $st)."
   fi
   owner_is_me "$owner" || [ "${FORCE:-0}" = 1 ] || die "$id è di $owner, non tuo. Usa --force solo se concordato."
@@ -1783,10 +1837,105 @@ published_commit() {
     git ls-remote --heads "$REMOTE" "refs/heads/$1" | awk 'NR==1 {print $1}'
   fi
 }
+# ---------- repository fratelli (SPEC-015 RF-3) ----------
+# L'hub dichiara in .taskflow REPOS="nome=percorso-o-URL ..."; un task con repo: <nome> lavora su quel repo.
+# Spec, task e referti restano nell'hub. Senza REPOS il progetto è mono-repo, come sempre.
+# Per repo: BASE_BRANCH_<nome> (default BASE_BRANCH) e FINISH_MODE_<nome> (default FINISH_MODE).
+# Una spec con repo: hub dichiara l'hub stesso come destinazione dei suoi task senza repo:.
+REPO_HUB=hub
+# Coppie nome=valore di REPOS, una per riga, senza espandere glob.
+repos_entries() { local w; set -f; for w in $REPOS; do printf '%s\n' "$w"; done; set +f; }
+repo_source() { repos_entries | awk -v n="$1" 'index($0, n "=") == 1 { print substr($0, length(n) + 2); exit }'; }
+repo_declared() { [ -n "$1" ] && [ -n "$(repo_source "$1")" ]; }
+# Valore di <variabile>_<nome>, oppure il default. Il nome è già validato come identificatore shell.
+repo_setting() { local v="$1_$2"; printf '%s\n' "${!v:-$3}"; }
+repo_base_branch() { repo_setting BASE_BRANCH "$1" "$BASE_BRANCH"; }
+repo_finish_mode() { repo_setting FINISH_MODE "$1" "$FINISH_MODE"; }
+# URL (schema://… o scp host:percorso) da clonare; altrimenti percorso locale (C:/… è un percorso).
+repo_is_url() {
+  case "$1" in *://*) return 0 ;; [A-Za-z]:[\\/]*) return 1 ;; *:*) case "${1%%:*}" in ""|*/*) return 1 ;; esac; return 0 ;; esac
+  return 1
+}
+# Checkout principale dell'hub: ancora dei percorsi relativi di REPOS e della cartella delle worktree.
+main_checkout() {
+  local project; project="$(git worktree list --porcelain | sed -n '1s/^worktree //p')"
+  [ -n "$project" ] || die "Impossibile individuare il checkout principale."
+  printf '%s\n' "$project"
+}
+# Errori di configurazione di REPOS, uno per riga; nessuna riga se la configurazione è valida.
+repos_errors() {
+  local w name src seen=" " v mode br
+  while IFS= read -r w; do
+    [ -n "$w" ] || continue
+    name="${w%%=*}"; src="${w#*=}"
+    if [ "$w" = "$name" ] || [ -z "$src" ]; then echo "REPOS: '$w' deve essere nome=percorso oppure nome=URL"; continue; fi
+    if ! [[ "$name" =~ ^[A-Za-z][A-Za-z0-9_]*$ ]]; then
+      echo "REPOS: nome '$name' non valido (lettere, cifre e _, iniziale una lettera: serve per BASE_BRANCH_<nome>)"; continue
+    fi
+    [ "$name" != "$REPO_HUB" ] || { echo "REPOS: '$REPO_HUB' è riservato all'hub stesso (repo: $REPO_HUB nella spec)"; continue; }
+    case "$seen" in *" $name "*) echo "REPOS: repo '$name' dichiarato due volte"; continue ;; esac
+    seen="$seen$name "
+    br="$(repo_base_branch "$name")"
+    git check-ref-format --branch "$br" >/dev/null 2>&1 || echo "BASE_BRANCH_$name '$br' non è un nome di ramo valido"
+    mode="$(repo_finish_mode "$name")"
+    case "$mode" in
+      merge) ;;
+      pr) [ "$PUSH" = 1 ] || echo "FINISH_MODE_$name=pr richiede PUSH=1: la PR vive sul remoto del repo $name." ;;
+      *) echo "FINISH_MODE_$name deve essere merge o pr (valore: '$mode')" ;;
+    esac
+  done <<EOF
+$(repos_entries)
+EOF
+  if [ -n "$REPOS" ] && [ "$AGENTIC" != 1 ]; then echo "REPOS richiede AGENTIC=1: i task dei repo fratelli si aprono con task.sh worktree."; fi
+  # Impostazioni per un repo non dichiarato: quasi sempre un refuso nel nome.
+  for v in $(compgen -v BASE_BRANCH_; compgen -v FINISH_MODE_); do
+    name="${v#BASE_BRANCH_}"; name="${name#FINISH_MODE_}"
+    case "$seen" in *" $name "*) ;; *) echo "$v: repo '$name' non dichiarato in REPOS" ;; esac
+  done
+  return 0
+}
+# Checkout locale del repo fratello $1. Un percorso (relativo al checkout principale dell'hub, o assoluto)
+# si usa così com'è; un URL si clona, se manca, in <progetto>.worktrees/.repos/<nome> sul suo ramo base.
+repo_checkout() {
+  local name="$1" src dir
+  src="$(repo_source "$name")"; [ -n "$src" ] || die "Repo '$name' non dichiarato in REPOS."
+  if repo_is_url "$src"; then
+    dir="$(main_checkout).worktrees/.repos/$name"
+    if [ ! -e "$dir" ]; then
+      mkdir -p -- "$(dirname "$dir")"
+      info "Clono il repo $name da $src in $dir." >&2
+      git clone -q -o "$REMOTE" -b "$(repo_base_branch "$name")" "$src" "$dir" >&2 ||
+        die "Clone del repo $name da $src non riuscito."
+    fi
+  else
+    case "$src" in /*|[A-Za-z]:[\\/]*) dir="$src" ;; *) dir="$(main_checkout)/$src" ;; esac
+    [ -d "$dir" ] || die "Repo $name: la cartella $dir non esiste (REPOS: $name=$src)."
+  fi
+  dir="$(cd "$dir" && pwd -P)" || die "Repo $name: cartella $dir non accessibile."
+  git -C "$dir" rev-parse --git-dir >/dev/null 2>&1 || die "Repo $name: $dir non è un repository git."
+  printf '%s\n' "$dir"
+}
+# Punta del ramo base del repo fratello in $1 (remota se PUSH=1).
+repo_base_tip() {
+  local dir="$1" name="$2" br; br="$(repo_base_branch "$name")"
+  if [ "$PUSH" = 1 ]; then
+    git -C "$dir" fetch -q "$REMOTE" "refs/heads/$br:refs/remotes/$REMOTE/$br" ||
+      die "Il ramo $br del repo $name non è disponibile sul remoto."
+    git -C "$dir" rev-parse --verify "refs/remotes/$REMOTE/$br^{commit}"
+  else
+    git -C "$dir" rev-parse --verify "refs/heads/$br^{commit}" || die "Il ramo $br del repo $name non esiste."
+  fi
+}
+# Cartella in cui girano le sonde del task $1: il checkout del suo repo fratello, o l'hub.
+task_probe_dir() {
+  local repo; repo="$(fm_get "$1" repo)"
+  if [ -n "$repo" ]; then repo_checkout "$repo"; else printf '%s\n' "$ROOT"; fi
+}
 # ---------- preflight (SPEC-003 RF-3): l'ambiente offre ciò che il task richiede? ----------
-# Esegue le sonde di requires: con tools/probes/run.sh. PF_OK e PF_MISSING raccolgono l'esito.
+# Esegue le sonde di requires: con tools/probes/run.sh dell'hub, nella cartella $2 (default: l'hub).
+# PF_OK e PF_MISSING raccolgono l'esito.
 _preflight_run() {
-  local tf="$1" runner="tools/probes/run.sh" reqs cap out rc
+  local tf="$1" dir="${2:-$ROOT}" runner="tools/probes/run.sh" reqs cap out rc
   PF_OK=""; PF_MISSING=""
   reqs="$(fm_get "$tf" requires | tr ',' ' ')"
   set -f
@@ -1796,7 +1945,7 @@ _preflight_run() {
   if [ "$#" = 0 ]; then echo "  ok     nessun requires: bastano git e shell"; return 0; fi
   [ -f "$runner" ] || die "Manca $runner: aggiorna gli strumenti con install.sh --update."
   for cap in "$@"; do
-    rc=0; out="$(bash "$runner" "$cap" 2>/dev/null)" || rc=$?
+    rc=0; out="$(cd "$dir" && bash "$ROOT/$runner" "$cap" 2>/dev/null)" || rc=$?
     if [ "$rc" = 0 ]; then PF_OK="$PF_OK $cap"; printf '  ok     %-18s %s\n' "$cap" "${out#ok: }"
     else PF_MISSING="$PF_MISSING $cap"; printf '  manca  %-18s %s\n' "$cap" "${out#manca: }"; fi
   done
@@ -1893,13 +2042,14 @@ _preflight_log_apply() { local tf; tf="$(task_file "$ID")" || return 1; log_line
 _preflight_record() { ID="$1"; PF_LOG="$2"; transact "task($1): $3" _preflight_log_apply; }
 
 cmd_preflight() {
-  local id="${1:-}" tf started
+  local id="${1:-}" tf started dir
   [ -n "$id" ] || die "Uso: task.sh preflight T-NNN-NN"
   lock; require_base; require_clean; sync_base
   tf="$(task_file "$id")"
-  echo "Preflight $id su $(me):"
+  dir="$(task_probe_dir "$tf")" || exit 1
+  echo "Preflight $id su $(me)$([ "$dir" = "$ROOT" ] || echo " nel repo $(fm_get "$tf" repo) ($dir)"):"
   started="$SECONDS"
-  if _preflight_run "$tf"; then
+  if _preflight_run "$tf" "$dir"; then
     _preflight_record "$id" "preflight ok${PF_OK:+: $PF_OK}" "preflight ok"
     ok "Ambiente pronto per $id."
   else
@@ -1911,7 +2061,7 @@ cmd_preflight() {
 
 cmd_worktree() {
   require_agentic
-  local id="${1:-}" path="" tf br published="" skip="" lane base started project default_path=0
+  local id="${1:-}" path="" tf br published="" skip="" lane base started default_path=0 repo dir
   local usage='Uso: task.sh worktree T-NNN-NN [percorso] [--skip-preflight "motivo"]'
   [[ "$id" =~ ^T-[0-9]+-[0-9]+$ ]] || die "$usage"
   shift
@@ -1922,22 +2072,31 @@ cmd_worktree() {
     [ -n "$(printf '%s' "$skip" | tr -d '[:space:]')" ] || die "--skip-preflight richiede il motivo, che va nel log del task."
   fi
   if [ -z "$path" ]; then
-    project="$(git worktree list --porcelain | sed -n '1s/^worktree //p')"
-    [ -n "$project" ] || die "Impossibile individuare il checkout principale."
-    path="$project.worktrees/$id"
+    path="$(main_checkout).worktrees/$id" || exit 1
     default_path=1
   fi
+  # Un percorso relativo vale rispetto all'hub anche quando la worktree è di un repo fratello.
+  case "$path" in /*|[A-Za-z]:[\\/]*) ;; *) path="$ROOT/$path" ;; esac
   lock; require_base; require_clean; sync_base
   tf="$(task_file "$id")"; _assert_mine "$tf" "$id"
   lane="$(task_lane "$tf")" || return 1
+  # Repo fratello (SPEC-015 RF-3): checkout, sonde e ramo del task stanno nel repo dichiarato da repo:.
+  repo="$(fm_get "$tf" repo)"
+  if [ -n "$repo" ]; then
+    repo_declared "$repo" || die "$id: repo '$repo' non dichiarato in REPOS."
+    [ -z "$lane" ] || die "$id: le corsie non sono disponibili per i task di un repo fratello (repo: $repo): usa la corsia corrente."
+    dir="$(repo_checkout "$repo")" || exit 1
+  else
+    dir="$ROOT"
+  fi
   # Prima di aprire il checkout: l'ambiente deve offrire ciò che il task richiede.
   if [ -n "$skip" ]; then
     _preflight_record "$id" "preflight saltato: $skip" "preflight saltato"
     info "Preflight saltato per $id: $skip"
   else
-    echo "Preflight $id su $(me):"
+    echo "Preflight $id su $(me)${repo:+ nel repo $repo ($dir)}:"
     started="$SECONDS"
-    if _preflight_run "$tf"; then
+    if _preflight_run "$tf" "$dir"; then
       _preflight_record "$id" "preflight ok${PF_OK:+: $PF_OK}" "preflight ok"
     else
       _preflight_record "$id" "preflight ko: manca $PF_MISSING — durata_s=$((SECONDS - started))" "preflight ko"
@@ -1947,23 +2106,24 @@ cmd_worktree() {
   fi
   br="$(fm_get "$tf" branch)"
   if [ "$PUSH" = 1 ]; then
-    published="$(published_commit "$br")" || die "Non riesco a leggere il ramo remoto $br."
+    published="$(cd "$dir" && published_commit "$br")" || die "Non riesco a leggere il ramo remoto $br."
   fi
   if [ -n "$published" ]; then
-    git fetch -q "$REMOTE" "refs/heads/$br:refs/remotes/$REMOTE/$br"
-    if git show-ref --verify --quiet "refs/heads/$br"; then
-      git merge-base --is-ancestor "$br" "$REMOTE/$br" || die "Il ramo locale diverge o ha commit non pubblicati: controlla $br."
-      git branch -f "$br" "$REMOTE/$br" >/dev/null
+    git -C "$dir" fetch -q "$REMOTE" "refs/heads/$br:refs/remotes/$REMOTE/$br"
+    if git -C "$dir" show-ref --verify --quiet "refs/heads/$br"; then
+      git -C "$dir" merge-base --is-ancestor "$br" "$REMOTE/$br" || die "Il ramo locale diverge o ha commit non pubblicati: controlla $br."
+      git -C "$dir" branch -f "$br" "$REMOTE/$br" >/dev/null
     fi
   fi
   if [ "$default_path" = 1 ]; then mkdir -p -- "$(dirname "$path")"; fi
-  if git show-ref --verify --quiet "refs/heads/$br"; then
-    git worktree add "$path" "$br"
+  if git -C "$dir" show-ref --verify --quiet "refs/heads/$br"; then
+    git -C "$dir" worktree add "$path" "$br"
   elif [ -n "$published" ]; then
-    git worktree add --track -b "$br" "$path" "$REMOTE/$br"
+    git -C "$dir" worktree add --track -b "$br" "$path" "$REMOTE/$br"
   else
-    base="$(integration_tip "$lane")" || return 1
-    git worktree add -b "$br" "$path" "$base"
+    if [ -n "$repo" ]; then base="$(repo_base_tip "$dir" "$repo")" || return 1
+    else base="$(integration_tip "$lane")" || return 1; fi
+    git -C "$dir" worktree add -b "$br" "$path" "$base"
   fi
 }
 cmd_submit() {
@@ -2379,6 +2539,239 @@ _finish_remove_worktree() {
   fi
 }
 
+# ---------- finish con pull request (SPEC-015 RF-2, FINISH_MODE=pr) ----------
+# Il merge dello SHA approvato su BASE_BRANCH va sul ramo integra/<task>, testa di una PR verso BASE_BRANCH.
+# Nessun push su BASE_BRANCH: il task resta integrating finché la PR non risulta unita (sync, block-check).
+
+# Provider della PR dal remoto: PR_PROVIDER github|gitlab, PR_HOST e PR_PROJECT (gruppo/progetto). 1 se sconosciuto.
+pr_remote() {
+  local url rest
+  PR_PROVIDER=""; PR_HOST=""; PR_PROJECT=""
+  url="$(git config --get "remote.$REMOTE.url" || true)"
+  case "$url" in
+    *://*) rest="${url#*://}"; rest="${rest#*@}"; PR_HOST="${rest%%/*}"; PR_HOST="${PR_HOST%%:*}"; PR_PROJECT="${rest#*/}" ;;
+    *:*) rest="${url#*@}"; PR_HOST="${rest%%:*}"; PR_PROJECT="${rest#*:}" ;;
+    *) return 1 ;;
+  esac
+  PR_PROJECT="${PR_PROJECT%/}"; PR_PROJECT="${PR_PROJECT%.git}"
+  PR_HOST="$(printf '%s' "$PR_HOST" | LC_ALL=C tr '[:upper:]' '[:lower:]')"
+  [[ "$PR_HOST" =~ ^[a-z0-9.-]+$ ]] && [[ "$PR_PROJECT" =~ ^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)+$ ]] || return 1
+  case "$PR_HOST" in
+    github.com|github.*) PR_PROVIDER=github ;;
+    gitlab.com|gitlab.*) PR_PROVIDER=gitlab ;;
+    *) return 1 ;;
+  esac
+}
+# API REST del provider: gh api (GitHub) o glab api (GitLab).
+pr_api() {
+  if [ "$PR_PROVIDER" = github ]; then gh api --hostname "$PR_HOST" "$@"; else glab api --hostname "$PR_HOST" "$@"; fi
+}
+# Legge la risposta JSON dell'API. first: indirizzo della prima PR di un elenco (vuoto se nessuna);
+# url: indirizzo della PR; state: merged, closed oppure open.
+pr_json() {
+  python3 -c '
+import json, re, sys
+mode = sys.argv[1]
+try:
+    data = json.load(sys.stdin)
+except ValueError:
+    sys.exit(1)
+if mode == "first":
+    if not isinstance(data, list):
+        sys.exit(1)
+    if not data:
+        sys.exit(0)
+    data = data[0]
+if not isinstance(data, dict):
+    sys.exit(1)
+if mode == "state":
+    state = data.get("state")
+    if data.get("merged") is True or data.get("merged_at") or state == "merged":
+        print("merged")
+    elif state == "closed":
+        print("closed")
+    elif state in ("open", "opened"):
+        print("open")
+    else:
+        sys.exit(1)
+else:
+    url = data.get("html_url") or data.get("web_url")
+    if not isinstance(url, str) or not re.fullmatch(r"https?://[^\s\x00-\x1f\x7f]+/[0-9]+", url):
+        sys.exit(1)
+    print(url)
+' "$1"
+}
+# Apre o aggiorna la PR da $1 verso BASE_BRANCH e ne mette l'indirizzo in PR_URL.
+# Senza gh/glab, o se l'API non risponde, PR_URL resta vuoto e si stampa l'indirizzo per aprirla a mano.
+pr_open() {
+  local head="$1" title="$2" body="$3" cli endpoint query new found number
+  PR_URL=""
+  if ! pr_remote; then
+    info "Il remoto $REMOTE non è GitHub né GitLab: apri a mano una PR da $head verso $BASE_BRANCH."
+    return 0
+  fi
+  if [ "$PR_PROVIDER" = github ]; then
+    cli=gh; endpoint="repos/$PR_PROJECT/pulls"
+    query="?head=${PR_PROJECT%%/*}:$head&base=$BASE_BRANCH&state=open"
+    new="https://$PR_HOST/$PR_PROJECT/compare/$BASE_BRANCH...$head?expand=1"
+  else
+    cli=glab; endpoint="projects/${PR_PROJECT//\//%2F}/merge_requests"
+    query="?source_branch=$head&target_branch=$BASE_BRANCH&state=opened"
+    new="https://$PR_HOST/$PR_PROJECT/-/merge_requests/new?merge_request%5Bsource_branch%5D=$head&merge_request%5Btarget_branch%5D=$BASE_BRANCH"
+  fi
+  if ! command -v "$cli" >/dev/null 2>&1; then
+    info "$cli non disponibile: apri la PR a mano: $new"
+    return 0
+  fi
+  if found="$(pr_api "$endpoint$query" | pr_json first)"; then
+    if [ -n "$found" ]; then
+      number="${found##*/}"
+      if [ "$PR_PROVIDER" = github ]; then
+        pr_api -X PATCH "$endpoint/$number" -f title="$title" -f body="$body" >/dev/null && PR_URL="$found"
+      else
+        pr_api -X PUT "$endpoint/$number" -f title="$title" -f description="$body" >/dev/null && PR_URL="$found"
+      fi
+      if [ -n "$PR_URL" ]; then info "PR aggiornata: $PR_URL"; fi
+    else
+      if [ "$PR_PROVIDER" = github ]; then
+        PR_URL="$(pr_api -X POST "$endpoint" -f title="$title" -f head="$head" -f base="$BASE_BRANCH" -f body="$body" | pr_json url)" || PR_URL=""
+      else
+        PR_URL="$(pr_api -X POST "$endpoint" -f source_branch="$head" -f target_branch="$BASE_BRANCH" -f title="$title" -f description="$body" | pr_json url)" || PR_URL=""
+      fi
+      if [ -n "$PR_URL" ]; then info "PR aperta: $PR_URL"; fi
+    fi
+  fi
+  [ -z "$PR_URL" ] || return 0
+  info "$cli api non è riuscito ad aprire o aggiornare la PR: aprila a mano: $new"
+}
+# Stato della PR $1 letto dall'API: merged, closed oppure open. Fallisce se non si può sapere.
+pr_state() {
+  local number="${1##*/}" endpoint
+  [[ "$number" =~ ^[0-9]+$ ]] && pr_remote || return 1
+  if [ "$PR_PROVIDER" = github ]; then
+    command -v gh >/dev/null 2>&1 || return 1
+    endpoint="repos/$PR_PROJECT/pulls/$number"
+  else
+    command -v glab >/dev/null 2>&1 || return 1
+    endpoint="projects/${PR_PROJECT//\//%2F}/merge_requests/$number"
+  fi
+  pr_api "$endpoint" | pr_json state
+}
+
+# Prepara il merge in una worktree temporanea, ripete --verify, pubblica integra/<task>, apre o aggiorna la PR
+# e porta il task a integrating sul ramo di stato.
+_finish_pr() {
+  local approved="$1" integration="$2" branch="$3" title="$4" stage commit="" tip head="$INTEGRATION_PREFIX$ID"
+  local INTEGRATION_APPROVED INTEGRATION_COMMIT PR_URL
+  shift 4
+  stage="$(mktemp -d "${TMPDIR:-/tmp}/taskflow-pr.XXXXXXXX")" || die "$ID: cartella temporanea non disponibile."
+  if git worktree add -q --detach "$stage/code" "$integration" &&
+     (
+       cd "$stage/code" &&
+         _finish_prepare_merge "$approved" "$@" &&
+         { ! git rev-parse -q --verify MERGE_HEAD >/dev/null ||
+           git commit -qm "task($ID): integra $approved"; }
+     ); then
+    commit="$(git -C "$stage/code" rev-parse HEAD)"
+  fi
+  if [ -d "$stage/code" ]; then git worktree remove --force "$stage/code" || info "Worktree da ripulire: $stage/code"; fi
+  rmdir "$stage" 2>/dev/null || true
+  [ -n "$commit" ] || die "$ID: integrazione interrotta, nessuna PR aperta o aggiornata."
+  if ! tip="$(published_commit "$branch")" || [ "$tip" != "$approved" ]; then
+    die "$ID: il ramo della consegna è cambiato durante l'integrazione."
+  fi
+  git push -q "$REMOTE" "+$commit:refs/heads/$head" ||
+    die "$ID: pubblicazione del ramo di integrazione $head non riuscita."
+  ok "Ramo di integrazione $head pubblicato: $commit (merge di $approved su $BASE_BRANCH)."
+  pr_open "$head" "$ID: $title" "Integra in $BASE_BRANCH il commit approvato $approved del task $ID (ramo $branch). Aperta da task.sh finish con FINISH_MODE=pr."
+  INTEGRATION_APPROVED="$approved"; INTEGRATION_COMMIT="$commit"
+  transact "task($ID): integrating $approved" _integrating_apply
+  if [ -n "$PR_URL" ]; then
+    ok "$ID in integrazione: PR $PR_URL verso $BASE_BRANCH. Quando è unita: task.sh sync."
+  else
+    ok "$ID in integrazione dal ramo $head: quando è unito in $BASE_BRANCH, task.sh sync chiude il task."
+  fi
+}
+_integrating_apply() {
+  local tf state
+  tf="$(task_file "$ID")" || return 1
+  state="$(fm_get "$tf" status)"
+  { [ "$state" = in-review ] || [ "$state" = integrating ]; } &&
+    [ "$(fm_get "$tf" approved_commit)" = "$INTEGRATION_APPROVED" ] ||
+    { echo "✗ $ID è cambiato durante l'integrazione (stato: $state)." >&2; return 1; }
+  fm_set "$tf" status integrating
+  fm_set "$tf" integration_commit "$INTEGRATION_COMMIT"
+  fm_set "$tf" pr_url "$PR_URL"
+  log_line "$tf" "integrating $INTEGRATION_APPROVED — $INTEGRATION_PREFIX$ID a $INTEGRATION_COMMIT — PR ${PR_URL:-da aprire a mano}"
+  echo "$tf"
+}
+
+# Esito di un task integrating: merged, closed, open oppure unknown (PR non verificabile).
+# Prima Git (commit di integrazione contenuto in BASE_BRANCH: merge o fast-forward), poi l'API (anche squash).
+integration_outcome() {
+  local commit="$1" url="$2" base
+  if [ "$PUSH" = 1 ]; then
+    git fetch -q "$REMOTE" "refs/heads/$BASE_BRANCH:refs/remotes/$REMOTE/$BASE_BRANCH" 2>/dev/null || { echo unknown; return 0; }
+    base="refs/remotes/$REMOTE/$BASE_BRANCH"
+  else
+    base="refs/heads/$BASE_BRANCH"
+  fi
+  if git merge-base --is-ancestor "$commit" "$base" 2>/dev/null; then echo merged; return 0; fi
+  if [ -z "$url" ]; then echo open; return 0; fi
+  pr_state "$url" || echo unknown
+}
+# PR unita → task done; PR chiusa senza merge → in-review, con la decisione in postazione.
+integration_sync() {
+  local f id url outcome found=0 ID INTEGRATION_OUTCOME INTEGRATION_COMMIT
+  for f in $(all_tasks); do
+    [ "$(fm_get "$f" status)" = integrating ] || continue
+    found=1
+    id="$(fm_get "$f" id)"; url="$(fm_get "$f" pr_url)"
+    INTEGRATION_COMMIT="$(fm_get "$f" integration_commit)"
+    outcome="$(integration_outcome "$INTEGRATION_COMMIT" "$url")"
+    case "$outcome" in
+      merged|closed)
+        ID="$id"; INTEGRATION_OUTCOME="$outcome"
+        if [ "$outcome" = merged ]; then transact "task($id): PR unita, done" _integration_result_apply
+        else transact "task($id): PR chiusa senza merge" _integration_result_apply; fi
+        [ "$TRANSACTION_CHANGED" = 1 ] || continue
+        if [ "$outcome" = merged ]; then
+          ok "$id chiuso: integrazione unita in $BASE_BRANCH."
+          _finish_remove_worktree "$(fm_get "$f" branch)"
+        else
+          info "$id: PR chiusa senza merge, torna in-review. Decisione: finish $id per riaprirla, oppure una nuova consegna."
+        fi ;;
+      unknown) info "$id: stato della PR non verificabile ($url)." ;;
+      *) info "$id: in attesa del merge in $BASE_BRANCH${url:+ ($url)}." ;;
+    esac
+  done
+  [ "$found" = 1 ] || info "Nessun task in integrazione."
+}
+_integration_result_apply() {
+  local tf pr
+  tf="$(task_file "$ID")" || return 1
+  # Un sync concorrente o un nuovo finish ha già cambiato il task: niente da fare.
+  [ "$(fm_get "$tf" status)" = integrating ] &&
+    [ "$(fm_get "$tf" integration_commit)" = "$INTEGRATION_COMMIT" ] || return 0
+  pr="$(fm_get "$tf" pr_url)"
+  if [ "$INTEGRATION_OUTCOME" = merged ]; then
+    fm_set "$tf" status done
+    log_line "$tf" "done: $INTEGRATION_COMMIT unito in $BASE_BRANCH${pr:+ — PR $pr}"
+    echo "$tf"
+    close_spec_if_done "$tf"
+  else
+    fm_set "$tf" status in-review
+    log_line "$tf" "PR chiusa senza merge: $pr — decisione: finish di nuovo o nuova consegna"
+    echo "$tf"
+  fi
+}
+cmd_sync() {
+  require_agentic
+  [ "$#" = 0 ] || die "Uso: task.sh sync"
+  lock; require_base; require_clean; sync_base
+  integration_sync
+}
+
 _finish_agentic() {
   local lane integration rc
   local tf sf br approved start tip paths try state delivery_base tree
@@ -2401,7 +2794,7 @@ _finish_agentic() {
     state="$(fm_get "$tf" status)"
     start="$(git rev-parse HEAD)"
     if [ -n "$(operator_identity orchestratore)" ]; then
-      [ "$state" = in-review ] || die "$ID non è in-review."
+      [ "$state" = in-review ] || [ "$FINISH_MODE:$state" = pr:integrating ] || die "$ID non è in-review."
       FINISH_AS_ORCHESTRATOR=1
       if [ "$PUSH" = 1 ]; then
         [ "$start" = "$(git rev-parse "$REMOTE/$STATE_BRANCH")" ] ||
@@ -2412,7 +2805,7 @@ _finish_agentic() {
     fi
     approved="$(fm_get "$tf" approved_commit)"
     [ -n "$approved" ] || die "$ID è in attesa di revisione positiva."
-    if [ "$(fm_get "$tf" status)" = in-review ]; then
+    if [ "$(fm_get "$tf" status)" = in-review ] || [ "$(fm_get "$tf" status)" = integrating ]; then
       [ "$approved" = "$(fm_get "$tf" delivered_commit)" ] ||
         die "$ID: lo SHA approvato non coincide con la consegna registrata."
       verify_approved_report "$tf" "$ID" "$approved" || exit 1
@@ -2438,6 +2831,11 @@ _finish_agentic() {
       fi
     elif [ "$FINISH_AS_ORCHESTRATOR" = 1 ]; then
       [ "$#" -gt 0 ] || die "$ID: base della consegna assente. Usa finish $ID --verify con le prove mirate."
+    fi
+    # FINISH_MODE=pr: nessun push su BASE_BRANCH, il merge va in una PR. Le corsie future restano come sono.
+    if [ "$FINISH_MODE" = pr ] && [ -z "$lane" ]; then
+      _finish_pr "$approved" "$integration" "$br" "$(fm_get "$tf" title)" "$@"
+      return 0
     fi
     # Con il ramo di stato separato il codice va in BASE_BRANCH e lo stato done in STATE_BRANCH:
     # due commit pubblicati insieme, come per le corsie.
@@ -3169,9 +3567,14 @@ Modalità agentica (AGENTIC=1):
   authorize-review T-NNN-NN "decisione"          registra la decisione umana per un giro ulteriore
   pause T-NNN-NN "motivo"               dal ramo base, dopo submit
   finish T-NNN-NN [--verify comando argomenti...]  integra lo SHA approvato sul ramo base; ripete le prove mirate sul merge
+                                        (FINISH_MODE=pr: pubblica il merge su integra/T-NNN-NN e apre o aggiorna la PR
+                                        verso il ramo base con gh api/glab api, senza push sul ramo base; task integrating)
+  sync                                  PR unita → task done; PR chiusa senza merge → in-review (decisione in postazione)
 
 Modalità (.taskflow): PUSH=$PUSH BRANCHES=$BRANCHES AGENTIC=$AGENTIC MAX_WORKERS=$MAX_WORKERS
 Rami: stato su STATE_BRANCH=$STATE_BRANCH, codice integrato in BASE_BRANCH=$BASE_BRANCH (STATE_BRANCH vuoto = BASE_BRANCH)
+Finish: FINISH_MODE=$FINISH_MODE (merge: push sul ramo base; pr: pull request verso il ramo base)
+Hub: REPOS="nome=percorso-o-URL ..." (repo: <nome> nel task; BASE_BRANCH_<nome>, FINISH_MODE_<nome>; repo: hub nella spec)
 Rami: BRANCH_TEMPLATE=$BRANCH_TEMPLATE (segnaposto {prefix} {id} {slug} {spec} {date}; il task si ritrova dal campo branch:)
 Owner: \$TASKFLOW_ME oppure persona/agente@macchina (TASKFLOW_PERSON, TASKFLOW_AGENT, TASKFLOW_MACHINE)
 EOF
@@ -3179,6 +3582,14 @@ EOF
 
 cmd="${1:-help}"; shift || true
 validate_worker_cap
+case "$FINISH_MODE" in merge|pr) ;; *) die "FINISH_MODE deve essere merge o pr (valore: '$FINISH_MODE')." ;; esac
+if [ "$FINISH_MODE" = pr ]; then
+  [ "$AGENTIC" = 1 ] || die "FINISH_MODE=pr richiede AGENTIC=1: la PR integra lo SHA approvato dalla revisione."
+  [ "$PUSH" = 1 ] || die "FINISH_MODE=pr richiede PUSH=1: la PR vive sul remoto."
+  state_split || die "FINISH_MODE=pr richiede STATE_BRANCH diverso da BASE_BRANCH (es. taskflow/state) per non pushare sul ramo base"
+fi
+# REPOS e impostazioni per repo (SPEC-015 RF-3): check le elenca tutte, gli altri comandi si fermano.
+if [ "$cmd" != check ]; then msg="$(repos_errors)"; [ -z "$msg" ] || die "${msg%%$'\n'*}"; fi
 if [ "$AGENTIC" = 1 ]; then
   [ "$BRANCHES" = 1 ] || die "AGENTIC=1 richiede BRANCHES=1."
   case "$PUSH" in 0|1) ;; *) die "AGENTIC=1 richiede PUSH=0 o PUSH=1." ;; esac
@@ -3198,6 +3609,7 @@ case "$cmd" in
   claim) cmd_claim "$@";; finish) cmd_finish "$@"; retro_alla_chiusura "$@";; pause) cmd_pause "$@";; release) cmd_release "$@"; retro_alla_chiusura "$@";; list) cmd_list "$@";; available) cmd_available "$@";;
   lane-sync) cmd_lane_sync "$@";;
   promote) cmd_promote "$@";;
+  sync) cmd_sync "$@";;
   worktree) cmd_worktree "$@";; preflight) cmd_preflight "$@";; submit) cmd_submit "$@";; deliver) cmd_deliver "$@";; review) cmd_review "$@";; authorize-review) cmd_authorize_review "$@";;
   retro) cmd_retro "$@";;
   board) cmd_board "$@";; who-can) cmd_who_can "$@";; adopt) cmd_adopt "$@";; brief) cmd_brief "$@";; mine) cmd_mine;; check) cmd_check "$@";; install-hooks) cmd_install_hooks "$@";; *) usage;;

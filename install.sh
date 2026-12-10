@@ -16,13 +16,14 @@
 #   --no-claude-md           non crea né modifica CLAUDE.md (per chi non usa Claude Code); AGENTS.md riceve comunque la sezione
 #                            (--claude-md è accettato: CLAUDE.md è già il default)
 #   --state-branch <nome>    stato del flusso (spec, task, referti) su un ramo separato dal ramo base
+#   --finish-mode merge|pr   finish: merge con push sul ramo base (default) o pull request (richiede --agentic e --state-branch, non --local)
 #
 # Non fa commit e non fa push: li fai tu. Compatibile con bash 3.2 (macOS).
 set -euo pipefail
 
 SRC="$(cd "$(dirname "$0")" && pwd)/scaffold"
 TEAM=""; STACK=generic; BASE=develop; CI=github; UPDATE=0; FORCE=0; LOCAL=0; AGENTIC=0; TARGET=""
-HOOKS_PATH=""; RELEASE_BRANCH=""; NO_CLAUDE_MD=0; STATE_BRANCH=""
+HOOKS_PATH=""; RELEASE_BRANCH=""; NO_CLAUDE_MD=0; STATE_BRANCH=""; FINISH_MODE=""
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -39,7 +40,8 @@ while [ $# -gt 0 ]; do
     --no-claude-md) NO_CLAUDE_MD=1 ;;
     --claude-md) ;; # compatibilità: CLAUDE.md è già creato di default
     --state-branch) STATE_BRANCH="${2:-}"; [ -n "$STATE_BRANCH" ] || { echo "✗ --state-branch: nome richiesto" >&2; exit 1; }; shift ;;
-    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
+    --finish-mode) FINISH_MODE="${2:-}"; [ -n "$FINISH_MODE" ] || { echo "✗ --finish-mode: merge oppure pr" >&2; exit 1; }; shift ;;
+    -h|--help) sed -n '2,21p' "$0"; exit 0 ;;
     -*) echo "✗ Opzione sconosciuta: $1" >&2; exit 1 ;;
     *) TARGET="$1" ;;
   esac
@@ -59,6 +61,8 @@ if [ -n "$STATE_BRANCH" ]; then
   case "$STATE_BRANCH" in main|master|lane/*) die "--state-branch: evita main, master e lane/" ;; esac
   [ "$LOCAL:$AGENTIC" != 1:0 ] || die "--state-branch richiede i rami: non si combina con --local senza --agentic"
 fi
+case "$FINISH_MODE" in ""|merge|pr) ;; *) die "--finish-mode: merge oppure pr" ;; esac
+[ "$FINISH_MODE:$LOCAL" != pr:1 ] || die "--finish-mode pr richiede il remoto: non si combina con --local"
 [ -d "$SRC" ] || die "Cartella scaffold/ non trovata accanto a install.sh"
 
 TARGET="${TARGET:-$PWD}"
@@ -141,6 +145,21 @@ enable_state_branch() {
   set_taskflow_option STATE_BRANCH "$STATE_BRANCH"
   ok ".taskflow: STATE_BRANCH=$STATE_BRANCH (stato separato da ${base:-develop}: lo crea il primo comando di stato)"
 }
+# Finish con pull request (SPEC-015 RF-2): la PR integra lo SHA approvato, quindi serve la modalità agentica col remoto.
+enable_finish_mode() {
+  [ -n "$FINISH_MODE" ] || return 0
+  if [ "$FINISH_MODE" = pr ]; then
+    grep -q '^AGENTIC=1' .taskflow || die "--finish-mode pr richiede la modalità agentica (--agentic)"
+    if grep -q '^PUSH=0' .taskflow; then die "--finish-mode pr richiede PUSH=1: la PR vive sul remoto"; fi
+    local base state
+    base="$(sed -n 's/^BASE_BRANCH=//p' .taskflow | tail -1)"
+    state="$(sed -n 's/^STATE_BRANCH=//p' .taskflow | tail -1)"
+    [ -n "$state" ] && [ "$state" != "${base:-develop}" ] ||
+      die "--finish-mode pr richiede --state-branch diverso dal ramo base (${base:-develop}, es. taskflow/state) per non pushare sul ramo base"
+  fi
+  set_taskflow_option FINISH_MODE "$FINISH_MODE"
+  ok ".taskflow: FINISH_MODE=$FINISH_MODE"
+}
 enable_agentic() {
   [ "$AGENTIC" = 1 ] || return 0
   if [ "$LOCAL" = 1 ]; then
@@ -171,6 +190,7 @@ if [ "$UPDATE" = 1 ]; then
   install_team
   enable_agentic
   enable_state_branch
+  enable_finish_mode
   bash tools/task.sh check || true
   ok "Aggiornato. Controlla con: git diff tools/ WORKFLOW.md"
   exit 0
@@ -187,6 +207,7 @@ else
 fi
 enable_agentic
 enable_state_branch
+enable_finish_mode
 
 install_team
 

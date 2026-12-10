@@ -2,12 +2,12 @@
 id: T-018-01
 spec: SPEC-018
 title: Campo estimate nei task e dati claimed_at/estimate in board --json
-status: in-review
+status: in-progress
 level: base
 owner: andrea/sonnet@mac
-claimed_at: 2026-12-10T10:40Z
+claimed_at: 2026-12-10T10:44Z
 branch: task/T-018-01-campo-estimate-nei-task-e-dati-claimed-a
-delivered_commit: 1b7cb073c7d019354544bb41aa791e6aa0919f98
+delivered_commit: 
 approved_commit: 
 review_round: 1
 criteria_format: ids
@@ -47,3 +47,4 @@ Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri 
 - 2026-12-10T10:40Z — andrea/sonnet@mac — suspended: riallineamento merge T-017-05
 - 2026-12-10T10:40Z — andrea/sonnet@mac — claim (era suspended)
 - 2026-12-10T10:40Z — andrea/orchestratore@mac — deliver 1b7cb073c7d019354544bb41aa791e6aa0919f98 — owner andrea/sonnet@mac — riallineamento merge T-017-05 (--member + --estimate); test-clients-pi + test-board-estimate + check ok — persona=andrea — membro=n/d — modello=github-copilot/claude-sonnet-5.5
+- 2026-12-10T10:44Z — andrea/sonnet@mac — claim (era in-review)

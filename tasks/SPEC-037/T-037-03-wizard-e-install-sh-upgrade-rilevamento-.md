@@ -13,7 +13,7 @@ approved_commit:
 review_round:
 criteria_format: ids
 depends_on:
-requires: git, bash
+requires: git
 external_spec:
 external_id:
 created_at: 2026-12-11T07:21Z

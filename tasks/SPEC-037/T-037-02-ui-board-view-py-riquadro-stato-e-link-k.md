@@ -38,3 +38,4 @@ Mostrare nella dashboard `board-view.py` un riquadro leggero sullo stato del Kno
 
 ## Log
 - 2026-12-11T07:57Z — andrea/sonnet@mac — claim (era todo)
+- 2026-12-11T07:57Z — andrea/sonnet@mac — preflight ok

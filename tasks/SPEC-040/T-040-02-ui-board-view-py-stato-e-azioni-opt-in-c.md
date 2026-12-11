@@ -2,12 +2,12 @@
 id: T-040-02
 spec: SPEC-040
 title: UI board-view.py: stato e azioni opt-in CSRF-safe per grafi sottorepository
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/worker-1@mac
+claimed_at: 2026-12-11T17:01Z
+branch: task/T-040-02-ui-board-view-py-stato-e-azioni-opt-in-c
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-039-03,T-040-01
@@ -43,3 +43,4 @@ Solo git, bash e python3.
 ## Note
 
 ## Log
+- 2026-12-11T17:01Z — andrea/worker-1@mac — claim (era todo)

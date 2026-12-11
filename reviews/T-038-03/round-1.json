@@ -1,0 +1,29 @@
+{
+  "task": "T-038-03",
+  "round": 1,
+  "sha": "57fe70dbd74ce98dd137e0f40082e810b4c6efea",
+  "reviewer": "andrea/revisore@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "WORKTREE_SYMLINKS e WORKTREE_SYMLINKS_<repo> implementati in cmd_worktree con validazione percorsi sicuri; test-worktree-symlinks-and-hooks.sh (47 ok) passato."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "install-hooks --append accoda in modo idempotente tools/hooks/pre-commit su core.hooksPath esistente (relativo e assoluto); verificato."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "_multirepo_branch_guidance stampa base->merge_into e avviso guidato su hotfix senza BRANCH_RELEASE_<repo>; verificato."
+    },
+    {
+      "id": "AC-4",
+      "outcome": "passato",
+      "evidence": "cmp -s tools/task.sh scaffold/common/tools/task.sh OK, bash -n OK, 47 ok / 0 falliti, task.sh check OK."
+    }
+  ],
+  "verdict": "approve"
+}

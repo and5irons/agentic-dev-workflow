@@ -2,12 +2,12 @@
 id: T-041-01
 spec: SPEC-041
 title: REQUIRE_HUMAN_TEST, task.sh confirm-test, gate finish e stato in board --json
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/worker-2@mac
+claimed_at: 2026-12-11T16:06Z
+branch: task/T-041-01-require-human-test-task-sh-confirm-test
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-039-01
@@ -43,3 +43,4 @@ Solo git, bash e python3.
 ## Note
 
 ## Log
+- 2026-12-11T16:06Z — andrea/worker-2@mac — claim (era todo)

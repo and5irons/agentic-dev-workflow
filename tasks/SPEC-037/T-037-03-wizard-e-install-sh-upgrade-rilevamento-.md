@@ -2,14 +2,14 @@
 id: T-037-03
 spec: SPEC-037
 title: Wizard e install.sh --upgrade: rilevamento e creazione iniziale Graphify
-status: todo
+status: in-progress
 level: base
 estimate: 15m
-owner:
-claimed_at:
-branch:
+owner: andrea/sonnet@mac
+claimed_at: 2026-12-11T07:22Z
+branch: task/T-037-03-wizard-e-install-sh-upgrade-rilevamento
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on:
@@ -38,3 +38,4 @@ Integrare in `tools/init-wizard.sh` (radice e scaffold) e `install.sh` (in parti
 ## Note
 
 ## Log
+- 2026-12-11T07:22Z — andrea/sonnet@mac — claim (era todo)

@@ -2,12 +2,12 @@
 id: T-039-03
 spec: SPEC-039
 title: UI board-view.py: card Specifiche in corso con avanzamento per repo e checklist chiusura
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/worker-1@mac
+claimed_at: 2026-12-11T16:40Z
+branch: task/T-039-03-ui-board-view-py-card-specifiche-in-cors
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-039-02
@@ -42,3 +42,4 @@ Solo git, bash e python3.
 ## Note
 
 ## Log
+- 2026-12-11T16:40Z — andrea/worker-1@mac — claim (era todo)

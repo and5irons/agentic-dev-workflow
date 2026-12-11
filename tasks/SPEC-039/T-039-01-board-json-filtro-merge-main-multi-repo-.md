@@ -2,11 +2,11 @@
 id: T-039-01
 spec: SPEC-039
 title: board --json: filtro merge_main multi-repo, EXTERNAL_ID_URL e chiusura per macro-spec
-status: in-progress
+status: in-review
 owner: andrea/worker-1@mac
 claimed_at: 2026-12-11T15:48Z
 branch: task/T-039-01-board-json-filtro-merge-main-multi-repo
-delivered_commit:
+delivered_commit: 4c4f41b6f29a5e5406e7f45c5dc9a978ff35e7c2
 approved_commit: 
 review_round:
 criteria_format: ids
@@ -16,6 +16,8 @@ requires:
 external_spec:
 external_id:
 created_at: 2026-12-11T14:26Z
+review_mode: report
+delivery_base: ffc49e8dda5dacb4d8734979cee29387cd279bd7
 ---
 
 # T-039-01 — board --json: filtro merge_main multi-repo, EXTERNAL_ID_URL e chiusura per macro-spec
@@ -44,3 +46,4 @@ Solo git, bash e python3.
 ## Log
 - 2026-12-11T15:48Z — andrea/worker-1@mac — claim (era todo)
 - 2026-12-11T15:48Z — andrea/worker-1@mac — preflight ok
+- 2026-12-11T16:05Z — andrea/orchestratore@mac — deliver 4c4f41b6f29a5e5406e7f45c5dc9a978ff35e7c2 — owner andrea/worker-1@mac — test-board-json-v062.sh e regressioni board ok — persona=andrea — membro=n/d — modello=n/d

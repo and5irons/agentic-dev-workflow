@@ -9,8 +9,8 @@ owner: andrea/sonnet@mac
 claimed_at: 2026-12-11T07:22Z
 branch: task/T-037-03-wizard-e-install-sh-upgrade-rilevamento
 delivered_commit: b31971f237d2efcf55f7e7187af0188fcf5decd0
-approved_commit: 
-review_round:
+approved_commit: b31971f237d2efcf55f7e7187af0188fcf5decd0
+review_round: 1
 criteria_format: ids
 depends_on:
 requires: git
@@ -19,6 +19,7 @@ external_id:
 created_at: 2026-12-11T07:21Z
 review_mode: report
 delivery_base: 60bc5068f0127213ac453bfd88199e2a2733d073
+review_report: reviews/T-037-03/round-1.json
 ---
 
 # T-037-03 — Wizard e install.sh --upgrade: rilevamento e creazione iniziale Graphify
@@ -44,3 +45,4 @@ Integrare in `tools/init-wizard.sh` (radice e scaffold) e `install.sh` (in parti
 - 2026-12-11T07:22Z — andrea/sonnet@mac — preflight ko: manca bash — durata_s=0
 - 2026-12-11T07:23Z — andrea/sonnet@mac — preflight ok: git
 - 2026-12-11T07:28Z — andrea/orchestratore@mac — deliver b31971f237d2efcf55f7e7187af0188fcf5decd0 — owner andrea/sonnet@mac — init-wizard.sh e install.sh --upgrade/--with-graphify con rilevamento/creazione non bloccante Graphify; test-graphify-init + test-init-wizard + check ok — persona=andrea — membro=n/d — modello=github-copilot/claude-sonnet-5.5
+- 2026-12-11T07:31Z — andrea/orchestratore@mac — review approve b31971f237d2efcf55f7e7187af0188fcf5decd0 — giro 1 — revisore andrea/codex@mac — reviews/T-037-03/round-1.json — persona=andrea — membro=n/d — modello=github-copilot/gpt-5.3-codex

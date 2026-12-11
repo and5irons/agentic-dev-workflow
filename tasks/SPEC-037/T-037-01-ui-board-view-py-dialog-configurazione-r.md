@@ -38,3 +38,4 @@ Permettere dalla dashboard (via dialog CSRF-safe opt-in) di configurare i rami p
 
 ## Log
 - 2026-12-11T07:34Z — andrea/opus@mac — claim (era todo)
+- 2026-12-11T07:34Z — andrea/opus@mac — preflight ok

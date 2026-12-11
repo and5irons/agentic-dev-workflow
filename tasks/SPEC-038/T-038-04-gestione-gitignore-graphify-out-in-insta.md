@@ -2,12 +2,12 @@
 id: T-038-04
 spec: SPEC-038
 title: Gestione .gitignore graphify-out in install.sh --upgrade e POST /action/graphify
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/worker-2@mac
+claimed_at: 2026-12-11T14:29Z
+branch: task/T-038-04-gestione-gitignore-graphify-out-in-insta
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: 
@@ -43,3 +43,4 @@ Solo git, bash e python3.
 ## Note
 
 ## Log
+- 2026-12-11T14:29Z — andrea/worker-2@mac — claim (era todo)

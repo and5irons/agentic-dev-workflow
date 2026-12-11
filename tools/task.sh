@@ -44,7 +44,9 @@ BRANCH_TEMPLATE=""; STATE_BRANCH=""; FINISH_MODE=""; REPOS=""
 BRANCH_DEV=""; BRANCH_RELEASE=""; BRANCH_STORE=""; HOTFIX_MERGE_INTO=""
 WORKTREE_SYMLINKS=""
 SHOW_MERGE_MAIN=""; EXTERNAL_ID_URL=""
+REQUIRE_HUMAN_TEST=0
 [ -f .taskflow ] && . ./.taskflow
+[ -n "$REQUIRE_HUMAN_TEST" ] || REQUIRE_HUMAN_TEST=0
 # Politica push separata (SPEC-017 RF-6): se omessi o vuoti, ereditano PUSH (retrocompatibilità 100%).
 [ -n "$PUSH_META" ] || PUSH_META="$PUSH"
 [ -n "$PUSH_CODE" ] || PUSH_CODE="$PUSH"
@@ -1277,6 +1279,9 @@ _release_apply() {
   fi
   if [ "$MODE" = done ]; then
     [ "$AGENTIC" != 1 ] || init_backports "$tf" || return 1
+    if [ "${SKIP_HUMAN_TEST:-0}" = 1 ]; then
+      log_line "$tf" "skip-human-test: $SKIP_HUMAN_TEST_REASON"
+    fi
     fm_set "$tf" status done; log_line "$tf" "done"
   else
     fm_set "$tf" status suspended; log_line "$tf" "suspended: $REASON"
@@ -1419,10 +1424,11 @@ valid_spec_promotion() {
 is_commit_id() { [[ "$1" =~ ^([[:xdigit:]]{40}|[[:xdigit:]]{64})$ ]]; }
 
 check_review_metadata() {
-  local f="$1" id="$2" st="$3" delivered approval round branch
+  local f="$1" id="$2" st="$3" delivered approval round branch manual_test
   delivered="$(fm_get "$f" delivered_commit)"
   approval="$(fm_get "$f" approved_commit)"
   round="$(fm_get "$f" review_round)"
+  manual_test="$(fm_get "$f" manual_test_commit)"
 
   case "$st" in
     in-progress|in-review|integrating|changes-requested)
@@ -1436,6 +1442,9 @@ check_review_metadata() {
   fi
   if [ -n "$approval" ] && ! is_commit_id "$approval"; then
     e "$id: approved_commit deve essere uno SHA completo"
+  fi
+  if [ -n "$manual_test" ] && ! is_commit_id "$manual_test"; then
+    e "$id: manual_test_commit deve essere uno SHA completo"
   fi
   if [ -n "$round" ] && ! [[ "$round" =~ ^[0-9]+$ ]]; then
     e "$id: review_round deve essere un intero non negativo"
@@ -1574,6 +1583,7 @@ EOF
 cmd_check() {
   local err=0 f mode="${1:-}" ref="${2:-}"
   e() { echo "✗ $*" >&2; err=1; }
+  case "$REQUIRE_HUMAN_TEST" in 0|1) ;; *) e "REQUIRE_HUMAN_TEST deve essere 0 o 1 (valore: '$REQUIRE_HUMAN_TEST')." ;; esac
   local tplmsg
   # Nome dei rami (SPEC-014 RF-2): il template deve essere valido prima che qualcuno prenoti un task.
   if tplmsg="$(branch_template_error)"; then e "$tplmsg"; fi
@@ -1755,18 +1765,21 @@ END { completed = ""
       f["review_round"], f["target"], files "\t" f["level"] "\t" f["external_spec"] "\t" f["external_id"] \
       "\t" f["pr_url"] "\t" f["integration_commit"] "\t" f["repo"] "\t" f["estimate"] "\t" completed
       if (kind == "S") printf "\t%s\t%s\t%s", f["spec_type"], f["base_branch"], f["merge_into"]
-      else printf "\t%s\t%s", f["backport_pending"], f["skills"] }'
+      else printf "\t%s\t%s\t%s\t%s\t%s", f["backport_pending"], f["skills"], f["manual_test_commit"], f["manual_test_by"], f["manual_test_at"] }'
 
 # Una riga per spec (S) e per task (T); i task hanno in coda sha, ora e pubblicazione del ramo,
 # i commit propri del ramo rispetto al ramo di integrazione e, con FINISH_MODE=pr, PR, commit di
 # integrazione e se questo è già nel ramo di integrazione. Poi una riga per corsia (L).
 _board_rows() {
-  local ref="$1" sref="${2:-$1}" path row br head pub own lref level xspec xid pr ic merged trepo gd cref name est completed pending skills
+  local ref="$1" sref="${2:-$1}" path row br head pub own lref level xspec xid pr ic merged trepo gd cref name est completed pending skills mtc mtby mtat
   git ls-tree -r --name-only "$sref" -- "$SPECS_DIR" "$TASKS_DIR" 2>/dev/null | while IFS= read -r path; do
     case "$path" in
       "$SPECS_DIR"/SPEC-*.md) git show "$sref:$path" | awk -v kind=S "$_BOARD_FM_AWK"; printf '\t\t\t\t\n' ;;
       "$TASKS_DIR"/SPEC-*/T-*.md)
         row="$(git show "$sref:$path" | awk -v kind=T "$_BOARD_FM_AWK")"
+        mtat="${row##*	}"; row="${row%	*}"
+        mtby="${row##*	}"; row="${row%	*}"
+        mtc="${row##*	}"; row="${row%	*}"
         skills="${row##*	}"; row="${row%	*}"
         pending="${row##*	}"; row="${row%	*}"
         completed="${row##*	}"; row="${row%	*}"
@@ -1797,7 +1810,7 @@ _board_rows() {
         [ -n "$head" ] || head="$(printf '\t')"
         merged=0
         if [ -n "$ic" ] && [ -n "$gd" ] && git -C "$gd" merge-base --is-ancestor "$ic" "$cref" 2>/dev/null; then merged=1; fi
-        printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$row" "$head" "$pub" "$own" "$level" "$xspec" "$xid" "$pr" "$ic" "$merged" "$trepo" "$est" "$completed" "$pending" "$skills" ;;
+        printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$row" "$head" "$pub" "$own" "$level" "$xspec" "$xid" "$pr" "$ic" "$merged" "$trepo" "$est" "$completed" "$pending" "$skills" "$mtc" "$mtby" "$mtat" ;;
     esac
   done
   # Repo fratelli dichiarati: nome, ramo base e modalità di finish.
@@ -1974,7 +1987,7 @@ function task_prs(k,   r, n, i, h, s) {
 $1 == "S" { ns++; S_id[ns] = $2; S_title[ns] = $4; S_st[ns] = $5; S_tg[ns] = ($13 == "" ? "corrente" : $13); S_xs[ns] = $16; S_xi[ns] = $17
             S_type[ns] = $23; S_base[ns] = $24; S_merge[ns] = $25
             spec_st[$2] = $5; spec_tg[$2] = S_tg[ns]; spec_xs[$2] = $16; spec_xi[$2] = $17; next }
-$1 == "T" { nt++; for (i = 2; i <= 29; i++) T[nt, i] = $i; task_st[$2] = $5; next }
+$1 == "T" { nt++; for (i = 2; i <= 32; i++) T[nt, i] = $i; task_st[$2] = $5; next }
 $1 == "C" { team_present = 1; team_conf = $2; team_by = $3; team_preset = $4; next }
 $1 == "M" { nm++; for (i = 2; i <= 11; i++) M[nm, i] = $i; next }
 $1 == "R" { nr++; R_name[nr] = $2; R_base[nr] = $3; R_mode[nr] = $4; repo_base[$2] = $3; next }
@@ -2114,6 +2127,10 @@ END {
     }
     for (k = 1; k <= nt; k++) if (T[k, 5] == "changes-requested" && T[k, 12] + 0 >= budget) printf "  decisione: escalation %s — %d giri respinti\n", T[k, 2], T[k, 12]
     for (k = 1; k <= nt; k++) if (T[k, 5] == "in-review" && T[k, 23] != "") printf "  decisione: PR chiusa senza merge %s — %s (finish di nuovo o nuova consegna)\n", T[k, 2], T[k, 22]
+    if (require_human_test == 1) {
+      for (k = 1; k <= nt; k++) if (T[k, 5] != "done" && T[k, 5] != "integrating" && T[k, 11] != "" && T[k, 30] != T[k, 11])
+        printf "  decisione: confermare test manuale %s (%s) — %s [%s]\n", T[k, 2], T[k, 3], T[k, 4], substr(T[k, 11], 1, 7)
+    }
     if (emit_merge_main) printf "  decisione: merge su main — %d commit in attesa\n", ahead
     if (nu > 0) { printf "\nnon_collegati\n"; for (i = 1; i <= nu; i++) printf "  %-30s → %s\n", U_br[i], U_cmd[i] }
     if (na > 0) { printf "\nattenzione\n"; for (i = 1; i <= na; i++) printf "  %-10s %s\n", (A_task[i] != "" ? A_task[i] : A_spec[i]), A_why[i] }
@@ -2212,8 +2229,8 @@ END {
     printf "%s{\"id\":%s,\"spec\":%s,\"title\":%s,\"status\":%s,\"section\":%s,\"lane\":%s,\"owner\":%s,\"branch\":%s,\"claimed_at\":%s,\"estimate\":%s,\"estimated_end\":%s,\"completed_at\":%s,\"external_spec\":%s,\"external_id\":%s,",
       (k > 1 ? "," : ""), esc(T[k, 2]), esc(T[k, 3]), esc(T[k, 4]), esc(T[k, 5]), esc(T_sec[k]),
       esc(spec_tg[T[k, 3]] == "" ? "corrente" : spec_tg[T[k, 3]]), esc(T[k, 6]), esc(T[k, 7]), esc(T[k, 8]), esc(T_est[k]), esc(T_end[k]), esc(T[k, 27]), esc(T[k, 20]), esc(T[k, 21])
-    printf "\"depends_on\":%s,\"blocked_by\":%s,\"delivered_commit\":%s,\"approved_commit\":%s,\"review_round\":%s,\"files\":%s,\"level\":%s,\"skills\":%s,\"repo\":%s,\"backport_pending\":%s,",
-      list(T[k, 9]), list(T_why[k]), esc(T[k, 10]), esc(T[k, 11]), esc(T[k, 12]), list(T[k, 14]), esc((T[k, 19] == "" ? "forte" : T[k, 19])),
+    printf "\"depends_on\":%s,\"blocked_by\":%s,\"delivered_commit\":%s,\"approved_commit\":%s,\"manual_test_commit\":%s,\"manual_test_by\":%s,\"manual_test_at\":%s,\"review_round\":%s,\"files\":%s,\"level\":%s,\"skills\":%s,\"repo\":%s,\"backport_pending\":%s,",
+      list(T[k, 9]), list(T_why[k]), esc(T[k, 10]), esc(T[k, 11]), esc(T[k, 30]), esc(T[k, 31]), esc(T[k, 32]), esc(T[k, 12]), list(T[k, 14]), esc((T[k, 19] == "" ? "forte" : T[k, 19])),
       list(task_skills(k)), (T[k, 25] == "" ? "null" : esc(T[k, 25])), list(T[k, 28])
     if (T[k, 23] == "") printf "\"integration\":null,"
     else printf "\"integration\":{\"commit\":%s,\"pr_url\":%s,\"merged\":%s},", esc(T[k, 23]), (T[k, 22] == "" ? "null" : esc(T[k, 22])), (T[k, 24] == "1" ? "true" : "false")
@@ -2250,6 +2267,10 @@ END {
     printf "%s{\"kind\":\"escalation\",\"task\":%s,\"title\":%s,\"review_round\":%d}", (c++ ? "," : ""), esc(T[k, 2]), esc(T[k, 4]), T[k, 12]
   for (k = 1; k <= nt; k++) if (T[k, 5] == "in-review" && T[k, 23] != "")
     printf "%s{\"kind\":\"pr_closed\",\"task\":%s,\"title\":%s,\"pr_url\":%s}", (c++ ? "," : ""), esc(T[k, 2]), esc(T[k, 4]), (T[k, 22] == "" ? "null" : esc(T[k, 22]))
+  if (require_human_test == 1) {
+    for (k = 1; k <= nt; k++) if (T[k, 5] != "done" && T[k, 5] != "integrating" && T[k, 11] != "" && T[k, 30] != T[k, 11])
+      printf "%s{\"kind\":\"confirm_test\",\"task\":%s,\"spec\":%s,\"sha\":%s,\"title\":%s}", (c++ ? "," : ""), esc(T[k, 2]), esc(T[k, 3]), esc(T[k, 11]), esc(T[k, 4])
+  }
   if (emit_merge_main) printf "%s{\"kind\":\"merge_main\",\"commits\":%d}", (c++ ? "," : ""), ahead
   printf "],\"thresholds\":{\"claim_hours\":%d,\"publish_hours\":%d,\"idle_hours\":%d},\"attention\":[", claimh, pubh, idleh
   for (i = 1; i <= na; i++) printf "%s{\"rule\":%s,\"task\":%s,\"spec\":%s,\"reason\":%s}", (i > 1 ? "," : ""),
@@ -2326,11 +2347,13 @@ cmd_board() {
     fi
   fi
   # La configurazione che conta è quella pubblicata sul ramo di stato, non quella locale.
-  local cfg agentic maxw ignore_branches show_merge_main external_id_url cfg_repos has_repos=0 main ahead=0
+  local cfg agentic maxw require_human_test ignore_branches show_merge_main external_id_url cfg_repos has_repos=0 main ahead=0
   cfg="$(git show "$sref:.taskflow" 2>/dev/null || true)"
   agentic="$(printf '%s\n' "$cfg" | awk -F= '/^AGENTIC=/{v=$2} END{print v+0}')"
   maxw="$(printf '%s\n' "$cfg" | awk -F= '/^MAX_WORKERS=/{v=$2} END{print (v=="" ? 2 : v+0)}')"
   # Leggi le chiavi come dati dal ramo di stato, senza eseguire la configurazione remota.
+  require_human_test="$(_board_cfg_get "$cfg" REQUIRE_HUMAN_TEST)"
+  [ "$require_human_test" = 1 ] || require_human_test=0
   ignore_branches="$(_board_cfg_get "$cfg" IGNORE_BRANCHES)"
   show_merge_main="$(_board_cfg_get "$cfg" SHOW_MERGE_MAIN)"
   external_id_url="$(_board_cfg_get "$cfg" EXTERNAL_ID_URL)"
@@ -2349,6 +2372,7 @@ cmd_board() {
     BOARD_EXTERNAL_ID_URL="$external_id_url" awk -v mode="$mode" -v schema="$BOARD_SCHEMA" -v ref="$sref" -v base="$ref" -v kind="$kind" \
     -v commit="$(git rev-parse "$sref")" -v ctime="$(git log -1 --format=%cI "$sref")" \
     -v fetched="$fetched" -v offline="$offline" -v agentic="$agentic" -v maxw="$maxw" \
+    -v require_human_test="$require_human_test" \
     -v ahead="$ahead" -v has_repos="$has_repos" -v show_merge_main="$show_merge_main" \
     -v budget=2 -v claimh="$claimh" -v pubh="$pubh" -v idleh="$idleh" \
     -v iprefix="$INTEGRATION_PREFIX" -v retros="$(_board_retro_pending "$sref")" \
@@ -3325,6 +3349,49 @@ cmd_authorize_review() {
   transact "task($ID): authorize-review" _authorize_review_apply
   ok "$ID: autorizzazione al prossimo giro registrata."
 }
+
+_require_human_test_enabled() (
+  REQUIRE_HUMAN_TEST=0
+  if [ -f .taskflow ]; then . ./.taskflow; fi
+  [ "${REQUIRE_HUMAN_TEST:-0}" = 1 ]
+)
+
+_confirm_test_apply() {
+  require_operator persona || return 1
+  local tf state approved delivered ts
+  tf="$(task_file "$ID")" || return 1
+  state="$(fm_get "$tf" status)"
+  case "$state" in
+    in-review|approved) ;;
+    *) echo "✗ $ID non è in stato in-review o approved (stato: $state)." >&2; return 1 ;;
+  esac
+  approved="$(fm_get "$tf" approved_commit)"
+  delivered="$(fm_get "$tf" delivered_commit)"
+  [ -n "$approved" ] && is_commit_id "$approved" ||
+    { echo "✗ $ID non ha uno SHA approvato (approved_commit mancante)." >&2; return 1; }
+  if [ -n "$delivered" ] || [ "$state" = in-review ]; then
+    [ "$approved" = "$delivered" ] ||
+      { echo "✗ $ID: approved_commit non coincide con delivered_commit." >&2; return 1; }
+  fi
+  ts="$(now)"
+  fm_set "$tf" manual_test_commit "$approved"
+  fm_set "$tf" manual_test_by "$(me)"
+  fm_set "$tf" manual_test_at "$ts"
+  log_line "$tf" "confirm-test $approved${NOTE:+ — $NOTE}"
+  echo "$tf"
+}
+
+cmd_confirm_test() {
+  local ID="${1:-}" NOTE="${2:-}"
+  [ "$#" -ge 1 ] && [ "$#" -le 2 ] && [[ "$ID" =~ ^T-[0-9]+-[0-9]+$ ]] ||
+    die 'Uso: task.sh confirm-test T-NNN-NN ["nota"]'
+  case "$NOTE" in *$'\n'*|*$'\r'*) die "La nota deve stare su una riga." ;; esac
+  lock; require_base; require_clean
+  transact "task($ID): confirm-test" _confirm_test_apply
+  local tf approved
+  tf="$(task_file "$ID")"; approved="$(fm_get "$tf" approved_commit)"
+  ok "$ID: test manuale umano confermato su $approved."
+}
 verify_approved_report() {
   local tf="$1" id="$2" approved="$3" round report details sha verdict REPORT_JSON
   round="$(review_round_count "$tf")" || return 1
@@ -3739,6 +3806,9 @@ _integrating_apply() {
   fm_set "$tf" status integrating
   fm_set "$tf" integration_commit "$INTEGRATION_COMMIT"
   fm_set "$tf" pr_url "$PR_URL"
+  if [ "${SKIP_HUMAN_TEST:-0}" = 1 ]; then
+    log_line "$tf" "skip-human-test: $SKIP_HUMAN_TEST_REASON"
+  fi
   log_line "$tf" "integrating $INTEGRATION_APPROVED — ${CODE_REPO:+repo $CODE_REPO, }$INTEGRATION_PREFIX$ID a $INTEGRATION_COMMIT — PR ${PR_URL:-da aprire a mano}"
   echo "$tf"
 }
@@ -4074,16 +4144,39 @@ _finish_standalone_apply() {
 
 _finish_agentic() {
   local lane integration rc mode primary target STAGED_COMMIT=""
-  local tf sf br approved start tip paths try state delivery_base tree
-  local FINISH_AS_ORCHESTRATOR=0 ID="${1:-}" CODE_REPO="" CODE_DIR="" CODE_BASE=""
+  local tf sf br approved start tip paths try state delivery_base tree manual_test
+  local FINISH_AS_ORCHESTRATOR=0 ID="" CODE_REPO="" CODE_DIR="" CODE_BASE=""
+  local SKIP_HUMAN_TEST=0 SKIP_HUMAN_TEST_REASON=""
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --skip-human-test)
+        [ "$#" -ge 2 ] && [ -n "$(printf '%s' "${2:-}" | tr -d '[:space:]')" ] ||
+          die 'Uso: --skip-human-test "<motivo>" (richiede un motivo non vuoto).'
+        case "$2" in *$'\n'*|*$'\r'*) die "Il motivo di --skip-human-test deve stare su una riga." ;; esac
+        SKIP_HUMAN_TEST=1; SKIP_HUMAN_TEST_REASON="$2"
+        shift 2 ;;
+      --skip-human-test=*)
+        SKIP_HUMAN_TEST_REASON="${1#--skip-human-test=}"
+        [ -n "$(printf '%s' "$SKIP_HUMAN_TEST_REASON" | tr -d '[:space:]')" ] ||
+          die 'Uso: --skip-human-test "<motivo>" (richiede un motivo non vuoto).'
+        case "$SKIP_HUMAN_TEST_REASON" in *$'\n'*|*$'\r'*) die "Il motivo di --skip-human-test deve stare su una riga." ;; esac
+        SKIP_HUMAN_TEST=1
+        shift ;;
+      --verify)
+        [ "$#" -gt 1 ] ||
+          die 'Uso: task.sh finish T-NNN-NN [--skip-human-test "<motivo>"] [--verify comando argomenti...]'
+        shift
+        break ;;
+      *)
+        if [ -z "$ID" ] && [[ "$1" =~ ^T-[0-9]+-[0-9]+$ ]]; then
+          ID="$1"; shift
+        else
+          die 'Uso: task.sh finish T-NNN-NN [--skip-human-test "<motivo>"] [--verify comando argomenti...]'
+        fi ;;
+    esac
+  done
   [[ "$ID" =~ ^T-[0-9]+-[0-9]+$ ]] ||
-    die "Uso: task.sh finish T-NNN-NN [--verify comando argomenti...]"
-  shift
-  if [ "$#" -gt 0 ]; then
-    [ "$1" = --verify ] && [ "$#" -gt 1 ] ||
-      die "Uso: task.sh finish T-NNN-NN [--verify comando argomenti...]"
-    shift
-  fi
+    die 'Uso: task.sh finish T-NNN-NN [--skip-human-test "<motivo>"] [--verify comando argomenti...]'
   # In un hub con REPOS il ramo base che conta è quello del codice del task: si controlla dopo averlo letto.
   [ -n "$REPOS" ] || [ "$BASE_BRANCH" != main ] || die "L'integrazione verso main spetta a una persona tramite il gate del remoto."
   require_operator orchestratore
@@ -4123,6 +4216,14 @@ _finish_agentic() {
       [ "$approved" = "$(fm_get "$tf" delivered_commit)" ] ||
         die "$ID: lo SHA approvato non coincide con la consegna registrata."
       verify_approved_report "$tf" "$ID" "$approved" || exit 1
+    fi
+    if _require_human_test_enabled; then
+      manual_test="$(fm_get "$tf" manual_test_commit)"
+      if [ "$manual_test" != "$approved" ] && [ "$SKIP_HUMAN_TEST" != 1 ]; then
+        die "$ID richiede la conferma del test manuale umano sullo SHA $approved (REQUIRE_HUMAN_TEST=1).
+  Esegui: bash tools/task.sh confirm-test $ID [\"nota\"]
+  (Oppure, solo su istruzione esplicita dell'utente: bash tools/task.sh finish $ID --skip-human-test \"<motivo>\")"
+      fi
     fi
     br="$(fm_get "$tf" branch)"
     if [ "$PUSH_CODE" = 0 ]; then
@@ -4959,14 +5060,15 @@ Modalità agentica (AGENTIC=1):
   block-check T-NNN-NN --abandon <ID esecuzione>                 chiude una prova interrotta
   deliver e review accettano --member <membro> e --model <modello effettivo>
   authorize-review T-NNN-NN "decisione"          registra la decisione umana per un giro ulteriore
+  confirm-test T-NNN-NN ["nota"]        conferma il test manuale umano sullo SHA approvato (REQUIRE_HUMAN_TEST=1)
   pause T-NNN-NN "motivo"               dal ramo base, dopo submit
-  finish T-NNN-NN [--verify comando argomenti...]  integra lo SHA approvato sul ramo base; ripete le prove mirate sul merge
+  finish T-NNN-NN [--skip-human-test "motivo"] [--verify comando argomenti...]  integra lo SHA approvato sul ramo base; ripete le prove mirate sul merge
                                         (FINISH_MODE=pr: pubblica il merge su integra/T-NNN-NN e apre o aggiorna la PR
                                         verso il ramo base con gh api/glab api, senza push sul ramo base; task integrating)
   sync                                  PR unita → task done; PR chiusa senza merge → in-review (decisione in postazione)
   backport <SPEC-NNN|T-NNN-NN> [--into <ramo> | --all]  applica le consegne approvate ai rami secondari pendenti
 
-Modalità (.taskflow): PUSH=$PUSH (PUSH_META=$PUSH_META PUSH_CODE=$PUSH_CODE) BRANCHES=$BRANCHES AGENTIC=$AGENTIC MAX_WORKERS=$MAX_WORKERS
+Modalità (.taskflow): PUSH=$PUSH (PUSH_META=$PUSH_META PUSH_CODE=$PUSH_CODE) BRANCHES=$BRANCHES AGENTIC=$AGENTIC MAX_WORKERS=$MAX_WORKERS REQUIRE_HUMAN_TEST=$REQUIRE_HUMAN_TEST
 Rami: stato su STATE_BRANCH=$STATE_BRANCH, codice integrato in BASE_BRANCH=$BASE_BRANCH (STATE_BRANCH vuoto = BASE_BRANCH)
 Finish: FINISH_MODE=$FINISH_MODE (merge: push sul ramo base; pr: pull request verso il ramo base)
 Hub: REPOS="nome=percorso-o-URL ..." (repo: <nome> nel task; BASE_BRANCH_<nome>, FINISH_MODE_<nome>; repo: hub nella spec)
@@ -4988,7 +5090,10 @@ if [ "$FINISH_MODE" = pr ]; then
   state_split || die "FINISH_MODE=pr richiede STATE_BRANCH diverso da BASE_BRANCH (es. taskflow/state) per non pushare sul ramo base"
 fi
 # REPOS e impostazioni per repo (SPEC-015 RF-3): check le elenca tutte, gli altri comandi si fermano.
-if [ "$cmd" != check ]; then msg="$(repos_errors)"; [ -z "$msg" ] || die "${msg%%$'\n'*}"; fi
+if [ "$cmd" != check ]; then
+  case "$REQUIRE_HUMAN_TEST" in 0|1) ;; *) die "REQUIRE_HUMAN_TEST deve essere 0 o 1 (valore: '$REQUIRE_HUMAN_TEST')." ;; esac
+  msg="$(repos_errors)"; [ -z "$msg" ] || die "${msg%%$'\n'*}"
+fi
 if [ "$AGENTIC" = 1 ]; then
   [ "$BRANCHES" = 1 ] || die "AGENTIC=1 richiede BRANCHES=1."
   case "$PUSH" in 0|1) ;; *) die "AGENTIC=1 richiede PUSH=0 o PUSH=1." ;; esac
@@ -5011,7 +5116,7 @@ case "$cmd" in
   promote) cmd_promote "$@";;
   sync) cmd_sync "$@";; backport) cmd_backport "$@" && retro_alla_chiusura "$@";;
   prune-branches) cmd_prune_branches "$@";;
-  worktree) cmd_worktree "$@";; preflight) cmd_preflight "$@";; submit) cmd_submit "$@";; deliver) cmd_deliver "$@";; review) cmd_review "$@";; authorize-review) cmd_authorize_review "$@";;
+  worktree) cmd_worktree "$@";; preflight) cmd_preflight "$@";; submit) cmd_submit "$@";; deliver) cmd_deliver "$@";; review) cmd_review "$@";; authorize-review) cmd_authorize_review "$@";; confirm-test) cmd_confirm_test "$@";;
   retro) cmd_retro "$@";;
   board) cmd_board "$@";; who-can) cmd_who_can "$@";; adopt) cmd_adopt "$@";; brief) cmd_brief "$@";; mine) cmd_mine;; check) cmd_check "$@";; install-hooks) cmd_install_hooks "$@";; *) usage;;
 esac

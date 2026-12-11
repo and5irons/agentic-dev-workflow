@@ -2,7 +2,7 @@
 id: T-041-01
 spec: SPEC-041
 title: REQUIRE_HUMAN_TEST, task.sh confirm-test, gate finish e stato in board --json
-status: in-review
+status: done
 owner: andrea/worker-2@mac
 claimed_at: 2026-12-11T16:06Z
 branch: task/T-041-01-require-human-test-task-sh-confirm-test
@@ -50,3 +50,4 @@ Solo git, bash e python3.
 - 2026-12-11T16:06Z — andrea/worker-2@mac — preflight ok
 - 2026-12-11T16:19Z — andrea/orchestratore@mac — deliver 2ed32ffb3c621ad4f10825b71d2004332c091662 — owner andrea/worker-2@mac — test-human-test-gate.sh e test-board-json-v062.sh ok — persona=andrea — membro=n/d — modello=n/d
 - 2026-12-11T16:20Z — andrea/orchestratore@mac — review approve 2ed32ffb3c621ad4f10825b71d2004332c091662 — giro 1 — revisore andrea/revisore@mac — reviews/T-041-01/round-1.json — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-11T16:40Z — andrea/worker-2@mac — done

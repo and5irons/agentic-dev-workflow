@@ -2,13 +2,13 @@
 id: T-037-02
 spec: SPEC-037
 title: UI board-view.py: riquadro stato e link Knowledge Graph (graphify-out)
-status: in-progress
+status: in-review
 level: base
 estimate: 20m
 owner: andrea/sonnet@mac
 claimed_at: 2026-12-11T07:57Z
 branch: task/T-037-02-ui-board-view-py-riquadro-stato-e-link-k
-delivered_commit:
+delivered_commit: cc085cb33967c0c518802528374621a2035ec53f
 approved_commit: 
 review_round:
 criteria_format: ids
@@ -17,6 +17,8 @@ requires:
 external_spec:
 external_id:
 created_at: 2026-12-10T17:17Z
+review_mode: report
+delivery_base: c519a434dd355c190c7e7e3d7d4d83dbcf1a414d
 ---
 
 # T-037-02 — UI board-view.py: riquadro stato e link Knowledge Graph (graphify-out)
@@ -39,3 +41,4 @@ Mostrare nella dashboard `board-view.py` un riquadro leggero sullo stato del Kno
 ## Log
 - 2026-12-11T07:57Z — andrea/sonnet@mac — claim (era todo)
 - 2026-12-11T07:57Z — andrea/sonnet@mac — preflight ok
+- 2026-12-11T08:05Z — andrea/orchestratore@mac — deliver cc085cb33967c0c518802528374621a2035ec53f — owner andrea/sonnet@mac — card Knowledge Graph (Graphify) con conteggi/data/obsolescenza e POST /action/graphify asincrono CSRF-safe (crea/aggiorna); test-board-graphify + v06-config + check ok — persona=andrea — membro=n/d — modello=github-copilot/claude-sonnet-5.5

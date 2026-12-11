@@ -20,7 +20,7 @@ Prenotare, approvare e integrare si fa con task.sh.
   POST /action/backport  con --allow-freeze: task.sh backport T-NNN-NN --all, con token anti-CSRF
   POST /action/repo-branches  con --allow-freeze: rami permanenti di un repo fratello in .taskflow
   POST /action/spec-flow  con --allow-freeze: base_branch/merge_into dei task di un repo in una spec draft
-  POST /action/graphify  con --allow-freeze: crea o aggiorna il Knowledge Graph (graphify / graphify --update), con token anti-CSRF
+  POST /action/graphify  con --allow-freeze: crea o aggiorna il Knowledge Graph (graphify update .), con token anti-CSRF
 
 --every è un numero intero di secondi (1-3600). --port vale 4790; 0 prende una porta libera. La prima riga stampata è l'indirizzo.
 --open apre il browser di questa macchina. Codici di uscita: 0 fermato, 1 non può ascoltare,
@@ -886,7 +886,7 @@ class Cache:
                            lambda: self._run_backport(index, task))
 
     def start_graphify(self, index, mode, guard=None):
-        """Come start_freeze, per graphify (create) o graphify --update (update) nella cartella del progetto."""
+        """Come start_freeze, per graphify update . nella cartella del progetto."""
         self._start_action(self.graphify_actions, index, "graphify", guard, "graphify",
                            lambda: self._run_graphify(index, mode), mode)
 
@@ -941,14 +941,14 @@ class Cache:
         return ""
 
     def _run_graphify(self, index, mode):
-        """Lancia graphify (o graphify --update) nel progetto. Da chiamare con self.lock acquisito."""
+        """Lancia graphify update . nel progetto. Da chiamare con self.lock acquisito."""
         folder = self.folders[index]
         label = "Aggiornamento del grafo" if mode == "update" else "Creazione del grafo"
         exe = shutil.which("graphify")
         if not exe:
             return "{} non riuscita: graphify non è nel PATH ({}).".format(label, GRAPHIFY_URL)
         try:
-            result = subprocess.run([exe, "--update"] if mode == "update" else [exe], cwd=folder,
+            result = subprocess.run([exe, "update", "."], cwd=folder,
                                     stdin=subprocess.DEVNULL, env=dict(os.environ, GIT_TERMINAL_PROMPT="0"),
                                     capture_output=True, text=True, errors="replace", timeout=3600)
         except (OSError, subprocess.TimeoutExpired):
@@ -1874,7 +1874,7 @@ def render_graphify(entry, index, token):
         graph_time, done_time = parse_utc(updated), parse_utc(state.get("latest_done"))
         if graph_time and done_time and graph_time < done_time:
             out.append('<div class="small" style="margin-top:6px"><span class="pill backport mono" role="status">'
-                       'Da aggiornare: graphify --update</span> <span class="muted">ultimo task fatto {}</span></div>'.format(
+                       'Da aggiornare: graphify update .</span> <span class="muted">ultimo task fatto {}</span></div>'.format(
                            e(state["latest_done"])))
         mode, label = "update", "Aggiorna grafo"
     else:

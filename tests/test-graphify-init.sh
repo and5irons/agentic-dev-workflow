@@ -57,9 +57,9 @@ grep -Fq 'graphify eseguito' "$TMP/out"
 [[ -f "$up/graphify-out/graph.json" && "$(log_lines)" = 1 ]]
 grep -Fq "$(cd "$up" && pwd -P)" "$GRAPHIFY_LOG"
 
-# grafo presente: lo segnala con graphify --update e non rilancia graphify
+# grafo presente: lo segnala con graphify update . e non rilancia graphify
 PATH="$with_mock" bash "$ROOT/install.sh" --upgrade --with-graphify "$up" > "$TMP/out" 2>&1
-grep -Fq 'esiste già (aggiornalo con: graphify --update)' "$TMP/out"
+grep -Fq 'esiste già (aggiornalo con: graphify update .)' "$TMP/out"
 [[ "$(log_lines)" = 1 ]]
 
 # graphify che fallisce non rompe l'upgrade

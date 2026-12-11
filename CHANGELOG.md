@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.1
+
+- Fix comando CLI Graphify: `board-view.py` (`POST /action/graphify`) e `install.sh --with-graphify` ora invocano `graphify update .` (che genera e aggiorna `graphify-out/graph.json`, `graph.html` e `GRAPH_REPORT.md` senza bisogno di API key LLM) al posto di `graphify` / `graphify --update`.
+- Aggiunto `graphify-out/` a `.gitignore` per mantenere il checkout Git pulito dopo la creazione del grafo.
+
 ## 0.6.0
 
 - **Multi-repo e flussi branch per repository (`SPEC-015`, `SPEC-026`, `SPEC-027`, `SPEC-035`)**:

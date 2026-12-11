@@ -82,7 +82,7 @@ Test della skill: `bash tests/test.sh` (remoto locale, due colleghi, corsa sul c
 
 ## File da creare
 
-Versione 0.3.0. Copia esatta della cartella `scaffold/`: non modificare questa sezione a mano, rigenerala con `tools/build-single.py`.
+Versione 0.6.0. Copia esatta della cartella `scaffold/`: non modificare questa sezione a mano, rigenerala con `tools/build-single.py`.
 
 ### `.taskflow`
 ```bash
@@ -151,6 +151,16 @@ SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 # Checkout in cui si lavora: di solito l'hub stesso. Repo fratelli (SPEC-015 RF-3): dalla worktree di un repo
 # fratello, che non ha .taskflow, si lancia tools/task.sh dell'hub; stato e configurazione restano nell'hub.
 WORK_DIR="$ROOT"
+# Directory Git comune: le worktree dello stesso repository condividono questa directory.
+git_common_dir() { (cd "$1" && cd "$(git rev-parse --git-common-dir)" && pwd -P); }
+# Un ramo esplicito può precedere l'installazione di Taskflow o non contenere la
+# spec. Per submit si può richiamare lo script dal checkout di controllo dello
+# stesso Git, conservando WORK_DIR come checkout del codice.
+if [ "${1:-}" = submit ] && [ -f "$SELF_DIR/../.taskflow" ] &&
+   SCRIPT_ROOT="$(cd "$SELF_DIR/.." && pwd -P)" &&
+   [ "$(git_common_dir "$SCRIPT_ROOT")" = "$(git_common_dir "$ROOT")" ]; then
+  ROOT="$SCRIPT_ROOT"
+fi
 # Solo un hub che dichiara REPOS ha repo fratelli: senza, un repo privo di .taskflow resta se stesso.
 if [ ! -f "$ROOT/.taskflow" ] && [ -f "$SELF_DIR/../.taskflow" ] &&
    ( REPOS=""; . "$SELF_DIR/../.taskflow" >/dev/null 2>&1; [ -n "$REPOS" ] ) &&
@@ -163,6 +173,7 @@ cd "$ROOT"
 BASE_BRANCH=develop; REMOTE=origin; BRANCH_PREFIX=task/; PUSH=1; PUSH_META=""; PUSH_CODE=""; BRANCHES=1; AGENTIC=0; MAX_WORKERS=2
 ORCHESTRATOR_ID=""; HUMAN_ID=""
 BRANCH_TEMPLATE=""; STATE_BRANCH=""; FINISH_MODE=""; REPOS=""
+BRANCH_DEV=""; BRANCH_RELEASE=""; BRANCH_STORE=""; HOTFIX_MERGE_INTO=""
 [ -f .taskflow ] && . ./.taskflow
 # Politica push separata (SPEC-017 RF-6): se omessi o vuoti, ereditano PUSH (retrocompatibilità 100%).
 [ -n "$PUSH_META" ] || PUSH_META="$PUSH"
@@ -374,7 +385,7 @@ _exit_cleanup() {
   return 0
 }
 state_view() {
-  state_split || return 0
+  [ "${1:-}" = submit ] || state_split || return 0
   [ -z "$STATE_VIEW" ] || return 0
   [ "$(git rev-parse --abbrev-ref HEAD)" != "$STATE_BRANCH" ] || return 0
   local ref dir
@@ -587,7 +598,7 @@ _block_check_record() {
   if [ "$result" = passed ]; then
     sf="$(spec_file "$(fm_get "$tf" spec)")" || return 1
     for sibling in $(find "$TASKS_DIR/$(fm_get "$tf" spec)" -name 'T-*.md'); do
-      [ "$(fm_get "$sibling" status)" = done ] || all=0
+      [ "$(fm_get "$sibling" status)" = done ] && [ -z "$(fm_get "$sibling" backport_pending)" ] || all=0
     done
     if [ "$all" = 1 ]; then
       if is_lane_target "$(spec_target "$sf")"; then fm_set "$sf" status ready; else fm_set "$sf" status done; fi
@@ -709,6 +720,19 @@ spec_wizard_answer() {
   printf '%s\n' "${answer:-$default}"
 }
 
+# Primo ID SPEC-NNN libero sullo stato corrente: crea lo stub e stampa il file creato.
+_new_spec_apply() {
+  local n last f
+  last="$(all_specs | sed -n 's/.*SPEC-\([0-9]*\).*/\1/p' | sort -n | tail -1)"
+  if [ -z "$last" ]; then n=000; else n="$(printf '%03d' $((10#$last + 1)))"; fi
+  f="$SPECS_DIR/SPEC-$n-$(slug "$NEW_SPEC_TITLE").md"
+  sed -e "s/{{ID}}/SPEC-$n/g" -e "s/{{TITLE}}/$(esc "$NEW_SPEC_TITLE")/g" -e "s/{{AUTHOR}}/$(esc "$(me)")/g" -e "s/{{DATE}}/$(now)/g" "$SPECS_DIR/_TEMPLATE.md" > "$f"
+  [ -z "$NEW_SPEC_KIND" ] || fm_set "$f" spec_type "$NEW_SPEC_KIND"
+  [ -z "$NEW_SPEC_BASE" ] || fm_set "$f" base_branch "$NEW_SPEC_BASE"
+  [ -z "$NEW_SPEC_DESTINATIONS" ] || fm_set "$f" merge_into "$NEW_SPEC_DESTINATIONS"
+  echo "$f"
+}
+
 cmd_new_spec() {
   local usage='Uso: task.sh new-spec "Titolo" [--type standard|hotfix|standalone|custom] [--base <ramo>] [--merge-into <rami|none>] [--wizard]'
   local title="${1:-}" kind="" base="" destinations="" wizard=0 msg
@@ -731,31 +755,50 @@ cmd_new_spec() {
     destinations="$(spec_wizard_answer 'Rami di integrazione (virgole, oppure none)' "${destinations:-$target_default}")" || exit 1
   fi
   if msg="$(spec_branch_policy_error "$kind" "$base" "$destinations")"; then die "$msg"; fi
-  local n last; last="$(all_specs | sed -n 's/.*SPEC-\([0-9]*\).*/\1/p' | sort -n | tail -1)"
-  if [ -z "$last" ]; then n=000; else n="$(printf '%03d' $((10#$last + 1)))"; fi
-  local f="$SPECS_DIR/SPEC-$n-$(slug "$title").md"
-  sed -e "s/{{ID}}/SPEC-$n/g" -e "s/{{TITLE}}/$(esc "$title")/g" -e "s/{{AUTHOR}}/$(esc "$(me)")/g" -e "s/{{DATE}}/$(now)/g" "$SPECS_DIR/_TEMPLATE.md" > "$f"
-  [ -z "$kind" ] || fm_set "$f" spec_type "$kind"
-  [ -z "$base" ] || fm_set "$f" base_branch "$base"
-  [ -z "$destinations" ] || fm_set "$f" merge_into "$destinations"
+  NEW_SPEC_TITLE="$title"; NEW_SPEC_KIND="$kind"; NEW_SPEC_BASE="$base"; NEW_SPEC_DESTINATIONS="$destinations"
+  local f
+  if [ "$PUSH_META" = 1 ]; then
+    # Prenotazione atomica: pull → primo ID libero → stub → commit → push; se il push è rifiutato si ricalcola l'ID.
+    lock; require_base
+    transact "spec: nuova bozza \"$title\"" _new_spec_apply
+    f="$(git diff-tree --no-commit-id --name-only -r HEAD | head -1)"
+  else
+    f="$(_new_spec_apply)" || exit 1
+  fi
+  local n; n="$(basename "$f" | sed -n 's/^SPEC-\([0-9]*\).*/\1/p')"
   mkdir -p "$TASKS_DIR/SPEC-$n"
   ok "Creata $f — compilala, poi aggiungi i task con: task.sh new-task SPEC-$n \"Titolo\""
+}
+
+# Primo ID T-NNN-NN libero della spec sullo stato corrente: crea lo stub e stampa il file creato.
+_new_task_apply() {
+  local sf; sf="$(spec_file "$NEW_TASK_SPEC")" || return 1
+  local d; for d in $(echo "$NEW_TASK_DEPS" | tr ',' ' '); do task_file "$d" >/dev/null || return 1; done
+  local st; st="$(fm_get "$sf" status)"
+  [ "$st" = "done" ] && { echo "✗ $NEW_TASK_SPEC è chiusa: apri una nuova spec (amends: $NEW_TASK_SPEC)." >&2; return 1; }
+  [ "$st" = "frozen" ] && echo "→ Attenzione: $NEW_TASK_SPEC è congelata. Aggiungi solo task che non cambiano i requisiti." >&2
+  local num="${NEW_TASK_SPEC#SPEC-}" dir="$TASKS_DIR/$NEW_TASK_SPEC" last n
+  mkdir -p "$dir"
+  last="$(find "$dir" -name "T-$num-*.md" | sed -n "s/.*T-$num-\([0-9][0-9]*\).*/\1/p" | sort -n | tail -1)"
+  n="$(printf '%02d' $((10#${last:-0} + 1)))"
+  local id="T-$num-$n" f="$dir/T-$num-$n-$(slug "$NEW_TASK_TITLE").md"
+  sed -e "s/{{ID}}/$id/g" -e "s/{{SPEC}}/$NEW_TASK_SPEC/g" -e "s/{{TITLE}}/$(esc "$NEW_TASK_TITLE")/g" -e "s/{{DEPS}}/$NEW_TASK_DEPS/g" -e "s/{{DATE}}/$(now)/g" "$TASKS_DIR/_TEMPLATE.md" > "$f"
+  echo "$f"
 }
 
 cmd_new_task() {
   local spec="${1:-}" title="${2:-}" deps=""; shift 2 2>/dev/null || die "Uso: task.sh new-task SPEC-NNN \"Titolo\" [--depends T-..,T-..]"
   [ "${1:-}" = "--depends" ] && deps="${2:-}"
-  local sf; sf="$(spec_file "$spec")"
-  local d; for d in $(echo "$deps" | tr ',' ' '); do task_file "$d" >/dev/null; done
-  local st; st="$(fm_get "$sf" status)"
-  [ "$st" = "done" ] && die "$spec è chiusa: apri una nuova spec (amends: $spec)."
-  [ "$st" = "frozen" ] && info "Attenzione: $spec è congelata. Aggiungi solo task che non cambiano i requisiti."
-  local num="${spec#SPEC-}" dir="$TASKS_DIR/$spec" last n
-  mkdir -p "$dir"
-  last="$(find "$dir" -name "T-$num-*.md" | sed -n "s/.*T-$num-\([0-9][0-9]*\).*/\1/p" | sort -n | tail -1)"
-  n="$(printf '%02d' $((10#${last:-0} + 1)))"
-  local id="T-$num-$n" f="$dir/T-$num-$n-$(slug "$title").md"
-  sed -e "s/{{ID}}/$id/g" -e "s/{{SPEC}}/$spec/g" -e "s/{{TITLE}}/$(esc "$title")/g" -e "s/{{DEPS}}/$deps/g" -e "s/{{DATE}}/$(now)/g" "$TASKS_DIR/_TEMPLATE.md" > "$f"
+  NEW_TASK_SPEC="$spec"; NEW_TASK_TITLE="$title"; NEW_TASK_DEPS="$deps"
+  local f
+  if [ "$PUSH_META" = 1 ]; then
+    # Prenotazione atomica: pull → primo ID libero → stub → commit → push; se il push è rifiutato si ricalcola l'ID.
+    lock; require_base
+    transact "task($spec): nuovo task \"$title\"" _new_task_apply
+    f="$(git diff-tree --no-commit-id --name-only -r HEAD | head -1)"
+  else
+    f="$(_new_task_apply)" || exit 1
+  fi
   ok "Creato $f"
 }
 
@@ -793,6 +836,129 @@ task_lane() {
   local spec
   spec="$(spec_file "$(fm_get "$1" spec)")" || return 1
   spec_lane "$spec"
+}
+
+spec_merge_targets() { fm_get "$1" merge_into | tr -d ' \t'; }
+
+# Risoluzione per-task di base_branch e merge_into (SPEC-035 RF-2):
+# override esplicito sul task > politica da spec_type + chiavi _<repo> > campi della spec.
+# Senza repo: mantiene il comportamento esistente della spec.
+task_effective_base_branch() {
+  local tf="$1" tbase sf sbase repo stype rel dev
+  tbase="$(fm_get "$tf" base_branch)"
+  if [ -n "$tbase" ]; then printf '%s\n' "$tbase"; return 0; fi
+  sf="$(spec_file "$(fm_get "$tf" spec)")" || return 1
+  sbase="$(fm_get "$sf" base_branch)"
+  repo="$(fm_get "$tf" repo)"
+  if [ -z "$repo" ]; then
+    printf '%s\n' "$sbase"
+    return 0
+  fi
+  stype="$(fm_get "$sf" spec_type)"
+  case "$stype" in
+    hotfix)
+      rel="$(repo_branch_release "$repo")"
+      if [ -n "$rel" ]; then printf '%s\n' "$rel"
+      elif [ -n "$sbase" ]; then printf '%s\n' "$sbase"
+      else repo_base_branch "$repo"; fi
+      ;;
+    standard)
+      if [ -n "$sbase" ]; then printf '%s\n' "$sbase"
+      else
+        dev="$(repo_branch_dev "$repo")"
+        printf '%s\n' "${dev:-$(repo_base_branch "$repo")}"
+      fi
+      ;;
+    *)
+      if [ -n "$sbase" ]; then printf '%s\n' "$sbase"
+      else repo_base_branch "$repo"; fi
+      ;;
+  esac
+}
+
+task_effective_merge_targets() {
+  local tf="$1" tmerge sf smerge repo stype hmerge rel dev v
+  tmerge="$(fm_get "$tf" merge_into | tr -d ' \t')"
+  if [ -n "$tmerge" ]; then printf '%s\n' "$tmerge"; return 0; fi
+  sf="$(spec_file "$(fm_get "$tf" spec)")" || return 1
+  smerge="$(spec_merge_targets "$sf")"
+  repo="$(fm_get "$tf" repo)"
+  if [ -z "$repo" ]; then
+    printf '%s\n' "$smerge"
+    return 0
+  fi
+  stype="$(fm_get "$sf" spec_type)"
+  case "$stype" in
+    hotfix)
+      v="HOTFIX_MERGE_INTO_$repo"; hmerge="$(printf '%s' "${!v:-}" | tr -d ' \t')"
+      if [ -n "$hmerge" ]; then
+        printf '%s\n' "$hmerge"
+      else
+        v="BRANCH_RELEASE_$repo"; rel="${!v:-}"
+        if [ -n "$rel" ]; then
+          dev="$(repo_branch_dev "$repo")"
+          if [ -n "$dev" ] && [ "$dev" != "$rel" ]; then
+            printf '%s,%s\n' "$rel" "$dev"
+          else
+            printf '%s\n' "$rel"
+          fi
+        else
+          hmerge="$(repo_hotfix_merge_into "$repo" | tr -d ' \t')"
+          if [ -n "$hmerge" ]; then
+            printf '%s\n' "$hmerge"
+          else
+            rel="$(repo_branch_release "$repo")"
+            if [ -n "$rel" ]; then
+              dev="$(repo_branch_dev "$repo")"
+              if [ -n "$dev" ] && [ "$dev" != "$rel" ]; then
+                printf '%s,%s\n' "$rel" "$dev"
+              else
+                printf '%s\n' "$rel"
+              fi
+            else
+              printf '%s\n' "$smerge"
+            fi
+          fi
+        fi
+      fi
+      ;;
+    standard)
+      if [ -n "$smerge" ]; then
+        printf '%s\n' "$smerge"
+      else
+        dev="$(repo_branch_dev "$repo")"
+        printf '%s\n' "${dev:-$(repo_base_branch "$repo")}"
+      fi
+      ;;
+    *)
+      printf '%s\n' "$smerge"
+      ;;
+  esac
+}
+
+task_primary_target() {
+  local targets
+  targets="$(task_effective_merge_targets "$1")" || return 1
+  printf '%s\n' "${targets%%,*}"
+}
+
+# La base da registrare in deliver è quella dell'integrazione primaria. Una
+# spec standalone è revisionata rispetto al suo ramo di partenza, se esplicito.
+task_integration_tip() {
+  local tf="$1" lane="$2" target
+  target="$(task_primary_target "$tf")" || return 1
+  if [ "$target" = none ]; then
+    target="$(task_effective_base_branch "$tf")" || return 1
+  fi
+  if [ -z "$target" ]; then integration_tip "$lane"; return; fi
+  valid_spec_branch "$target" || die "Ramo di integrazione non valido: $target"
+  worktree_spec_base_tip "${CODE_DIR:-$ROOT}" "$target"
+}
+
+init_backports() {
+  local tf="$1" targets
+  targets="$(task_effective_merge_targets "$tf")" || return 1
+  case "$targets" in *,*) fm_set "$tf" backport_pending "${targets#*,}" ;; esac
 }
 
 integration_tip() {
@@ -1213,6 +1379,7 @@ _release_apply() {
       { echo "✗ $ID è di $owner. Usa --force solo se concordato." >&2; return 1; }
   fi
   if [ "$MODE" = done ]; then
+    [ "$AGENTIC" != 1 ] || init_backports "$tf" || return 1
     fm_set "$tf" status done; log_line "$tf" "done"
   else
     fm_set "$tf" status suspended; log_line "$tf" "suspended: $REASON"
@@ -1220,14 +1387,19 @@ _release_apply() {
   echo "$tf"
   close_spec_if_done "$tf"
 }
-# Con tutti i task done la spec si chiude (o diventa ready se è di una corsia futura): stampa il file se cambia.
+# Con tutti i task done e nessun backport pendente la spec si chiude (o diventa ready se è di una corsia futura): stampa il file se cambia.
 close_spec_if_done() {
-  local tf="$1" sf all=1 t
+  local tf="$1" sf all=1 t next
   sf="$(spec_file "$(fm_get "$tf" spec)")" || return 1
-  for t in $(find "$TASKS_DIR/$(fm_get "$tf" spec)" -name 'T-*.md'); do [ "$(fm_get "$t" status)" = done ] || all=0; done
+  for t in $(find "$TASKS_DIR/$(fm_get "$tf" spec)" -name 'T-*.md'); do
+    [ "$(fm_get "$t" status)" = done ] && [ -z "$(fm_get "$t" backport_pending)" ] || all=0
+  done
   if [ "$all" = 1 ]; then
-    if is_lane_target "$(spec_target "$sf")"; then fm_set "$sf" status ready; else fm_set "$sf" status done; fi
-    echo "$sf"
+    if is_lane_target "$(spec_target "$sf")"; then next=ready; else next=done; fi
+    if [ "$(fm_get "$sf" status)" != "$next" ]; then
+      fm_set "$sf" status "$next"
+      echo "$sf"
+    fi
   fi
 }
 cmd_release() {
@@ -1505,7 +1677,7 @@ EOF
 cmd_check() {
   local err=0 f mode="${1:-}" ref="${2:-}"
   e() { echo "✗ $*" >&2; err=1; }
-  local ids="" tplmsg
+  local tplmsg
   # Nome dei rami (SPEC-014 RF-2): il template deve essere valido prima che qualcuno prenoti un task.
   if tplmsg="$(branch_template_error)"; then e "$tplmsg"; fi
   # Ramo di stato (SPEC-015 RF-1): deve esistere e spec/task non devono divergere da BASE_BRANCH in modo
@@ -1517,6 +1689,17 @@ cmd_check() {
 $(repos_errors)
 EOF
   repo_names="$(repos_entries | sed 's/=.*//' | paste -sd' ' -)"
+  # ID unici (SPEC-030): due spec con lo stesso SPEC-NNN o due task con lo stesso T-NNN-NN si bloccano qui.
+  local dup dupfiles dupid
+  for dup in "$(all_specs)" "$(all_tasks)"; do
+    while IFS= read -r dupid; do
+      [ -n "$dupid" ] || continue
+      dupfiles="$(for f in $dup; do if [ "$(fm_get "$f" id)" = "$dupid" ]; then printf ' %s' "$f"; fi; done)"
+      e "ID duplicato: $dupid in${dupfiles}"
+    done <<DUP
+$(for f in $dup; do fm_get "$f" id; done | sort | uniq -d)
+DUP
+  done
   for f in $(all_specs); do
     local id st; id="$(fm_get "$f" id)"; st="$(fm_get "$f" status)"
     case "$(basename "$f")" in "$id"-*|"$id".md) ;; *) e "$f: id '$id' non coerente col nome file";; esac
@@ -1535,7 +1718,6 @@ EOF
   for f in $(all_tasks); do
     local id st sp; id="$(fm_get "$f" id)"; st="$(fm_get "$f" status)"; sp="$(fm_get "$f" spec)"
     case "$(basename "$f")" in "$id"-*|"$id".md) ;; *) e "$f: id '$id' non coerente col nome file";; esac
-    case " $ids " in *" $id "*) e "ID duplicato: $id";; esac; ids="$ids $id"
     in_list "$st" "$TASK_STATUSES" || { e "$f: stato task non valido '$st'"; continue; }
     local spf; spf="$(find "$SPECS_DIR" -maxdepth 1 -name "$sp-*.md" | head -1)"
     [ -n "$spf" ] || { e "$f: spec '$sp' inesistente"; continue; }
@@ -1547,6 +1729,13 @@ EOF
       repo_declared "$repo" || e "$id: repo '$repo' non dichiarato in REPOS (dichiarati: ${repo_names:-nessuno})"
     elif [ -n "$repo_names" ] && [ "$st" != done ] && [ "$(fm_get "$spf" repo)" != "$REPO_HUB" ]; then
       e "$id: senza repo: in un hub con REPOS. Indica repo: <nome> ($repo_names) oppure, se il task è dell'hub, repo: $REPO_HUB nella spec $sp"
+    fi
+    # Politica branch per-task opzionale (SPEC-035 RF-2): stesse regole di sicurezza delle spec.
+    local tbase tmerge tpolicy_error
+    tbase="$(fm_get "$f" base_branch)"
+    tmerge="$(fm_get "$f" merge_into)"
+    if tpolicy_error="$(spec_branch_policy_error "" "$tbase" "$tmerge")"; then
+      e "$f: $tpolicy_error"
     fi
     # Livello del modello (SPEC-006): base o forte; senza level: vale forte.
     case "$(fm_get "$f" level)" in ""|base|forte) ;; *) e "$id: level '$(fm_get "$f" level)' non valido (base o forte)" ;; esac
@@ -1667,18 +1856,22 @@ END { completed = ""
       printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s", kind, f["id"], f["spec"], f["title"], f["status"],
       f["owner"], f["branch"], f["claimed_at"], f["depends_on"], f["delivered_commit"], f["approved_commit"],
       f["review_round"], f["target"], files "\t" f["level"] "\t" f["external_spec"] "\t" f["external_id"] \
-      "\t" f["pr_url"] "\t" f["integration_commit"] "\t" f["repo"] "\t" f["estimate"] "\t" completed }'
+      "\t" f["pr_url"] "\t" f["integration_commit"] "\t" f["repo"] "\t" f["estimate"] "\t" completed
+      if (kind == "S") printf "\t%s\t%s\t%s", f["spec_type"], f["base_branch"], f["merge_into"]
+      else printf "\t%s\t%s", f["backport_pending"], f["skills"] }'
 
 # Una riga per spec (S) e per task (T); i task hanno in coda sha, ora e pubblicazione del ramo,
 # i commit propri del ramo rispetto al ramo di integrazione e, con FINISH_MODE=pr, PR, commit di
 # integrazione e se questo è già nel ramo di integrazione. Poi una riga per corsia (L).
 _board_rows() {
-  local ref="$1" sref="${2:-$1}" path row br head pub own lref level xspec xid pr ic merged trepo gd cref name est completed
+  local ref="$1" sref="${2:-$1}" path row br head pub own lref level xspec xid pr ic merged trepo gd cref name est completed pending skills
   git ls-tree -r --name-only "$sref" -- "$SPECS_DIR" "$TASKS_DIR" 2>/dev/null | while IFS= read -r path; do
     case "$path" in
       "$SPECS_DIR"/SPEC-*.md) git show "$sref:$path" | awk -v kind=S "$_BOARD_FM_AWK"; printf '\t\t\t\t\n' ;;
       "$TASKS_DIR"/SPEC-*/T-*.md)
         row="$(git show "$sref:$path" | awk -v kind=T "$_BOARD_FM_AWK")"
+        skills="${row##*	}"; row="${row%	*}"
+        pending="${row##*	}"; row="${row%	*}"
         completed="${row##*	}"; row="${row%	*}"
         est="${row##*	}"; row="${row%	*}"
         trepo="${row##*	}"; row="${row%	*}"
@@ -1707,7 +1900,7 @@ _board_rows() {
         [ -n "$head" ] || head="$(printf '\t')"
         merged=0
         if [ -n "$ic" ] && [ -n "$gd" ] && git -C "$gd" merge-base --is-ancestor "$ic" "$cref" 2>/dev/null; then merged=1; fi
-        printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$row" "$head" "$pub" "$own" "$level" "$xspec" "$xid" "$pr" "$ic" "$merged" "$trepo" "$est" "$completed" ;;
+        printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$row" "$head" "$pub" "$own" "$level" "$xspec" "$xid" "$pr" "$ic" "$merged" "$trepo" "$est" "$completed" "$pending" "$skills" ;;
     esac
   done
   # Repo fratelli dichiarati: nome, ramo base e modalità di finish.
@@ -1716,6 +1909,33 @@ _board_rows() {
   done
   _board_lanes "$ref"
   _board_branches "$ref" "${3:-}"
+}
+# Squadra (SPEC-029 RF-1): team.tsv dalla ref di stato $1. Una riga C (presente, confermato, da chi, preset)
+# e una riga M per membro (membro, persona@macchina, ruolo, profilo, client, modello, effort, skill, capacità, livelli).
+# Nessun output se team.tsv manca.
+_board_team() {
+  git cat-file -e "$1:team.tsv" 2>/dev/null || return 0
+  git show "$1:team.tsv" | awk -F'\t' '
+    function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
+    function col(n) { return (n in idx ? trim($(idx[n])) : "") }
+    function csv(s) { gsub(/[ ,]+/, ",", s); gsub(/^,|,$/, "", s); return s }
+    function firstword(s) { s = trim(s); sub(/[ \t].*$/, "", s); gsub(/[".,;]/, "", s); return s }
+    { sub(/\r$/, "") }
+    /^#/ {
+      l = $0; sub(/^#[ \t]*/, "", l)
+      if (l ~ /^confermato:[ \t]*[^ \t]/) { by = l; sub(/^confermato:[ \t]*/, "", by); if (conf == "") conf = trim(by); next }
+      if (l ~ /^(preset|squadra)[ \t]*:/) { v = l; sub(/^[^:]*:/, "", v); if (p1 == "") p1 = firstword(v); next }
+      if (l ~ /^proposta/) { for (i = split("kmp web godot generic", kn, " "); i >= 1; i--) if (l ~ ("(^|[^[:alnum:]_-])" kn[i] "([^[:alnum:]_-]|$)")) if (p3 == "") p3 = kn[i]; next }
+      i = index(l, "preset \""); if (i) { v = substr(l, i + 8); sub(/".*$/, "", v); if (p2 == "") p2 = trim(v) }
+      next }
+    /^[ \t]*$/ { next }
+    !h { h = 1; nh = NF
+      for (i = 1; i <= NF; i++) { c = tolower(trim($i)); if (c == "capacita") c = "capacità"; idx[c] = i }
+      next }
+    { m = col("membro"); if (m == "") next
+      rows = rows sprintf("M\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", m, col("persona@macchina"), col("ruolo"), col("profilo"),
+        col("client"), col("modello"), col("effort"), csv(col("skill")), csv(col("capacità")), csv(col("livelli"))) }
+    END { printf "C\t%s\t%s\t%s\n", (conf != "" ? "1" : "0"), conf, (p1 != "" ? p1 : (p2 != "" ? p2 : p3)); printf "%s", rows }'
 }
 # Checkout locale del repo fratello $1, senza clonarlo: la postazione è in sola lettura. Vuoto se manca.
 repo_local_dir() {
@@ -1825,6 +2045,22 @@ function iso_utc(e,   z, era, doe, yoe, y, doy, mp, d, m, sod) {
 }
 function hours(t,   e) { e = epoch(t); return (e < 0 ? -1 : int((nowe - e) / 3600)) }
 function attn(rule, task, spec, reason) { na++; A_rule[na] = rule; A_task[na] = task; A_spec[na] = spec; A_why[na] = reason }
+# lista CSV senza duplicati, ordine mantenuto, scartando vuoti e "-" (segnaposto di team.tsv)
+function uniq(csv,   a, n, i, o, seen) { o = ""; n = split(csv, a, /[][ ,"]+/)
+  for (i = 1; i <= n; i++) if (a[i] != "" && a[i] != "-" && !(a[i] in seen)) { seen[a[i]] = 1; o = o (o == "" ? "" : ",") a[i] }
+  return o }
+# skill del task k: campo skills: del task più quelle dei membri di team.tsv che corrispondono all owner
+# (owner == membro, owner == persona@macchina del membro, o persona/agente@macchina con agente = nome del membro,
+# modello sanitizzato come in _claim_member_identity o, se il modello è default/-, il client)
+function agent_slug(v) { v = tolower(v); gsub(/[^a-z0-9._-]+/, "-", v); gsub(/^[._-]+/, "", v); gsub(/[._-]+$/, "", v); return v }
+function member_agent(j,   m) { m = M[j, 7]; return agent_slug(m == "" || m == "default" || m == "-" ? M[j, 6] : m) }
+function task_skills(k,   o, sl, at, s, j, ag) { o = T[k, 6]; s = T[k, 29]
+  sl = index(o, "/"); at = 0; for (j = length(o); j > 0; j--) if (substr(o, j, 1) == "@") { at = j; break }
+  ag = (sl > 0 && at > sl ? substr(o, sl + 1, at - sl - 1) : "")
+  if (o != "") for (j = 1; j <= nm; j++)
+    if (o == M[j, 2] || o == M[j, 3] || (ag != "" && (ag == M[j, 2] || ag == member_agent(j)) && substr(o, 1, sl - 1) "@" substr(o, at + 1) == M[j, 3]))
+      s = s "," M[j, 9]
+  return uniq(s) }
 function list(csv,   a, n, i, o) { o = ""; n = split(csv, a, /[ ,]+/)
   for (i = 1; i <= n; i++) if (a[i] != "") o = o (o == "" ? "" : ",") esc(a[i]); return "[" o "]" }
 # PR del task k nel suo repo (vuoto: l hub): quelle del ramo del task e, se c e, quella di integrazione.
@@ -1838,8 +2074,11 @@ function task_prs(k,   r, n, i, h, s) {
   return n
 }
 $1 == "S" { ns++; S_id[ns] = $2; S_title[ns] = $4; S_st[ns] = $5; S_tg[ns] = ($13 == "" ? "corrente" : $13); S_xs[ns] = $16; S_xi[ns] = $17
+            S_type[ns] = $23; S_base[ns] = $24; S_merge[ns] = $25
             spec_st[$2] = $5; spec_tg[$2] = S_tg[ns]; spec_xs[$2] = $16; spec_xi[$2] = $17; next }
-$1 == "T" { nt++; for (i = 2; i <= 27; i++) T[nt, i] = $i; task_st[$2] = $5; next }
+$1 == "T" { nt++; for (i = 2; i <= 29; i++) T[nt, i] = $i; task_st[$2] = $5; next }
+$1 == "C" { team_present = 1; team_conf = $2; team_by = $3; team_preset = $4; next }
+$1 == "M" { nm++; for (i = 2; i <= 11; i++) M[nm, i] = $i; next }
 $1 == "R" { nr++; R_name[nr] = $2; R_base[nr] = $3; R_mode[nr] = $4; repo_base[$2] = $3; next }
 $1 == "B" { nb++; B_name[nb] = $2; B_sha[nb] = $3; B_time[nb] = $4; next }
 $1 == "L" { nlb++; L_spec[nlb] = $2; L_br[nlb] = $3; L_behind[nlb] = $4 + 0; L_conf[nlb] = $5 + 0; next }
@@ -1940,6 +2179,10 @@ END {
     for (i = 1; i <= ns; i++) if (S_st[i] == "draft") printf "  decisione: congelare %s — %s\n", S_id[i], S_title[i]
     for (i = 1; i <= ns; i++) if (S_st[i] == "ready") printf "  decisione: promuovere %s — %s\n", S_id[i], S_title[i]
     nrt = split(retros, RT, " "); for (i = 1; i <= nrt; i++) printf "  decisione: retrospettiva da rivedere: %s\n", RT[i]
+    for (k = 1; k <= nt; k++) if (T[k, 5] == "done" && T[k, 28] != "") {
+      n = split(T[k, 28], bp, ",")
+      for (i = 1; i <= n; i++) printf "  decisione: backport %s (%s) verso %s\n", T[k, 2], T[k, 3], bp[i]
+    }
     for (k = 1; k <= nt; k++) if (T[k, 5] == "changes-requested" && T[k, 12] + 0 >= budget) printf "  decisione: escalation %s — %d giri respinti\n", T[k, 2], T[k, 12]
     for (k = 1; k <= nt; k++) if (T[k, 5] == "in-review" && T[k, 23] != "") printf "  decisione: PR chiusa senza merge %s — %s (finish di nuovo o nuova consegna)\n", T[k, 2], T[k, 22]
     if (ahead > 0) printf "  decisione: merge su main — %d commit in attesa\n", ahead
@@ -1984,6 +2227,13 @@ END {
     (i > 1 ? "," : ""), esc(R_name[i]), esc(R_base[i]), esc(R_mode[i]), (repo_layer[R_name[i]] == "" ? "false" : "true"),
     (repo_layer[R_name[i]] == "" ? "null" : esc(repo_layer[R_name[i]]))
   printf "],"
+  # squadra (SPEC-029): team.tsv dal ramo di stato; senza file present è false e members è vuoto
+  printf "\"team\":{\"present\":%s,\"confirmed\":%s,\"confirmed_by\":%s,\"preset\":%s,\"members\":[", (team_present ? "true" : "false"),
+    (team_conf == "1" ? "true" : "false"), esc(team_by), esc(team_preset)
+  for (i = 1; i <= nm; i++) printf "%s{\"member\":%s,\"person_machine\":%s,\"role\":%s,\"profile\":%s,\"client\":%s,\"model\":%s,\"effort\":%s,\"skills\":%s,\"capabilities\":%s,\"levels\":%s}",
+    (i > 1 ? "," : ""), esc(M[i, 2]), esc(M[i, 3]), esc(M[i, 4]), esc(M[i, 5]), esc(M[i, 6]), esc(M[i, 7]), esc(M[i, 8]),
+    list(uniq(M[i, 9])), list(M[i, 10]), list(M[i, 11])
+  printf "]},"
   # corsie: una per target (SPEC-002); senza target tutte nella corrente
   printf "\"lanes\":["; nl = 0
   for (i = 1; i <= ns; i++) if (!(S_tg[i] in seen_lane)) { seen_lane[S_tg[i]] = 1; lanes[++nl] = S_tg[i] }
@@ -2002,16 +2252,17 @@ END {
       (known ? (lf ? "true" : "false") : "null"), rows
   }
   printf "],\"specs\":["
-  for (i = 1; i <= ns; i++) printf "%s{\"id\":%s,\"title\":%s,\"status\":%s,\"lane\":%s,\"external_spec\":%s,\"external_id\":%s,\"tasks_total\":%d,\"tasks_done\":%d}",
-    (i > 1 ? "," : ""), esc(S_id[i]), esc(S_title[i]), esc(S_st[i]), esc(S_tg[i]), esc(S_xs[i]), esc(S_xi[i]), tot[S_id[i]], fatti[S_id[i]]
+  for (i = 1; i <= ns; i++) printf "%s{\"id\":%s,\"title\":%s,\"status\":%s,\"lane\":%s,\"external_spec\":%s,\"external_id\":%s,\"tasks_total\":%d,\"tasks_done\":%d,\"spec_type\":%s,\"base_branch\":%s,\"merge_into\":%s}",
+    (i > 1 ? "," : ""), esc(S_id[i]), esc(S_title[i]), esc(S_st[i]), esc(S_tg[i]), esc(S_xs[i]), esc(S_xi[i]), tot[S_id[i]], fatti[S_id[i]],
+    esc(S_type[i]), esc(S_base[i]), esc(S_merge[i])
   printf "],\"tasks\":["
   for (k = 1; k <= nt; k++) {
     printf "%s{\"id\":%s,\"spec\":%s,\"title\":%s,\"status\":%s,\"section\":%s,\"lane\":%s,\"owner\":%s,\"branch\":%s,\"claimed_at\":%s,\"estimate\":%s,\"estimated_end\":%s,\"completed_at\":%s,\"external_spec\":%s,\"external_id\":%s,",
       (k > 1 ? "," : ""), esc(T[k, 2]), esc(T[k, 3]), esc(T[k, 4]), esc(T[k, 5]), esc(T_sec[k]),
       esc(spec_tg[T[k, 3]] == "" ? "corrente" : spec_tg[T[k, 3]]), esc(T[k, 6]), esc(T[k, 7]), esc(T[k, 8]), esc(T_est[k]), esc(T_end[k]), esc(T[k, 27]), esc(T[k, 20]), esc(T[k, 21])
-    printf "\"depends_on\":%s,\"blocked_by\":%s,\"delivered_commit\":%s,\"approved_commit\":%s,\"review_round\":%s,\"files\":%s,\"level\":%s,\"repo\":%s,",
+    printf "\"depends_on\":%s,\"blocked_by\":%s,\"delivered_commit\":%s,\"approved_commit\":%s,\"review_round\":%s,\"files\":%s,\"level\":%s,\"skills\":%s,\"repo\":%s,\"backport_pending\":%s,",
       list(T[k, 9]), list(T_why[k]), esc(T[k, 10]), esc(T[k, 11]), esc(T[k, 12]), list(T[k, 14]), esc((T[k, 19] == "" ? "forte" : T[k, 19])),
-      (T[k, 25] == "" ? "null" : esc(T[k, 25]))
+      list(task_skills(k)), (T[k, 25] == "" ? "null" : esc(T[k, 25])), list(T[k, 28])
     if (T[k, 23] == "") printf "\"integration\":null,"
     else printf "\"integration\":{\"commit\":%s,\"pr_url\":%s,\"merged\":%s},", esc(T[k, 23]), (T[k, 22] == "" ? "null" : esc(T[k, 22])), (T[k, 24] == "1" ? "true" : "false")
     if (T[k, 15] == "") printf "\"branch_head\":null"
@@ -2038,6 +2289,11 @@ END {
   for (i = 1; i <= ns; i++) if (S_st[i] == "draft") printf "%s{\"kind\":\"freeze\",\"spec\":%s,\"title\":%s}", (c++ ? "," : ""), esc(S_id[i]), esc(S_title[i])
   for (i = 1; i <= ns; i++) if (S_st[i] == "ready") printf "%s{\"kind\":\"promote\",\"spec\":%s,\"title\":%s}", (c++ ? "," : ""), esc(S_id[i]), esc(S_title[i])
   nrt = split(retros, RT, " "); for (i = 1; i <= nrt; i++) printf "%s{\"kind\":\"retro\",\"spec\":%s}", (c++ ? "," : ""), esc(RT[i])
+  for (k = 1; k <= nt; k++) if (T[k, 5] == "done" && T[k, 28] != "") {
+    n = split(T[k, 28], bp, ",")
+    for (i = 1; i <= n; i++) printf "%s{\"kind\":\"backport\",\"spec\":%s,\"task\":%s,\"target\":%s}",
+      (c++ ? "," : ""), esc(T[k, 3]), esc(T[k, 2]), esc(bp[i])
+  }
   for (k = 1; k <= nt; k++) if (T[k, 5] == "changes-requested" && T[k, 12] + 0 >= budget)
     printf "%s{\"kind\":\"escalation\",\"task\":%s,\"title\":%s,\"review_round\":%d}", (c++ ? "," : ""), esc(T[k, 2]), esc(T[k, 4]), T[k, 12]
   for (k = 1; k <= nt; k++) if (T[k, 5] == "in-review" && T[k, 23] != "")
@@ -2123,7 +2379,7 @@ cmd_board() {
   if [ "$BASE_BRANCH" != main ] && git rev-parse -q --verify "$main" >/dev/null; then
     ahead="$(git rev-list --count "$main..$ref" 2>/dev/null || echo 0)"
   fi
-  { _board_rows "$ref" "$sref" "$ignore_branches"; _board_layers "$offline"; } | awk -v mode="$mode" -v schema="$BOARD_SCHEMA" -v ref="$sref" -v base="$ref" -v kind="$kind" \
+  { _board_rows "$ref" "$sref" "$ignore_branches"; _board_team "$sref"; _board_layers "$offline"; } | awk -v mode="$mode" -v schema="$BOARD_SCHEMA" -v ref="$sref" -v base="$ref" -v kind="$kind" \
     -v commit="$(git rev-parse "$sref")" -v ctime="$(git log -1 --format=%cI "$sref")" \
     -v fetched="$fetched" -v offline="$offline" -v agentic="$agentic" -v maxw="$maxw" \
     -v ahead="$ahead" -v budget=2 -v claimh="$claimh" -v pubh="$pubh" -v idleh="$idleh" \
@@ -2280,6 +2536,14 @@ repo_declared() { [ -n "$1" ] && [ -n "$(repo_source "$1")" ]; }
 repo_setting() { local v="$1_$2"; printf '%s\n' "${!v:-$3}"; }
 repo_base_branch() { repo_setting BASE_BRANCH "$1" "$BASE_BRANCH"; }
 repo_finish_mode() { repo_setting FINISH_MODE "$1" "$FINISH_MODE"; }
+repo_branch_dev() {
+  local v="BASE_BRANCH_$1" d
+  d="${!v:-${BRANCH_DEV:-$BASE_BRANCH}}"
+  repo_setting BRANCH_DEV "$1" "$d"
+}
+repo_branch_release() { repo_setting BRANCH_RELEASE "$1" "$BRANCH_RELEASE"; }
+repo_branch_store() { repo_setting BRANCH_STORE "$1" "$BRANCH_STORE"; }
+repo_hotfix_merge_into() { repo_setting HOTFIX_MERGE_INTO "$1" "$HOTFIX_MERGE_INTO"; }
 # URL (schema://… o scp host:percorso) da clonare; altrimenti percorso locale (C:/… è un percorso).
 repo_is_url() {
   case "$1" in *://*) return 0 ;; [A-Za-z]:[\\/]*) return 1 ;; *:*) case "${1%%:*}" in ""|*/*) return 1 ;; esac; return 0 ;; esac
@@ -2293,7 +2557,7 @@ main_checkout() {
 }
 # Errori di configurazione di REPOS, uno per riga; nessuna riga se la configurazione è valida.
 repos_errors() {
-  local w name src seen=" " v mode br
+  local w name src seen=" " v key val mode br rdev rrel rsto rfix rest cur fseen
   while IFS= read -r w; do
     [ -n "$w" ] || continue
     name="${w%%=*}"; src="${w#*=}"
@@ -2312,13 +2576,47 @@ repos_errors() {
       pr) [ "$PUSH_CODE" = 1 ] || echo "FINISH_MODE_$name=pr richiede PUSH_CODE=1: la PR vive sul remoto del repo $name." ;;
       *) echo "FINISH_MODE_$name deve essere merge o pr (valore: '$mode')" ;;
     esac
+    # Rami permanenti per-repo opzionali (SPEC-035 RF-1).
+    v="BRANCH_DEV_$name"; rdev="${!v:-}"
+    v="BRANCH_RELEASE_$name"; rrel="${!v:-}"
+    v="BRANCH_STORE_$name"; rsto="${!v:-}"
+    v="HOTFIX_MERGE_INTO_$name"; rfix="${!v:-}"
+    for key in BRANCH_DEV BRANCH_RELEASE BRANCH_STORE; do
+      v="${key}_$name"; val="${!v:-}"
+      [ -n "$val" ] || continue
+      case "$val" in -*) echo "$v '$val' non è un nome di ramo valido" ;;
+        *) git check-ref-format --branch "$val" >/dev/null 2>&1 || echo "$v '$val' non è un nome di ramo valido" ;; esac
+    done
+    if { [ -n "$rdev" ] && [ -n "$rrel" ] && [ "$rdev" = "$rrel" ]; } ||
+       { [ -n "$rdev" ] && [ -n "$rsto" ] && [ "$rdev" = "$rsto" ]; } ||
+       { [ -n "$rrel" ] && [ -n "$rsto" ] && [ "$rrel" = "$rsto" ]; }; then
+      echo "BRANCH_DEV_$name, BRANCH_RELEASE_$name e BRANCH_STORE_$name devono essere rami distinti"
+    fi
+    if [ -n "$rfix" ]; then
+      case "$rfix" in *$'\n'*|*$'\r'*) echo "HOTFIX_MERGE_INTO_$name deve stare su una riga" ;;
+        *)
+          rest="$rfix"; fseen=" "
+          while :; do
+            cur="$(printf '%s' "${rest%%,*}" | sed 's/^[[:blank:]]*//; s/[[:blank:]]*$//')"
+            if [ -z "$cur" ] || [ "${cur#-}" != "$cur" ] || ! git check-ref-format --branch "$cur" >/dev/null 2>&1; then
+              echo "HOTFIX_MERGE_INTO_$name: nome ramo non valido '$cur'"
+            else
+              case "$fseen" in *" $cur "*) echo "HOTFIX_MERGE_INTO_$name: ramo duplicato '$cur'" ;; esac
+              fseen="$fseen$cur "
+            fi
+            case "$rest" in *,*) rest="${rest#*,}" ;; *) break ;; esac
+          done ;;
+      esac
+    fi
   done <<EOF
 $(repos_entries)
 EOF
   if [ -n "$REPOS" ] && [ "$AGENTIC" != 1 ]; then echo "REPOS richiede AGENTIC=1: i task dei repo fratelli si aprono con task.sh worktree."; fi
   # Impostazioni per un repo non dichiarato: quasi sempre un refuso nel nome.
-  for v in $(compgen -v BASE_BRANCH_; compgen -v FINISH_MODE_); do
+  for v in $(compgen -v BASE_BRANCH_; compgen -v FINISH_MODE_; compgen -v BRANCH_DEV_; compgen -v BRANCH_RELEASE_; compgen -v BRANCH_STORE_; compgen -v HOTFIX_MERGE_INTO_); do
     name="${v#BASE_BRANCH_}"; name="${name#FINISH_MODE_}"
+    name="${name#BRANCH_DEV_}"; name="${name#BRANCH_RELEASE_}"
+    name="${name#BRANCH_STORE_}"; name="${name#HOTFIX_MERGE_INTO_}"
     case "$seen" in *" $name "*) ;; *) echo "$v: repo '$name' non dichiarato in REPOS" ;; esac
   done
   return 0
@@ -2374,15 +2672,16 @@ task_code_context() {
   [ -n "$CODE_REPO" ] || return 0
   repo_declared "$CODE_REPO" ||
     { echo "✗ $(fm_get "$1" id): repo '$CODE_REPO' non dichiarato in REPOS." >&2; return 1; }
-  CODE_DIR="$(repo_checkout "$CODE_REPO")" || return 1
+  local checkout_base
+  checkout_base="$(task_effective_base_branch "$1")" || return 1
+  [ -z "$checkout_base" ] || valid_spec_branch "$checkout_base" || return 1
+  CODE_DIR="$(repo_checkout "$CODE_REPO" "$checkout_base")" || return 1
   CODE_BASE="$(repo_base_branch "$CODE_REPO")"
 }
 # git nel checkout del codice del task; ramo base e modalità di finish del codice del task.
 code_git() { git -C "${CODE_DIR:-.}" "$@"; }
 code_base() { printf '%s\n' "${CODE_BASE:-$BASE_BRANCH}"; }
 code_finish_mode() { if [ -n "$CODE_REPO" ]; then repo_finish_mode "$CODE_REPO"; else printf '%s\n' "$FINISH_MODE"; fi; }
-# Cartella Git comune (assoluta) del checkout $1: worktree dello stesso repository hanno la stessa.
-git_common_dir() { (cd "$1" && cd "$(git rev-parse --git-common-dir)" && pwd -P); }
 # ---------- preflight (SPEC-003 RF-3): l'ambiente offre ciò che il task richiede? ----------
 # Esegue le sonde di requires: con tools/probes/run.sh dell'hub, nella cartella $2 (default: l'hub).
 # PF_OK e PF_MISSING raccolgono l'esito.
@@ -2570,7 +2869,7 @@ cmd_worktree() {
   lock; require_base; require_clean; sync_base
   tf="$(task_file "$id")"; _assert_mine "$tf" "$id"
   sf="$(spec_file "$(fm_get "$tf" spec)")" || return 1
-  spec_base="$(fm_get "$sf" base_branch)"
+  spec_base="$(task_effective_base_branch "$tf")" || return 1
   [ -z "$spec_base" ] || valid_spec_branch "$spec_base" || die "base_branch non valido: $spec_base"
   lane="$(spec_lane "$sf")" || return 1
   # Repo fratello (SPEC-015 RF-3): checkout, sonde e ramo del task stanno nel repo dichiarato da repo:.
@@ -2720,7 +3019,7 @@ _deliver_apply() {
     code_git fetch -q "$REMOTE" "refs/heads/$branch" || return 1
   fi
   lane="$(task_lane "$tf")" || return 1
-  tip="$(integration_tip "$lane")" || return 1
+  tip="$(task_integration_tip "$tf" "$lane")" || return 1
   base="$(code_git merge-base "$DELIVER_SHA" "$tip")" ||
     { echo "✗ $ID: nessuna base comune tra la consegna e il ramo di integrazione." >&2; return 1; }
   fm_set "$tf" review_mode report
@@ -2953,7 +3252,7 @@ verify_approved_report() {
 
 # Prepara il merge sul checkout d’integrazione effettivo e ripete le prove richieste.
 _finish_prepare_merge() {
-  local approved="$1" tree
+  local approved="$1" tree left
   shift
   if ! git merge -q --no-ff --no-commit "$approved"; then
     git merge --abort
@@ -2966,10 +3265,15 @@ _finish_prepare_merge() {
         ! git diff --quiet || [ -n "$(git ls-files --others --exclude-standard)" ]; then
       # Il merge è partito da un checkout pulito. Annulla eventuali modifiche
       # del verificatore ai file tracciati prima di ripristinare il ramo base.
+      left="$(git ls-files --others --exclude-standard)"
       git restore --source="$tree" --staged --worktree -- . ||
         { echo "✗ $ID: ripristino dei file tracciati dopo la verifica non riuscito." >&2; return 1; }
       if git rev-parse -q --verify MERGE_HEAD >/dev/null; then git merge --abort; fi
       echo "✗ $ID: prove mirate fallite o checkout modificato durante la verifica." >&2
+      if [ -n "$left" ]; then
+        echo "✗ $ID: la verifica ha lasciato file non tracciati (restano nel checkout, rimuovili o ignorali):" >&2
+        printf '    %s\n' $left >&2
+      fi
       return 1
     fi
   fi
@@ -3029,6 +3333,10 @@ _finish_lane() {
     git merge -q --ff-only "$base_commit" ||
       die "Il remoto di stato è aggiornato. Riallinea il checkout locale di $STATE_BRANCH."
     ok "$ID chiuso: integrato il commit approvato $approved in $lane in locale (push del codice disabilitato: PUSH_CODE=0; metadati pushati su $STATE_BRANCH)."
+  elif [ "$PUSH_CODE" = 1 ]; then
+    git push -q "$REMOTE" "$lane_commit:refs/heads/$lane" || return 2
+    git merge -q --ff-only "$base_commit" || die "Codice pubblicato; riallinea il checkout locale di $STATE_BRANCH."
+    ok "$ID chiuso: codice integrato in $lane; stato aggiornato solo in locale."
   else
     printf 'update refs/heads/%s %s %s\nupdate refs/heads/%s %s %s\n' \
       "$lane" "$lane_commit" "$lane_start" "$STATE_BRANCH" "$base_commit" "$base_start" |
@@ -3117,7 +3425,7 @@ _delete_task_branch() {
 }
 # prune-branches [--dry-run]: elimina i rami dei task done già integrati; non tocca altri rami.
 cmd_prune_branches() {
-  local dry=0 a f br active="" CODE_REPO="" CODE_DIR="" CODE_BASE=""
+  local dry=0 a f br primary active="" CODE_REPO="" CODE_DIR="" CODE_BASE=""
   for a in "$@"; do
     case "$a" in --dry-run) dry=1 ;; *) die "Uso: task.sh prune-branches [--dry-run]" ;; esac
   done
@@ -3133,8 +3441,10 @@ cmd_prune_branches() {
     [ "$(fm_get "$f" status)" = done ] || continue
     br="$(fm_get "$f" branch)"; [ -n "$br" ] || continue
     case "$active" in *$'\n'"$br"$'\n'*|*$'\n'"$br") continue ;; esac
+    primary="$(task_primary_target "$f")" || continue
+    [ "$primary" != none ] || continue  # Il ramo standalone è il prodotto della spec.
     task_code_context "$f" || continue
-    BRANCH_PRUNE_DRY="$dry" _delete_task_branch "$br"
+    BRANCH_PRUNE_DRY="$dry" _delete_task_branch "$br" "$primary"
   done
   if [ "$dry" = 1 ]; then info "Dry-run: $PRUNED_BRANCHES rami verrebbero eliminati."
   else ok "prune-branches: $PRUNED_BRANCHES rami eliminati."; fi
@@ -3379,7 +3689,7 @@ _finish_repo_apply() {
 integration_outcome() {
   local commit="$1" url="$2" base ref
   base="$(code_base)"
-  if [ "$PUSH" = 1 ]; then
+  if [ "$PUSH_CODE" = 1 ]; then
     code_git fetch -q "$REMOTE" "refs/heads/$base:refs/remotes/$REMOTE/$base" 2>/dev/null || { echo unknown; return 0; }
     ref="refs/remotes/$REMOTE/$base"
   else
@@ -3392,13 +3702,15 @@ integration_outcome() {
 # PR unita → task done; PR chiusa senza merge → in-review, con la decisione in postazione.
 # Un task di un repo fratello si controlla nel suo repo (ramo base e PR); lo stato si registra nell'hub.
 integration_sync() {
-  local f id url outcome found=0 ID INTEGRATION_OUTCOME INTEGRATION_COMMIT CODE_REPO="" CODE_DIR="" CODE_BASE=""
+  local f id url outcome primary found=0 ID INTEGRATION_OUTCOME INTEGRATION_COMMIT CODE_REPO="" CODE_DIR="" CODE_BASE=""
   for f in $(all_tasks); do
     [ "$(fm_get "$f" status)" = integrating ] || continue
     found=1
     id="$(fm_get "$f" id)"; url="$(fm_get "$f" pr_url)"
     INTEGRATION_COMMIT="$(fm_get "$f" integration_commit)"
     if ! task_code_context "$f"; then info "$id: repo $(fm_get "$f" repo) non disponibile, stato non verificabile."; continue; fi
+    primary="$(task_primary_target "$f")" || continue
+    [ -z "$primary" ] || CODE_BASE="$primary"
     outcome="$(integration_outcome "$INTEGRATION_COMMIT" "$url")"
     case "$outcome" in
       merged|closed)
@@ -3427,6 +3739,7 @@ _integration_result_apply() {
     [ "$(fm_get "$tf" integration_commit)" = "$INTEGRATION_COMMIT" ] || return 0
   pr="$(fm_get "$tf" pr_url)"
   if [ "$INTEGRATION_OUTCOME" = merged ]; then
+    init_backports "$tf" || return 1
     fm_set "$tf" status done
     log_line "$tf" "done: $INTEGRATION_COMMIT unito in $(code_base)${CODE_REPO:+ del repo $CODE_REPO}${pr:+ — PR $pr}"
     echo "$tf"
@@ -3444,8 +3757,168 @@ cmd_sync() {
   integration_sync
 }
 
+# Applica il diff consegnato, non la storia del ramo primario. Il trailer
+# permette il retry se la pubblicazione è riuscita ma non lo stato.
+_stage_backport() {
+  local base="$1" approved="$2" tip="$3" marker="$4" stage checkout
+  STAGED_COMMIT=""
+  if [ -n "$(code_git log -1 --format=%H --fixed-strings --grep="$marker" "$tip")" ]; then
+    STAGED_COMMIT="$tip"; return 0
+  fi
+  stage="$(mktemp -d "${TMPDIR:-/tmp}/taskflow-backport.XXXXXXXX")" || return 1
+  checkout="$stage/code"
+  if ! code_git diff --binary --full-index --no-ext-diff --no-textconv "$base" "$approved" > "$stage/change.patch" ||
+     ! code_git worktree add -q --detach "$checkout" "$tip"; then
+    rm -f -- "$stage/change.patch"; rmdir "$stage"; return 1
+  fi
+  if [ ! -s "$stage/change.patch" ] || git -C "$checkout" apply --reverse --check --index "$stage/change.patch" 2>/dev/null; then
+    STAGED_COMMIT="$tip"
+  elif git -C "$checkout" apply --3way --index "$stage/change.patch"; then
+    if git -C "$checkout" diff --cached --quiet ||
+       git -C "$checkout" commit -qm "task($ID): backport in $BACKPORT_TARGET" -m "$marker"; then
+      STAGED_COMMIT="$(git -C "$checkout" rev-parse HEAD)"
+    fi
+  else
+    echo "✗ $ID: conflitto di backport su $BACKPORT_TARGET; destinazione e metadati invariati." >&2
+    echo "  Risolvi nella worktree separata $checkout, committa con trailer '$marker' e integra il risultato; poi rilancia backport." >&2
+    return 1
+  fi
+  code_git worktree remove --force "$checkout" || return 1
+  rm -f -- "$stage/change.patch"
+  rmdir "$stage" || return 1
+  [ -n "$STAGED_COMMIT" ]
+}
+
+_backport_record() {
+  local tf pending target remaining=""
+  tf="$(task_file "$ID")" || return 1
+  [ "$(fm_get "$tf" status)" = done ] && [ "$(fm_get "$tf" approved_commit)" = "$BACKPORT_APPROVED" ] ||
+    die "$ID: il task è cambiato durante il backport."
+  pending="$(fm_get "$tf" backport_pending)"
+  case ",$pending," in *",$BACKPORT_TARGET,"*) ;; *) return 0 ;; esac
+  while IFS= read -r target; do
+    [ -z "$target" ] || [ "$target" = "$BACKPORT_TARGET" ] || remaining="${remaining:+$remaining,}$target"
+  done <<< "$(printf '%s\n' "$pending" | tr ',' '\n')"
+  fm_set "$tf" backport_pending "$remaining"
+  log_line "$tf" "backport su $BACKPORT_TARGET a $STAGED_COMMIT"
+  echo "$tf"
+  close_spec_if_done "$tf"
+}
+
+_backport_pr_record() {
+  local tf
+  tf="$(task_file "$ID")" || return 1
+  [ "$(fm_get "$tf" status)" = done ] && [ "$(fm_get "$tf" approved_commit)" = "$BACKPORT_APPROVED" ] ||
+    die "$ID: il task è cambiato durante il backport."
+  log_line "$tf" "PR backport su $BACKPORT_TARGET: ${PR_URL:-da aprire a mano} (ramo $BACKPORT_PR_BRANCH a $STAGED_COMMIT)"
+  echo "$tf"
+}
+
+_backport_one() {
+  local tf="$1" BACKPORT_TARGET="$2" BACKPORT_APPROVED base tip marker checkout targets STAGED_COMMIT="" PR_URL="" BACKPORT_PR_BRANCH="" prev_code_base
+  valid_spec_branch "$BACKPORT_TARGET" || die "Destinazione backport non valida: $BACKPORT_TARGET"
+  targets="$(task_effective_merge_targets "$tf")" || return 1
+  case "$targets" in *,*) targets="${targets#*,}" ;; *) targets="" ;; esac
+  case ",$targets," in *",$BACKPORT_TARGET,"*) ;; *) die "$BACKPORT_TARGET non è una destinazione secondaria della spec." ;; esac
+  if [ -z "$CODE_REPO" ] && [ "$BACKPORT_TARGET" = "$STATE_BRANCH" ]; then
+    if state_split; then die "$STATE_BRANCH è il ramo di stato, non una destinazione del codice."; fi
+    [ "$PUSH_CODE:$PUSH_META" != 0:1 ] || die "Backport locale su $STATE_BRANCH: separa il ramo di stato per pubblicare solo i metadati."
+  fi
+  BACKPORT_APPROVED="$(fm_get "$tf" approved_commit)"
+  base="$(fm_get "$tf" delivery_base)"
+  is_commit_id "$BACKPORT_APPROVED" && is_commit_id "$base" && code_git merge-base --is-ancestor "$base" "$BACKPORT_APPROVED" ||
+    die "$ID: base o SHA della consegna approvata non disponibile; nessun backport eseguito."
+  tip="$(worktree_spec_base_tip "${CODE_DIR:-$ROOT}" "$BACKPORT_TARGET")" || return 1
+  marker="Taskflow-backport: $ID $BACKPORT_APPROVED"
+  _stage_backport "$base" "$BACKPORT_APPROVED" "$tip" "$marker" || return 1
+  if [ "$STAGED_COMMIT" != "$tip" ]; then
+    if [ "$(code_finish_mode)" = pr ] || [ "$BACKPORT_TARGET" = main ]; then
+      [ "$PUSH_CODE" = 1 ] || die "$ID: $BACKPORT_TARGET richiede il gate umano/PR (PUSH_CODE=0 non può pubblicare il ramo di PR)."
+      BACKPORT_PR_BRANCH="backport/$ID-$(printf '%s' "$BACKPORT_TARGET" | tr '/ ' '--')"
+      code_git push -q "$REMOTE" "+$STAGED_COMMIT:refs/heads/$BACKPORT_PR_BRANCH" ||
+        die "$ID: pubblicazione del ramo di backport $BACKPORT_PR_BRANCH non riuscita."
+      prev_code_base="$CODE_BASE"
+      CODE_BASE="$BACKPORT_TARGET"
+      pr_open "$BACKPORT_PR_BRANCH" "Backport $ID in $BACKPORT_TARGET: $(fm_get "$tf" title)" \
+        "Backport in $BACKPORT_TARGET del commit approvato $BACKPORT_APPROVED del task $ID. Aperta da task.sh backport."
+      CODE_BASE="$prev_code_base"
+      transact "task($ID): PR backport su $BACKPORT_TARGET" _backport_pr_record
+      ok "$ID: PR di backport aperta verso $BACKPORT_TARGET${PR_URL:+ ($PR_URL)}. Dopo il merge, rilancia: task.sh backport $ID --into $BACKPORT_TARGET"
+      return 0
+    fi
+    if [ "$PUSH_CODE" = 1 ]; then
+      code_git push -q "$REMOTE" "$STAGED_COMMIT:refs/heads/$BACKPORT_TARGET" ||
+        die "$BACKPORT_TARGET è cambiato o il push è stato rifiutato; backport ancora pendente."
+    else
+      checkout="$(code_git worktree list --porcelain | awk -v ref="refs/heads/$BACKPORT_TARGET" '
+        /^worktree / {path=substr($0,10)} $0 == "branch " ref {print path}')"
+      if [ -n "$checkout" ]; then
+        [ -z "$(git -C "$checkout" status --porcelain)" ] &&
+          [ "$(git -C "$checkout" symbolic-ref -q HEAD)" = "refs/heads/$BACKPORT_TARGET" ] &&
+          [ "$(git -C "$checkout" rev-parse HEAD)" = "$tip" ] &&
+          git -C "$checkout" merge -q --ff-only "$STAGED_COMMIT" || die "Checkout $checkout sporco o cambiato: backport non applicato."
+      else
+        code_git update-ref "refs/heads/$BACKPORT_TARGET" "$STAGED_COMMIT" "$tip" || die "Il ramo $BACKPORT_TARGET è cambiato."
+      fi
+    fi
+  fi
+  transact "task($ID): backport su $BACKPORT_TARGET" _backport_record
+  ok "$ID: backport completato su $BACKPORT_TARGET."
+}
+
+cmd_backport() {
+  require_agentic
+  local selector="${1:-}" mode=all only_target="" tf ID target pending found=0 CODE_REPO="" CODE_DIR="" CODE_BASE=""
+  [[ "$selector" =~ ^(SPEC-[0-9]+|T-[0-9]+-[0-9]+)$ ]] ||
+    die "Uso: task.sh backport <SPEC-NNN|T-NNN-NN> [--into <ramo> | --all]"
+  shift
+  case "$#" in
+    0) mode=all ;;
+    1)
+      [ "$1" = --all ] || die "Uso: task.sh backport <SPEC-NNN|T-NNN-NN> [--into <ramo> | --all]"
+      mode=all
+      ;;
+    2)
+      [ "$1" = --into ] && [ -n "$2" ] || die "Uso: task.sh backport <SPEC-NNN|T-NNN-NN> [--into <ramo> | --all]"
+      valid_spec_branch "$2" || die "Destinazione backport non valida: $2"
+      mode=into; only_target="$2"
+      ;;
+    *)
+      die "Uso: task.sh backport <SPEC-NNN|T-NNN-NN> [--into <ramo> | --all]"
+      ;;
+  esac
+  require_operator orchestratore
+  lock; require_base; require_clean; sync_base
+  case "$selector" in SPEC-*) spec_file "$selector" >/dev/null ;; *) task_file "$selector" >/dev/null ;; esac
+  for tf in $(all_tasks); do
+    ID="$(fm_get "$tf" id)"
+    [ "$ID" = "$selector" ] || [ "$(fm_get "$tf" spec)" = "$selector" ] || continue
+    [ "$(fm_get "$tf" status)" = done ] || continue
+    pending="$(fm_get "$tf" backport_pending)"
+    [ -n "$pending" ] || continue
+    task_code_context "$tf" || return 1
+    while IFS= read -r target; do
+      [ -n "$target" ] || continue
+      if [ "$mode" = into ] && [ "$target" != "$only_target" ]; then continue; fi
+      _backport_one "$tf" "$target" || return 1
+      found=1
+    done <<< "$(printf '%s\n' "$pending" | tr ',' '\n')"
+  done
+  [ "$found" = 1 ] || info "Nessun backport pendente per $selector${only_target:+ verso $only_target}."
+}
+
+_finish_standalone_apply() {
+  local tf
+  tf="$(task_file "$ID")" || return 1
+  [ "$(fm_get "$tf" status)" = in-review ] && [ "$(fm_get "$tf" approved_commit)" = "$approved" ] &&
+    [ "$(task_primary_target "$tf")" = none ] || die "$ID: la consegna standalone è cambiata."
+  [ "$(published_commit "$br")" = "$approved" ] || die "$ID: il ramo standalone pubblicato è cambiato."
+  MODE=done; REASON=""
+  _release_apply
+}
+
 _finish_agentic() {
-  local lane integration rc mode
+  local lane integration rc mode primary target STAGED_COMMIT=""
   local tf sf br approved start tip paths try state delivery_base tree
   local FINISH_AS_ORCHESTRATOR=0 ID="${1:-}" CODE_REPO="" CODE_DIR="" CODE_BASE=""
   [[ "$ID" =~ ^T-[0-9]+-[0-9]+$ ]] ||
@@ -3467,6 +3940,14 @@ _finish_agentic() {
     # Repo fratello (SPEC-015 RF-3): ramo, SHA, merge o PR nel repo di repo:, con BASE_BRANCH_<nome> e
     # FINISH_MODE_<nome>; i commit di stato restano nell'hub.
     task_code_context "$tf" || exit 1
+    primary="$(task_primary_target "$tf")" || return 1
+    if [ -n "$primary" ] && [ "$primary" != none ]; then
+      valid_spec_branch "$primary" || die "Destinazione non valida: $primary"
+      if [ -z "$CODE_REPO" ] && state_split && [ "$primary" = "$STATE_BRANCH" ]; then
+        die "$STATE_BRANCH è il ramo di stato, non una destinazione del codice."
+      fi
+      CODE_BASE="$primary"
+    fi
     mode="$(code_finish_mode)"
     [ "$(code_base)" != main ] || die "L'integrazione verso main spetta a una persona tramite il gate del remoto."
     state="$(fm_get "$tf" status)"
@@ -3500,11 +3981,20 @@ _finish_agentic() {
     if [ -n "$CODE_REPO" ] && [ -n "$lane" ]; then
       die "$ID: le corsie non sono disponibili per i task di un repo fratello (repo: $CODE_REPO): usa la corsia corrente."
     fi
-    integration="$(integration_tip "$lane")" || return 1
+    if [ -n "$lane" ] && [ -n "$primary" ]; then
+      die "$ID: usa merge_into con target corrente, oppure la corsia senza merge_into."
+    fi
+    integration="$(task_integration_tip "$tf" "$lane")" || return 1
     # Un repo fratello porta solo codice: spec, task e referti stanno nell'hub, non nel suo ramo.
     if [ -z "$CODE_REPO" ]; then
       git diff --quiet "$integration...$approved" -- "$SPECS_DIR" "$TASKS_DIR" reviews .taskflow ||
         die "Il ramo modifica spec, task, referti o configurazione: gestisci questi file dal ramo base."
+    fi
+    if [ "$primary" = none ]; then
+      _stage_integration "$approved" "$approved" "$@" || die "$ID: verifica del ramo standalone fallita."
+      transact "task($ID): done standalone su $br" _finish_standalone_apply
+      ok "$ID chiuso: il codice resta sul ramo standalone $br."
+      return 0
     fi
     delivery_base="$(fm_get "$tf" delivery_base)"
     if [ -n "$delivery_base" ]; then
@@ -3533,11 +4023,12 @@ _finish_agentic() {
     fi
     # Con il ramo di stato separato il codice va in BASE_BRANCH e lo stato done in STATE_BRANCH:
     # due commit pubblicati insieme, come per le corsie.
-    if [ -n "$lane" ] || state_split; then
+    target="${primary:-${lane:-$BASE_BRANCH}}"
+    if [ -n "$lane" ] || state_split || [ "$target" != "$BASE_BRANCH" ]; then
       rc=0
-      _finish_lane "${lane:-$BASE_BRANCH}" "$integration" "$start" "$approved" "$br" "$@" || rc=$?
+      _finish_lane "$target" "$integration" "$start" "$approved" "$br" "$@" || rc=$?
       case "$rc" in
-        0) _finish_remove_worktree "$br"; _delete_task_branch "$br" "${lane:-$BASE_BRANCH}"; return 0 ;;
+        0) _finish_remove_worktree "$br"; _delete_task_branch "$br" "$target"; return 0 ;;
         2) info "Pubblicazione atomica rifiutata, ricontrollo la corsia ($try/3)."; continue ;;
         *) die "$ID: integrazione di corsia interrotta." ;;
       esac
@@ -3600,9 +4091,14 @@ cmd_finish() {
     if [ "$rest" = 1 ]; then files+=("$a"); continue; fi
     case "$a" in --) rest=1 ;; --force) FORCE=1 ;; *) id="$a" ;; esac
   done
-  if [ "$BRANCHES" = 0 ]; then id="$(_cur_task_id "$id")"; _finish_local "$id" ${files[@]+"${files[@]}"}; return; fi
+  if [ "$BRANCHES" = 0 ]; then
+    id="$(_cur_task_id "$id")"; tf="$(task_file "$id")"
+    [ -z "$(task_primary_target "$tf")" ] || die "merge_into richiede la modalità agentica."
+    _finish_local "$id" ${files[@]+"${files[@]}"}; return
+  fi
   state_view
   id="$(_cur_task_id "$id")"; tf="$(task_file "$id")"; br="$(fm_get "$tf" branch)"
+  [ -z "$(task_primary_target "$tf")" ] || die "merge_into richiede la modalità agentica."
   local lane
   lane="$(task_lane "$tf")" || return 1
   [ -z "$lane" ] || die "Le corsie future richiedono la modalità agentica."
@@ -4205,14 +4701,23 @@ _retro_apply() {
   git status --porcelain -- docs/retrospettive | awk '{print $2}'
 }
 retro_alla_chiusura() {
-  local arg tid="" tf sf
-  for arg in "$@"; do case "$arg" in T-[0-9]*-[0-9]*) tid="$arg"; break ;; esac; done
+  local arg tid="" sid="" tf sf
+  for arg in "$@"; do
+    case "$arg" in
+      T-[0-9]*-[0-9]*) tid="$arg"; break ;;
+      SPEC-[0-9]*) sid="$arg"; break ;;
+    esac
+  done
   # finish e release senza id risolvono il task corrente e lo lasciano in ID.
-  [ -n "$tid" ] || tid="${ID:-}"
-  [ -n "$tid" ] || return 0
+  [ -n "$tid" ] || [ -n "$sid" ] || tid="${ID:-}"
+  [ -n "$tid" ] || [ -n "$sid" ] || return 0
   command -v python3 >/dev/null 2>&1 || return 0
-  tf="$(task_file "$tid" 2>/dev/null)" || return 0
-  RETRO_SPEC="$(fm_get "$tf" spec)"
+  if [ -n "$tid" ]; then
+    tf="$(task_file "$tid" 2>/dev/null)" || return 0
+    RETRO_SPEC="$(fm_get "$tf" spec)"
+  else
+    RETRO_SPEC="$sid"
+  fi
   sf="$(spec_file "$RETRO_SPEC" 2>/dev/null)" || return 0
   case "$(fm_get "$sf" status)" in done|ready) ;; *) return 0 ;; esac
   [ "$(git rev-parse --abbrev-ref HEAD)" = "$STATE_BRANCH" ] || return 0
@@ -4292,6 +4797,7 @@ Modalità agentica (AGENTIC=1):
                                         (FINISH_MODE=pr: pubblica il merge su integra/T-NNN-NN e apre o aggiorna la PR
                                         verso il ramo base con gh api/glab api, senza push sul ramo base; task integrating)
   sync                                  PR unita → task done; PR chiusa senza merge → in-review (decisione in postazione)
+  backport <SPEC-NNN|T-NNN-NN> [--into <ramo> | --all]  applica le consegne approvate ai rami secondari pendenti
 
 Modalità (.taskflow): PUSH=$PUSH (PUSH_META=$PUSH_META PUSH_CODE=$PUSH_CODE) BRANCHES=$BRANCHES AGENTIC=$AGENTIC MAX_WORKERS=$MAX_WORKERS
 Rami: stato su STATE_BRANCH=$STATE_BRANCH, codice integrato in BASE_BRANCH=$BASE_BRANCH (STATE_BRANCH vuoto = BASE_BRANCH)
@@ -4324,8 +4830,9 @@ if state_split && [ "$cmd" != check ]; then
   if msg="$(state_branch_error)"; then die "$msg"; fi
   [ "$BRANCHES" = 1 ] || die "STATE_BRANCH richiede BRANCHES=1: con un checkout condiviso stato e codice stanno sullo stesso ramo."
   # I comandi in lettura vedono lo stato del ramo di stato anche da worktree e rami di task.
-  case "$cmd" in list|available|mine|submit|brief|who-can) state_view ;; esac
+  case "$cmd" in list|available|mine|brief|who-can) state_view ;; esac
 fi
+[ "$cmd" != submit ] || state_view submit
 case "$cmd" in
   block-check)
     cmd_block_check "$@"
@@ -4335,7 +4842,7 @@ case "$cmd" in
   claim) cmd_claim "$@";; finish) cmd_finish "$@"; retro_alla_chiusura "$@";; pause) cmd_pause "$@";; release) cmd_release "$@"; retro_alla_chiusura "$@";; list) cmd_list "$@";; available) cmd_available "$@";;
   lane-sync) cmd_lane_sync "$@";;
   promote) cmd_promote "$@";;
-  sync) cmd_sync "$@";;
+  sync) cmd_sync "$@";; backport) cmd_backport "$@" && retro_alla_chiusura "$@";;
   prune-branches) cmd_prune_branches "$@";;
   worktree) cmd_worktree "$@";; preflight) cmd_preflight "$@";; submit) cmd_submit "$@";; deliver) cmd_deliver "$@";; review) cmd_review "$@";; authorize-review) cmd_authorize_review "$@";;
   retro) cmd_retro "$@";;
@@ -4771,6 +5278,8 @@ e `team.tsv` senza scriverli; con `--answers <file>` puoi ripetere una configura
 Una persona approva l’installazione e la squadra prima della scrittura; il wizard non fa commit né push.
 Poi esegui `bash tools/task.sh check` nella radice del progetto prima di aprire la prima spec.
 
+Un collega che si unisce a un progetto già configurato **non riesegue `install.sh`**: aggiorna il ramo base (`git pull`), esegue `bash tools/task.sh install-hooks` e `bash tools/task.sh check`, verifica gli eventuali percorsi dei repo fratelli in `.taskflow` (`REPOS`) e avvia `bash tools/avvia.sh`. Il prompt pronto è nel `README.md`, sezione «Per la tua AI».
+
 ## Rami
 - `main` — release stabili.
 - `develop` — integrazione. Qui vivono anche le prenotazioni dei task (commit di metadati).
@@ -4927,6 +5436,11 @@ usa `install.sh --update --agentic`. Commit e push dell'aggiornamento sul ramo d
 lo rendono disponibile agli altri cloni. La modalità richiede `PUSH=1`, `BRANCHES=1` e
 l'accesso Git in scrittura al ramo di integrazione per chi prenota, registra i verdetti o integra.
 
+Un collega che si unisce a un progetto già configurato non riesegue `install.sh`: aggiorna il ramo base
+(`git pull`), esegue `bash tools/task.sh install-hooks` e `bash tools/task.sh check`, verifica gli eventuali
+percorsi dei repo fratelli in `.taskflow` (`REPOS`) e avvia `bash tools/avvia.sh`; poi decide se aggiungere il proprio
+membro in `team.tsv` prima di congelare o prenotare.
+
 ## Riprendere da Git
 
 Apri il repository al ramo di integrazione e allinea il clone quando lavori con un
@@ -4942,6 +5456,10 @@ o tramite la separazione fra checkout di controllo e checkout di lavoro.
 | Worker | Brief, spec congelata, file del task e worktree assegnata | Commit sul ramo del task, SHA completo pubblicato, esito delle prove mirate e verifiche rinviate al blocco. |
 | Revisore | Brief, spec congelata, file del task, diff e worktree separata allo SHA consegnato | Referto JSON per criterio con evidenze indipendenti. Il profilo `agents/reviewer.md` nel sorgente della skill descrive la sequenza di verifica. |
 
+Un progetto appena installato non ha `docs/decisioni.md` né `docs/retrospettive/`:
+se mancano, saltali, non crearli di tua iniziativa e registra l’assenza nel brief
+dell’evolutiva. Li crea una persona, o `bash tools/task.sh retro SPEC-NNN`
+quando prepara la prima retrospettiva.
 Se un progetto nuovo è ancora privo di retrospettive, registralo nel brief
 dell’evolutiva. Il freeze, la decisione su un giro oltre il budget e il merge su
 `main` spettano a una persona abilitata. Un profilo di ruolo descrive
@@ -5013,7 +5531,8 @@ manuali ripetuti. In ogni rilievo del referto, il revisore aggiunge
 `categoria=nome` al campo `evidence`. La stessa categoria aiuta a
 raggruppare descrizioni diverse dello stesso problema. Registra i passi
 manuali con `manuale=nome` nel log o nelle note del task. I candidati propongono prima il riuso di risorse pertinenti.
-Registra una decisione in `docs/decisioni.md` citando il riferimento
+Registra una decisione in `docs/decisioni.md` (se il file manca, crealo con un
+titolo e una riga di spiegazione) citando il riferimento
 riportato nella bozza. Per conservare una scheda curata a mano rimuovi il
 commento iniziale che la identifica come bozza generata.
 

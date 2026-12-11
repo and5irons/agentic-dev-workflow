@@ -20,6 +20,7 @@ Prenotare, approvare e integrare si fa con task.sh.
   POST /action/backport  con --allow-freeze: task.sh backport T-NNN-NN --all, con token anti-CSRF
   POST /action/repo-branches  con --allow-freeze: rami permanenti di un repo fratello in .taskflow
   POST /action/spec-flow  con --allow-freeze: base_branch/merge_into dei task di un repo in una spec draft
+  POST /action/graphify  con --allow-freeze: crea o aggiorna il Knowledge Graph (graphify / graphify --update), con token anti-CSRF
 
 --every è un numero intero di secondi (1-3600). --port vale 4790; 0 prende una porta libera. La prima riga stampata è l'indirizzo.
 --open apre il browser di questa macchina. Codici di uscita: 0 fermato, 1 non può ascoltare,
@@ -32,6 +33,7 @@ import json
 import os
 import re
 import secrets
+import shutil
 import signal
 import socket
 import stat
@@ -745,6 +747,57 @@ def add_branches(folder, data):
             s.setdefault("repo_branches", spec_repo_branches(s.get("id"), data.get("tasks") or []))
 
 
+GRAPHIFY_OUT = "graphify-out"
+GRAPHIFY_URL = "https://github.com/Graphify-Labs/graphify"
+GRAPHIFY_MAX_BYTES = 64 * 1024 * 1024
+
+
+def graph_counts(path):
+    """Nodi, archi e comunità di graph.json (formati nodes/links o nodes/edges); None per ciò che manca o è illeggibile."""
+    counts = {"nodes": None, "edges": None, "communities": None}
+    try:
+        if os.path.getsize(path) > GRAPHIFY_MAX_BYTES:
+            return counts
+        with open(path, encoding="utf-8") as source:
+            graph = json.load(source)
+    except (OSError, ValueError, RecursionError, MemoryError):
+        return counts
+    if not isinstance(graph, dict):
+        return counts
+    nodes = graph.get("nodes")
+    if isinstance(nodes, list):
+        counts["nodes"] = len(nodes)
+        found = {json.dumps(n["community"], sort_keys=True, default=str) for n in nodes
+                 if isinstance(n, dict) and n.get("community") is not None}
+        counts["communities"] = len(found) or None
+    for key in ("links", "edges"):
+        if isinstance(graph.get(key), list):
+            counts["edges"] = len(graph[key])
+            break
+    return counts
+
+
+def graphify_state(folder, data):
+    """Stato del Knowledge Graph del progetto: graph.json, conteggi, data, graph.html, ultimo task fatto e graphify nel PATH."""
+    out_dir = os.path.join(folder, GRAPHIFY_OUT)
+    graph = os.path.join(out_dir, "graph.json")
+    state = {"installed": shutil.which("graphify") is not None, "exists": os.path.isfile(graph),
+             "nodes": None, "edges": None, "communities": None, "updated_at": "",
+             "html": os.path.isfile(os.path.join(out_dir, "graph.html")), "latest_done": ""}
+    if state["exists"]:
+        state.update(graph_counts(graph))
+        try:
+            state["updated_at"] = datetime.datetime.fromtimestamp(
+                os.stat(graph).st_mtime, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        except (OSError, OverflowError, ValueError):
+            pass
+    done = [m for m in (parse_utc(t.get("completed_at")) for t in (data.get("tasks") or [])
+                        if isinstance(t, dict) and t.get("section") == "fatti") if m]
+    if done:
+        state["latest_done"] = max(done).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return state
+
+
 def read_board(folder):
     script = os.path.join(folder, "tools", "task.sh")
     if not os.path.isfile(script):
@@ -763,7 +816,7 @@ def read_board(folder):
         return {"folder": folder, "error": "task.sh board non ha restituito JSON (versione del flusso senza board?)"}
     add_branches(folder, data)
     return {"folder": folder, "data": data, "develop": develop_state(folder, data),
-            "freeze_documents": freeze_documents(folder, data)}
+            "freeze_documents": freeze_documents(folder, data), "graphify": graphify_state(folder, data)}
 
 
 class Cache:
@@ -775,12 +828,14 @@ class Cache:
         self.results = {}
         # Azioni avviate dalla postazione, per (cartella, SPEC-NNN) o (cartella, T-NNN-NN): running, done o error.
         self.action_lock, self.freeze_actions, self.backport_actions = threading.Lock(), {}, {}
+        self.graphify_actions = {}
         # Esiti delle modifiche sincrone ai rami, per (cartella, repo) e (cartella, SPEC-NNN): done o error.
         self.repo_branch_results, self.spec_flow_results = {}, {}
 
     def _decorate(self, value):
         with self.action_lock:
             freezes, backports = dict(self.freeze_actions), dict(self.backport_actions)
+            graphify = dict(self.graphify_actions)
             repo_branches, spec_flows = dict(self.repo_branch_results), dict(self.spec_flow_results)
 
         def of(actions, folder):
@@ -788,6 +843,7 @@ class Cache:
 
         return [dict(entry, sync_result=self.results.get(i), freeze_actions=of(freezes, self.folders[i]),
                      backport_actions=of(backports, self.folders[i]),
+                     graphify_action=of(graphify, self.folders[i]).get("graphify") or {},
                      repo_branch_results=of(repo_branches, self.folders[i]),
                      spec_flow_results=of(spec_flows, self.folders[i]))
                 for i, entry in enumerate(value)]
@@ -801,7 +857,8 @@ class Cache:
     def acting(self):
         with self.action_lock:
             return any(state["state"] == "running"
-                       for actions in (self.freeze_actions, self.backport_actions) for state in actions.values())
+                       for actions in (self.freeze_actions, self.backport_actions, self.graphify_actions)
+                       for state in actions.values())
 
     def get(self):
         # Durante un'azione in background la pagina mostra l'ultima lettura invece di aspettare il lock.
@@ -828,12 +885,17 @@ class Cache:
         self._start_action(self.backport_actions, index, task, guard, "backport",
                            lambda: self._run_backport(index, task))
 
-    def _start_action(self, actions, index, name, guard, label, work):
+    def start_graphify(self, index, mode, guard=None):
+        """Come start_freeze, per graphify (create) o graphify --update (update) nella cartella del progetto."""
+        self._start_action(self.graphify_actions, index, "graphify", guard, "graphify",
+                           lambda: self._run_graphify(index, mode), mode)
+
+    def _start_action(self, actions, index, name, guard, label, work, mode=""):
         key = (self.folders[index], name)
         with self.action_lock:
             if actions.get(key, {}).get("state") == "running":
                 return
-            actions[key] = {"state": "running", "message": ""}
+            actions[key] = dict({"state": "running", "message": ""}, **({"mode": mode} if mode else {}))
         thread = threading.Thread(target=self._action_in_background, args=(actions, key, label, work, guard),
                                   daemon=True)
         try:
@@ -876,6 +938,26 @@ class Cache:
             return "Backport non confermato. Verifica lo stato del repository prima di riprovare."
         if result.returncode:
             return "Backport non riuscito: " + (result.stderr or result.stdout).strip()[:4000]
+        return ""
+
+    def _run_graphify(self, index, mode):
+        """Lancia graphify (o graphify --update) nel progetto. Da chiamare con self.lock acquisito."""
+        folder = self.folders[index]
+        label = "Aggiornamento del grafo" if mode == "update" else "Creazione del grafo"
+        exe = shutil.which("graphify")
+        if not exe:
+            return "{} non riuscita: graphify non è nel PATH ({}).".format(label, GRAPHIFY_URL)
+        try:
+            result = subprocess.run([exe, "--update"] if mode == "update" else [exe], cwd=folder,
+                                    stdin=subprocess.DEVNULL, env=dict(os.environ, GIT_TERMINAL_PROMPT="0"),
+                                    capture_output=True, text=True, errors="replace", timeout=3600)
+        except (OSError, subprocess.TimeoutExpired):
+            return "{} non confermata: graphify non è terminato correttamente.".format(label)
+        if result.returncode:
+            return "{} non riuscita: {}".format(label, (result.stderr or result.stdout).strip()[-4000:]
+                                                or "graphify è terminato con codice {}".format(result.returncode))
+        if not os.path.isfile(os.path.join(folder, GRAPHIFY_OUT, "graph.json")):
+            return "{} non riuscita: graphify non ha prodotto {}/graph.json.".format(label, GRAPHIFY_OUT)
         return ""
 
     def _run_freeze(self, index, spec, expected):
@@ -1756,6 +1838,63 @@ def render_backport(decisions, entry, task, index, token):
             ).format(texts, "".join(pills), error)
 
 
+GRAPHIFY_RUNNING = {"create": "In generazione…", "update": "In aggiornamento…"}
+
+
+def graphify_form(index, mode, token, label):
+    return ('<form method="POST" action="/action/graphify">'
+            '<input type="hidden" name="csrf" value="{}"><input type="hidden" name="repo" value="{}">'
+            '<input type="hidden" name="mode" value="{}"><button type="submit">{}</button></form>').format(
+                e(token), index, mode, e(label))
+
+
+def render_graphify(entry, index, token):
+    """Sezione Knowledge Graph (Graphify): stato di graphify-out/graph.json e azioni opt-in create/update."""
+    state = entry.get("graphify")
+    if not isinstance(state, dict):
+        return ""
+    action = entry.get("graphify_action") or {}
+    running = action.get("state") == "running"
+    can_run = bool(token) and bool(state.get("installed")) and not running
+    out = [open_board_section("Knowledge Graph (Graphify)")]
+    if state.get("exists"):
+        bits = []
+        for key, label in (("nodes", "nodi"), ("edges", "archi"), ("communities", "comunità")):
+            if isinstance(state.get(key), int):
+                bits.append('<span class="pill mono">{} {}</span>'.format(state[key], label))
+        if not bits:
+            bits.append('<span class="muted small">Conteggi non leggibili: graph.json incompleto o non valido.</span>')
+        updated = state.get("updated_at") or ""
+        if updated:
+            bits.append('<span class="pill mono">aggiornato <time datetime="{0}">{0}</time></span>'.format(e(updated)))
+        out.append('<div class="views small" style="margin:0 0 6px">{}</div>'.format("".join(bits)))
+        if state.get("html"):
+            out.append('<div class="small muted">Visualizzazione: <code>{}</code></div>'.format(
+                e(os.path.join(entry.get("folder", ""), GRAPHIFY_OUT, "graph.html"))))
+        graph_time, done_time = parse_utc(updated), parse_utc(state.get("latest_done"))
+        if graph_time and done_time and graph_time < done_time:
+            out.append('<div class="small" style="margin-top:6px"><span class="pill backport mono" role="status">'
+                       'Da aggiornare: graphify --update</span> <span class="muted">ultimo task fatto {}</span></div>'.format(
+                           e(state["latest_done"])))
+        mode, label = "update", "Aggiorna grafo"
+    else:
+        out.append('<div class="muted">Nessun grafo presente</div>')
+        mode, label = "create", "Crea grafo (graphify)"
+        if not state.get("installed"):
+            out.append('<p class="small muted">graphify non è nel PATH: installalo ({}) e poi esegui '
+                       '<code>graphify</code> nella cartella del progetto.</p>'.format(e(GRAPHIFY_URL)))
+    if running:
+        out.append('<div style="margin-top:6px"><span class="pill freezing" role="status">{}</span></div>'.format(
+            e(GRAPHIFY_RUNNING.get(action.get("mode"), GRAPHIFY_RUNNING["create"]))))
+    elif can_run:
+        out.append('<div style="margin-top:6px">{}</div>'.format(graphify_form(index, mode, token, label)))
+    if action.get("state") == "error":
+        out.append('<div class="freeze-error small" role="alert"><strong>Grafo non completato.</strong> {}</div>'.format(
+            e(action.get("message"))))
+    out.append("</details></section>")
+    return "".join(out)
+
+
 def render_project(entry, query=None, index=0, token=None, known_authors=None, freeze_token=None):
     folder = entry["folder"]
     name = os.path.basename(os.path.abspath(folder)) or folder
@@ -1901,6 +2040,7 @@ def render_project(entry, query=None, index=0, token=None, known_authors=None, f
             out.append("</div>")
         out.append("</details></section>")
 
+    out.append(render_graphify(entry, index, freeze_token))
     out.append(render_team(d.get("team")))
 
     out.append(open_board_section("Chi lavora"))
@@ -2054,7 +2194,8 @@ def make_handler(cache, every, restart=None, allow_freeze=False, readonly=False)
             backporting = self.path == "/action/backport" and allow_freeze
             configuring = self.path == "/action/repo-branches" and allow_freeze
             flowing = self.path == "/action/spec-flow" and allow_freeze
-            acting = freezing or backporting or configuring or flowing
+            graphifying = self.path == "/action/graphify" and allow_freeze
+            acting = freezing or backporting or configuring or flowing or graphifying
             if readonly or (self.path != "/align-develop" and not updating and not acting):
                 return self._refuse()
             plain = "text/plain; charset=utf-8"
@@ -2071,7 +2212,7 @@ def make_handler(cache, every, restart=None, allow_freeze=False, readonly=False)
             try:
                 fields = parse_qs(self.rfile.read(int(length)).decode('ascii'), keep_blank_values=True,
                                   strict_parsing=True, max_num_fields=8 if configuring else 7 if flowing
-                                  else 4 if freezing else 3 if backporting else 2)
+                                  else 4 if freezing else 3 if backporting or graphifying else 2)
             except (OSError, ValueError):
                 return self._send(400, plain, "Modulo non valido.\n")
             key = "csrf" if acting else "token"
@@ -2081,6 +2222,8 @@ def make_handler(cache, every, restart=None, allow_freeze=False, readonly=False)
                 return self._freeze(fields)
             if backporting:
                 return self._backport(fields)
+            if graphifying:
+                return self._graphify(fields)
             if configuring:
                 return self._repo_branches(fields)
             if flowing:
@@ -2132,6 +2275,19 @@ def make_handler(cache, every, restart=None, allow_freeze=False, readonly=False)
                 return self._send(404, plain, "Repository non configurato.\n")
             cache.start_backport(index, task, restart.guard if restart is not None else None)
             return self._send(303, plain, "Backport avviato: lo stato è nella postazione.\n", location="/")
+
+        def _graphify(self, fields):
+            plain = "text/plain; charset=utf-8"
+            if set(fields) != {"csrf", "repo", "mode"} or any(len(v) != 1 for v in fields.values()):
+                return self._send(400, plain, "Modulo del grafo non valido.\n")
+            repo, mode = fields["repo"][0], fields["mode"][0]
+            if not (re.fullmatch(r"[0-9]{1,8}", repo) and mode in ("create", "update")):
+                return self._send(400, plain, "Repository o modalità non valida.\n")
+            index = int(repo)
+            if index >= len(cache.folders):
+                return self._send(404, plain, "Repository non configurato.\n")
+            cache.start_graphify(index, mode, restart.guard if restart is not None else None)
+            return self._send(303, plain, "Grafo avviato: lo stato è nella postazione.\n", location="/")
 
         def _guarded(self, work):
             """Esegue una modifica sincrona fuori da un riavvio della postazione; None se il riavvio è in corso."""

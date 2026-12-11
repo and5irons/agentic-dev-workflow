@@ -248,7 +248,7 @@ ensure_state_branch() {
 STATE_VIEW=""
 _exit_cleanup() {
   [ "$BASH_SUBSHELL" -eq 0 ] || return 0
-  if [ "$LOCK_HELD" = 1 ]; then rmdir "$LOCKDIR" 2>/dev/null || true; fi
+  if [ "$LOCK_HELD" = 1 ]; then rm -rf "$LOCKDIR" 2>/dev/null || true; fi
   if [ -n "$STATE_VIEW" ]; then rm -rf "$STATE_VIEW"; fi
   return 0
 }
@@ -311,9 +311,21 @@ require_base() {
   git diff --quiet -- "$SPECS_DIR" "$TASKS_DIR" || die "Modifiche non committate in $SPECS_DIR/ o $TASKS_DIR/: sistemale prima."
   [ -z "$(git ls-files --others --exclude-standard -- "$SPECS_DIR" "$TASKS_DIR")" ] || die "File nuovi non committati in $SPECS_DIR/ o $TASKS_DIR/: committali prima."
 }
-sync_base() { [ "$PUSH_META" = 0 ] && return 0; git pull -q --rebase --autostash "$REMOTE" "$STATE_BRANCH" || die "Pull fallito: risolvi e riprova."; }
+sync_base() {
+  [ "$PUSH_META" = 0 ] && return 0
+  local br="${STATE_BRANCH:-$BASE_BRANCH}"
+  [ -n "$br" ] || die "Ramo di stato non configurato (STATE_BRANCH e BASE_BRANCH vuoti)."
+  git fetch -q "$REMOTE" "refs/heads/$br:refs/remotes/$REMOTE/$br" || die "Fetch di $REMOTE/$br fallito: risolvi e riprova."
+  git rebase -q --autostash "refs/remotes/$REMOTE/$br" || die "Rebase su $REMOTE/$br fallito: risolvi e riprova."
+}
 # Allinea il checkout di BASE_BRANCH (integrazione del codice). Senza STATE_BRANCH è sync_base.
-sync_code() { [ "$PUSH_CODE" = 0 ] && return 0; git pull -q --rebase --autostash "$REMOTE" "$BASE_BRANCH" || die "Pull fallito: risolvi e riprova."; }
+sync_code() {
+  [ "$PUSH_CODE" = 0 ] && return 0
+  local br="$BASE_BRANCH"
+  [ -n "$br" ] || die "Ramo base non configurato (BASE_BRANCH vuoto)."
+  git fetch -q "$REMOTE" "refs/heads/$br:refs/remotes/$REMOTE/$br" || die "Fetch di $REMOTE/$br fallito: risolvi e riprova."
+  git rebase -q --autostash "refs/remotes/$REMOTE/$br" || die "Rebase su $REMOTE/$br fallito: risolvi e riprova."
+}
 
 # Mutex di cartella: due task.sh nella stessa cartella non modificano spec/task insieme.
 # I checkout collegati condividono il mutex con il clone principale.
@@ -321,17 +333,31 @@ LOCKDIR="$(git rev-parse --git-common-dir)/taskflow.lock"
 LOCK_HELD=0
 lock() {
   [ "$LOCK_HELD" = 0 ] || return 0
-  local i
+  local i pid
   for i in $(seq 1 50); do
     if mkdir "$LOCKDIR" 2>/dev/null; then
       LOCK_HELD=1
       # Il mutex resta alla shell principale anche quando l'operazione usa sostituzioni di comando.
       trap _exit_cleanup EXIT
+      printf '%s\n' "$$" > "$LOCKDIR/pid" 2>/dev/null || true
       return 0
+    fi
+    if [ -f "$LOCKDIR/pid" ]; then
+      pid="$(cat "$LOCKDIR/pid" 2>/dev/null || true)"
+      case "$pid" in
+        ''|*[!0-9]*) ;;
+        *)
+          if ! kill -0 "$pid" 2>/dev/null; then
+            info "Lock orfano rilevato ($LOCKDIR, PID $pid non più attivo): rimuovo e riprovo."
+            rm -rf "$LOCKDIR" 2>/dev/null || true
+            continue
+          fi
+          ;;
+      esac
     fi
     sleep 0.2
   done
-  die "Un'altra operazione task.sh è in corso ($LOCKDIR). Se è rimasta appesa: rmdir $LOCKDIR"
+  die "Un'altra operazione task.sh è in corso ($LOCKDIR). Se è rimasta appesa: rm -rf $LOCKDIR"
 }
 
 commit_transition() {
@@ -533,7 +559,7 @@ cmd_block_check() {
     return 0
   fi
   executed="$(fm_get "$BLOCK_TASK" block_check_commit)"
-  LOCK_HELD=0; rmdir "$LOCKDIR" || die "Impossibile rilasciare il mutex prima della prova."
+  LOCK_HELD=0; rm -rf "$LOCKDIR" || die "Impossibile rilasciare il mutex prima della prova."
   BLOCK_EXIT=125
   if build="$(mktemp -d "${TMPDIR:-/tmp}/taskflow-block.XXXXXXXX")"; then
     if git worktree add -q --detach "$build/source" "$executed"; then
@@ -4045,7 +4071,8 @@ cmd_pause() {
 # adopt: collega a un task un ramo nato fuori dal flusso (RF-5). Registra solo il nome nel task:
 # il ramo non viene toccato, nessuna storia riscritta.
 _adopt_apply() {
-  local tf st cur t; tf="$(task_file "$ID")" || return 1; st="$(fm_get "$tf" status)"; cur="$(fm_get "$tf" branch)"
+  local tf st cur t CODE_REPO="" CODE_DIR="" CODE_BASE="" code_br
+  tf="$(task_file "$ID")" || return 1; st="$(fm_get "$tf" status)"; cur="$(fm_get "$tf" branch)"
   [ "$st" != done ] || { echo "✗ $ID è chiuso: crea un task nuovo per questo ramo." >&2; return 1; }
   if [ -n "$cur" ] && [ "$cur" != "$ADOPT_BR" ]; then echo "✗ $ID ha già il ramo $cur." >&2; return 1; fi
   for t in $(all_tasks); do
@@ -4053,6 +4080,21 @@ _adopt_apply() {
     [ "$(fm_get "$t" branch)" = "$ADOPT_BR" ] && { echo "✗ Il ramo $ADOPT_BR è già di $(fm_get "$t" id)." >&2; return 1; }
   done
   [ "$cur" = "$ADOPT_BR" ] && { echo "✗ $ID ha già il ramo $ADOPT_BR: niente da fare." >&2; return 1; }
+  task_code_context "$tf" || return 1
+  code_br="$(code_base)"
+  case "$ADOPT_BR" in "$BASE_BRANCH"|"$STATE_BRANCH"|"$code_br"|main|master|lane/*)
+    echo "✗ $ADOPT_BR non è un ramo di task." >&2; return 1 ;; esac
+  if [ "$PUSH_CODE" = 1 ]; then
+    code_git ls-remote --exit-code --heads "$REMOTE" "$ADOPT_BR" >/dev/null 2>&1 || {
+      echo "✗ Il ramo $ADOPT_BR non è su $REMOTE${CODE_REPO:+ del repo $CODE_REPO}: pubblicalo prima, così i colleghi lo vedono." >&2
+      return 1
+    }
+  else
+    code_git rev-parse -q --verify "refs/heads/$ADOPT_BR" >/dev/null || {
+      echo "✗ Il ramo $ADOPT_BR non esiste${CODE_REPO:+ nel repo $CODE_REPO}." >&2
+      return 1
+    }
+  fi
   fm_set "$tf" branch "$ADOPT_BR"; log_line "$tf" "adopt $ADOPT_BR"
   echo "$tf"
 }
@@ -4060,11 +4102,6 @@ cmd_adopt() {
   ADOPT_BR="${1:-}"; ID="${2:-}"
   [ -n "$ADOPT_BR" ] && [ -n "$ID" ] || die "Uso: task.sh adopt <ramo> T-NNN-NN"
   case "$ADOPT_BR" in "$BASE_BRANCH"|"$STATE_BRANCH"|main|master|lane/*) die "$ADOPT_BR non è un ramo di task." ;; esac
-  if [ "$PUSH_CODE" = 1 ]; then
-    git ls-remote --exit-code --heads "$REMOTE" "$ADOPT_BR" >/dev/null 2>&1 || die "Il ramo $ADOPT_BR non è su $REMOTE: pubblicalo prima, così i colleghi lo vedono."
-  else
-    git rev-parse -q --verify "refs/heads/$ADOPT_BR" >/dev/null || die "Il ramo $ADOPT_BR non esiste."
-  fi
   require_base; transact "task($ID): adopt $ADOPT_BR" _adopt_apply
   ok "$ADOPT_BR collegato a $ID (il ramo non è stato modificato)."
 }

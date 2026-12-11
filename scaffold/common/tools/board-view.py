@@ -115,6 +115,7 @@ a.pill,a.author-toggle{text-decoration:none}a.pill:hover{background:#27364F}
 .freeze-row{align-items:center}.freeze-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .freezing{background:#1E3A8A;color:#DBEAFE}
 .freeze-error{flex-basis:100%;margin:6px 0 0;padding:8px 10px;border:1px solid #7F1D1D;border-radius:8px;background:#2A1215;color:#FECACA;white-space:pre-wrap;word-break:break-word}
+.graphify-warn{flex-basis:100%;margin:6px 0 0;padding:8px 10px;border:1px solid #5B4513;border-radius:8px;background:#1F1A10;color:#FDE68A;white-space:pre-wrap;word-break:break-word}
 .spec-dialog{display:none;position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:100;padding:4vh 16px;box-sizing:border-box}
 .spec-dialog:target{display:flex;align-items:center;justify-content:center}
 .spec-dialog-panel{width:100%;max-width:900px;max-height:85vh;overflow:auto;box-sizing:border-box;padding:0 28px 24px;background:#171A21;border:1px solid #262B36;border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
@@ -752,6 +753,64 @@ GRAPHIFY_URL = "https://github.com/Graphify-Labs/graphify"
 GRAPHIFY_MAX_BYTES = 64 * 1024 * 1024
 
 
+def git_toplevel(folder):
+    """Cartella radice del repository Git di `folder`, oppure None se non è un repository Git."""
+    res = git_develop(folder, "rev-parse", "--show-toplevel")
+    if res is None or res.returncode != 0:
+        return None
+    return res.stdout.strip() or folder
+
+
+def graphify_is_ignored(folder):
+    """True se graphify-out/ è ignorato da Git, False se non è ignorato, None se non verificabile."""
+    root = git_toplevel(folder)
+    if not root:
+        return None
+    saw_not_ignored = False
+    for target in (GRAPHIFY_OUT, GRAPHIFY_OUT + "/"):
+        res = git_develop(root, "check-ignore", "-q", target)
+        if res is not None and res.returncode == 0:
+            return True
+        if res is not None and res.returncode == 1:
+            saw_not_ignored = True
+    return False if saw_not_ignored else None
+
+
+def ensure_graphify_gitignore(folder):
+    """Assicura in modo idempotente che graphify-out/ sia ignorato da Git; restituisce un avviso se non può."""
+    root = git_toplevel(folder)
+    if not root:
+        return ""
+    ignored = graphify_is_ignored(root)
+    if ignored is True or ignored is None:
+        return ""
+    gitignore = os.path.join(root, ".gitignore")
+    entry = GRAPHIFY_OUT + "/"
+    existing = ""
+    if os.path.exists(gitignore):
+        try:
+            with open(gitignore, "r", encoding="utf-8", errors="replace") as source:
+                existing = source.read()
+        except OSError as exc:
+            return ("{}/ non è ignorato da Git e .gitignore non è leggibile ({}). "
+                    "Aggiungi '{}' a .gitignore per evitare che blocchi freeze o claim.").format(
+                        GRAPHIFY_OUT, exc, entry)
+    lines = [line.strip() for line in existing.splitlines()]
+    if entry not in lines and GRAPHIFY_OUT not in lines and "/" + entry not in lines:
+        prefix = "\n" if existing and not existing.endswith(("\n", "\r")) else ""
+        try:
+            with open(gitignore, "a", encoding="utf-8") as target:
+                target.write(prefix + entry + "\n")
+        except OSError as exc:
+            return ("{}/ non è ignorato da Git e .gitignore non è scrivibile ({}). "
+                    "Aggiungi manualmente '{}' a .gitignore per evitare che blocchi freeze o claim.").format(
+                        GRAPHIFY_OUT, exc, entry)
+    if graphify_is_ignored(root) is False:
+        return ("{}/ non risulta ignorato da Git nonostante .gitignore. "
+                "Verifica le regole di .gitignore per evitare che blocchi freeze o claim.").format(GRAPHIFY_OUT)
+    return ""
+
+
 def graph_counts(path):
     """Nodi, archi e comunità di graph.json (formati nodes/links o nodes/edges); None per ciò che manca o è illeggibile."""
     counts = {"nodes": None, "edges": None, "communities": None}
@@ -783,7 +842,8 @@ def graphify_state(folder, data):
     graph = os.path.join(out_dir, "graph.json")
     state = {"installed": shutil.which("graphify") is not None, "exists": os.path.isfile(graph),
              "nodes": None, "edges": None, "communities": None, "updated_at": "",
-             "html": os.path.isfile(os.path.join(out_dir, "graph.html")), "latest_done": ""}
+             "html": os.path.isfile(os.path.join(out_dir, "graph.html")), "latest_done": "",
+             "ignored": graphify_is_ignored(folder)}
     if state["exists"]:
         state.update(graph_counts(graph))
         try:
@@ -911,13 +971,16 @@ class Cache:
         try:
             with self.lock:
                 try:
-                    error = work()
+                    outcome = work()
                 except Exception as exc:  # Lo stato non deve restare running per sempre.
-                    error = "{} non riuscito: errore inatteso ({}).".format(label.capitalize(), exc)
+                    outcome = "{} non riuscito: errore inatteso ({}).".format(label.capitalize(), exc)
                 finally:
                     self.value = None
                 with self.action_lock:
-                    actions[key] = {"state": "error" if error else "done", "message": error}
+                    if isinstance(outcome, dict):
+                        actions[key] = outcome
+                    else:
+                        actions[key] = {"state": "error" if outcome else "done", "message": outcome}
         finally:
             if guard is not None:
                 guard.release()
@@ -941,12 +1004,13 @@ class Cache:
         return ""
 
     def _run_graphify(self, index, mode):
-        """Lancia graphify update . nel progetto. Da chiamare con self.lock acquisito."""
+        """Assicura graphify-out/ in .gitignore e lancia graphify update . nel progetto. Da chiamare con self.lock acquisito."""
         folder = self.folders[index]
         label = "Aggiornamento del grafo" if mode == "update" else "Creazione del grafo"
         exe = shutil.which("graphify")
         if not exe:
             return "{} non riuscita: graphify non è nel PATH ({}).".format(label, GRAPHIFY_URL)
+        gitignore_warning = ensure_graphify_gitignore(folder)
         try:
             result = subprocess.run([exe, "update", "."], cwd=folder,
                                     stdin=subprocess.DEVNULL, env=dict(os.environ, GIT_TERMINAL_PROMPT="0"),
@@ -958,6 +1022,10 @@ class Cache:
                                                 or "graphify è terminato con codice {}".format(result.returncode))
         if not os.path.isfile(os.path.join(folder, GRAPHIFY_OUT, "graph.json")):
             return "{} non riuscita: graphify non ha prodotto {}/graph.json.".format(label, GRAPHIFY_OUT)
+        if not gitignore_warning:
+            gitignore_warning = ensure_graphify_gitignore(folder)
+        if gitignore_warning:
+            return {"state": "done", "message": gitignore_warning, "warning": gitignore_warning}
         return ""
 
     def _run_freeze(self, index, spec, expected):
@@ -1891,6 +1959,13 @@ def render_graphify(entry, index, token):
     if action.get("state") == "error":
         out.append('<div class="freeze-error small" role="alert"><strong>Grafo non completato.</strong> {}</div>'.format(
             e(action.get("message"))))
+    elif action.get("warning"):
+        out.append('<div class="graphify-warn small" role="alert"><strong>Avviso .gitignore.</strong> {}</div>'.format(
+            e(action.get("warning"))))
+    elif state.get("exists") and state.get("ignored") is False:
+        out.append('<div class="graphify-warn small" role="alert"><strong>Avviso .gitignore.</strong> '
+                   '{0}/ non è ignorato da Git: aggiungi <code>{0}/</code> a <code>.gitignore</code> '
+                   'per evitare che blocchi freeze o claim.</div>'.format(e(GRAPHIFY_OUT)))
     out.append("</details></section>")
     return "".join(out)
 

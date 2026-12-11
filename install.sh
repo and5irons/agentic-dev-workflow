@@ -217,6 +217,37 @@ install_team() {
 # Knowledge Graph (SPEC-037 RF-3): segnala lo stato di graphify-out/graph.json; con --with-graphify lo crea.
 # Non fa mai fallire l'installazione: graphify assente o in errore produce solo un avviso.
 GRAPHIFY_URL="https://github.com/Graphify-Labs/graphify"
+# Verifica che graphify-out/ sia ignorato da Git nel progetto target (SPEC-038 RF-2).
+ensure_graphify_gitignore() {
+  git -C "$ROOT" rev-parse --show-toplevel >/dev/null 2>&1 || return 0
+  if git -C "$ROOT" check-ignore -q graphify-out 2>/dev/null ||
+     git -C "$ROOT" check-ignore -q graphify-out/ 2>/dev/null; then
+    return 0
+  fi
+  local ignore="$ROOT/.gitignore"
+  if [ -f "$ignore" ] && grep -qxE '/?graphify-out/?' "$ignore"; then
+    return 0
+  fi
+  if [ -e "$ignore" ] && [ ! -w "$ignore" ]; then
+    echo "⚠ .gitignore non è scrivibile: aggiungi manualmente 'graphify-out/' a $ignore per evitare che graphify-out/ sporchi git status." >&2
+    return 0
+  fi
+  if [ ! -e "$ignore" ] && [ ! -w "$ROOT" ]; then
+    echo "⚠ Impossibile creare .gitignore in $ROOT: aggiungi manualmente 'graphify-out/' per evitare che graphify-out/ sporchi git status." >&2
+    return 0
+  fi
+  if (
+    if [ -s "$ignore" ] && [ -n "$(tail -c 1 "$ignore" 2>/dev/null || true)" ]; then
+      printf '\n' >> "$ignore"
+    fi
+    printf 'graphify-out/\n' >> "$ignore"
+  ) 2>/dev/null; then
+    ok ".gitignore: aggiunto graphify-out/"
+  else
+    echo "⚠ Impossibile scrivere $ignore: aggiungi manualmente 'graphify-out/' per evitare che graphify-out/ sporchi git status." >&2
+  fi
+  return 0
+}
 graphify_state() {
   if [ -f graphify-out/graph.json ]; then
     ok "Knowledge Graph: graphify-out/graph.json esiste già (aggiornalo con: graphify update .)"
@@ -242,6 +273,7 @@ if [ "$UPDATE" = 1 ]; then
   enable_agentic
   enable_state_branch
   enable_finish_mode
+  ensure_graphify_gitignore
   bash tools/task.sh check || true
   graphify_state
   ok "Aggiornato. Controlla con: git diff tools/ WORKFLOW.md"
@@ -342,6 +374,7 @@ fi
 [ -n "$TEAM" ] || [ "$AGENTIC" != 1 ] ||
   info "Nessuna squadra: per proporne una per la tecnologia del progetto usa install.sh --update --team kmp|ios|godot|web|generic."
 
+ensure_graphify_gitignore
 graphify_state
 
 echo

@@ -7,8 +7,8 @@ owner: andrea/worker-1@mac
 claimed_at: 2026-12-11T16:40Z
 branch: task/T-039-03-ui-board-view-py-card-specifiche-in-cors
 delivered_commit: a7b5339f44679bedc06b171906c5f771a7a91a39
-approved_commit: 
-review_round:
+approved_commit: a7b5339f44679bedc06b171906c5f771a7a91a39
+review_round: 1
 criteria_format: ids
 depends_on: T-039-02
 level: forte
@@ -18,6 +18,7 @@ external_id:
 created_at: 2026-12-11T14:26Z
 review_mode: report
 delivery_base: f954cc99c872ea7ae831e9fcaca177a17c1a92b7
+review_report: reviews/T-039-03/round-1.json
 ---
 
 # T-039-03 — UI board-view.py: card Specifiche in corso con avanzamento per repo e checklist chiusura
@@ -47,3 +48,4 @@ Solo git, bash e python3.
 - 2026-12-11T16:40Z — andrea/worker-1@mac — claim (era todo)
 - 2026-12-11T16:41Z — andrea/worker-1@mac — preflight ok
 - 2026-12-11T17:00Z — andrea/orchestratore@mac — deliver a7b5339f44679bedc06b171906c5f771a7a91a39 — owner andrea/worker-1@mac — test-board-in-progress-specs.sh e test-board-v062-ux.sh ok — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-11T17:00Z — andrea/orchestratore@mac — review approve a7b5339f44679bedc06b171906c5f771a7a91a39 — giro 1 — revisore andrea/revisore@mac — reviews/T-039-03/round-1.json — persona=andrea — membro=n/d — modello=n/d

@@ -2,7 +2,7 @@
 id: T-038-04
 spec: SPEC-038
 title: Gestione .gitignore graphify-out in install.sh --upgrade e POST /action/graphify
-status: in-review
+status: done
 owner: andrea/worker-2@mac
 claimed_at: 2026-12-11T14:29Z
 branch: task/T-038-04-gestione-gitignore-graphify-out-in-insta
@@ -50,3 +50,4 @@ Solo git, bash e python3.
 - 2026-12-11T14:29Z — andrea/worker-2@mac — preflight ok
 - 2026-12-11T14:42Z — andrea/orchestratore@mac — deliver 15cacd10d3dc04ca68cfe5c7d01d9af2bd5bad88 — owner andrea/worker-2@mac — test-graphify-gitignore.sh e test-board-graphify.sh ok — persona=andrea — membro=n/d — modello=n/d
 - 2026-12-11T14:49Z — andrea/orchestratore@mac — review approve 15cacd10d3dc04ca68cfe5c7d01d9af2bd5bad88 — giro 1 — revisore andrea/revisore@mac — reviews/T-038-04/round-1.json — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-11T14:50Z — andrea/worker-2@mac — done

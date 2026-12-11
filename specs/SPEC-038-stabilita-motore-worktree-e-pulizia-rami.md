@@ -32,22 +32,29 @@ Origine: prima prova reale multi-repo su Telemedicina (`v0.6.1`, `SPEC-000` hotf
   - Estendere `task.sh install-hooks` con l'opzione `--append` che, quando `core.hooksPath` punta a una directory esistente (es. `.githooks`), accoda in modo idempotente `bash tools/hooks/pre-commit || exit $?` al `pre-commit` esistente (creandolo eseguibile se assente) senza sovrascrivere gli hook del progetto.
 - **RF-6 · Gate preliminare di fattibilità build/test prima del consumo di token.**
   - Aggiornare `tasks/_TEMPLATE.md`, `scaffold/common/tasks/_TEMPLATE.md`, `AGENTIC.md` e `scaffold/common/AGENTIC.md` introducendo un passo obbligatorio pre-implementazione: verificare che build e suite di test siano effettivamente eseguibili nell'ambiente corrente prima di modificare codice o consumare token (fermandosi e segnalando il blocco se manca la toolchain, es. Xcode non aggiornato).
+- **RF-7 · `task.sh adopt` su repository fratelli (modalità hub multi-repo).**
+  - In `cmd_adopt`, leggere il campo `repo:` del task file e, se valorizzato (repo fratello in `REPOS`), verificare l'esistenza del ramo (`git ls-remote` / `git rev-parse`) nel checkout del repository fratello invece che sull'hub.
+- **RF-8 · Lock stantio (`.git/taskflow.lock`) con PID e diagnostica porta occupata in `avvia.sh`.**
+  - Salvare il PID del processo proprietario dentro `.git/taskflow.lock/pid` (o file di metadati del lock) in `lock()` e verificare con `kill -0` se il proprietario è ancora vivo: se il lock è orfano (PID non più attivo), rimuoverlo automaticamente con un avviso chiaro invece di bloccare indefinitamente i comandi successivi.
+  - In `avvia.sh` (e `scaffold/common/tools/avvia.sh`), se la porta richiesta (es. `4790`) è già occupata (`Address already in use`), mostrare un messaggio diagnostico chiaro che indichi porta, eventuale PID/comando occupante (se rilevabile con `lsof`/`ss`) e il suggerimento di `--port <N>` o della verifica del processo esistente.
 
 ## 2. Struttura
 - `tools/task.sh`, `scaffold/common/tools/task.sh`
+- `tools/avvia.sh`, `scaffold/common/tools/avvia.sh`
 - `tools/board-view.py`, `scaffold/common/tools/board-view.py`
 - `install.sh`
 - `tasks/_TEMPLATE.md`, `scaffold/common/tasks/_TEMPLATE.md`
 - `AGENTIC.md`, `scaffold/common/AGENTIC.md`
-- `tests/test-sync-and-cleanup.sh`, `tests/test-worktree-symlinks-and-hooks.sh`, `tests/test-graphify-gitignore.sh`
+- `tests/test-sync-and-cleanup.sh`, `tests/test-worktree-symlinks-and-hooks.sh`, `tests/test-graphify-gitignore.sh`, `tests/test-adopt-lock-avvia.sh`
 
 ## 3. Impatto sul codice
 | Area / file | Nuovo / Modifica | Note |
 |---|---|---|
-| `tools/task.sh`, `scaffold/common/tools/task.sh` | Modifica | `sync_base`/`sync_code`, `_finish_remove_worktree` + pulizia post-backport, `WORKTREE_SYMLINKS_<repo>`, `install-hooks --append`, check rami per-repo |
+| `tools/task.sh`, `scaffold/common/tools/task.sh` | Modifica | `sync_base`/`sync_code`, `_finish_remove_worktree` + pulizia post-backport, `WORKTREE_SYMLINKS_<repo>`, `install-hooks --append`, `cmd_adopt` multi-repo, lock PID stantio |
+| `tools/avvia.sh`, `scaffold/common/tools/avvia.sh` | Modifica | Diagnostica chiara per porta occupata (`--port <N>`, PID occupante) |
 | `install.sh`, `tools/board-view.py`, `scaffold/common/tools/board-view.py` | Modifica | Check e gestione `.gitignore` per `graphify-out/` |
 | `tasks/_TEMPLATE.md`, `AGENTIC.md` (+ `scaffold/common/`) | Modifica | Gate preliminare di fattibilità build/test |
-| `tests/test-sync-and-cleanup.sh`, `tests/test-worktree-symlinks-and-hooks.sh`, `tests/test-graphify-gitignore.sh` | Nuovo | Test isolati per ogni RF |
+| `tests/test-sync-and-cleanup.sh`, `tests/test-worktree-symlinks-and-hooks.sh`, `tests/test-graphify-gitignore.sh`, `tests/test-adopt-lock-avvia.sh` | Nuovo | Test isolati per ogni RF |
 
 Rischi:
 - `worktree remove --force` deve essere invocato **solo** dopo aver verificato `git status --porcelain` vuoto (nessuna modifica tracciata né file untracked non ignorato), per non perdere mai lavoro non committato.
@@ -56,12 +63,12 @@ Rischi:
 ## 4. Fuori scopo
 - Nuove viste dashboard (coperte da `SPEC-039`).
 - Generazione opt-in dei grafi nei sottorepo e documentazione as-is (coperti da `SPEC-040`).
-- Gate di test manuale umano (`REQUIRE_HUMAN_TEST`) e altri punti di `docs/feedback-v0.6.1.md` non presenti nel feedback Telemedicina (valutabili separatamente).
+- Gate di test manuale umano (`REQUIRE_HUMAN_TEST`) e qualità revisione UI (coperti da `SPEC-041`).
 
 ## 5. Task
-Da generare con `tools/task.sh new-task SPEC-038 "..."` in tagli atomici e parallelizzabili:
-1. `sync_base()`/`sync_code()` espliciti e sicuri contro `FETCH_HEAD` multipli + test
-2. Pulizia automatica worktree (ignorando artefatti gitignored) e branch locali/remoti dopo merge e backport + test
-3. `WORKTREE_SYMLINKS_<repo>`, verifica guidata rami per-repo e `install-hooks --append` + test
-4. Gestione `.gitignore` per `graphify-out/` in `install.sh --upgrade` e `POST /action/graphify` + test
-5. Gate preliminare di fattibilità build/test in `tasks/_TEMPLATE.md` e `AGENTIC.md` (+ scaffold)
+Generati con `tools/task.sh new-task SPEC-038 "..."` in tagli atomici e parallelizzabili:
+1. `T-038-01` — `sync_base()`/`sync_code()` sicuri contro `FETCH_HEAD` multipli, `cmd_adopt` multi-repo e lock PID stantio + test
+2. `T-038-02` — Pulizia automatica worktree (ignorando artefatti gitignored) e branch locali/remoti dopo merge e backport + test
+3. `T-038-03` — `WORKTREE_SYMLINKS_<repo>`, verifica guidata rami per-repo e `install-hooks --append` + test
+4. `T-038-04` — Gestione `.gitignore` per `graphify-out/` in `install.sh --upgrade` e `POST /action/graphify` + test
+5. `T-038-05` — Diagnostica porta occupata in `avvia.sh` e gate preliminare fattibilità build/test in template e `AGENTIC.md` + test

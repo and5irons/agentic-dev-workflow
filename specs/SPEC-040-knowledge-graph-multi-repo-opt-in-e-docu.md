@@ -1,10 +1,10 @@
 ---
 id: SPEC-040
 title: Knowledge Graph multi-repo opt-in e documentazione as-is compatta
-status: draft
+status: frozen
 author: and5irons@andferriw2
 created_at: 2026-12-11T14:22Z
-frozen_at:
+frozen_at: 2026-12-11T14:29Z
 amends: SPEC-037
 target: corrente
 lane_branch:

@@ -2,7 +2,7 @@
 id: T-037-01
 spec: SPEC-037
 title: UI board-view.py: dialog configurazione rami per-repo e override flussi pre-freeze
-status: in-review
+status: done
 level: forte
 estimate: 25m
 owner: andrea/opus@mac
@@ -44,3 +44,4 @@ Permettere dalla dashboard (via dialog CSRF-safe opt-in) di configurare i rami p
 - 2026-12-11T07:34Z — andrea/opus@mac — preflight ok
 - 2026-12-11T07:51Z — andrea/orchestratore@mac — deliver a8a1943326867fbdea0b9e30c44f293913cd0b9d — owner andrea/opus@mac — dialog Configura rami per-repo (POST /action/repo-branches) + override flussi per-repo nel dialog pre-freeze (POST /action/spec-flow), atomici con check/rollback e commit/push; test-board-v06-config + backport + freeze + check ok — persona=andrea — membro=n/d — modello=github-copilot/claude-opus-5.5
 - 2026-12-11T07:56Z — andrea/orchestratore@mac — review approve a8a1943326867fbdea0b9e30c44f293913cd0b9d — giro 1 — revisore andrea/codex@mac — reviews/T-037-01/round-1.json — persona=andrea — membro=n/d — modello=github-copilot/gpt-5.3-codex
+- 2026-12-11T07:57Z — andrea/opus@mac — done

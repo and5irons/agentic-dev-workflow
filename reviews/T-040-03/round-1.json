@@ -1,0 +1,24 @@
+{
+  "task": "T-040-03",
+  "round": 1,
+  "sha": "d87813b7337bd70fbf22cb87163c69c915cb622c",
+  "reviewer": "andrea/revisore@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "WORKFLOW.md, scaffold/common/WORKFLOW.md e README.md documentano scelta opt-in grafi AST sottorepo, .graphifyignore e doc as-is compatta."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Esplicitato codice come fonte di verità senza riscrivere spec congelate e flusso branch develop -> develop."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "cmp -s WORKFLOW.md scaffold/common/WORKFLOW.md OK, bash tests/test-doc-graphify-multirepo.sh OK, task.sh check OK."
+    }
+  ],
+  "verdict": "approve"
+}

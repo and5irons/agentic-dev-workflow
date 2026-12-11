@@ -42,6 +42,7 @@ BASE_BRANCH=develop; REMOTE=origin; BRANCH_PREFIX=task/; PUSH=1; PUSH_META=""; P
 ORCHESTRATOR_ID=""; HUMAN_ID=""
 BRANCH_TEMPLATE=""; STATE_BRANCH=""; FINISH_MODE=""; REPOS=""
 BRANCH_DEV=""; BRANCH_RELEASE=""; BRANCH_STORE=""; HOTFIX_MERGE_INTO=""
+WORKTREE_SYMLINKS=""
 [ -f .taskflow ] && . ./.taskflow
 # Politica push separata (SPEC-017 RF-6): se omessi o vuoti, ereditano PUSH (retrocompatibilità 100%).
 [ -n "$PUSH_META" ] || PUSH_META="$PUSH"
@@ -1245,6 +1246,7 @@ cmd_claim() {
   if [ "$owner" != "$(me)" ]; then
     info "Per i prossimi comandi del task usa TASKFLOW_ME=$(printf '%q' "$owner")."
   fi
+  _multirepo_branch_guidance "$tf"
   if [ "$BRANCHES" = 1 ] && [ "$AGENTIC" != 1 ] && [ "$no_branch" = 0 ]; then
     if git ls-remote --exit-code --heads "$REMOTE" "$br" >/dev/null 2>&1; then
       git fetch -q "$REMOTE" "$br" && git switch -q -c "$br" --track "$REMOTE/$br" 2>/dev/null || git switch -q "$br"
@@ -2282,12 +2284,46 @@ cmd_board() {
 }
 
 cmd_install_hooks() {
-  local force=0 cur a
-  for a in "$@"; do case "$a" in --force) force=1 ;; *) die "install-hooks: opzione sconosciuta: $a" ;; esac; done
+  local force=0 append=0 cur cur_disp a hook_dir hook_file
+  for a in "$@"; do
+    case "$a" in
+      --force) force=1 ;;
+      --append) append=1 ;;
+      *) die "install-hooks: opzione sconosciuta: $a" ;;
+    esac
+  done
+  [ "$force:$append" != "1:1" ] || die "install-hooks: usa --append oppure --force, non entrambi."
   cur="$(git config --get core.hooksPath || true)"
   if [ -n "$cur" ] && [ "$cur" != tools/hooks ] && [ "$force" = 0 ]; then
+    if [ "$append" = 1 ]; then
+      case "$cur" in
+        /*|[A-Za-z]:[\\/]*) hook_dir="$cur" ;;
+        *) hook_dir="$ROOT/$cur" ;;
+      esac
+      hook_dir="${hook_dir%/}"
+      cur_disp="${cur%/}"
+      [ -d "$hook_dir" ] || die "install-hooks --append: la directory core.hooksPath \"$cur\" non esiste ($hook_dir)."
+      hook_file="$hook_dir/pre-commit"
+      if [ ! -f "$hook_file" ]; then
+        printf '#!/usr/bin/env bash\n' > "$hook_file"
+      fi
+      if grep -Fq 'tools/hooks/pre-commit' "$hook_file"; then
+        chmod +x "$hook_file" tools/hooks/* tools/task.sh 2>/dev/null || true
+        ok "Hook già collegato in $cur_disp/pre-commit (core.hooksPath=$cur)."
+      else
+        if [ -s "$hook_file" ] && [ -n "$(tail -c 1 "$hook_file" 2>/dev/null || true)" ]; then
+          printf '\n' >> "$hook_file"
+        fi
+        printf 'bash tools/hooks/pre-commit || exit $?\n' >> "$hook_file"
+        chmod +x "$hook_file" tools/hooks/* tools/task.sh 2>/dev/null || true
+        ok "Hook accodato a $cur_disp/pre-commit (core.hooksPath=$cur)."
+      fi
+      return 0
+    fi
     echo "⚠ core.hooksPath è già \"$cur\": non lo cambio, per non disattivare i hook esistenti." >&2
-    echo "  Aggiungi questa riga al pre-commit già in uso in $cur:" >&2
+    echo "  Per accodare il controllo al pre-commit in $cur:" >&2
+    echo "    bash tools/task.sh install-hooks --append" >&2
+    echo "  Oppure aggiungi questa riga al pre-commit già in uso in $cur:" >&2
     echo "    bash tools/hooks/pre-commit || exit \$?" >&2
     echo "  Oppure rilancia con: bash tools/task.sh install-hooks --force" >&2
     return 0
@@ -2438,6 +2474,7 @@ repo_branch_dev() {
 repo_branch_release() { repo_setting BRANCH_RELEASE "$1" "$BRANCH_RELEASE"; }
 repo_branch_store() { repo_setting BRANCH_STORE "$1" "$BRANCH_STORE"; }
 repo_hotfix_merge_into() { repo_setting HOTFIX_MERGE_INTO "$1" "$HOTFIX_MERGE_INTO"; }
+repo_worktree_symlinks() { repo_setting WORKTREE_SYMLINKS "$1" "$WORKTREE_SYMLINKS"; }
 # URL (schema://… o scp host:percorso) da clonare; altrimenti percorso locale (C:/… è un percorso).
 repo_is_url() {
   case "$1" in *://*) return 0 ;; [A-Za-z]:[\\/]*) return 1 ;; *:*) case "${1%%:*}" in ""|*/*) return 1 ;; esac; return 0 ;; esac
@@ -2507,10 +2544,11 @@ $(repos_entries)
 EOF
   if [ -n "$REPOS" ] && [ "$AGENTIC" != 1 ]; then echo "REPOS richiede AGENTIC=1: i task dei repo fratelli si aprono con task.sh worktree."; fi
   # Impostazioni per un repo non dichiarato: quasi sempre un refuso nel nome.
-  for v in $(compgen -v BASE_BRANCH_; compgen -v FINISH_MODE_; compgen -v BRANCH_DEV_; compgen -v BRANCH_RELEASE_; compgen -v BRANCH_STORE_; compgen -v HOTFIX_MERGE_INTO_); do
+  for v in $(compgen -v BASE_BRANCH_; compgen -v FINISH_MODE_; compgen -v BRANCH_DEV_; compgen -v BRANCH_RELEASE_; compgen -v BRANCH_STORE_; compgen -v HOTFIX_MERGE_INTO_; compgen -v WORKTREE_SYMLINKS_); do
     name="${v#BASE_BRANCH_}"; name="${name#FINISH_MODE_}"
     name="${name#BRANCH_DEV_}"; name="${name#BRANCH_RELEASE_}"
     name="${name#BRANCH_STORE_}"; name="${name#HOTFIX_MERGE_INTO_}"
+    name="${name#WORKTREE_SYMLINKS_}"
     case "$seen" in *" $name "*) ;; *) echo "$v: repo '$name' non dichiarato in REPOS" ;; esac
   done
   return 0
@@ -2775,6 +2813,7 @@ cmd_worktree() {
   else
     dir="$ROOT"
   fi
+  _multirepo_branch_guidance "$tf"
   # Prima di aprire il checkout: l'ambiente deve offrire ciò che il task richiede.
   if [ -n "$skip" ]; then
     _preflight_record "$id" "preflight saltato: $skip" "preflight saltato"
@@ -2812,7 +2851,89 @@ cmd_worktree() {
     else base="$(integration_tip "$lane")" || return 1; fi
     git -C "$dir" worktree add -b "$br" "$path" "$base"
   fi
+  _worktree_apply_symlinks "$dir" "$path" "$repo"
   post_worktree_hook "$id" "$path"
+}
+# Verifica guidata dei rami per-repo in modalità hub multi-repo (SPEC-038 RF-4).
+_multirepo_branch_guidance() {
+  local tf="$1" repo sf stype base dest v rrel tbase sbase id
+  [ -n "$REPOS" ] || return 0
+  repo="$(fm_get "$tf" repo)"
+  [ -n "$repo" ] || return 0
+  sf="$(spec_file "$(fm_get "$tf" spec)")" || return 0
+  id="$(fm_get "$tf" id)"
+  base="$(task_effective_base_branch "$tf" 2>/dev/null || true)"
+  [ -n "$base" ] || base="$(repo_base_branch "$repo")"
+  dest="$(task_effective_merge_targets "$tf" 2>/dev/null || true)"
+  [ -n "$dest" ] || dest="$(repo_base_branch "$repo")"
+  info "repo=$repo: base=$base -> merge_into=$dest"
+  stype="$(fm_get "$sf" spec_type)"
+  case "$stype" in
+    hotfix|release-fix)
+      v="BRANCH_RELEASE_$repo"; rrel="${!v:-}"
+      tbase="$(fm_get "$tf" base_branch)"
+      sbase="$(fm_get "$sf" base_branch)"
+      if [ -z "$rrel" ] && [ -z "$tbase" ] && [ -z "$sbase" ]; then
+        echo "⚠ $id (repo=$repo, spec_type=$stype): BRANCH_RELEASE_$repo non è configurato in .taskflow e manca un base_branch: esplicito." >&2
+        echo "  Rami attuali: base=$base -> merge_into=$dest." >&2
+        echo "  Per gestire i rami di '$repo' mantenendo un'unica macro-specifica sull'hub:" >&2
+        echo "    • configura BRANCH_RELEASE_$repo=<ramo> (e opz. HOTFIX_MERGE_INTO_$repo=\"<ramo>, <dev>\") in .taskflow, oppure" >&2
+        echo "    • imposta base_branch: <ramo> e merge_into: <rami> sul task ($tf)." >&2
+      fi
+      ;;
+  esac
+}
+# Valida che un percorso per WORKTREE_SYMLINKS sia relativo e sicuro (no assoluti, no .., no \).
+_worktree_symlink_safe_rel() {
+  local p="$1"
+  [ -n "$p" ] || return 1
+  case "$p" in
+    /*|[A-Za-z]:*|*\\*) return 1 ;;
+    .|..|../*|*/..|*/../*|*/.|*/./*) return 1 ;;
+  esac
+  return 0
+}
+# Crea nella nuova worktree i symlink dichiarati in WORKTREE_SYMLINKS_<repo> (fallback WORKTREE_SYMLINKS)
+# per i file/directory esistenti nel checkout principale del repo del task (SPEC-038 RF-4).
+_worktree_apply_symlinks() {
+  local dir="$1" worktree="$2" repo="${3:-}" raw="" src_root item rel src dst dst_dir
+  if [ -n "$repo" ]; then
+    raw="$(repo_worktree_symlinks "$repo")"
+  else
+    raw="$WORKTREE_SYMLINKS"
+  fi
+  [ -n "$raw" ] || return 0
+  src_root="$(git -C "$dir" worktree list --porcelain | sed -n '1s/^worktree //p')"
+  [ -n "$src_root" ] || src_root="$dir"
+  src_root="$(cd "$src_root" && pwd -P)"
+  set -f
+  # shellcheck disable=SC2086
+  set -- $raw
+  set +f
+  for item in "$@"; do
+    rel="$item"
+    if ! _worktree_symlink_safe_rel "$rel"; then
+      echo "⚠ WORKTREE_SYMLINKS: percorso relativo non sicuro ignorato: $item" >&2
+      continue
+    fi
+    while [ "${rel%/}" != "$rel" ]; do rel="${rel%/}"; done
+    while [ "${rel#./}" != "$rel" ]; do rel="${rel#./}"; done
+    if ! _worktree_symlink_safe_rel "$rel"; then
+      echo "⚠ WORKTREE_SYMLINKS: percorso relativo non sicuro ignorato: $item" >&2
+      continue
+    fi
+    src="$src_root/$rel"
+    dst="$worktree/$rel"
+    [ -e "$src" ] || continue
+    if [ -e "$dst" ] || [ -L "$dst" ]; then
+      info "Symlink worktree saltato (esiste già): $rel"
+      continue
+    fi
+    dst_dir="$(dirname "$dst")"
+    mkdir -p -- "$dst_dir"
+    ln -s "$src" "$dst"
+    info "Symlink worktree: $rel -> $src"
+  done
 }
 # Hook locale facoltativo del clone principale (non versionato): prepara la worktree appena creata,
 # per esempio file gitignored come local.properties o codegen. Argomenti: clone principale, worktree.
@@ -4751,7 +4872,7 @@ Uso: tools/task.sh <comando>
   adopt <ramo> T-NNN-NN                 collega a un task un ramo nato fuori dal flusso
   brief T-NNN-NN [worker|revisore]      brief del task: file, criteri, ramo e specifica esterna collegata
   check [--staged | --against <ref>]    validazioni (hook e CI)
-  install-hooks [--force]               attiva il pre-commit (non sovrascrive un core.hooksPath altrove)
+  install-hooks [--append | --force]    attiva il pre-commit (--append accoda a un core.hooksPath esistente)
 
 Modalità agentica (AGENTIC=1):
   worktree T-NNN-NN [percorso]          apre il task prenotato in un checkout separato (prima esegue il preflight;

@@ -2,7 +2,7 @@
 id: T-038-03
 spec: SPEC-038
 title: WORKTREE_SYMLINKS per-repo, check rami guidato e install-hooks --append
-status: in-review
+status: done
 owner: andrea/worker-1@mac
 claimed_at: 2026-12-11T15:37Z
 branch: task/T-038-03-worktree-symlinks-per-repo-check-rami-gu
@@ -50,3 +50,4 @@ Solo git, bash e python3.
 - 2026-12-11T15:37Z — andrea/worker-1@mac — preflight ok
 - 2026-12-11T15:48Z — andrea/orchestratore@mac — deliver 57fe70dbd74ce98dd137e0f40082e810b4c6efea — owner andrea/worker-1@mac — test-worktree-symlinks-and-hooks.sh (47 ok, 0 falliti) ok — persona=andrea — membro=n/d — modello=n/d
 - 2026-12-11T15:48Z — andrea/orchestratore@mac — review approve 57fe70dbd74ce98dd137e0f40082e810b4c6efea — giro 1 — revisore andrea/revisore@mac — reviews/T-038-03/round-1.json — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-11T15:48Z — andrea/worker-1@mac — done

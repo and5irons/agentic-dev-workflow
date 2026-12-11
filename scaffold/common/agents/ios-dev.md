@@ -26,8 +26,10 @@ Le convenzioni già presenti nel progetto vincono su indicazioni generali in con
 - Usa i servizi KMP, se presenti, tramite il framework importato in Xcode; non modificare il codice generato.
 - Per rigenerare il progetto ricorda che potrebbe esserci il `.yml` (es. XcodeGen).
 
-## Build e dispositivi
+## Build, ispezione UI e dispositivi
 - Considera le configurazioni dei target e degli schemi Xcode.
+- **Leggi per intero ogni file modificato** e ispeziona **tutti gli helper, classi base ed extension** chiamati nello stesso file, anche sulle righe non toccate dal diff (es. doppio scaling di font/Dynamic Type, doppio binding, lifecycle o modifier già applicati), per evitare regressioni runtime dovute al contesto invariato.
+- Nelle note di consegna e nelle evidenze sui **criteri UI**, dichiara esplicitamente se la verifica è stata **solo statica/build** (compilazione Xcode, analisi statica, test unitari) oppure **eseguita anche a runtime** (simulatore o dispositivo fisico).
 - Tieni conto delle differenze tra simulatore e dispositivo fisico, in particolare per i dispositivi medici non testabili su simulatore: segnalalo esplicitamente quando una verifica richiede hardware fisico.
 
 ## Accessibilità

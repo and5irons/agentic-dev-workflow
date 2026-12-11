@@ -17,6 +17,10 @@ Prenotare, approvare e integrare si fa con task.sh.
   /             la pagina, che si ricarica ogni --every secondi (20)
   /status.json  la stessa lettura come dati: una voce per cartella, con "data" o "error"
   POST /align-develop  richiesta esplicita dal form locale, con token anti-CSRF
+  POST /action/backport  con --allow-freeze: task.sh backport T-NNN-NN --all, con token anti-CSRF
+  POST /action/repo-branches  con --allow-freeze: rami permanenti di un repo fratello in .taskflow
+  POST /action/spec-flow  con --allow-freeze: base_branch/merge_into dei task di un repo in una spec draft
+  POST /action/graphify  con --allow-freeze: crea o aggiorna il Knowledge Graph (graphify / graphify --update), con token anti-CSRF
 
 --every è un numero intero di secondi (1-3600). --port vale 4790; 0 prende una porta libera. La prima riga stampata è l'indirizzo.
 --open apre il browser di questa macchina. Codici di uscita: 0 fermato, 1 non può ascoltare,
@@ -29,10 +33,13 @@ import json
 import os
 import re
 import secrets
+import shutil
 import signal
 import socket
+import stat
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import webbrowser
@@ -116,6 +123,13 @@ a.pill,a.author-toggle{text-decoration:none}a.pill:hover{background:#27364F}
 .spec-text{margin:16px 0 0;padding:16px 18px;background:#0F1115;border:1px solid #262B36;border-radius:8px;white-space:pre-wrap;word-break:break-word;font:14px/1.65 'JetBrains Mono',ui-monospace,Menlo,monospace}
 .spec-dialog li{margin:4px 0}.spec-dialog form{margin-top:18px}
 .spec-dialog button{font:inherit;font-weight:600;padding:8px 16px;border-radius:8px;border:1px solid #3B82F6;background:#3B82F6;color:#fff;cursor:pointer}
+.backport{background:#3A2A0F;color:#FDE68A}.backport-row form{margin:0}
+.backport-row button{font:inherit;font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;border:1px solid #F59E0B;background:#B45309;color:#fff;cursor:pointer}
+.spec-repos{margin-top:6px}.spec-repos div{margin-top:3px}
+.config-form label{display:block;margin:12px 0 0}.config-form label .muted{margin-left:6px}
+.config-form input[type=text]{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:7px 10px;background:#0F1115;color:#E6E8EC;border:1px solid #262B36;border-radius:6px;font:13px 'JetBrains Mono',ui-monospace,Menlo,monospace}
+.config-form button{margin-top:14px}.flow-form{padding:4px 0 14px;border-bottom:1px solid #262B36}
+.config-done{margin:10px 0 0;color:#86EFAC}
 """
 
 
@@ -365,6 +379,425 @@ def freeze_documents(folder, data):
     return documents
 
 
+BRANCH_CONFIG_SCRIPT = (
+    'BASE_BRANCH=develop; BRANCH_DEV=""; BRANCH_RELEASE=""; BRANCH_STORE=""; HOTFIX_MERGE_INTO=""; '
+    '[ ! -f .taskflow ] || . ./.taskflow >/dev/null 2>&1 || exit 1; '
+    'for v in BASE_BRANCH BRANCH_DEV BRANCH_RELEASE BRANCH_STORE HOTFIX_MERGE_INTO '
+    '$(compgen -v BASE_BRANCH_; compgen -v BRANCH_DEV_; compgen -v BRANCH_RELEASE_; '
+    'compgen -v BRANCH_STORE_; compgen -v HOTFIX_MERGE_INTO_); do printf "%s=%s\\0" "$v" "${!v}"; done')
+
+
+def branch_config(folder):
+    """Chiavi dei rami di .taskflow (globali e _<repo>), lette sorgendo il file come fa task.sh."""
+    try:
+        out = subprocess.run(["bash", "-c", BRANCH_CONFIG_SCRIPT], cwd=folder, stdin=subprocess.DEVNULL,
+                             capture_output=True, text=True, errors="replace", timeout=5)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if out.returncode:
+        return None
+    return dict(item.partition("=")[::2] for item in out.stdout.split("\0") if "=" in item)
+
+
+TASKFLOW_SETTINGS_SCRIPT = (
+    'BASE_BRANCH=develop; REMOTE=origin; PUSH=1; PUSH_META=""; STATE_BRANCH=""; REPOS=""; '
+    '[ ! -f .taskflow ] || . ./.taskflow >/dev/null 2>&1 || exit 1; '
+    'for v in BASE_BRANCH REMOTE PUSH PUSH_META STATE_BRANCH REPOS; do printf "%s=%s\\0" "$v" "${!v}"; done')
+# Chiavi _<repo> di .taskflow modificabili dal dialog Configura rami: (chiave, campo del form, descrizione).
+REPO_BRANCH_FIELDS = [("BRANCH_STORE", "branch_store", "ramo master/store"),
+                      ("BRANCH_RELEASE", "branch_release", "ramo release/test"),
+                      ("BRANCH_DEV", "branch_dev", "ramo develop"),
+                      ("HOTFIX_MERGE_INTO", "hotfix_merge_into", "rami separati da virgola")]
+REPO_NAME_RE = r"[A-Za-z][A-Za-z0-9_]{0,63}"
+
+
+def taskflow_settings(folder):
+    """Repo dichiarati in REPOS e politica di pubblicazione dei metadati, con i default di task.sh; None se illeggibile."""
+    try:
+        out = subprocess.run(["bash", "-c", TASKFLOW_SETTINGS_SCRIPT], cwd=folder, stdin=subprocess.DEVNULL,
+                             capture_output=True, text=True, errors="replace", timeout=5)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if out.returncode:
+        return None
+    values = dict(item.partition("=")[::2] for item in out.stdout.split("\0") if "=" in item)
+    repos = [word.partition("=")[0] for word in values.get("REPOS", "").split()
+             if word.partition("=")[2] and re.fullmatch(REPO_NAME_RE, word.partition("=")[0])]
+    return {"repos": repos, "remote": values.get("REMOTE") or "origin",
+            "push_meta": values.get("PUSH_META") or values.get("PUSH") or "1",
+            "state_branch": values.get("STATE_BRANCH") or values.get("BASE_BRANCH") or "develop"}
+
+
+def valid_branch_name(value):
+    """Nome di ramo accettato dai form della postazione: niente spazi, metacaratteri della shell o `..`.
+
+    Il giudizio finale resta a task.sh check (git check-ref-format), che la postazione esegue dopo la scrittura.
+    """
+    return bool(re.fullmatch(r"[A-Za-z0-9._/-]{1,200}", value)) and ".." not in value and "//" not in value \
+        and not value.startswith(("-", "/", ".")) and not value.endswith(("/", ".", ".lock"))
+
+
+def branch_list(value):
+    """Lista di rami separati da virgola come `a,b` (spazi attorno alle virgole ammessi); None se non valida."""
+    if not value.strip(" "):
+        return ""
+    names = [name.strip(" ") for name in value.split(",")]
+    if not all(valid_branch_name(name) for name in names) or len(set(names)) != len(names):
+        return None
+    return ",".join(names)
+
+
+def read_text(path):
+    with open(path, encoding="utf-8", newline="") as source:
+        return source.read()
+
+
+def replace_file(path, text):
+    """Sostituzione atomica (file temporaneo nella stessa cartella + os.replace), con i permessi dell'originale."""
+    fd, temporary = tempfile.mkstemp(dir=os.path.dirname(path), prefix="." + os.path.basename(path) + ".")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as target:
+            target.write(text)
+        os.chmod(temporary, stat.S_IMODE(os.stat(path).st_mode))
+        os.replace(temporary, path)
+    except BaseException:
+        try:
+            os.unlink(temporary)
+        except OSError:
+            pass
+        raise
+
+
+def taskflow_with_keys(text, values):
+    """Testo di .taskflow con ogni chiave impostata (prima assegnazione sostituita, le successive tolte perché
+    l'ultima vincerebbe) o rimossa se il valore è vuoto. Le altre righe restano identiche."""
+    lines = text.splitlines(keepends=True)
+    for key, value in values.items():
+        assignment = re.compile(r"[ \t]*(?:export[ \t]+)?{}=".format(re.escape(key)))
+        out, placed = [], not value
+        for line in lines:
+            if not assignment.match(line):
+                out.append(line)
+            elif not placed:
+                out.append("{}={}{}".format(key, value, line[len(line.rstrip("\r\n")):] or "\n"))
+                placed = True
+        if not placed:
+            if out and not out[-1].endswith("\n"):
+                out[-1] += "\n"
+            out.append("{}={}\n".format(key, value))
+        lines = out
+    return "".join(lines)
+
+
+def front_matter_with(text, values):
+    """Come fm_set di task.sh: ogni riga `chiave:` del front matter prende il nuovo valore; una chiave assente
+    (e non vuota) si aggiunge prima della chiusura. None se il file non ha un front matter completo."""
+    out, fences, missing = [], 0, dict(values)
+    for line in text.splitlines(keepends=True):
+        bare = line.rstrip("\r\n")
+        ending = line[len(bare):] or "\n"
+        if re.fullmatch(r"---\s*", bare):
+            fences += 1
+            if fences == 2:
+                out.extend("{}: {}{}".format(key, value, ending) for key, value in missing.items() if value)
+        elif fences == 1 and bare.partition(":")[1] and bare.partition(":")[0] in values:
+            key = bare.partition(":")[0]
+            out.append("{}: {}{}".format(key, values[key], ending) if values[key] else key + ":" + ending)
+            missing.pop(key, None)
+            continue
+        out.append(line)
+    return "".join(out) if fences >= 2 else None
+
+
+def state_checkout_error(folder, src, expected):
+    """Le azioni che scrivono metadati partono da un checkout pulito, sul ramo di stato e allo snapshot mostrato."""
+    ref = src.get("ref", "")
+    if src.get("kind") == "remote":
+        ref = ref.partition("/")[2]
+    head = git_develop(folder, "symbolic-ref", "--quiet", "HEAD")
+    commit = git_develop(folder, "rev-parse", "HEAD")
+    status = git_develop(folder, "status", "--porcelain=v1", "--untracked-files=all")
+    if (not head or head.returncode or head.stdout.strip() != "refs/heads/" + ref
+            or not commit or commit.returncode or commit.stdout.strip() != expected
+            or not status or status.returncode or status.stdout):
+        return "Serve un checkout pulito e allineato sul ramo di stato."
+    return ""
+
+
+def publish_state_files(folder, paths, message, settings):
+    """Commit dei soli file indicati e, salvo PUSH_META=0, push sul ramo di stato, come transact di task.sh.
+
+    Su errore il commit non resta: si toglie dall'indice o si annulla con reset --keep. Ritorna "" o il motivo.
+    """
+    added = git_develop(folder, "add", "--", *paths)
+    commit = git_develop(folder, "commit", "-q", "-m", message, "--", *paths, timeout=90) \
+        if added is not None and not added.returncode else None
+    if commit is None or commit.returncode:
+        git_develop(folder, "reset", "-q", "--", *paths)
+        detail = (commit.stderr or commit.stdout).strip()[:4000] if commit is not None else ""
+        return "Commit non riuscito. " + detail
+    if settings["push_meta"] != "0":
+        push = git_develop(folder, "push", "-q", settings["remote"], "HEAD:" + settings["state_branch"], timeout=60)
+        if push is None or push.returncode:
+            reset = git_develop(folder, "reset", "-q", "--keep", "HEAD~1")
+            undone = reset is not None and not reset.returncode
+            return "Push sul ramo di stato non riuscito: {}. {}".format(
+                "commit annullato" if undone else "commit locale NON annullato, verifica il checkout",
+                (push.stderr if push is not None else "").strip()[:4000])
+    return ""
+
+
+def apply_state_change(folder, changes, message, settings, verify=None):
+    """Scrive i file ({percorso relativo: (testo originale, testo nuovo)}), esegue task.sh check e pubblica.
+
+    Ritorna (errore, esito). Con un errore (scrittura, verify, check, commit o push) i file tornano originali.
+    """
+    changed = {path: texts for path, texts in changes.items() if texts[0] != texts[1]}
+    if not changed:
+        return "", "Nessuna modifica da salvare."
+    written, problem = [], ""
+    try:
+        for path, (_old, new) in changed.items():
+            replace_file(os.path.join(folder, path), new)
+            written.append(path)
+        problem = verify() if verify is not None else ""
+        if not problem:
+            check = subprocess.run(["bash", os.path.join(folder, "tools", "task.sh"), "check"], cwd=folder,
+                                   stdin=subprocess.DEVNULL, env=dict(os.environ, GIT_TERMINAL_PROMPT="0"),
+                                   capture_output=True, text=True, errors="replace", timeout=60)
+            if check.returncode:
+                problem = "Controlli non superati (task.sh check): " + (check.stderr or check.stdout).strip()[:4000]
+        if not problem:
+            problem = publish_state_files(folder, sorted(changed), message, settings)
+    except (OSError, subprocess.SubprocessError) as exc:
+        problem = "Scrittura o verifica non riuscita ({}).".format(exc)
+    if not problem:
+        head = git_develop(folder, "rev-parse", "--short=12", "HEAD")
+        return "", "Salvato e verificato con task.sh check: commit {}.".format(
+            head.stdout.strip() if head is not None and not head.returncode else "registrato")
+    try:
+        for path in written:
+            replace_file(os.path.join(folder, path), changed[path][0])
+    except OSError:
+        return problem + " Ripristino NON riuscito: controlla " + ", ".join(written) + ".", ""
+    return problem + " Nessuna modifica è rimasta: " + ", ".join(sorted(changed)) + " ripristinati.", ""
+
+
+def front_matter(text):
+    """Campi del front matter come li legge fm_get di task.sh: prima occorrenza di ogni chiave."""
+    fields, fences = {}, 0
+    for line in text.splitlines():
+        if re.fullmatch(r"---\s*", line):
+            fences += 1
+            if fences == 2:
+                break
+            continue
+        key, sep, value = line.partition(":")
+        if fences == 1 and sep and key not in fields:
+            fields[key] = value.lstrip(" ").rstrip(" \r")
+    return fields
+
+
+def snapshot_front_matter(folder, commit):
+    """Front matter di spec e task nello snapshot della board: ({SPEC-NNN: campi}, {T-NNN-NN: campi})."""
+    tree = git_develop(folder, "ls-tree", "-r", "--name-only", "-z", commit, "--", "specs", "tasks")
+    if tree is None or tree.returncode != 0:
+        return {}, {}
+    paths = [path for path in tree.stdout.split("\0") if re.fullmatch(
+        r"specs/SPEC-[0-9]+[^/\n]*\.md|tasks/SPEC-[0-9]+/T-[0-9]+-[0-9]+[^/\n]*\.md", path)]
+    if not paths:
+        return {}, {}
+    try:
+        batch = subprocess.run(["git", "cat-file", "--batch"], cwd=folder, capture_output=True, timeout=10,
+                               input="".join(commit + ":" + path + "\n" for path in paths).encode(),
+                               env=dict(os.environ, GIT_TERMINAL_PROMPT="0", GIT_OPTIONAL_LOCKS="0"))
+    except (OSError, subprocess.TimeoutExpired):
+        return {}, {}
+    if batch.returncode != 0:
+        return {}, {}
+    specs, tasks, out, pos = {}, {}, batch.stdout, 0
+    for path in paths:
+        end = out.find(b"\n", pos)
+        if end < 0:
+            break
+        header, pos = out[pos:end].split(), end + 1
+        if len(header) != 3 or header[1] != b"blob" or not header[2].isdigit():
+            continue
+        size = int(header[2])
+        fields = front_matter(out[pos:pos + size].decode("utf-8", "replace"))
+        pos += size + 1
+        if path.startswith("specs/") and re.fullmatch(r"SPEC-[0-9]+", fields.get("id", "")):
+            specs.setdefault(fields["id"], fields)
+        elif path.startswith("tasks/") and re.fullmatch(r"T-[0-9]+-[0-9]+", fields.get("id", "")):
+            tasks.setdefault(fields["id"], fields)
+    return specs, tasks
+
+
+def resolved_branches(task, spec, config):
+    """(base_branch, [merge_into]) del task come task_effective_base_branch e task_effective_merge_targets di task.sh.
+
+    Campi vuoti dopo la risoluzione valgono il ramo base del repo fratello o, per l'hub, la corsia della spec
+    o BASE_BRANCH: sono i rami in cui task.sh stacca e integra in quel caso.
+    """
+    def setting(key, repo, default):
+        return config.get(key + "_" + repo) or default
+
+    def nospace(value):
+        return re.sub(r"[ \t]", "", value or "")
+
+    def repo_base(repo):
+        return setting("BASE_BRANCH", repo, config.get("BASE_BRANCH", ""))
+
+    def repo_dev(repo):
+        default = config.get("BASE_BRANCH_" + repo) or config.get("BRANCH_DEV") or config.get("BASE_BRANCH", "")
+        return setting("BRANCH_DEV", repo, default)
+
+    def repo_release(repo):
+        return setting("BRANCH_RELEASE", repo, config.get("BRANCH_RELEASE", ""))
+
+    def release_and_dev(release, repo):
+        dev = repo_dev(repo)
+        return release + "," + dev if dev and dev != release else release
+
+    repo, kind = task.get("repo", ""), spec.get("spec_type", "")
+    spec_base, spec_merge = spec.get("base_branch", ""), nospace(spec.get("merge_into"))
+    base = task.get("base_branch", "")
+    if not base and not repo:
+        base = spec_base
+    elif not base and kind == "hotfix":
+        base = repo_release(repo) or spec_base or repo_base(repo)
+    elif not base and kind == "standard":
+        base = spec_base or repo_dev(repo) or repo_base(repo)
+    elif not base:
+        base = spec_base or repo_base(repo)
+    merge = nospace(task.get("merge_into"))
+    if not merge and not repo:
+        merge = spec_merge
+    elif not merge and kind == "hotfix":
+        merge = nospace(config.get("HOTFIX_MERGE_INTO_" + repo))
+        if not merge and config.get("BRANCH_RELEASE_" + repo):
+            merge = release_and_dev(config["BRANCH_RELEASE_" + repo], repo)
+        if not merge:
+            merge = nospace(setting("HOTFIX_MERGE_INTO", repo, config.get("HOTFIX_MERGE_INTO", "")))
+        if not merge and repo_release(repo):
+            merge = release_and_dev(repo_release(repo), repo)
+        merge = merge or spec_merge
+    elif not merge and kind == "standard":
+        merge = spec_merge or repo_dev(repo) or repo_base(repo)
+    elif not merge:
+        merge = spec_merge
+    if repo:
+        default = repo_base(repo)
+    elif spec.get("target", "") not in ("", "corrente") and spec.get("lane_branch"):
+        default = spec["lane_branch"]
+    else:
+        default = config.get("BASE_BRANCH", "")
+    return base or default, [branch for branch in merge.split(",") if branch] or [default]
+
+
+def spec_repo_branches(spec_id, tasks):
+    """Riepilogo per repo dei task di una spec: rami base/merge risolti, task e backport pendenti; l'hub per primo."""
+    groups = {}
+    for t in tasks:
+        if t.get("spec") != spec_id or "base_branch" not in t:
+            continue
+        name = t.get("repo") or HUB_REPO
+        group = groups.setdefault(name, {"repo": name, "flows": [], "tasks": [], "backport_pending": []})
+        flow = {"base_branch": t.get("base_branch"), "merge_into": t.get("merge_into") or []}
+        if flow not in group["flows"]:
+            group["flows"].append(flow)
+        group["tasks"].append(t.get("id"))
+        for branch in pending_backports(t):
+            if branch not in group["backport_pending"]:
+                group["backport_pending"].append(branch)
+    return [groups[name] for name in sorted(groups, key=lambda name: (name != HUB_REPO, name))]
+
+
+def add_branches(folder, data):
+    """Aggiunge a data (se task.sh non li dà già) i rami risolti: base_branch e merge_into per task,
+    le chiavi permanenti per repo fratello e il riepilogo per repo di ogni spec (repo_branches)."""
+    commit = data.get("source", {}).get("commit", "")
+    if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", commit or ""):
+        return
+    config = branch_config(folder)
+    if config is None:
+        return
+    spec_fields, task_fields = snapshot_front_matter(folder, commit)
+    for t in data.get("tasks") or []:
+        if not isinstance(t, dict) or t.get("id") not in task_fields:
+            continue
+        fields = dict(task_fields[t["id"]], repo=t.get("repo") or "")
+        base, merge = resolved_branches(fields, spec_fields.get(t.get("spec"), {}), config)
+        t.setdefault("base_branch", base)
+        t.setdefault("merge_into", merge)
+    for r in data.get("repos") or []:
+        name = r.get("name") if isinstance(r, dict) else None
+        if not isinstance(name, str) or not name:
+            continue
+        for key, field in (("BRANCH_DEV", "branch_dev"), ("BRANCH_RELEASE", "branch_release"),
+                           ("BRANCH_STORE", "branch_store")):
+            r.setdefault(field, config.get(key + "_" + name) or config.get(key, ""))
+        merge = config.get("HOTFIX_MERGE_INTO_" + name) or config.get("HOTFIX_MERGE_INTO", "")
+        r.setdefault("hotfix_merge_into", [branch for branch in re.sub(r"[ \t]", "", merge).split(",") if branch])
+        # Solo le chiavi _<repo> scritte in .taskflow: è ciò che il dialog Configura rami modifica.
+        r.setdefault("branch_keys", {key: config[key + "_" + name] for key, _field, _hint in REPO_BRANCH_FIELDS
+                                     if key + "_" + name in config})
+    for s in data.get("specs") or []:
+        if isinstance(s, dict):
+            s.setdefault("repo_branches", spec_repo_branches(s.get("id"), data.get("tasks") or []))
+
+
+GRAPHIFY_OUT = "graphify-out"
+GRAPHIFY_URL = "https://github.com/Graphify-Labs/graphify"
+GRAPHIFY_MAX_BYTES = 64 * 1024 * 1024
+
+
+def graph_counts(path):
+    """Nodi, archi e comunità di graph.json (formati nodes/links o nodes/edges); None per ciò che manca o è illeggibile."""
+    counts = {"nodes": None, "edges": None, "communities": None}
+    try:
+        if os.path.getsize(path) > GRAPHIFY_MAX_BYTES:
+            return counts
+        with open(path, encoding="utf-8") as source:
+            graph = json.load(source)
+    except (OSError, ValueError, RecursionError, MemoryError):
+        return counts
+    if not isinstance(graph, dict):
+        return counts
+    nodes = graph.get("nodes")
+    if isinstance(nodes, list):
+        counts["nodes"] = len(nodes)
+        found = {json.dumps(n["community"], sort_keys=True, default=str) for n in nodes
+                 if isinstance(n, dict) and n.get("community") is not None}
+        counts["communities"] = len(found) or None
+    for key in ("links", "edges"):
+        if isinstance(graph.get(key), list):
+            counts["edges"] = len(graph[key])
+            break
+    return counts
+
+
+def graphify_state(folder, data):
+    """Stato del Knowledge Graph del progetto: graph.json, conteggi, data, graph.html, ultimo task fatto e graphify nel PATH."""
+    out_dir = os.path.join(folder, GRAPHIFY_OUT)
+    graph = os.path.join(out_dir, "graph.json")
+    state = {"installed": shutil.which("graphify") is not None, "exists": os.path.isfile(graph),
+             "nodes": None, "edges": None, "communities": None, "updated_at": "",
+             "html": os.path.isfile(os.path.join(out_dir, "graph.html")), "latest_done": ""}
+    if state["exists"]:
+        state.update(graph_counts(graph))
+        try:
+            state["updated_at"] = datetime.datetime.fromtimestamp(
+                os.stat(graph).st_mtime, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        except (OSError, OverflowError, ValueError):
+            pass
+    done = [m for m in (parse_utc(t.get("completed_at")) for t in (data.get("tasks") or [])
+                        if isinstance(t, dict) and t.get("section") == "fatti") if m]
+    if done:
+        state["latest_done"] = max(done).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return state
+
+
 def read_board(folder):
     script = os.path.join(folder, "tools", "task.sh")
     if not os.path.isfile(script):
@@ -381,8 +814,9 @@ def read_board(folder):
         data = json.loads(out.stdout)
     except ValueError:
         return {"folder": folder, "error": "task.sh board non ha restituito JSON (versione del flusso senza board?)"}
+    add_branches(folder, data)
     return {"folder": folder, "data": data, "develop": develop_state(folder, data),
-            "freeze_documents": freeze_documents(folder, data)}
+            "freeze_documents": freeze_documents(folder, data), "graphify": graphify_state(folder, data)}
 
 
 class Cache:
@@ -392,15 +826,26 @@ class Cache:
         self.folders, self.every = folders, every
         self.lock, self.when, self.value = threading.Lock(), 0.0, None
         self.results = {}
-        # Stato dei freeze avviati dalla postazione per (cartella, SPEC-NNN): running, done o error.
-        self.freeze_lock, self.freeze_actions = threading.Lock(), {}
+        # Azioni avviate dalla postazione, per (cartella, SPEC-NNN) o (cartella, T-NNN-NN): running, done o error.
+        self.action_lock, self.freeze_actions, self.backport_actions = threading.Lock(), {}, {}
+        self.graphify_actions = {}
+        # Esiti delle modifiche sincrone ai rami, per (cartella, repo) e (cartella, SPEC-NNN): done o error.
+        self.repo_branch_results, self.spec_flow_results = {}, {}
 
     def _decorate(self, value):
-        with self.freeze_lock:
-            actions = dict(self.freeze_actions)
-        return [dict(entry, sync_result=self.results.get(i),
-                     freeze_actions={spec: dict(state) for (folder, spec), state in actions.items()
-                                     if folder == self.folders[i]})
+        with self.action_lock:
+            freezes, backports = dict(self.freeze_actions), dict(self.backport_actions)
+            graphify = dict(self.graphify_actions)
+            repo_branches, spec_flows = dict(self.repo_branch_results), dict(self.spec_flow_results)
+
+        def of(actions, folder):
+            return {name: dict(state) for (where, name), state in actions.items() if where == folder}
+
+        return [dict(entry, sync_result=self.results.get(i), freeze_actions=of(freezes, self.folders[i]),
+                     backport_actions=of(backports, self.folders[i]),
+                     graphify_action=of(graphify, self.folders[i]).get("graphify") or {},
+                     repo_branch_results=of(repo_branches, self.folders[i]),
+                     spec_flow_results=of(spec_flows, self.folders[i]))
                 for i, entry in enumerate(value)]
 
     def _entries(self):
@@ -409,13 +854,15 @@ class Cache:
             self.when = time.monotonic()
         return self._decorate(self.value)
 
-    def freezing(self):
-        with self.freeze_lock:
-            return any(state["state"] == "running" for state in self.freeze_actions.values())
+    def acting(self):
+        with self.action_lock:
+            return any(state["state"] == "running"
+                       for actions in (self.freeze_actions, self.backport_actions, self.graphify_actions)
+                       for state in actions.values())
 
     def get(self):
-        # Durante un freeze in background la pagina mostra l'ultima lettura invece di aspettare il lock.
-        if not self.lock.acquire(blocking=not self.freezing()):
+        # Durante un'azione in background la pagina mostra l'ultima lettura invece di aspettare il lock.
+        if not self.lock.acquire(blocking=not self.acting()):
             stale = self.value
             if stale is not None:
                 return self._decorate(stale)
@@ -430,37 +877,88 @@ class Cache:
 
         Un secondo invio sulla stessa spec mentre il primo è running non avvia un altro processo.
         """
-        key = (self.folders[index], spec)
-        with self.freeze_lock:
-            if self.freeze_actions.get(key, {}).get("state") == "running":
+        self._start_action(self.freeze_actions, index, spec, guard, "freeze",
+                           lambda: self._run_freeze(index, spec, expected))
+
+    def start_backport(self, index, task, guard=None):
+        """Come start_freeze, per task.sh backport T-NNN-NN --all."""
+        self._start_action(self.backport_actions, index, task, guard, "backport",
+                           lambda: self._run_backport(index, task))
+
+    def start_graphify(self, index, mode, guard=None):
+        """Come start_freeze, per graphify (create) o graphify --update (update) nella cartella del progetto."""
+        self._start_action(self.graphify_actions, index, "graphify", guard, "graphify",
+                           lambda: self._run_graphify(index, mode), mode)
+
+    def _start_action(self, actions, index, name, guard, label, work, mode=""):
+        key = (self.folders[index], name)
+        with self.action_lock:
+            if actions.get(key, {}).get("state") == "running":
                 return
-            self.freeze_actions[key] = {"state": "running", "message": ""}
-        thread = threading.Thread(target=self._freeze_in_background, args=(index, spec, expected, guard),
+            actions[key] = dict({"state": "running", "message": ""}, **({"mode": mode} if mode else {}))
+        thread = threading.Thread(target=self._action_in_background, args=(actions, key, label, work, guard),
                                   daemon=True)
         try:
             thread.start()
         except RuntimeError:
-            with self.freeze_lock:
-                self.freeze_actions[key] = {"state": "error", "message": "Impossibile avviare il freeze in background."}
+            with self.action_lock:
+                actions[key] = {"state": "error", "message": "Impossibile avviare il {} in background.".format(label)}
 
-    def _freeze_in_background(self, index, spec, expected, guard):
-        # Il guard del riavvio evita di sostituire il worker a metà freeze; un riavvio già in corso lo tiene.
+    def _action_in_background(self, actions, key, label, work, guard):
+        # Il guard del riavvio evita di sostituire il worker a metà azione; un riavvio già in corso lo tiene.
         if guard is not None:
             guard.acquire()
         try:
             with self.lock:
                 try:
-                    error = self._run_freeze(index, spec, expected)
+                    error = work()
                 except Exception as exc:  # Lo stato non deve restare running per sempre.
-                    error = "Freeze non riuscito: errore inatteso ({}).".format(exc)
+                    error = "{} non riuscito: errore inatteso ({}).".format(label.capitalize(), exc)
                 finally:
                     self.value = None
-                with self.freeze_lock:
-                    self.freeze_actions[(self.folders[index], spec)] = {
-                        "state": "error" if error else "done", "message": error}
+                with self.action_lock:
+                    actions[key] = {"state": "error" if error else "done", "message": error}
         finally:
             if guard is not None:
                 guard.release()
+
+    def _run_backport(self, index, task):
+        """Rilegge la board e lancia task.sh backport sul task ancora pendente. Da chiamare con self.lock acquisito."""
+        folder = self.folders[index]
+        data = read_board(folder).get("data", {})
+        pending = [d for d in data.get("decisions", []) if d.get("kind") == "backport" and d.get("task") == task]
+        if data.get("offline") or not pending:
+            return "Il backport di {} non è più pendente o lo stato non è verificabile. Riapri la postazione.".format(task)
+        script = os.path.join(folder, "tools", "task.sh")
+        try:
+            result = subprocess.run(["bash", script, "backport", task, "--all"], cwd=folder, stdin=subprocess.DEVNULL,
+                                    env=dict(os.environ, GIT_TERMINAL_PROMPT="0"), capture_output=True, text=True,
+                                    errors="replace", timeout=180)
+        except (OSError, subprocess.TimeoutExpired):
+            return "Backport non confermato. Verifica lo stato del repository prima di riprovare."
+        if result.returncode:
+            return "Backport non riuscito: " + (result.stderr or result.stdout).strip()[:4000]
+        return ""
+
+    def _run_graphify(self, index, mode):
+        """Lancia graphify (o graphify --update) nel progetto. Da chiamare con self.lock acquisito."""
+        folder = self.folders[index]
+        label = "Aggiornamento del grafo" if mode == "update" else "Creazione del grafo"
+        exe = shutil.which("graphify")
+        if not exe:
+            return "{} non riuscita: graphify non è nel PATH ({}).".format(label, GRAPHIFY_URL)
+        try:
+            result = subprocess.run([exe, "--update"] if mode == "update" else [exe], cwd=folder,
+                                    stdin=subprocess.DEVNULL, env=dict(os.environ, GIT_TERMINAL_PROMPT="0"),
+                                    capture_output=True, text=True, errors="replace", timeout=3600)
+        except (OSError, subprocess.TimeoutExpired):
+            return "{} non confermata: graphify non è terminato correttamente.".format(label)
+        if result.returncode:
+            return "{} non riuscita: {}".format(label, (result.stderr or result.stdout).strip()[-4000:]
+                                                or "graphify è terminato con codice {}".format(result.returncode))
+        if not os.path.isfile(os.path.join(folder, GRAPHIFY_OUT, "graph.json")):
+            return "{} non riuscita: graphify non ha prodotto {}/graph.json.".format(label, GRAPHIFY_OUT)
+        return ""
 
     def _run_freeze(self, index, spec, expected):
         """Verifica snapshot e checkout, poi task.sh check e freeze. Da chiamare con self.lock acquisito."""
@@ -470,16 +968,9 @@ class Cache:
         src = data.get("source", {})
         if data.get("offline") or src.get("commit") != expected or spec not in entry.get("freeze_documents", {}):
             return "La bozza o lo stato Git sono cambiati o non sono verificabili. Riapri la postazione."
-        ref = src.get("ref", "")
-        if src.get("kind") == "remote":
-            ref = ref.partition("/")[2]
-        head = git_develop(folder, "symbolic-ref", "--quiet", "HEAD")
-        commit = git_develop(folder, "rev-parse", "HEAD")
-        status = git_develop(folder, "status", "--porcelain=v1", "--untracked-files=all")
-        if (not head or head.returncode or head.stdout.strip() != "refs/heads/" + ref
-                or not commit or commit.returncode or commit.stdout.strip() != expected
-                or not status or status.returncode or status.stdout):
-            return "Serve un checkout pulito e allineato sul ramo di stato."
+        problem = state_checkout_error(folder, src, expected)
+        if problem:
+            return problem
         script = os.path.join(folder, "tools", "task.sh")
         env = dict(os.environ, GIT_TERMINAL_PROMPT="0")
         try:
@@ -526,6 +1017,94 @@ class Cache:
             if self.value is not None:
                 self.value[index] = entry
             self.results[index] = result
+
+    def _record(self, results, key, error, done):
+        with self.action_lock:
+            results[key] = {"state": "error" if error else "done", "message": error or done}
+
+    def _snapshot_error(self, folder, expected):
+        """Rilegge la board: lo snapshot deve essere quello del form e il checkout pronto per un commit."""
+        data = read_board(folder).get("data", {})
+        if data.get("offline") or data.get("source", {}).get("commit") != expected:
+            return "Lo stato Git è cambiato o non è verificabile. Riapri la postazione."
+        return state_checkout_error(folder, data["source"], expected)
+
+    def configure_repo_branches(self, index, expected, name, values):
+        """Scrive in .taskflow le chiavi BRANCH_*_<repo> e HOTFIX_MERGE_INTO_<repo> ({chiave: valore}, vuoto = rimossa).
+
+        Ritorna un motivo di rifiuto della richiesta (400) oppure "" quando l'esito è registrato per la postazione.
+        """
+        folder = self.folders[index]
+        with self.lock:
+            settings = taskflow_settings(folder)
+            if settings is None or name not in settings["repos"]:
+                return "Repo non dichiarato in REPOS."
+            try:
+                error = self._snapshot_error(folder, expected)
+                done = ""
+                if not error:
+                    path = os.path.join(folder, ".taskflow")
+                    original = read_text(path)
+                    keys = {key + "_" + name: value for key, value in values.items()}
+
+                    def verify():
+                        config = branch_config(folder) or {}
+                        if any(config.get(key, "") != value for key, value in keys.items()):
+                            return ".taskflow non riporta i valori scritti (assegnazioni non standard?)."
+                        return ""
+
+                    error, done = apply_state_change(
+                        folder, {".taskflow": (original, taskflow_with_keys(original, keys))},
+                        "config({}): rami permanenti dalla postazione [skip ci]".format(name), settings, verify)
+            except (OSError, UnicodeDecodeError) as exc:
+                error = ".taskflow non leggibile ({}).".format(exc)
+            finally:
+                self.value = None
+            self._record(self.repo_branch_results, (folder, name), error,
+                         "Rami di {}: {}".format(name, done))
+        return ""
+
+    def update_spec_flow(self, index, expected, spec, name, base, merge):
+        """Imposta base_branch e merge_into (vuoto = regola della spec o del repo) sui task della spec draft che
+        appartengono al repo `name` (`hub`: i task senza repo). Ritorna come configure_repo_branches."""
+        folder = self.folders[index]
+        with self.lock:
+            settings = taskflow_settings(folder)
+            if settings is None or name not in settings["repos"] + ([HUB_REPO] if settings["repos"] else []):
+                return "Repo non dichiarato in REPOS."
+            try:
+                specs = [entry for entry in os.listdir(os.path.join(folder, "specs"))
+                         if re.fullmatch(re.escape(spec) + r"(?:-[^/]*)?\.md", entry)]
+                if len(specs) != 1 or front_matter(read_text(os.path.join(folder, "specs", specs[0]))).get(
+                        "status") != "draft":
+                    return "La spec non esiste o non è in draft."
+                changes = {}
+                tasks_dir = os.path.join(folder, "tasks", spec)
+                for entry in sorted(os.listdir(tasks_dir)) if os.path.isdir(tasks_dir) else []:
+                    path = os.path.join("tasks", spec, entry)
+                    if not re.fullmatch(r"T-[0-9]+-[0-9]+[^/]*\.md", entry):
+                        continue
+                    original = read_text(os.path.join(folder, path))
+                    fields = front_matter(original)
+                    if fields.get("spec") == spec and (fields.get("repo") or HUB_REPO) == name:
+                        changes[path] = (original, front_matter_with(original, {"base_branch": base,
+                                                                                "merge_into": merge}))
+            except (OSError, UnicodeDecodeError):
+                return "Spec o task non leggibili."
+            if not changes or any(new is None for _old, new in changes.values()):
+                return "Nessun task della spec per questo repo."
+            try:
+                error = self._snapshot_error(folder, expected)
+                done = ""
+                if not error:
+                    error, done = apply_state_change(
+                        folder, changes, "spec({}): flussi rami {} dalla postazione [skip ci]".format(spec, name),
+                        settings)
+            finally:
+                self.value = None
+            self._record(self.spec_flow_results, (folder, spec), error and "Repo {}: {}".format(name, error),
+                         "Rami di {}: {}".format(name, done))
+        return ""
 
 
 def parse_utc(value):
@@ -781,6 +1360,23 @@ def render_team(team):
     return "".join(out)
 
 
+def branch_flow(t):
+    """`base → merge1, merge2` dai rami risolti di un task o di un gruppo; vuoto se non noti."""
+    base, merge = t.get("base_branch") or "", [b for b in t.get("merge_into") or [] if isinstance(b, str)]
+    if not base and not merge:
+        return ""
+    return "{} → {}".format(base or "?", ", ".join(merge) or "?")
+
+
+def backport_pill(branches):
+    return '<span class="pill backport mono">backport mancante {}</span>'.format(e(", ".join(branches)))
+
+
+def pending_backports(t):
+    value = t.get("backport_pending")
+    return [b for b in value if isinstance(b, str) and b] if isinstance(value, list) else []
+
+
 def task_line(t, now=None):
     bits = ['<div class="row"><div><span class="mono">{}</span> {}</div><div class="small muted">'.format(e(t.get("id")), e(t.get("title")))]
     extra = []
@@ -788,6 +1384,11 @@ def task_line(t, now=None):
         extra.append('<span class="pill mono">repo {}</span>'.format(e(t["repo"])))
     if t.get("owner"):
         extra.append('<span class="pill mono">{}</span>'.format(e(t["owner"])))
+    # Il flusso dei rami si vede per i task dei repo fratelli e quando integra altrove che nella sua base.
+    if branch_flow(t) and (t.get("repo") or t.get("merge_into") != [t.get("base_branch")]):
+        extra.append('<span class="pill mono" title="Rami base → merge">{}</span>'.format(e(branch_flow(t))))
+    if pending_backports(t):
+        extra.append(backport_pill(pending_backports(t)))
     extra.extend(skill_pills(t.get("skills")))
     if t.get("branch") and t.get("section") in ("in_corso", "in_revisione", "da_correggere"):
         head = t.get("branch_head") or {}
@@ -1056,12 +1657,71 @@ def spec_branch_label(spec, default_base):
     return "Destinazione: " + ", ".join(targets)
 
 
+def spec_repo_lines(groups, by_id):
+    """Macro-spec raggruppata per repo: rami base/merge risolti, task con owner e backport mancanti."""
+    if not groups:
+        return ""
+    out = ['<div class="spec-repos small">']
+    for group in groups:
+        members = ["{} {}".format(tid, (by_id.get(tid) or {}).get("owner") or "senza owner") for tid in group["tasks"]]
+        out.append('<div><span class="pill mono">repo {}</span> <span class="mono" title="Rami base → merge">{}</span>'
+                   ' <span class="muted mono">· {}</span>{}</div>'.format(
+                       e(group["repo"]), e("; ".join(branch_flow(flow) for flow in group["flows"])),
+                       e(", ".join(members)),
+                       " " + backport_pill(group["backport_pending"]) if group["backport_pending"] else ""))
+    out.append("</div>")
+    return "".join(out)
+
+
 def open_board_section(title_html, style=""):
     return '<section class="card{}"><details class="board-details" open><summary><h2>{}</h2></summary>'.format(
         style, title_html)
 
 
 FREEZE_RUNNING = "In congelamento…"
+
+
+def config_result(result):
+    """Esito dell'ultima modifica ai rami: errore leggibile (nulla è cambiato) o conferma con il commit."""
+    if result.get("state") == "error":
+        return ('<div class="freeze-error small" role="alert"><strong>Rami non salvati.</strong> {}</div>'
+                ).format(e(result.get("message")))
+    if result.get("state") == "done":
+        return '<p class="config-done small" role="status">{}</p>'.format(e(result.get("message")))
+    return ""
+
+
+def render_repo_branches(r, entry, index, token):
+    """(link Configura rami con l'esito, dialog CSS :target con il form POST /action/repo-branches) di un repo."""
+    name = r.get("name")
+    commit = entry["data"].get("source", {}).get("commit") or ""
+    if not token or not isinstance(name, str) or not re.fullmatch(REPO_NAME_RE, name) or name == HUB_REPO:
+        return "", ""
+    dialog_id = "repo-dialog-{}-{}".format(index, name)
+    result = config_result((entry.get("repo_branch_results") or {}).get(name) or {})
+    link = '<div class="small" style="margin-top:6px"><a class="pill" href="#{}">Configura rami</a></div>{}'.format(
+        dialog_id, result)
+    out = ['<div class="spec-dialog" id="{id}" role="dialog" aria-modal="true" aria-labelledby="{id}-title">'
+           '<div class="spec-dialog-panel"><div class="spec-dialog-head"><h2 id="{id}-title">Configura rami · repo {name}</h2>'
+           '<a class="pill" href="#">Chiudi</a></div>'.format(id=dialog_id, name=e(name)), result,
+           '<p class="small muted">Chiavi di .taskflow per il repo {}. Vuoto = chiave rimossa (vale il default globale). '
+           'La postazione verifica con task.sh check e committa .taskflow; se il controllo fallisce .taskflow resta '
+           'com\'era.</p>'.format(e(name))]
+    if entry["data"].get("offline") or not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", commit):
+        out.append('<p>Stato remoto non verificabile: configurazione non disponibile.</p></div></div>')
+        return link, "".join(out)
+    keys = r.get("branch_keys") or {}
+    out.append('<form method="POST" action="/action/repo-branches" class="config-form">'
+               '<input type="hidden" name="csrf" value="{}"><input type="hidden" name="repo" value="{}">'
+               '<input type="hidden" name="repo_name" value="{}"><input type="hidden" name="commit" value="{}">'.format(
+                   e(token), index, e(name), e(commit)))
+    for key, field, hint in REPO_BRANCH_FIELDS:
+        out.append('<label><span class="mono">{key}_{name}</span><span class="muted small">{hint}</span>'
+                   '<input type="text" name="{field}" value="{value}" maxlength="{size}"></label>'.format(
+                       key=key, name=e(name), hint=e(hint), field=field, value=e(keys.get(key, "")),
+                       size=600 if field == "hotfix_merge_into" else 200))
+    out.append('<button type="submit">Salva rami {}</button></form></div></div>'.format(e(name)))
+    return link, "".join(out)
 
 
 def render_freeze(decision, entry, tasks, index, token):
@@ -1095,11 +1755,45 @@ def render_freeze(decision, entry, tasks, index, token):
     out.append('<h3>Task in bozza</h3><ul>')
     for task in tasks:
         if task.get("spec") == spec:
-            out.append('<li><span class="mono">{}</span> — {} · livello: {} · stima: {} · dipendenze: {}</li>'.format(
+            where = "".join(" · {} {}".format(label, e(value)) for label, value in (
+                ("repo", task.get("repo")), ("owner", task.get("owner")), ("rami", branch_flow(task))) if value)
+            out.append('<li><span class="mono">{}</span> — {} · livello: {} · stima: {} · dipendenze: {}{}</li>'.format(
                 e(task.get("id")), e(task.get("title")), e(task.get("level") or "forte"),
-                e(task.get("estimate") or "non indicata"), e(", ".join(task.get("depends_on") or []) or "nessuna")))
+                e(task.get("estimate") or "non indicata"), e(", ".join(task.get("depends_on") or []) or "nessuna"),
+                where))
     out.append('</ul>')
-    if token and document is not None and not running and not entry["data"].get("offline"):
+    groups = spec_repo_branches(spec, tasks)
+    if groups:
+        out.append('<h3>Rami per repo</h3><ul class="spec-repo-branches">')
+        for group in groups:
+            out.append('<li><span class="pill mono">repo {}</span> <span class="mono">{}</span> · task {}</li>'.format(
+                e(group["repo"]), e("; ".join(branch_flow(flow) for flow in group["flows"])),
+                e(", ".join(group["tasks"]))))
+        out.append('</ul>')
+    can_act = token and document is not None and not running and not entry["data"].get("offline")
+    flow_result = (entry.get("spec_flow_results") or {}).get(spec) or {}
+    if groups and (can_act or flow_result) and entry["data"].get("repos"):
+        out.append('<h3>Correggi rami per repo</h3>{}'.format(config_result(flow_result)))
+    if groups and can_act and entry["data"].get("repos"):
+        out.append('<p class="small muted">Imposta base_branch e merge_into (rami separati da virgola, oppure none) '
+                   'sui task di un repo. Vuoto = regola della spec o del repo. La postazione verifica con '
+                   'task.sh check e committa i task; se il controllo fallisce i file restano com\'erano.</p>')
+        for group in groups:
+            flow = group["flows"][0] if group["flows"] else {}
+            out.append('<form method="POST" action="/action/spec-flow" class="config-form flow-form">'
+                       '<input type="hidden" name="csrf" value="{token}">'
+                       '<input type="hidden" name="repo" value="{index}">'
+                       '<input type="hidden" name="spec_id" value="{spec}">'
+                       '<input type="hidden" name="commit" value="{commit}">'
+                       '<input type="hidden" name="repo_name" value="{name}">'
+                       '<span class="pill mono">repo {name}</span>'
+                       '<label>base_branch<input type="text" name="base_branch" value="{base}" maxlength="200"></label>'
+                       '<label>merge_into<input type="text" name="merge_into" value="{merge}" maxlength="600"></label>'
+                       '<button type="submit">Salva rami {name}</button></form>'.format(
+                           token=e(token), index=index, spec=e(spec), commit=e(entry["data"]["source"]["commit"]),
+                           name=e(group["repo"]), base=e(flow.get("base_branch") or ""),
+                           merge=e(",".join(flow.get("merge_into") or []))))
+    if can_act:
         out.append('<form method="POST" action="/action/freeze">'
                    '<input type="hidden" name="csrf" value="{}">'
                    '<input type="hidden" name="repo" value="{}">'
@@ -1108,6 +1802,97 @@ def render_freeze(decision, entry, tasks, index, token):
                    '<button type="submit">Congela {}</button></form>'.format(
                        e(token), index, e(spec), e(entry["data"]["source"]["commit"]), e(spec)))
     return row, "".join(out) + '</div></div>'
+
+
+BACKPORT_RUNNING = "Backport in corso…"
+
+
+def render_backport(decisions, entry, task, index, token):
+    """Riga di Backport e conferme su Hub: decisioni del task, repo, rami mancanti e pulsante opt-in."""
+    task_id = decisions[0].get("task") or ""
+    targets = [d.get("target") for d in decisions if d.get("target")]
+    action = (entry.get("backport_actions") or {}).get(task_id) or {}
+    running = action.get("state") == "running"
+    texts = "".join("<div>{}</div>".format(e(DECISION_TEXT["backport"](d))) for d in decisions)
+    pills = []
+    if task_id:
+        pills.append('<span class="pill mono">repo {}</span>'.format(e((task or {}).get("repo") or HUB_REPO)))
+    if task and branch_flow(task):
+        pills.append('<span class="pill mono" title="Rami base → merge">{}</span>'.format(e(branch_flow(task))))
+    if targets:
+        pills.append(backport_pill(targets))
+    if running:
+        pills.append('<span class="pill freezing" role="status">{}</span>'.format(BACKPORT_RUNNING))
+    elif (token and re.fullmatch(r"T-[0-9]+-[0-9]+", task_id) and not entry.get("data", {}).get("offline")):
+        pills.append('<form method="POST" action="/action/backport">'
+                     '<input type="hidden" name="csrf" value="{}">'
+                     '<input type="hidden" name="repo" value="{}">'
+                     '<input type="hidden" name="task_id" value="{}">'
+                     '<button type="submit">Esegui backport {}</button></form>'.format(
+                         e(token), index, e(task_id), e(task_id)))
+    error = ""
+    if action.get("state") == "error":
+        error = ('<div class="freeze-error small" role="alert"><strong>Backport non completato.</strong> {}</div>'
+                 ).format(e(action.get("message")))
+    return ('<div class="row freeze-row backport-row"><span>{}</span><span class="freeze-actions">{}</span>{}</div>'
+            ).format(texts, "".join(pills), error)
+
+
+GRAPHIFY_RUNNING = {"create": "In generazione…", "update": "In aggiornamento…"}
+
+
+def graphify_form(index, mode, token, label):
+    return ('<form method="POST" action="/action/graphify">'
+            '<input type="hidden" name="csrf" value="{}"><input type="hidden" name="repo" value="{}">'
+            '<input type="hidden" name="mode" value="{}"><button type="submit">{}</button></form>').format(
+                e(token), index, mode, e(label))
+
+
+def render_graphify(entry, index, token):
+    """Sezione Knowledge Graph (Graphify): stato di graphify-out/graph.json e azioni opt-in create/update."""
+    state = entry.get("graphify")
+    if not isinstance(state, dict):
+        return ""
+    action = entry.get("graphify_action") or {}
+    running = action.get("state") == "running"
+    can_run = bool(token) and bool(state.get("installed")) and not running
+    out = [open_board_section("Knowledge Graph (Graphify)")]
+    if state.get("exists"):
+        bits = []
+        for key, label in (("nodes", "nodi"), ("edges", "archi"), ("communities", "comunità")):
+            if isinstance(state.get(key), int):
+                bits.append('<span class="pill mono">{} {}</span>'.format(state[key], label))
+        if not bits:
+            bits.append('<span class="muted small">Conteggi non leggibili: graph.json incompleto o non valido.</span>')
+        updated = state.get("updated_at") or ""
+        if updated:
+            bits.append('<span class="pill mono">aggiornato <time datetime="{0}">{0}</time></span>'.format(e(updated)))
+        out.append('<div class="views small" style="margin:0 0 6px">{}</div>'.format("".join(bits)))
+        if state.get("html"):
+            out.append('<div class="small muted">Visualizzazione: <code>{}</code></div>'.format(
+                e(os.path.join(entry.get("folder", ""), GRAPHIFY_OUT, "graph.html"))))
+        graph_time, done_time = parse_utc(updated), parse_utc(state.get("latest_done"))
+        if graph_time and done_time and graph_time < done_time:
+            out.append('<div class="small" style="margin-top:6px"><span class="pill backport mono" role="status">'
+                       'Da aggiornare: graphify --update</span> <span class="muted">ultimo task fatto {}</span></div>'.format(
+                           e(state["latest_done"])))
+        mode, label = "update", "Aggiorna grafo"
+    else:
+        out.append('<div class="muted">Nessun grafo presente</div>')
+        mode, label = "create", "Crea grafo (graphify)"
+        if not state.get("installed"):
+            out.append('<p class="small muted">graphify non è nel PATH: installalo ({}) e poi esegui '
+                       '<code>graphify</code> nella cartella del progetto.</p>'.format(e(GRAPHIFY_URL)))
+    if running:
+        out.append('<div style="margin-top:6px"><span class="pill freezing" role="status">{}</span></div>'.format(
+            e(GRAPHIFY_RUNNING.get(action.get("mode"), GRAPHIFY_RUNNING["create"]))))
+    elif can_run:
+        out.append('<div style="margin-top:6px">{}</div>'.format(graphify_form(index, mode, token, label)))
+    if action.get("state") == "error":
+        out.append('<div class="freeze-error small" role="alert"><strong>Grafo non completato.</strong> {}</div>'.format(
+            e(action.get("message"))))
+    out.append("</details></section>")
+    return "".join(out)
 
 
 def render_project(entry, query=None, index=0, token=None, known_authors=None, freeze_token=None):
@@ -1200,10 +1985,14 @@ def render_project(entry, query=None, index=0, token=None, known_authors=None, f
 
     decisions = d.get("decisions", [])
     dialogs = []
+    backports = {}
     out.append(open_board_section("Decisioni tue", " warn"))
     if not decisions:
         out.append('<div class="muted">Nessuna in attesa.</div>')
     for dec in decisions:
+        if dec.get("kind") == "backport":
+            backports.setdefault((dec.get("task") or "", dec.get("spec") or ""), []).append(dec)
+            continue
         if dec.get("kind") == "freeze" and entry.get("freeze_documents") is not None:
             row, dialog = render_freeze(dec, entry, tasks, index, freeze_token)
             out.append(row)
@@ -1211,6 +2000,10 @@ def render_project(entry, query=None, index=0, token=None, known_authors=None, f
             continue
         text = DECISION_TEXT.get(dec.get("kind"), lambda x: json.dumps(x, ensure_ascii=False))(dec)
         out.append('<div class="row">{}</div>'.format(e(text)))
+    if backports:
+        out.append('<div class="group small muted">Backport e conferme su Hub</div>')
+        for (task_id, _spec), group in backports.items():
+            out.append(render_backport(group, entry, by_id.get(task_id) if task_id else None, index, freeze_token))
     out.append("</details></section>")
 
     if repos:
@@ -1222,9 +2015,20 @@ def render_project(entry, query=None, index=0, token=None, known_authors=None, f
                        '<span class="mono">{}</span><span class="muted small">{} · {} · PR/CI {}</span></div>'.format(
                            e(r.get("name")), e(r.get("base_branch")), e(r.get("finish_mode")),
                            e(prs.get("provider")) if prs.get("available") else "non disponibile"))
+            permanent = [(label, r.get(key)) for key, label in (("branch_dev", "dev"), ("branch_release", "release"),
+                                                                ("branch_store", "store")) if r.get(key)]
+            if r.get("hotfix_merge_into"):
+                permanent.append(("hotfix →", ", ".join(r["hotfix_merge_into"])))
+            if permanent:
+                out.append('<div class="small muted mono" style="margin-top:4px">{}</div>'.format(
+                    " · ".join("{} {}".format(e(label), e(value)) for label, value in permanent)))
             out.append('<div class="views small" style="margin:6px 0 0">{}</div>'.format("".join(
                 '<span class="pill mono">{} {}</span>'.format(
                     e(label), sum(1 for t in own if t.get("section") == key)) for key, label in REPO_COUNTS)))
+            config_link, config_dialog = render_repo_branches(r, entry, index, freeze_token)
+            out.append(config_link)
+            if config_dialog:
+                dialogs.append(config_dialog)
             active = [t for t in own if t.get("section") in ACTIVE_SECTIONS and t.get("branch")]
             if not active:
                 out.append('<div class="small muted" style="margin-top:4px">Nessun branch attivo.</div>')
@@ -1236,6 +2040,7 @@ def render_project(entry, query=None, index=0, token=None, known_authors=None, f
             out.append("</div>")
         out.append("</details></section>")
 
+    out.append(render_graphify(entry, index, freeze_token))
     out.append(render_team(d.get("team")))
 
     out.append(open_board_section("Chi lavora"))
@@ -1283,6 +2088,8 @@ def render_project(entry, query=None, index=0, token=None, known_authors=None, f
         if branch_label:
             pills.append('<span class="pill mono" title="Flusso rami">{}</span>'.format(e(branch_label)))
         impacted = ('<div class="views small" style="margin:6px 0 0">{}</div>'.format("".join(pills))) if pills else ""
+        if repos and s.get("status") != "done":
+            impacted += spec_repo_lines(s.get("repo_branches") or [], by_id)
         out.append('<div class="row" style="display:block"><div style="display:flex;justify-content:space-between;gap:12px">'
                    '<span><span class="mono muted">{}</span> {} <span class="small muted">({}, {})</span></span>'
                    '<span class="mono muted" style="white-space:nowrap">{} / {}</span></div>{}<div class="bar" style="margin-top:6px">'
@@ -1384,29 +2191,43 @@ def make_handler(cache, every, restart=None, allow_freeze=False, readonly=False)
         def do_POST(self):
             updating = self.path == "/restart-dashboard" and restart is not None
             freezing = self.path == "/action/freeze" and allow_freeze
-            if readonly or (self.path != "/align-develop" and not updating and not freezing):
+            backporting = self.path == "/action/backport" and allow_freeze
+            configuring = self.path == "/action/repo-branches" and allow_freeze
+            flowing = self.path == "/action/spec-flow" and allow_freeze
+            graphifying = self.path == "/action/graphify" and allow_freeze
+            acting = freezing or backporting or configuring or flowing or graphifying
+            if readonly or (self.path != "/align-develop" and not updating and not acting):
                 return self._refuse()
             plain = "text/plain; charset=utf-8"
             host = self.headers.get("Host", "")
             if (not re.fullmatch(r"(?:localhost|127\.0\.0\.1)(?::[0-9]{1,5})?", host)
-                    or self.headers.get("Origin") != "http://" + host):
+                    or self.headers.get("Origin") != "http://" + host or not self._referer_ok(host)):
                 return self._send(403, plain, "Origine non ammessa.\n")
             length = self.headers.get("Content-Length", "")
-            if (self.headers.get("Transfer-Encoding") or not re.fullmatch(r"[0-9]{1,3}", length)
-                    or not 0 < int(length) <= 512
+            if (self.headers.get("Transfer-Encoding") or not re.fullmatch(r"[0-9]{1,4}", length)
+                    or not 0 < int(length) <= (4096 if configuring or flowing else 512)
                     or self.headers.get_content_type() != "application/x-www-form-urlencoded"):
                 return self._send(400, plain, "Richiesta non valida.\n")
             self.connection.settimeout(5)
             try:
                 fields = parse_qs(self.rfile.read(int(length)).decode('ascii'), keep_blank_values=True,
-                                  strict_parsing=True, max_num_fields=4 if freezing else 2)
+                                  strict_parsing=True, max_num_fields=8 if configuring else 7 if flowing
+                                  else 4 if freezing else 3 if backporting or graphifying else 2)
             except (OSError, ValueError):
                 return self._send(400, plain, "Modulo non valido.\n")
-            key = "csrf" if freezing else "token"
+            key = "csrf" if acting else "token"
             if len(fields.get(key, [])) != 1 or not secrets.compare_digest(fields[key][0].encode(), token_bytes):
                 return self._send(403, plain, "Token non valido.\n")
             if freezing:
                 return self._freeze(fields)
+            if backporting:
+                return self._backport(fields)
+            if graphifying:
+                return self._graphify(fields)
+            if configuring:
+                return self._repo_branches(fields)
+            if flowing:
+                return self._spec_flow(fields)
             if updating:
                 if set(fields) != {"token"}:
                     return self._send(400, plain, "Modulo di riavvio non valido.\n")
@@ -1441,6 +2262,109 @@ def make_handler(cache, every, restart=None, allow_freeze=False, readonly=False)
                 return self._send(404, plain, "Repository non configurato.\n")
             cache.start_freeze(index, spec, commit, restart.guard if restart is not None else None)
             return self._send(303, plain, "Freeze avviato: lo stato è nella postazione.\n", location="/")
+
+        def _backport(self, fields):
+            plain = "text/plain; charset=utf-8"
+            if set(fields) != {"csrf", "repo", "task_id"} or any(len(v) != 1 for v in fields.values()):
+                return self._send(400, plain, "Modulo di backport non valido.\n")
+            repo, task = fields["repo"][0], fields["task_id"][0]
+            if not (re.fullmatch(r"[0-9]{1,8}", repo) and re.fullmatch(r"T-[0-9]+-[0-9]+", task)):
+                return self._send(400, plain, "Repository o task non valido.\n")
+            index = int(repo)
+            if index >= len(cache.folders):
+                return self._send(404, plain, "Repository non configurato.\n")
+            cache.start_backport(index, task, restart.guard if restart is not None else None)
+            return self._send(303, plain, "Backport avviato: lo stato è nella postazione.\n", location="/")
+
+        def _graphify(self, fields):
+            plain = "text/plain; charset=utf-8"
+            if set(fields) != {"csrf", "repo", "mode"} or any(len(v) != 1 for v in fields.values()):
+                return self._send(400, plain, "Modulo del grafo non valido.\n")
+            repo, mode = fields["repo"][0], fields["mode"][0]
+            if not (re.fullmatch(r"[0-9]{1,8}", repo) and mode in ("create", "update")):
+                return self._send(400, plain, "Repository o modalità non valida.\n")
+            index = int(repo)
+            if index >= len(cache.folders):
+                return self._send(404, plain, "Repository non configurato.\n")
+            cache.start_graphify(index, mode, restart.guard if restart is not None else None)
+            return self._send(303, plain, "Grafo avviato: lo stato è nella postazione.\n", location="/")
+
+        def _guarded(self, work):
+            """Esegue una modifica sincrona fuori da un riavvio della postazione; None se il riavvio è in corso."""
+            if restart is None:
+                return work()
+            if not restart.guard.acquire(blocking=False):
+                return None
+            try:
+                return work()
+            finally:
+                restart.guard.release()
+
+        def _config_reply(self, rejected, location):
+            plain = "text/plain; charset=utf-8"
+            if rejected is None:
+                return self._send(409, plain, "Un aggiornamento della postazione è già in corso.\n")
+            if rejected:
+                return self._send(400, plain, rejected + "\n")
+            return self._send(303, plain, "Esito nella postazione.\n", location=location)
+
+        def _form_target(self, fields, expected):
+            """(indice del progetto, commit, nome del repo) se il modulo ha esattamente i campi attesi, validi."""
+            if set(fields) != expected or any(len(v) != 1 for v in fields.values()):
+                return None
+            repo, commit, name = (fields[k][0] for k in ("repo", "commit", "repo_name"))
+            if not (re.fullmatch(r"[0-9]{1,8}", repo) and re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", commit)
+                    and re.fullmatch(REPO_NAME_RE, name)):
+                return None
+            return int(repo), commit, name
+
+        def _repo_branches(self, fields):
+            plain = "text/plain; charset=utf-8"
+            target = self._form_target(fields, {"csrf", "repo", "commit", "repo_name"}
+                                       | {field for _key, field, _hint in REPO_BRANCH_FIELDS})
+            if target is None:
+                return self._send(400, plain, "Modulo dei rami non valido.\n")
+            index, commit, name = target
+            values = {}
+            for key, field, _hint in REPO_BRANCH_FIELDS:
+                value = fields[field][0]
+                value = branch_list(value) if key == "HOTFIX_MERGE_INTO" else value.strip(" ")
+                if value is None or (value and key != "HOTFIX_MERGE_INTO" and not valid_branch_name(value)):
+                    return self._send(400, plain, "Nome di ramo non valido per {}_{}.\n".format(key, name))
+                values[key] = value
+            if index >= len(cache.folders):
+                return self._send(404, plain, "Repository non configurato.\n")
+            return self._config_reply(self._guarded(
+                lambda: cache.configure_repo_branches(index, commit, name, values)), "/")
+
+        def _spec_flow(self, fields):
+            plain = "text/plain; charset=utf-8"
+            target = self._form_target(fields, {"csrf", "repo", "commit", "repo_name", "spec_id",
+                                                "base_branch", "merge_into"})
+            if target is None or not re.fullmatch(r"SPEC-[0-9]{1,8}", fields["spec_id"][0]):
+                return self._send(400, plain, "Modulo dei rami della spec non valido.\n")
+            index, commit, name = target
+            spec, base = fields["spec_id"][0], fields["base_branch"][0].strip(" ")
+            merge = fields["merge_into"][0].strip(" ")
+            merge = merge if merge == "none" else branch_list(merge)
+            if (base and not valid_branch_name(base)) or merge is None:
+                return self._send(400, plain, "Nome di ramo non valido in base_branch o merge_into.\n")
+            if index >= len(cache.folders):
+                return self._send(404, plain, "Repository non configurato.\n")
+            return self._config_reply(self._guarded(
+                lambda: cache.update_spec_flow(index, commit, spec, name, base, merge)),
+                "/#spec-dialog-{}-{}".format(index, spec))
+
+        def _referer_ok(self, host):
+            # Referer facoltativo (alcuni browser lo omettono), ma se c'è deve essere questa postazione.
+            referer = self.headers.get("Referer")
+            if referer is None:
+                return True
+            try:
+                parts = urlsplit(referer)
+            except ValueError:
+                return False
+            return parts.scheme == "http" and parts.netloc == host
 
         def _restart_dashboard(self):
             plain = "text/plain; charset=utf-8"

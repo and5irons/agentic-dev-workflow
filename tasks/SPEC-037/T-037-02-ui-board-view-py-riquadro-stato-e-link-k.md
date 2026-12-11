@@ -2,21 +2,24 @@
 id: T-037-02
 spec: SPEC-037
 title: UI board-view.py: riquadro stato e link Knowledge Graph (graphify-out)
-status: todo
+status: done
 level: base
 estimate: 20m
-owner:
-claimed_at:
-branch:
-delivered_commit:
-approved_commit:
-review_round:
+owner: andrea/sonnet@mac
+claimed_at: 2026-12-11T07:57Z
+branch: task/T-037-02-ui-board-view-py-riquadro-stato-e-link-k
+delivered_commit: cc085cb33967c0c518802528374621a2035ec53f
+approved_commit: cc085cb33967c0c518802528374621a2035ec53f
+review_round: 1
 criteria_format: ids
-depends_on:
+depends_on: T-037-01
 requires:
 external_spec:
 external_id:
 created_at: 2026-12-10T17:17Z
+review_mode: report
+delivery_base: c519a434dd355c190c7e7e3d7d4d83dbcf1a414d
+review_report: reviews/T-037-02/round-1.json
 ---
 
 # T-037-02 — UI board-view.py: riquadro stato e link Knowledge Graph (graphify-out)
@@ -37,3 +40,8 @@ Mostrare nella dashboard `board-view.py` un riquadro leggero sullo stato del Kno
 ## Note
 
 ## Log
+- 2026-12-11T07:57Z — andrea/sonnet@mac — claim (era todo)
+- 2026-12-11T07:57Z — andrea/sonnet@mac — preflight ok
+- 2026-12-11T08:05Z — andrea/orchestratore@mac — deliver cc085cb33967c0c518802528374621a2035ec53f — owner andrea/sonnet@mac — card Knowledge Graph (Graphify) con conteggi/data/obsolescenza e POST /action/graphify asincrono CSRF-safe (crea/aggiorna); test-board-graphify + v06-config + check ok — persona=andrea — membro=n/d — modello=github-copilot/claude-sonnet-5.5
+- 2026-12-11T08:09Z — andrea/orchestratore@mac — review approve cc085cb33967c0c518802528374621a2035ec53f — giro 1 — revisore andrea/codex@mac — reviews/T-037-02/round-1.json — persona=andrea — membro=n/d — modello=github-copilot/gpt-5.3-codex
+- 2026-12-11T08:09Z — andrea/sonnet@mac — done

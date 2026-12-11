@@ -13,6 +13,7 @@ import getpass
 import os
 import re
 import shlex
+import shutil
 import socket
 import subprocess
 import sys
@@ -23,6 +24,36 @@ def output(*command, cwd=None):
     result = subprocess.run(command, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                             universal_newlines=True)
     return result.stdout.strip() if result.returncode == 0 else ''
+
+
+GRAPHIFY_URL = 'https://github.com/Graphify-Labs/graphify'
+
+
+def graphify_status(target):
+    # Stato del Knowledge Graph nel progetto: (graph.json presente, graphify nel PATH).
+    return (target / 'graphify-out' / 'graph.json').is_file(), shutil.which('graphify') is not None
+
+
+def graphify_preview(target, requested):
+    exists, installed = graphify_status(target)
+    if exists:
+        return 'Knowledge Graph: graphify-out/graph.json esiste già (aggiornalo con: graphify --update).'
+    if installed:
+        return 'Knowledge Graph: assente; ' + ('verrà creato con graphify (--with-graphify).' if requested
+                                              else 'puoi crearlo con --with-graphify o dalla dashboard.')
+    return ('Avviso: graphify non è installato, il Knowledge Graph non sarà creato (non è bloccante). '
+            'Installalo da {} e poi esegui: graphify'.format(GRAPHIFY_URL))
+
+
+def graphify_requested(args, questions, target):
+    # Con --with-graphify la creazione è richiesta; in interattivo la si propone se graphify c'è e il grafo manca.
+    if args.with_graphify:
+        return True
+    exists, installed = graphify_status(target)
+    if not questions.interactive or exists or not installed:
+        return False
+    print('Creare ora il Knowledge Graph con graphify? (yes/no) [no]: ', end='', file=sys.stderr, flush=True)
+    return questions.input.readline().strip() == 'yes'
 
 
 def answers_from(path):
@@ -92,26 +123,32 @@ def normalized_name(label):
     return re.sub(r'[^a-zA-Z0-9._-]+', '-', label).strip('-').lower()
 
 
-def permanent_branches_for(ask, target, base):
+def permanent_branches_for(ask, target, base, repo=None):
     # Rami permanenti opzionali e politica di default dei fix; salvati solo se valorizzati.
-    dev = branch_name(target, 'BRANCH_DEV', ask('BRANCH_DEV', 'Ramo permanente di sviluppo (BRANCH_DEV)', base))
-    release = ask('BRANCH_RELEASE', 'Ramo permanente di rilascio/collaudo (BRANCH_RELEASE, vuoto = nessuno)')
-    store = ask('BRANCH_STORE', 'Ramo permanente di produzione/store (BRANCH_STORE, vuoto = nessuno)')
-    named = {'BRANCH_DEV': dev, 'BRANCH_RELEASE': release, 'BRANCH_STORE': store}
+    suffix = '_' + repo if repo else ''
+    scope = ' di ' + repo if repo else ''
+    k_dev, k_rel, k_sto, k_fix = 'BRANCH_DEV' + suffix, 'BRANCH_RELEASE' + suffix, 'BRANCH_STORE' + suffix, 'HOTFIX_MERGE_INTO' + suffix
+    dev = ask(k_dev, 'Ramo permanente di sviluppo{} ({})'.format(scope, k_dev), '' if repo else base)
+    if dev:
+        branch_name(target, k_dev, dev)
+    release = ask(k_rel, 'Ramo permanente di rilascio/collaudo{} ({}, vuoto = nessuno)'.format(scope, k_rel))
+    store = ask(k_sto, 'Ramo permanente di produzione/store{} ({}, vuoto = nessuno)'.format(scope, k_sto))
+    named = {k_dev: dev, k_rel: release, k_sto: store}
     for key, value in named.items():
         if value:
             branch_name(target, key, value)
     values = [value for value in named.values() if value]
     if len(values) != len(set(values)):
-        raise ValueError('BRANCH_DEV, BRANCH_RELEASE e BRANCH_STORE devono essere rami distinti')
-    default_fix = ', '.join(dict.fromkeys([release, dev])) if release else ''
-    fix = ask('HOTFIX_MERGE_INTO', 'Rami di destinazione dei fix (HOTFIX_MERGE_INTO, separati da virgola, vuoto = nessuna politica)', default_fix)
+        raise ValueError('{}, {} e {} devono essere rami distinti'.format(k_dev, k_rel, k_sto))
+    dev_for_fix = dev or base
+    default_fix = ', '.join(dict.fromkeys([release, dev_for_fix])) if release else ''
+    fix = ask(k_fix, 'Rami di destinazione dei fix{} ({}, separati da virgola, vuoto = nessuna politica)'.format(scope, k_fix), default_fix)
     targets = [item.strip() for item in fix.split(',')] if fix.strip() else []
     for item in targets:
-        branch_name(target, 'HOTFIX_MERGE_INTO', item)
+        branch_name(target, k_fix, item)
     if len(targets) != len(set(targets)):
-        raise ValueError('HOTFIX_MERGE_INTO: rami duplicati')
-    named['HOTFIX_MERGE_INTO'] = ', '.join(targets)
+        raise ValueError('{}: rami duplicati'.format(k_fix))
+    named[k_fix] = ', '.join(targets)
     return {key: value for key, value in named.items() if value}
 
 
@@ -175,6 +212,7 @@ def settings_for(questions, target):
             settings[key] = ask(key, 'Integrazione di ' + name, 'merge', ('merge', 'pr'))
             if settings[key] == 'pr' and push != '1':
                 raise ValueError(key + '=pr richiede PUSH=1')
+            settings.update(permanent_branches_for(ask, target, settings['BASE_BRANCH_' + name], repo=name))
         settings['REPOS'] = ' '.join(repos)
     return structure, settings
 
@@ -227,11 +265,14 @@ HOTFIX_MERGE_INTO (rami dei fix separati da virgola; default 'release, dev' se c
 PUSH, PUSH_META, PUSH_CODE, MAX_WORKERS, CI, TEAM, PERSON, CONFIRMED_BY, CONFIRM.
 Per ciascun livello BASE, FORTE, REVIEWER: CLIENT_<livello> e MODEL_<livello>.
 PERSON_<membro> può sostituire PERSON (usa _ al posto di - nel nome del membro).
-Per hub-multi-repo: REPOS, BASE_BRANCH_<repo>, FINISH_MODE_<repo>.
+Per hub-multi-repo: REPOS, BASE_BRANCH_<repo>, FINISH_MODE_<repo>,
+BRANCH_DEV_<repo>, BRANCH_RELEASE_<repo>, BRANCH_STORE_<repo>, HOTFIX_MERGE_INTO_<repo>.
 Le chiavi omesse usano i default. Per applicare serve CONFIRM=yes.''')
     parser.add_argument('target', type=Path)
     parser.add_argument('--answers', type=Path)
     parser.add_argument('--dry-run', action='store_true')
+    parser.add_argument('--with-graphify', action='store_true',
+                        help='dopo l\'installazione crea il Knowledge Graph eseguendo graphify (se disponibile; mai bloccante)')
     args = parser.parse_args(sys.argv[2:])
     scaffold = root / 'scaffold'
     if not (root / 'install.sh').is_file() or not scaffold.is_dir():
@@ -289,9 +330,12 @@ Le chiavi omesse usano i default. Per applicare serve CONFIRM=yes.''')
     print('Installazione: ' + ' '.join(shlex.quote(value) for value in command))
     if state_ref:
         print('Ramo locale da creare: {} (da {})'.format(state, settings['BASE_BRANCH']))
-    permanent = [(key, settings[key]) for key in ('BRANCH_DEV', 'BRANCH_RELEASE', 'BRANCH_STORE', 'HOTFIX_MERGE_INTO') if key in settings]
+    permanent = [(key, value) for key, value in settings.items()
+                 if key in ('BRANCH_DEV', 'BRANCH_RELEASE', 'BRANCH_STORE', 'HOTFIX_MERGE_INTO')
+                 or key.startswith(('BRANCH_DEV_', 'BRANCH_RELEASE_', 'BRANCH_STORE_', 'HOTFIX_MERGE_INTO_'))]
     if permanent:
         print('Rami permanenti e politica fix: ' + '; '.join('{}={}'.format(key, value) for key, value in permanent))
+    print(graphify_preview(target, args.with_graphify))
     print('--- .taskflow ---\n{}--- team.tsv (proposta) ---\n{}'.format(config, team), end='')
     if settings['PUSH_META'] or settings['PUSH_CODE']:
         print('Nota: PUSH_META/PUSH_CODE sono salvati; valgono solo con un motore che li supporta.')
@@ -313,6 +357,8 @@ Le chiavi omesse usano i default. Per applicare serve CONFIRM=yes.''')
     for filename, data in (('.taskflow', config), ('team.tsv', team)):
         with (target / filename).open('x', encoding='utf-8') as file:
             file.write(data)
+    if graphify_requested(args, q, target):
+        command.insert(2, '--with-graphify')
     subprocess.run(command, check=True)
     if state:
         print('Prima di gestire spec e task, porta la configurazione sul ramo di stato {}.'.format(state))

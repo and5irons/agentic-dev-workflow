@@ -2,7 +2,7 @@
 id: T-041-02
 spec: SPEC-041
 title: UI board-view.py: decisione e azione CSRF-safe Conferma test manuale
-status: in-review
+status: done
 owner: andrea/worker-1@mac
 claimed_at: 2026-12-11T17:18Z
 branch: task/T-041-02-ui-board-view-py-decisione-e-azione-csrf
@@ -49,3 +49,4 @@ Solo git, bash e python3.
 - 2026-12-11T17:18Z — andrea/worker-1@mac — preflight ok
 - 2026-12-11T17:20Z — andrea/orchestratore@mac — deliver 7a215570d1ad3f883c30922b93e83c7a1fb6af6d — owner andrea/worker-1@mac — test-board-human-test.sh ok — persona=andrea — membro=n/d — modello=n/d
 - 2026-12-11T17:20Z — andrea/orchestratore@mac — review approve 7a215570d1ad3f883c30922b93e83c7a1fb6af6d — giro 1 — revisore andrea/revisore@mac — reviews/T-041-02/round-1.json — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-11T17:20Z — andrea/worker-1@mac — done

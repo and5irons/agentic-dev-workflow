@@ -2,7 +2,7 @@
 id: T-038-01
 spec: SPEC-038
 title: sync_base/sync_code sicuri, cmd_adopt multi-repo e lock PID stantio
-status: in-review
+status: done
 owner: andrea/worker-1@mac
 claimed_at: 2026-12-11T14:29Z
 branch: task/T-038-01-sync-base-sync-code-sicuri-cmd-adopt-mul
@@ -50,3 +50,4 @@ Solo git, bash e python3.
 - 2026-12-11T14:29Z — andrea/worker-1@mac — preflight ok
 - 2026-12-11T14:42Z — andrea/orchestratore@mac — deliver 6247504d767425e3dd0414f8894c46d1fdfb8946 — owner andrea/worker-1@mac — test-sync-adopt-lock.sh ok — persona=andrea — membro=n/d — modello=n/d
 - 2026-12-11T14:49Z — andrea/orchestratore@mac — review approve 6247504d767425e3dd0414f8894c46d1fdfb8946 — giro 1 — revisore andrea/revisore@mac — reviews/T-038-01/round-1.json — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-11T14:49Z — andrea/worker-1@mac — done

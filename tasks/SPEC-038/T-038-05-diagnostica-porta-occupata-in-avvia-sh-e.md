@@ -2,7 +2,7 @@
 id: T-038-05
 spec: SPEC-038
 title: Diagnostica porta occupata in avvia.sh e gate fattibilità build/test in template e AGENTIC.md
-status: in-review
+status: done
 owner: andrea/worker-3@mac
 claimed_at: 2026-12-11T14:29Z
 branch: task/T-038-05-diagnostica-porta-occupata-in-avvia-sh-e

@@ -1,0 +1,29 @@
+{
+  "task": "T-035-04",
+  "round": 1,
+  "sha": "eea161a7a89b08e4675f60070ca090c4bbce4f8d",
+  "reviewer": "andrea/codex@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "La dashboard espone repo/rami/owner/backport per task e macro-spec: arricchimento dati in `add_branches` + `spec_repo_branches` (`tools/board-view.py:522-550`), rendering task con repo+owner+flow+backport (`tools/board-view.py:1017-1028`), dettaglio pre-freeze con \"Rami per repo\" (`tools/board-view.py:1349-1364`) e riepilogo spec per repo (`tools/board-view.py:1297-1310`, `tools/board-view.py:1597-1601`). Verifica E2E nel test: righe spec/task, dialog pre-freeze e `/status.json` (`tests/test-board-multirepo-backport.sh:187-224`). Escaping verificato da `e()` (`tools/board-view.py:136-139`) e assert su titolo con `<b>` reso come `&lt;b&gt;` (`tests/test-board-multirepo-backport.sh:208`)."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "In \"Decisioni tue\" i backport pendenti sono raggruppati e mostrano repo/flow/rami mancanti (`tools/board-view.py:1381-1409`, `tools/board-view.py:1499-1520`). In sola lettura o senza azioni abilitate i POST sono rifiutati con 405 (`tools/board-view.py:1700-1706`, `_refuse` a `tools/board-view.py:1811-1813`). Copertura test: assenza pulsante backport in default/readonly e `POST /action/backport` => 405 (`tests/test-board-multirepo-backport.sh:184,228`)."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "Con `--allow-freeze` il form invia `POST /action/backport` con token CSRF (`tools/board-view.py:1398-1403`); il server valida Host+Origin+Referer locale (`tools/board-view.py:1708-1711`, `1778-1787`), token (`tools/board-view.py:1724-1726`) e `task_id`/`repo` (`tools/board-view.py:1765-1775`). L'azione è asincrona/non bloccante (`start_backport` e thread: `tools/board-view.py:626-661`; lettura stale durante azione: `tools/board-view.py:608-617`), esegue `task.sh backport ... --all` (`tools/board-view.py:671-676`), invalida cache con `self.value = None` (`tools/board-view.py:655`) e propaga errori leggibili (`tools/board-view.py:668-680`, `1405-1410`). Test E2E copre rifiuti CSRF/Origin/Referer, validazione stretta `task_id`, successo backport, aggiornamento stato e messaggi d'errore di conflitto (`tests/test-board-multirepo-backport.sh:252-316`)."
+    },
+    {
+      "id": "AC-4",
+      "outcome": "passato",
+      "evidence": "Artefatti orchestratore sullo SHA confermano: `tools/board-view.py` identico a `scaffold/common/tools/board-view.py` (diff exit 0), `python3 -m py_compile tools/board-view.py` OK, `bash tests/test-board-multirepo-backport.sh` OK, `bash tests/test-board-freeze-action.sh` OK, `bash tools/task.sh check` OK. Inoltre il test verifica assenza `<script>` (`tests/test-board-multirepo-backport.sh:12,173,250,316`)."
+    }
+  ],
+  "verdict": "approve"
+}

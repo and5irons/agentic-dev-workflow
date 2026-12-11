@@ -2,12 +2,12 @@
 id: T-038-03
 spec: SPEC-038
 title: WORKTREE_SYMLINKS per-repo, check rami guidato e install-hooks --append
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/worker-1@mac
+claimed_at: 2026-12-11T15:37Z
+branch: task/T-038-03-worktree-symlinks-per-repo-check-rami-gu
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-038-02
@@ -43,3 +43,4 @@ Solo git, bash e python3.
 ## Note
 
 ## Log
+- 2026-12-11T15:37Z — andrea/worker-1@mac — claim (era todo)

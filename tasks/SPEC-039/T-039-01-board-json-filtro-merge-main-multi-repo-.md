@@ -2,12 +2,12 @@
 id: T-039-01
 spec: SPEC-039
 title: board --json: filtro merge_main multi-repo, EXTERNAL_ID_URL e chiusura per macro-spec
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/worker-1@mac
+claimed_at: 2026-12-11T15:48Z
+branch: task/T-039-01-board-json-filtro-merge-main-multi-repo
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-038-03
@@ -42,3 +42,4 @@ Solo git, bash e python3.
 ## Note
 
 ## Log
+- 2026-12-11T15:48Z — andrea/worker-1@mac — claim (era todo)

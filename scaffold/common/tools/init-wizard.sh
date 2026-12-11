@@ -37,7 +37,7 @@ def graphify_status(target):
 def graphify_preview(target, requested):
     exists, installed = graphify_status(target)
     if exists:
-        return 'Knowledge Graph: graphify-out/graph.json esiste già (aggiornalo con: graphify --update).'
+        return 'Knowledge Graph: graphify-out/graph.json esiste già (aggiornalo con: graphify update .).'
     if installed:
         return 'Knowledge Graph: assente; ' + ('verrà creato con graphify (--with-graphify).' if requested
                                               else 'puoi crearlo con --with-graphify o dalla dashboard.')

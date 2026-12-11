@@ -1,7 +1,7 @@
 ---
 id: SPEC-041
 title: Gate test manuale umano e qualità revisione UI v0.6.2
-status: frozen
+status: done
 author: and5irons@andferriw2
 created_at: 2026-12-11T14:25Z
 frozen_at: 2026-12-11T14:29Z

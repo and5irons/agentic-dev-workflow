@@ -2,13 +2,13 @@
 id: T-035-01
 spec: SPEC-035
 title: Rami permanenti per-repo in .taskflow, init-wizard e task.sh check
-status: in-progress
+status: done
 owner: valerio-svg/pi@mac
 claimed_at: 2026-12-10T17:33Z
 branch: task/T-035-01-rami-permanenti-per-repo-in-taskflow-ini
-delivered_commit: 
-approved_commit: 
-review_round: 2
+delivered_commit: 2c1d162c770e42e9a7dbb79b7727312a81106307
+approved_commit: 2c1d162c770e42e9a7dbb79b7727312a81106307
+review_round: 3
 criteria_format: ids
 depends_on:
 level: forte
@@ -18,8 +18,8 @@ external_id:
 created_at: 2026-12-10T16:52Z
 review_mode: report
 delivery_base: 3375510d8d065877281a0fd9580ab70f01f130f2
-review_report: reviews/T-035-01/round-2.json
-authorized_review_round: 3
+review_report: reviews/T-035-01/round-3.json
+authorized_review_round: 
 ---
 
 # T-035-01 — Rami permanenti per-repo in .taskflow, init-wizard e task.sh check
@@ -58,3 +58,6 @@ Supportare la configurazione e la validazione dei rami permanenti per singolo re
 - 2026-12-10T17:26Z — valerio-svg/opus-reviewer@mac — escalation: serve una decisione umana per un nuovo giro
 - 2026-12-10T17:33Z — valerio-svg@mac — decisione umana: autorizzato giro 3 — Autorizzato giro 3: confronto tests/test.sh base (3375510d) vs SHA per verificare assenza di regressioni su AC-4
 - 2026-12-10T17:33Z — valerio-svg/pi@mac — claim (era changes-requested)
+- 2026-12-10T17:44Z — valerio-svg/pi@mac — deliver 2c1d162c770e42e9a7dbb79b7727312a81106307 — owner valerio-svg/pi@mac — Confronto tests/test.sh 3375510d vs 2c1d162c: diff FAIL lines IDENTICI (zero regressioni); test-hub-multirepo-branches.sh, test-init-wizard.sh, test-spec-branches.sh, task.sh check e cmp tutti OK — persona=valerio-svg — membro=n/d — modello=n/d
+- 2026-12-10T17:45Z — valerio-svg/opus-reviewer@mac — review approve 2c1d162c770e42e9a7dbb79b7727312a81106307 — giro 3 — revisore valerio-svg/opus-reviewer@mac — reviews/T-035-01/round-3.json — persona=valerio-svg — membro=n/d — modello=n/d
+- 2026-12-10T17:48Z — valerio-svg/pi@mac — done

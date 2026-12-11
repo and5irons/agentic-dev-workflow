@@ -1,0 +1,29 @@
+{
+  "task": "T-035-01",
+  "round": 3,
+  "sha": "2c1d162c770e42e9a7dbb79b7727312a81106307",
+  "reviewer": "valerio-svg/opus-reviewer@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Superato nei giri precedenti sullo stesso SHA 2c1d162c: task.sh check valida BRANCH_STORE_/BRANCH_RELEASE_/BRANCH_DEV_/HOTFIX_MERGE_INTO_<repo> e rifiuta rami non validi, duplicati e repo non dichiarati in REPOS; tests/test-hub-multirepo-branches.sh e tools/task.sh check verdi."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Superato nei giri precedenti sullo stesso SHA: gli helper in task.sh risolvono la chiave _<repo> con fallback alla chiave globale e a BASE_BRANCH_<repo> (inclusa la precedenza repo_branch_dev del commit 2c1d162); i test di retrocompatibilità in tests/test-hub-multirepo-branches.sh e tests/test-spec-branches.sh sono verdi."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "Superato nei giri precedenti sullo stesso SHA: init-wizard.sh supporta le chiavi _<repo> in modalità hub-multi-repo sia interattiva sia con --answers e le mostra in --dry-run; tests/test-init-wizard.sh verde."
+    },
+    {
+      "id": "AC-4",
+      "outcome": "passato",
+      "evidence": "git ls-tree 2c1d162c: tools/task.sh e scaffold/common/tools/task.sh hanno lo stesso blob 313f09f2b4e2, tools/init-wizard.sh e scaffold/common/tools/init-wizard.sh lo stesso blob 4dc123db1655, e cmp è OK. tests/test-hub-multirepo-branches.sh è verde. tests/test.sh lanciato in parallelo su base 3375510d e su head 2c1d162c: il diff delle righe FAIL ordinate è vuoto (zero regressioni)."
+    }
+  ],
+  "verdict": "approve"
+}

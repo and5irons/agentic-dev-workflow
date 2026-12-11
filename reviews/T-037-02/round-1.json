@@ -1,0 +1,24 @@
+{
+  "task": "T-037-02",
+  "round": 1,
+  "sha": "cc085cb33967c0c518802528374621a2035ec53f",
+  "reviewer": "andrea/codex@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "La card Knowledge Graph è implementata in tools/board-view.py:1851-1894 (stato con conteggi/data, path graph.html a 1873, avviso obsolescenza a 1877, pulsanti Crea/Aggiorna). POST /action/graphify è cablato con allow-freeze in do_POST (2197-2226) e handler dedicato _graphify (2279-2290) con redirect 303 immediato. L’esecuzione è asincrona via thread (start_graphify/_start_action: 888-900) e stato running con testi richiesti (GRAPHIFY_RUNNING: 1841). Invalidation cache al termine azione con self.value=None (918). Copertura E2E in tests/test-board-graphify.sh:145-200."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "HTML/CSP-safe: nessun <script> nel renderer (grep senza match), CSP restrittiva in _send (tools/board-view.py:2169), escaping centralizzato con html.escape (def e:136) e usato anche per timestamp/path/error del grafo (1869, 1873, 1893). Tolleranza a graph.json corrotto/enorme: limite dimensione 64 MiB (752, 759), parse protetto con catch OSError/ValueError/RecursionError/MemoryError (761-763) e fallback UI 'Conteggi non leggibili' (1866). Sicurezza CSRF/Host/Origin/Referer su POST: check Host+Origin+Referer (2202-2205, 2358-2366), compare_digest token (2218-2220), validazione stretta campi _graphify (2281-2288). Test negativi presenti in tests/test-board-graphify.sh:155-159, 207, 213-227."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "Copia root↔scaffold verificata identica (artefatto orchestratore: diff -u tools/board-view.py scaffold/common/tools/board-view.py exit 0; stesso controllo anche in tests/test-board-graphify.sh:11). Verifiche richieste tutte verdi sullo SHA: python3 -m py_compile tools/board-view.py (exit 0), bash tests/test-board-graphify.sh (OK, exit 0), bash tools/task.sh check (✓ Controlli superati, exit 0)."
+    }
+  ],
+  "verdict": "approve"
+}

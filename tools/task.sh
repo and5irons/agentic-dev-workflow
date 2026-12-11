@@ -3243,25 +3243,29 @@ _finish_lane() {
 
 # Dopo il merge rimuovi solo il checkout locale collegato al ramo del task (nel repo del codice del task).
 _finish_remove_worktree() {
-  local branch="$1" path status reason
-  path="$(code_git worktree list --porcelain | awk -v ref="refs/heads/$branch" '
+  local branch="${1:-}" paths path status reason
+  [ -n "$branch" ] || return 0
+  paths="$(code_git worktree list --porcelain | awk -v ref="refs/heads/$branch" '
     /^worktree / { path=substr($0, 10) }
     $0 == "branch " ref { print path }
-  ')"
-  [ -n "$path" ] || return 0
-  if [ ! -d "$path" ] || [ "$(git -C "$path" symbolic-ref -q HEAD 2>/dev/null)" != "refs/heads/$branch" ]; then
-    info "Worktree conservata: $path (checkout non accessibile da questa macchina)."
-    return 0
-  fi
-  if ! status="$(git -C "$path" status --porcelain --untracked-files=all --ignored)" || [ -n "$status" ]; then
-    info "Worktree conservata: $path (contiene modifiche o file locali)."
-    return 0
-  fi
-  if reason="$(code_git worktree remove -- "$path" 2>&1)"; then
-    ok "Worktree rimossa: $path"
-  else
-    info "Worktree conservata: $path. $reason"
-  fi
+  ')" || paths=""
+  [ -n "$paths" ] || return 0
+  while IFS= read -r path; do
+    [ -n "$path" ] || continue
+    if [ ! -d "$path" ] || [ "$(git -C "$path" symbolic-ref -q HEAD 2>/dev/null || true)" != "refs/heads/$branch" ]; then
+      info "Worktree conservata: $path (checkout non accessibile da questa macchina)."
+      continue
+    fi
+    if ! status="$(git -C "$path" status --porcelain)" || [ -n "$status" ]; then
+      info "Worktree conservata: $path (contiene modifiche tracciate o file non ignorati)."
+      continue
+    fi
+    if reason="$(code_git worktree remove --force -- "$path" 2>&1)"; then
+      ok "Worktree rimossa: $path"
+    else
+      info "Worktree conservata: $path. $reason"
+    fi
+  done <<< "$paths"
 }
 
 # ---------- pulizia rami dei task (SPEC-023) ----------
@@ -3270,6 +3274,25 @@ _commit_in_any() {
   local tip="$1" r; shift
   for r in "$@"; do code_git merge-base --is-ancestor "$tip" "$r" 2>/dev/null && return 0; done
   return 1
+}
+# 0 se il branch locale $1 esiste ed è già antenato del ramo di integrazione $2 (locale o remoto).
+_branch_tip_integrated() {
+  local br="${1:-}" base="${2:-$(code_base)}" tip
+  local lrefs=()
+  [ -n "$br" ] || return 1
+  case "$br" in "$BASE_BRANCH"|"$STATE_BRANCH"|"$base"|"$(code_base)"|main|master|HEAD|lane/*|release/*) return 1 ;; esac
+  if [ "$PUSH_CODE" = 1 ]; then
+    code_git fetch -q "$REMOTE" "refs/heads/$base:refs/remotes/$REMOTE/$base" 2>/dev/null || true
+    if code_git rev-parse -q --verify "refs/remotes/$REMOTE/$base^{commit}" >/dev/null; then
+      lrefs+=("refs/remotes/$REMOTE/$base")
+    fi
+  fi
+  if code_git rev-parse -q --verify "refs/heads/$base^{commit}" >/dev/null; then
+    lrefs+=("refs/heads/$base")
+  fi
+  [ "${#lrefs[@]}" -gt 0 ] || return 1
+  tip="$(code_git rev-parse -q --verify "refs/heads/$br^{commit}" 2>/dev/null)" || return 1
+  _commit_in_any "$tip" "${lrefs[@]}"
 }
 # Elimina il branch locale e, con PUSH_CODE=1, quello remoto del task nel repo del codice del task.
 # Agisce solo se il tip è già antenato del ramo di integrazione $2 (default: ramo base del codice): niente va perso.
@@ -3335,9 +3358,12 @@ cmd_prune_branches() {
     [ "$(fm_get "$f" status)" = done ] || continue
     br="$(fm_get "$f" branch)"; [ -n "$br" ] || continue
     case "$active" in *$'\n'"$br"$'\n'*|*$'\n'"$br") continue ;; esac
-    primary="$(task_primary_target "$f")" || continue
+    primary="$(task_primary_target "$f" 2>/dev/null || true)"
     [ "$primary" != none ] || continue  # Il ramo standalone è il prodotto della spec.
     task_code_context "$f" || continue
+    if [ "$dry" = 0 ] && _branch_tip_integrated "$br" "$primary"; then
+      _finish_remove_worktree "$br"
+    fi
     BRANCH_PRUNE_DRY="$dry" _delete_task_branch "$br" "$primary"
   done
   if [ "$dry" = 1 ]; then info "Dry-run: $PRUNED_BRANCHES rami verrebbero eliminati."
@@ -3760,6 +3786,47 @@ _backport_one() {
   ok "$ID: backport completato su $BACKPORT_TARGET."
 }
 
+# Dopo il completamento dei backport, ripulisce eventuali worktree pulite e rami
+# locali/remoti residui dei task completati senza backport pendenti della spec/selettore.
+_backport_cleanup() {
+  local selector="$1" spec_id="" f id br primary active="" spec_has_pending=0
+  local CODE_REPO="" CODE_DIR="" CODE_BASE=""
+  [ "$BRANCHES" = 1 ] || return 0
+  case "$selector" in
+    SPEC-*) spec_id="$selector" ;;
+    *) spec_id="$(fm_get "$(task_file "$selector")" spec)" ;;
+  esac
+  for f in $(all_tasks); do
+    if [ "$(fm_get "$f" status)" != done ]; then
+      br="$(fm_get "$f" branch)"; [ -z "$br" ] || active="$active"$'\n'"$br"
+      continue
+    fi
+    if [ "$(fm_get "$f" spec)" = "$spec_id" ] && [ -n "$(fm_get "$f" backport_pending)" ]; then
+      spec_has_pending=1
+    fi
+  done
+  for f in $(all_tasks); do
+    [ "$(fm_get "$f" status)" = done ] || continue
+    id="$(fm_get "$f" id)"
+    if [ "$spec_has_pending" = 0 ]; then
+      [ "$(fm_get "$f" spec)" = "$spec_id" ] || continue
+    else
+      [ "$id" = "$selector" ] || [ "$(fm_get "$f" spec)" = "$selector" ] || continue
+    fi
+    [ -z "$(fm_get "$f" backport_pending)" ] || continue
+    br="$(fm_get "$f" branch)"; [ -n "$br" ] || continue
+    case "$active" in *$'\n'"$br"$'\n'*|*$'\n'"$br") continue ;; esac
+    primary="$(task_primary_target "$f")" || continue
+    [ "$primary" != none ] || continue
+    task_code_context "$f" || continue
+    if _branch_tip_integrated "$br" "$primary"; then
+      _finish_remove_worktree "$br"
+    fi
+    _delete_task_branch "$br" "$primary"
+  done
+  return 0
+}
+
 cmd_backport() {
   require_agentic
   local selector="${1:-}" mode=all only_target="" tf ID target pending found=0 CODE_REPO="" CODE_DIR="" CODE_BASE=""
@@ -3799,6 +3866,7 @@ cmd_backport() {
     done <<< "$(printf '%s\n' "$pending" | tr ',' '\n')"
   done
   [ "$found" = 1 ] || info "Nessun backport pendente per $selector${only_target:+ verso $only_target}."
+  _backport_cleanup "$selector"
 }
 
 _finish_standalone_apply() {
@@ -4037,6 +4105,7 @@ cmd_finish() {
   else
     transact "task($id): done" _release_apply
   fi
+  _finish_remove_worktree "$br"
   _delete_task_branch "$br"
   if [ "$PUSH_CODE" = 1 ]; then
     ok "$id chiuso: mergiato su $BASE_BRANCH e pushato. Sei su $STATE_BRANCH."

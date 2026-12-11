@@ -2,11 +2,11 @@
 id: T-038-02
 spec: SPEC-038
 title: Pulizia automatica worktree gitignored e branch dopo merge e backport
-status: in-progress
+status: in-review
 owner: andrea/worker-1@mac
 claimed_at: 2026-12-11T15:18Z
 branch: task/T-038-02-pulizia-automatica-worktree-gitignored-e
-delivered_commit:
+delivered_commit: c3f2cff575111dce4e11d84159e7aa27f99c4434
 approved_commit: 
 review_round:
 criteria_format: ids
@@ -16,6 +16,8 @@ requires:
 external_spec:
 external_id:
 created_at: 2026-12-11T14:26Z
+review_mode: report
+delivery_base: fb94669cf3b9b65cdc53e17ef4e1295befa24510
 ---
 
 # T-038-02 — Pulizia automatica worktree gitignored e branch dopo merge e backport
@@ -45,3 +47,4 @@ Solo git, bash e python3.
 ## Log
 - 2026-12-11T15:18Z — andrea/worker-1@mac — claim (era todo)
 - 2026-12-11T15:18Z — andrea/worker-1@mac — preflight ok
+- 2026-12-11T15:33Z — andrea/orchestratore@mac — deliver c3f2cff575111dce4e11d84159e7aa27f99c4434 — owner andrea/worker-1@mac — test-worktree-branch-cleanup.sh (55 ok) e test-prune-branches.sh (40 ok) ok — persona=andrea — membro=n/d — modello=n/d

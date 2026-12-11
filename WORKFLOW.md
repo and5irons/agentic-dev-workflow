@@ -148,6 +148,16 @@ FINISH_MODE_web=pr
 - `list`, `board` e `board --json` hanno la colonna/campo `repo`.
 - Le configurazioni si combinano: un hub con `STATE_BRANCH` e `FINISH_MODE=pr`.
 
+## Knowledge Graph multi-repo opt-in e documentazione as-is compatta
+
+Nei progetti hub multi-repo (`REPOS` configurato), eseguire Graphify solo sui `.md` dell'hub produce grafi frammentati con molti componenti sconnessi. Per una navigazione cross-repo efficace a consumo minimo di token:
+
+- **Scelta esplicita opt-in (mai automatica):** la generazione dei **grafi AST locali** (`graphify-out/`, 0 token LLM) nei sottorepository di codice avviene solo su richiesta esplicita dell'utente — via prompt interattivo in `init-wizard.sh` o `install.sh --upgrade`, flag non interattivo `--with-subrepo-graphs`, oppure azione dedicata nella dashboard (`board-view.py`). I repo remoti non ancora clonati localmente vengono saltati con avviso; `graphify-out/` va mantenuto nel `.gitignore` locale per non sporcare il checkout.
+- **Filtro con `.graphifyignore`:** sia nell'hub sia nei sottorepository usa `.graphifyignore` per escludere artefatti di build, archivi storici, file generati e `graphify-out/`, riducendo rumore e componenti sconnessi.
+- **Documentazione as-is compatta verificata dal codice e grafo unificato nell'hub:** mantieni nell'hub una documentazione *as-is* compatta per ogni sottorepository, verificata direttamente dal codice sorgente (architettura, moduli, interfacce, dipendenze). Il grafo unificato nell'hub collega questi documenti ai sottorepo e riduce il consumo di token nelle lavorazioni successive.
+- **Regole di verità:** il codice del sottorepository è fonte di verità per la documentazione *as-is*. L'aggiornamento documentale **non riscrive mai automaticamente le specifiche approvate o congelate**: eventuali divergenze tra codice e spec approvate/congelate vanno solo segnalate (per aprire eventualmente una nuova spec con `amends:`).
+- **Flusso branch per l'intervento documentale:** l'aggiornamento della documentazione *as-is* segue sempre il flusso **`develop → develop`**, senza propagazione automatica su `release`/`master`.
+
 ## Comandi utili
 ```bash
 tools/task.sh install-hooks     # una volta per clone: attiva il pre-commit

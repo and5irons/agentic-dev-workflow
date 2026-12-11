@@ -2,12 +2,12 @@
 id: T-038-05
 spec: SPEC-038
 title: Diagnostica porta occupata in avvia.sh e gate fattibilità build/test in template e AGENTIC.md
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/worker-3@mac
+claimed_at: 2026-12-11T14:29Z
+branch: task/T-038-05-diagnostica-porta-occupata-in-avvia-sh-e
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: 
@@ -46,3 +46,4 @@ Solo git, bash e python3.
 ## Note
 
 ## Log
+- 2026-12-11T14:29Z — andrea/worker-3@mac — claim (era todo)

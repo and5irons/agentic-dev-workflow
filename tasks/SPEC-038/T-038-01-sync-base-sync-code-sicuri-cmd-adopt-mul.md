@@ -44,3 +44,4 @@ Solo git, bash e python3.
 
 ## Log
 - 2026-12-11T14:29Z — andrea/worker-1@mac — claim (era todo)
+- 2026-12-11T14:29Z — andrea/worker-1@mac — preflight ok

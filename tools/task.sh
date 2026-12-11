@@ -43,6 +43,7 @@ ORCHESTRATOR_ID=""; HUMAN_ID=""
 BRANCH_TEMPLATE=""; STATE_BRANCH=""; FINISH_MODE=""; REPOS=""
 BRANCH_DEV=""; BRANCH_RELEASE=""; BRANCH_STORE=""; HOTFIX_MERGE_INTO=""
 WORKTREE_SYMLINKS=""
+SHOW_MERGE_MAIN=""; EXTERNAL_ID_URL=""
 [ -f .taskflow ] && . ./.taskflow
 # Politica push separata (SPEC-017 RF-6): se omessi o vuoti, ereditano PUSH (retrocompatibilità 100%).
 [ -n "$PUSH_META" ] || PUSH_META="$PUSH"
@@ -1905,8 +1906,9 @@ _board_layers() {
 }
 
 _BOARD_OUT_AWK='
-BEGIN { FS = "\t" }
+BEGIN { FS = "\t"; external_id_url = ENVIRON["BOARD_EXTERNAL_ID_URL"] }
 function esc(s) { gsub(/\\/, "\\\\", s); gsub(/"/, "\\\"", s); return "\"" s "\"" }
+function repo_lt(a, b) { if (a == b) return 0; if (a == "hub") return 1; if (b == "hub") return 0; return a < b }
 # secondi dal 1970 di un orario ISO 8601 (2026-12-06T10:00Z, ...:00+01:00); -1 se illeggibile
 function epoch(s,   y, m, d, r, sec, off, sg) {
   if (s !~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]/) return -1
@@ -2008,7 +2010,38 @@ END {
     } else sec = "altro"
     T_sec[k] = sec; T_why[k] = why; ids[sec] = ids[sec] (ids[sec] == "" ? "" : ",") T[k, 2]
     tot[sp]++; if (st == "done") fatti[sp]++
+    # aggregati per repo e checklist chiusura spec (SPEC-039 RF-1)
+    r = (T[k, 25] == "" ? "hub" : T[k, 25])
+    if (!((sp SUBSEP r) in sp_repo_seen)) { sp_repo_seen[sp, r] = 1; sp_repo[sp, ++sp_nrepo[sp]] = r }
+    sr_tot[sp, r]++
+    if (st == "done") sr_done[sp, r]++
+    else if (st == "in-progress") sr_inprog[sp, r]++
+    else if (st == "in-review") sr_inrev[sp, r]++
+    else if (st == "integrating") sr_integ[sp, r]++
+    else if (st == "changes-requested") sr_chg[sp, r]++
+    else if (st == "suspended") sr_susp[sp, r]++
+    else if (st == "todo") sr_todo[sp, r]++
+    r_disp = (T[k, 25] != "" ? " (" T[k, 25] ")" : (has_repos + 0 ? " (hub)" : ""))
+    if (st != "done") {
+      if (st == "in-review") { mkind = "review"; mlabel = T[k, 2] r_disp ": review pendente (in-review)" }
+      else if (st == "changes-requested") { mkind = "review"; mlabel = T[k, 2] r_disp ": modifiche richieste (changes-requested)" }
+      else if (st == "integrating") { mkind = "integration"; mlabel = T[k, 2] r_disp ": integrazione pendente (integrating)" }
+      else { mkind = "task"; mlabel = T[k, 2] r_disp ": " st }
+      mc = ++sp_nmiss[sp]
+      MC_kind[sp, mc] = mkind; MC_task[sp, mc] = T[k, 2]; MC_repo[sp, mc] = r
+      MC_status[sp, mc] = st; MC_target[sp, mc] = ""; MC_label[sp, mc] = mlabel
+    }
+    nbp = split(T[k, 28], bpt, /[ ,]+/)
+    for (b = 1; b <= nbp; b++) {
+      if (bpt[b] == "") continue
+      sr_bp[sp, r]++
+      mc = ++sp_nmiss[sp]
+      MC_kind[sp, mc] = "backport"; MC_task[sp, mc] = T[k, 2]; MC_repo[sp, mc] = r
+      MC_status[sp, mc] = "backport_pending"; MC_target[sp, mc] = bpt[b]
+      MC_label[sp, mc] = T[k, 2] r_disp ": backport verso " bpt[b]
+    }
   }
+  emit_merge_main = (ahead > 0 && (has_repos + 0 == 0 || show_merge_main == "1"))
   # macrostima (SPEC-018): stringa normalizzata e fine stimata = claimed_at + estimate, "" se non validi
   for (k = 1; k <= nt; k++) {
     T_est[k] = ""; T_end[k] = ""; em = est_min(T[k, 26])
@@ -2081,7 +2114,7 @@ END {
     }
     for (k = 1; k <= nt; k++) if (T[k, 5] == "changes-requested" && T[k, 12] + 0 >= budget) printf "  decisione: escalation %s — %d giri respinti\n", T[k, 2], T[k, 12]
     for (k = 1; k <= nt; k++) if (T[k, 5] == "in-review" && T[k, 23] != "") printf "  decisione: PR chiusa senza merge %s — %s (finish di nuovo o nuova consegna)\n", T[k, 2], T[k, 22]
-    if (ahead > 0) printf "  decisione: merge su main — %d commit in attesa\n", ahead
+    if (emit_merge_main) printf "  decisione: merge su main — %d commit in attesa\n", ahead
     if (nu > 0) { printf "\nnon_collegati\n"; for (i = 1; i <= nu; i++) printf "  %-30s → %s\n", U_br[i], U_cmd[i] }
     if (na > 0) { printf "\nattenzione\n"; for (i = 1; i <= na; i++) printf "  %-10s %s\n", (A_task[i] != "" ? A_task[i] : A_spec[i]), A_why[i] }
     for (s = 1; s <= nsec; s++) {
@@ -2112,7 +2145,7 @@ END {
     exit
   }
   printf "{\"schema\":%d,\"source\":{\"ref\":%s,\"kind\":%s,\"commit\":%s,\"commit_time\":%s,\"base_ref\":%s},", schema, esc(ref), esc(kind), esc(commit), esc(ctime), esc(base)
-  printf "\"fetched_at\":%s,\"offline\":%s,", (fetched == "" ? "null" : esc(fetched)), offline
+  printf "\"fetched_at\":%s,\"offline\":%s,\"external_id_url\":%s,", (fetched == "" ? "null" : esc(fetched)), offline, esc(external_id_url)
   printf "\"layers\":{\"prs\":{\"available\":%s,\"provider\":%s},\"herdr\":{\"available\":%s,\"scope\":\"locale\"}},",
     (layer["prs"] == "" ? "false" : "true"), (layer["prs"] == "" ? "null" : esc(layer["prs"])),
     (layer["herdr"] == "" ? "false" : "true")
@@ -2148,9 +2181,32 @@ END {
       (known ? (lf ? "true" : "false") : "null"), rows
   }
   printf "],\"specs\":["
-  for (i = 1; i <= ns; i++) printf "%s{\"id\":%s,\"title\":%s,\"status\":%s,\"lane\":%s,\"external_spec\":%s,\"external_id\":%s,\"tasks_total\":%d,\"tasks_done\":%d,\"spec_type\":%s,\"base_branch\":%s,\"merge_into\":%s}",
-    (i > 1 ? "," : ""), esc(S_id[i]), esc(S_title[i]), esc(S_st[i]), esc(S_tg[i]), esc(S_xs[i]), esc(S_xi[i]), tot[S_id[i]], fatti[S_id[i]],
-    esc(S_type[i]), esc(S_base[i]), esc(S_merge[i])
+  for (i = 1; i <= ns; i++) {
+    sp = S_id[i]
+    printf "%s{\"id\":%s,\"title\":%s,\"status\":%s,\"lane\":%s,\"external_spec\":%s,\"external_id\":%s,\"tasks_total\":%d,\"tasks_done\":%d,\"spec_type\":%s,\"base_branch\":%s,\"merge_into\":%s,\"by_repo\":[",
+      (i > 1 ? "," : ""), esc(sp), esc(S_title[i]), esc(S_st[i]), esc(S_tg[i]), esc(S_xs[i]), esc(S_xi[i]), tot[sp], fatti[sp],
+      esc(S_type[i]), esc(S_base[i]), esc(S_merge[i])
+    nr_sp = sp_nrepo[sp] + 0
+    for (a = 2; a <= nr_sp; a++) {
+      key = sp_repo[sp, a]; b = a - 1
+      while (b >= 1 && repo_lt(key, sp_repo[sp, b])) { sp_repo[sp, b + 1] = sp_repo[sp, b]; b-- }
+      sp_repo[sp, b + 1] = key
+    }
+    for (a = 1; a <= nr_sp; a++) {
+      r = sp_repo[sp, a]
+      printf "%s{\"repo\":%s,\"total\":%d,\"done\":%d,\"in_progress\":%d,\"in_review\":%d,\"integrating\":%d,\"changes_requested\":%d,\"suspended\":%d,\"todo\":%d,\"backport_pending\":%d}",
+        (a > 1 ? "," : ""), esc(r), sr_tot[sp, r] + 0, sr_done[sp, r] + 0, sr_inprog[sp, r] + 0, sr_inrev[sp, r] + 0,
+        sr_integ[sp, r] + 0, sr_chg[sp, r] + 0, sr_susp[sp, r] + 0, sr_todo[sp, r] + 0, sr_bp[sp, r] + 0
+    }
+    printf "],\"missing_to_close\":["
+    nm_sp = sp_nmiss[sp] + 0
+    for (a = 1; a <= nm_sp; a++) {
+      printf "%s{\"kind\":%s,\"task\":%s,\"repo\":%s,\"status\":%s,\"target\":%s,\"label\":%s}",
+        (a > 1 ? "," : ""), esc(MC_kind[sp, a]), esc(MC_task[sp, a]), esc(MC_repo[sp, a]),
+        esc(MC_status[sp, a]), esc(MC_target[sp, a]), esc(MC_label[sp, a])
+    }
+    printf "]}"
+  }
   printf "],\"tasks\":["
   for (k = 1; k <= nt; k++) {
     printf "%s{\"id\":%s,\"spec\":%s,\"title\":%s,\"status\":%s,\"section\":%s,\"lane\":%s,\"owner\":%s,\"branch\":%s,\"claimed_at\":%s,\"estimate\":%s,\"estimated_end\":%s,\"completed_at\":%s,\"external_spec\":%s,\"external_id\":%s,",
@@ -2194,7 +2250,7 @@ END {
     printf "%s{\"kind\":\"escalation\",\"task\":%s,\"title\":%s,\"review_round\":%d}", (c++ ? "," : ""), esc(T[k, 2]), esc(T[k, 4]), T[k, 12]
   for (k = 1; k <= nt; k++) if (T[k, 5] == "in-review" && T[k, 23] != "")
     printf "%s{\"kind\":\"pr_closed\",\"task\":%s,\"title\":%s,\"pr_url\":%s}", (c++ ? "," : ""), esc(T[k, 2]), esc(T[k, 4]), (T[k, 22] == "" ? "null" : esc(T[k, 22]))
-  if (ahead > 0) printf "%s{\"kind\":\"merge_main\",\"commits\":%d}", (c++ ? "," : ""), ahead
+  if (emit_merge_main) printf "%s{\"kind\":\"merge_main\",\"commits\":%d}", (c++ ? "," : ""), ahead
   printf "],\"thresholds\":{\"claim_hours\":%d,\"publish_hours\":%d,\"idle_hours\":%d},\"attention\":[", claimh, pubh, idleh
   for (i = 1; i <= na; i++) printf "%s{\"rule\":%s,\"task\":%s,\"spec\":%s,\"reason\":%s}", (i > 1 ? "," : ""),
     esc(A_rule[i]), (A_task[i] == "" ? "null" : esc(A_task[i])), esc(A_spec[i]), esc(A_why[i])
@@ -2218,6 +2274,24 @@ _board_retro_pending() {
     done
   done
   printf '%s' "${out# }"
+}
+
+# Estrae come dato una chiave da .taskflow (senza eseguire la configurazione remota).
+_board_cfg_get() {
+  printf '%s\n' "$1" | awk -v k="$2" '
+    {
+      line = $0; sub(/^[ \t]+/, "", line)
+      if (index(line, k "=") == 1) {
+        v = substr(line, length(k) + 2); sub(/[ \t\r]+$/, "", v)
+        q = substr(v, 1, 1)
+        if (q == "\"" || q == sprintf("%c", 39)) {
+          v = substr(v, 2); end = index(v, q); v = (end ? substr(v, 1, end - 1) : "")
+        } else {
+          sub(/[ \t]+#.*/, "", v)
+        }
+      }
+    }
+    END { print v }'
 }
 
 cmd_board() {
@@ -2252,20 +2326,16 @@ cmd_board() {
     fi
   fi
   # La configurazione che conta è quella pubblicata sul ramo di stato, non quella locale.
-  local cfg agentic maxw ignore_branches main ahead=0
+  local cfg agentic maxw ignore_branches show_merge_main external_id_url cfg_repos has_repos=0 main ahead=0
   cfg="$(git show "$sref:.taskflow" 2>/dev/null || true)"
   agentic="$(printf '%s\n' "$cfg" | awk -F= '/^AGENTIC=/{v=$2} END{print v+0}')"
   maxw="$(printf '%s\n' "$cfg" | awk -F= '/^MAX_WORKERS=/{v=$2} END{print (v=="" ? 2 : v+0)}')"
-  # Leggi la lista come dati dal ramo di stato, senza eseguire la configurazione remota.
-  ignore_branches="$(printf '%s\n' "$cfg" | awk '
-    /^[ \t]*IGNORE_BRANCHES=/ {
-      v=$0; sub(/^[ \t]*IGNORE_BRANCHES=/, "", v); sub(/[ \t\r]+$/, "", v)
-      q=substr(v,1,1)
-      if (q=="\"" || q==sprintf("%c",39)) {
-        v=substr(v,2); end=index(v,q); v=(end ? substr(v,1,end-1) : "")
-      } else sub(/[ \t]+#.*/, "", v)
-    }
-    END {print v}')"
+  # Leggi le chiavi come dati dal ramo di stato, senza eseguire la configurazione remota.
+  ignore_branches="$(_board_cfg_get "$cfg" IGNORE_BRANCHES)"
+  show_merge_main="$(_board_cfg_get "$cfg" SHOW_MERGE_MAIN)"
+  external_id_url="$(_board_cfg_get "$cfg" EXTERNAL_ID_URL)"
+  cfg_repos="$(_board_cfg_get "$cfg" REPOS)"
+  case "$cfg_repos" in *[![:space:]]*) has_repos=1 ;; esac
   # Soglie di attenzione in ore (default 4, 8, 24).
   local claimh pubh idleh
   claimh="$(printf '%s\n' "$cfg" | awk -F= '/^ATTN_CLAIM_HOURS=/{v=$2} END{print (v=="" ? 4 : v+0)}')"
@@ -2275,10 +2345,12 @@ cmd_board() {
   if [ "$BASE_BRANCH" != main ] && git rev-parse -q --verify "$main" >/dev/null; then
     ahead="$(git rev-list --count "$main..$ref" 2>/dev/null || echo 0)"
   fi
-  { _board_rows "$ref" "$sref" "$ignore_branches"; _board_team "$sref"; _board_layers "$offline"; } | awk -v mode="$mode" -v schema="$BOARD_SCHEMA" -v ref="$sref" -v base="$ref" -v kind="$kind" \
+  { _board_rows "$ref" "$sref" "$ignore_branches"; _board_team "$sref"; _board_layers "$offline"; } | \
+    BOARD_EXTERNAL_ID_URL="$external_id_url" awk -v mode="$mode" -v schema="$BOARD_SCHEMA" -v ref="$sref" -v base="$ref" -v kind="$kind" \
     -v commit="$(git rev-parse "$sref")" -v ctime="$(git log -1 --format=%cI "$sref")" \
     -v fetched="$fetched" -v offline="$offline" -v agentic="$agentic" -v maxw="$maxw" \
-    -v ahead="$ahead" -v budget=2 -v claimh="$claimh" -v pubh="$pubh" -v idleh="$idleh" \
+    -v ahead="$ahead" -v has_repos="$has_repos" -v show_merge_main="$show_merge_main" \
+    -v budget=2 -v claimh="$claimh" -v pubh="$pubh" -v idleh="$idleh" \
     -v iprefix="$INTEGRATION_PREFIX" -v retros="$(_board_retro_pending "$sref")" \
     -v nowe="${TASKFLOW_NOW_EPOCH:-$(date +%s)}" "$_BOARD_OUT_AWK"
 }

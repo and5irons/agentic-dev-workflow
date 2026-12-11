@@ -131,6 +131,10 @@ a.pill,a.author-toggle{text-decoration:none}a.pill:hover{background:#27364F}
 .config-form input[type=text]{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:7px 10px;background:#0F1115;color:#E6E8EC;border:1px solid #262B36;border-radius:6px;font:13px 'JetBrains Mono',ui-monospace,Menlo,monospace}
 .config-form button{margin-top:14px}.flow-form{padding:4px 0 14px;border-bottom:1px solid #262B36}
 .config-done{margin:10px 0 0;color:#86EFAC}
+.readonly-note{flex-basis:100%;padding:7px 12px;border:1px solid #5B4513;border-radius:8px;background:#1F1A10;color:#FDE68A;font-size:12px}
+.readonly-note code{font-family:'JetBrains Mono',ui-monospace,Menlo,monospace;color:#FEF3C7}
+.ext-id{background:#132A2E;color:#5EEAD4;border:1px solid #115E59}
+a.ext-id:hover{background:#164E63;color:#CCFBF1}
 """
 
 
@@ -1379,14 +1383,53 @@ def done_controls(view, selected, authors, repo=""):
     return "".join(out)
 
 
-def done_task_line(t, view):
-    line = task_line(t)
+def done_task_line(t, view, external_id_url=""):
+    line = task_line(t, external_id_url=external_id_url)
     found = done_duration(t)
     if view == "duration" and found:
         minutes, actual = found
         line = line[:-len("</div></div>")] + ' · <span class="eta mono">{} {}</span></div></div>'.format(
             "durata" if actual else "stima", e(minutes_text(minutes)))
     return line
+
+
+def external_id_href(ext_id, url_template):
+    """Restituisce un URL http(s) sicuro da url_template ed ext_id, o stringa vuota se non valido."""
+    if not isinstance(ext_id, str) or not isinstance(url_template, str):
+        return ""
+    ext_id = ext_id.strip()
+    tpl = url_template.strip()
+    if not ext_id or not tpl or re.search(r"[\x00-\x1f\x7f\s]", tpl):
+        return ""
+    if not tpl.lower().startswith(("http://", "https://")):
+        return ""
+    try:
+        tpl_parsed = urlsplit(tpl)
+    except ValueError:
+        return ""
+    if tpl_parsed.scheme.lower() not in ("http", "https") or not tpl_parsed.netloc or "{id}" in tpl_parsed.netloc:
+        return ""
+    encoded = quote(ext_id, safe="")
+    candidate = tpl.replace("{id}", encoded) if "{id}" in tpl else tpl + encoded
+    try:
+        parsed = urlsplit(candidate)
+    except ValueError:
+        return ""
+    if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc:
+        return ""
+    return candidate
+
+
+def external_id_pill(ext_id, url_template=""):
+    """Pillola/badge per external_id: link sicuro se external_id_url è http(s), altrimenti span."""
+    if not isinstance(ext_id, str) or not ext_id.strip():
+        return ""
+    label = ext_id.strip()
+    href = external_id_href(label, url_template)
+    if href:
+        return ('<a href="{}" target="_blank" rel="noopener noreferrer" class="pill ext-id mono" '
+                'title="Ticket esterno {}">{}</a>').format(e(href), e(label), e(label))
+    return '<span class="pill ext-id mono" title="Ticket esterno {}">{}</span>'.format(e(label), e(label))
 
 
 def skill_pills(skills):
@@ -1445,8 +1488,10 @@ def pending_backports(t):
     return [b for b in value if isinstance(b, str) and b] if isinstance(value, list) else []
 
 
-def task_line(t, now=None):
-    bits = ['<div class="row"><div><span class="mono">{}</span> {}</div><div class="small muted">'.format(e(t.get("id")), e(t.get("title")))]
+def task_line(t, now=None, external_id_url=""):
+    ext_pill = external_id_pill(t.get("external_id"), external_id_url)
+    bits = ['<div class="row"><div><span class="mono">{}</span> {}{}</div><div class="small muted">'.format(
+        e(t.get("id")), e(t.get("title")), (" " + ext_pill) if ext_pill else "")]
     extra = []
     if t.get("repo"):
         extra.append('<span class="pill mono">repo {}</span>'.format(e(t["repo"])))
@@ -1925,6 +1970,8 @@ def render_graphify(entry, index, token):
     running = action.get("state") == "running"
     can_run = bool(token) and bool(state.get("installed")) and not running
     out = [open_board_section("Knowledge Graph (Graphify)")]
+    out.append('<p class="small muted" style="margin:0 0 8px">Grafo locale (non versionato su Git): '
+               'ogni postazione lo genera con «Crea grafo»</p>')
     if state.get("exists"):
         bits = []
         for key, label in (("nodes", "nodi"), ("edges", "archi"), ("communities", "comunità")):
@@ -1978,6 +2025,7 @@ def render_project(entry, query=None, index=0, token=None, known_authors=None, f
             e(name), e(entry["error"]), render_develop(entry, index, token))
     d = entry["data"]
     src = d.get("source", {})
+    external_id_url = d.get("external_id_url") or ""
     workers = d.get("workers") or {}
     tasks = d.get("tasks", [])
     by_id = {t.get("id"): t for t in tasks}
@@ -2049,12 +2097,12 @@ def render_project(entry, query=None, index=0, token=None, known_authors=None, f
                 if view == "author" and done_author(by_id[tid]) != group:
                     group = done_author(by_id[tid])
                     out.append('<div class="group mono small muted">{}</div>'.format(e(group)))
-                out.append(done_task_line(by_id[tid], view))
+                out.append(done_task_line(by_id[tid], view, external_id_url))
             out.append("</details></section>")
             continue
         for tid in ids:
             if tid in by_id:
-                out.append(task_line(by_id[tid]))
+                out.append(task_line(by_id[tid], external_id_url=external_id_url))
         out.append("</details></section>")
     out.append('</div><div class="side">')
 
@@ -2165,11 +2213,13 @@ def render_project(entry, query=None, index=0, token=None, known_authors=None, f
         impacted = ('<div class="views small" style="margin:6px 0 0">{}</div>'.format("".join(pills))) if pills else ""
         if repos and s.get("status") != "done":
             impacted += spec_repo_lines(s.get("repo_branches") or [], by_id)
+        ext_pill = external_id_pill(s.get("external_id"), external_id_url)
         out.append('<div class="row" style="display:block"><div style="display:flex;justify-content:space-between;gap:12px">'
-                   '<span><span class="mono muted">{}</span> {} <span class="small muted">({}, {})</span></span>'
+                   '<span><span class="mono muted">{}</span> {}{} <span class="small muted">({}, {})</span></span>'
                    '<span class="mono muted" style="white-space:nowrap">{} / {}</span></div>{}<div class="bar" style="margin-top:6px">'
                    '<i style="width:{}%"></i></div></div>'.format(
-                       e(s.get("id")), e(s.get("title")), e(s.get("status")), e(s.get("lane")), done, total, impacted, pct))
+                       e(s.get("id")), e(s.get("title")), (" " + ext_pill) if ext_pill else "",
+                       e(s.get("status")), e(s.get("lane")), done, total, impacted, pct))
     out.append("</details></section></div></div>")
     out.append(render_dep_graph(tasks, d.get("specs") or [], bool(repos), repo, index))
     parked_tasks = visible(sections.get("parcheggiati", []))
@@ -2178,11 +2228,12 @@ def render_project(entry, query=None, index=0, token=None, known_authors=None, f
                    '<summary>Sviluppi futuri / Nice to have <span class="muted small">· {} task</span></summary>'.format(
                        len(parked_tasks)))
         for spec in parked_specs:
-            out.append('<div class="row"><span class="mono muted">{}</span> {}</div>'.format(
-                e(spec.get("id")), e(spec.get("title"))))
+            ext_pill = external_id_pill(spec.get("external_id"), external_id_url)
+            out.append('<div class="row"><span><span class="mono muted">{}</span> {}{}</span></div>'.format(
+                e(spec.get("id")), e(spec.get("title")), (" " + ext_pill) if ext_pill else ""))
         for tid in parked_tasks:
             if tid in by_id:
-                out.append(task_line(by_id[tid]))
+                out.append(task_line(by_id[tid], external_id_url=external_id_url))
         out.append('</details>')
     # Fuori dalle colonne: il dialog resta visibile anche con Decisioni tue chiusa.
     out.extend(dialogs)
@@ -2207,16 +2258,20 @@ def render_page(entries, every, query=None, token=None, restart=None, freeze_tok
     known_authors = {done_author(t) for entry in entries for t in entry.get("data", {}).get("tasks", [])
                      if t.get("section") == "fatti"}
     body = "".join(render_project(x, query, i, token, known_authors, freeze_token) for i, x in enumerate(entries))
+    readonly_badge = ("" if freeze_token else
+                      '<div class="readonly-note" role="status">'
+                      'Modalità sola lettura — avvia con <code>--allow-freeze</code> per abilitare '
+                      'configurazione rami, grafo e freeze</div>')
     return ('<!doctype html><html lang="it"><head><meta charset="utf-8">'
             '<meta http-equiv="refresh" content="{every}"><meta name="viewport" content="width=device-width,initial-scale=1">'
             '<title>Postazione</title><style>{css}</style></head><body><div class="wrap">'
             '<header><div><div class="small muted" style="text-transform:uppercase;letter-spacing:.08em">Postazione</div>'
             '<h1>Stato dei progetti</h1></div><div class="small muted">si aggiorna ogni {every} s · '
-            '{now}</div></header>{restart}{body}'
+            '{now}</div>{readonly_badge}</header>{restart}{body}'
             '<p class="small muted" style="margin-top:28px">Prenotare, approvare e integrare si fa con '
             '<span class="mono">tools/task.sh</span>.</p></div></body></html>').format(
                 every=int(every), css=CSS, body=body, now=e(time.strftime("%d/%m %H:%M:%S")),
-                restart=render_restart(restart, token))
+                readonly_badge=readonly_badge, restart=render_restart(restart, token))
 
 
 def make_handler(cache, every, restart=None, allow_freeze=False, readonly=False):

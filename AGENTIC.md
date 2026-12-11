@@ -22,7 +22,7 @@ o tramite la separazione fra checkout di controllo e checkout di lavoro.
 |---|---|---|
 | Specialista | `AGENTS.md`, `.taskflow`, spec pertinenti in `specs/`, `docs/decisioni.md` e, per un’evolutiva, `docs/retrospettive/README.md` e le schede collegate | Spec e task versionati, criteri osservabili e ripartizione delle prove. Prima del freeze collega ogni lezione pertinente a un criterio, al piano di test o a una decisione, citando la scheda e la sua evidenza. |
 | Orchestratore | `bash tools/task.sh available`, `list` e `list in-review`, file dei task sotto `tasks/`, referti sotto `reviews/<task>/` e decisioni versionate | Ricostruisci dipendenze, prenotazioni, consegne e giri consumati. Prepara il brief, registra consegna e referto sul ramo base e integra lo SHA approvato. |
-| Worker | Brief, spec congelata, file del task e worktree assegnata | Commit sul ramo del task, SHA completo pubblicato, esito delle prove mirate e verifiche rinviate al blocco. |
+| Worker | Brief, spec congelata, file del task e worktree assegnata; gate preliminare obbligatorio di fattibilità build/test nell’ambiente corrente | Commit sul ramo del task, SHA completo pubblicato, esito delle prove mirate e verifiche rinviate al blocco (oppure segnalazione immediata del blocco se build/test non sono eseguibili). |
 | Revisore | Brief, spec congelata, file del task, diff e worktree separata allo SHA consegnato | Referto JSON per criterio con evidenze indipendenti. Il profilo `agents/reviewer.md` nel sorgente della skill descrive la sequenza di verifica. |
 
 Un progetto appena installato non ha `docs/decisioni.md` né `docs/retrospettive/`:
@@ -132,8 +132,13 @@ con `--status` per ogni verifica di blocco obbligatoria.
    `bash tools/task.sh worktree <task>` apre `../<repo>.worktrees/<task>`.
    Per usare un’altra cartella, passa il percorso dopo l’ID. Fornisce al worker il brief
    con SHA di partenza e file autorizzati. Per ogni task apre una sessione nuova.
-2. Nella worktree, il worker esegue le prove assegnate, committa i file autorizzati
-   e pubblica con `bash tools/task.sh submit <task>` da un checkout pulito.
+2. Nella worktree, **prima di scrivere codice o consumare token**, il worker esegue
+   il gate preliminare obbligatorio di fattibilità: verifica che build e suite di test
+   richieste siano effettivamente eseguibili nell’ambiente corrente. Se manca la toolchain
+   o un prerequisito bloccante (es. Xcode non aggiornato), si ferma subito e segnala il
+   blocco senza modificare file. Superata la verifica, implementa il task, esegue le
+   prove assegnate, committa i file autorizzati e pubblica con
+   `bash tools/task.sh submit <task>` da un checkout pulito.
    Restituisce SHA completo e nota. I metadati in `specs/`, `tasks/` e
    `.taskflow` si gestiscono dal ramo di integrazione.
 3. Dal ramo base l’orchestratore registra la consegna e libera lo slot del worker.

@@ -9,8 +9,8 @@ owner: andrea/opus@mac
 claimed_at: 2026-12-11T07:34Z
 branch: task/T-037-01-ui-board-view-py-dialog-configurazione-r
 delivered_commit: a8a1943326867fbdea0b9e30c44f293913cd0b9d
-approved_commit: 
-review_round:
+approved_commit: a8a1943326867fbdea0b9e30c44f293913cd0b9d
+review_round: 1
 criteria_format: ids
 depends_on: T-035-04,T-036-01
 requires:
@@ -19,6 +19,7 @@ external_id:
 created_at: 2026-12-10T17:17Z
 review_mode: report
 delivery_base: 6da26affea0316984d9d93c3942dbb8144a4c966
+review_report: reviews/T-037-01/round-1.json
 ---
 
 # T-037-01 — UI board-view.py: dialog configurazione rami per-repo e override flussi pre-freeze
@@ -42,3 +43,4 @@ Permettere dalla dashboard (via dialog CSRF-safe opt-in) di configurare i rami p
 - 2026-12-11T07:34Z — andrea/opus@mac — claim (era todo)
 - 2026-12-11T07:34Z — andrea/opus@mac — preflight ok
 - 2026-12-11T07:51Z — andrea/orchestratore@mac — deliver a8a1943326867fbdea0b9e30c44f293913cd0b9d — owner andrea/opus@mac — dialog Configura rami per-repo (POST /action/repo-branches) + override flussi per-repo nel dialog pre-freeze (POST /action/spec-flow), atomici con check/rollback e commit/push; test-board-v06-config + backport + freeze + check ok — persona=andrea — membro=n/d — modello=github-copilot/claude-opus-5.5
+- 2026-12-11T07:56Z — andrea/orchestratore@mac — review approve a8a1943326867fbdea0b9e30c44f293913cd0b9d — giro 1 — revisore andrea/codex@mac — reviews/T-037-01/round-1.json — persona=andrea — membro=n/d — modello=github-copilot/gpt-5.3-codex

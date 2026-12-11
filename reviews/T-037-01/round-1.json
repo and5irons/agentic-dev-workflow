@@ -1,0 +1,24 @@
+{
+  "task": "T-037-01",
+  "round": 1,
+  "sha": "a8a1943326867fbdea0b9e30c44f293913cd0b9d",
+  "reviewer": "andrea/codex@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Il dialog “Configura rami” è esposto solo con opt-in azioni (`render_repo_branches`, `tools/board-view.py:1612-1644`; integrazione in “Repo fratelli” a `:1870-1896`) e usa escaping centralizzato `e(...)` (`:134`). Le POST sono protette da Host/Origin/Referer + CSRF (`do_POST`, `:2052-2074`; `_referer_ok`, `:2202-2211`), con endpoint dedicato `/action/repo-branches` (`:2165-2182`) e validazione nomi ramo (`valid_branch_name`, `:429-435`; `branch_list`, `:438-445`). La scrittura di `.taskflow` è atomica (`replace_file`, `:453-464`) con verifica `task.sh check` e rollback su errore/check/push (`apply_state_change`, `:548-581`; `publish_state_files`, `:525-544`; uso in `configure_repo_branches`, `:950-983`). Test dedicato copre: assenza opt-in/readonly => 405 (`tests/test-board-v06-config.sh:138-143`), CSRF/Origin/Referer 403 (`:175-186`), nomi ramo non validi 400 (`:188-201`), rollback check-fail con `.taskflow` ripristinato (`:208-216`), e assenza `<script>` (`:12`, `:136`)."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Nel dialog pre-freeze della spec draft sono presenti form per-repo “Correggi rami per repo” (`render_freeze`, `tools/board-view.py:1694-1714`) che inviano a `/action/spec-flow`. L’handler valida shape/spec/repo/branch (`_spec_flow`, `:2184-2200`) e applica update solo ai task della spec e del repo selezionato (`update_spec_flow`, `:985-1023`), con `task.sh check` + commit e rollback integrato via `apply_state_change` (`:548-581`). Il test verifica presenza dei form (`tests/test-board-v06-config.sh:261`), rollback su input poi rifiutato da check (`:270-275`), aggiornamento dei soli task android con commit dedicato (`:276-286`), supporto `merge_into: none` (`:297`), e freeze asincrono avviato dallo snapshot aggiornato (`:309-319`)."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "Artefatti orchestratore sullo SHA indicano tutti i controlli richiesti verdi: `diff -u tools/board-view.py scaffold/common/tools/board-view.py` exit 0 (copie identiche), `python3 -m py_compile tools/board-view.py` exit 0, `bash tests/test-board-v06-config.sh` OK, `bash tools/task.sh check` OK. Inoltre non risultano regressioni nei test aggiuntivi forniti: `tests/test-board-multirepo-backport.sh` OK e `tests/test-board-freeze-action.sh` OK. Verificato anche assenza di tag `<script>` in `tools/board-view.py` (grep senza match), coerente con vincolo zero-script."
+    }
+  ],
+  "verdict": "approve"
+}

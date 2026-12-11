@@ -2,14 +2,14 @@
 id: T-037-02
 spec: SPEC-037
 title: UI board-view.py: riquadro stato e link Knowledge Graph (graphify-out)
-status: todo
+status: in-progress
 level: base
 estimate: 20m
-owner:
-claimed_at:
-branch:
+owner: andrea/sonnet@mac
+claimed_at: 2026-12-11T07:57Z
+branch: task/T-037-02-ui-board-view-py-riquadro-stato-e-link-k
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-037-01
@@ -37,3 +37,4 @@ Mostrare nella dashboard `board-view.py` un riquadro leggero sullo stato del Kno
 ## Note
 
 ## Log
+- 2026-12-11T07:57Z — andrea/sonnet@mac — claim (era todo)

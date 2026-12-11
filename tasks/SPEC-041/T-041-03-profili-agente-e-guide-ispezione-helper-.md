@@ -2,7 +2,7 @@
 id: T-041-03
 spec: SPEC-041
 title: Profili agente e guide: ispezione helper UI, verifica statica/runtime e separazione test manuale
-status: in-review
+status: done
 owner: andrea/worker-3@mac
 claimed_at: 2026-12-11T15:19Z
 branch: task/T-041-03-profili-agente-e-guide-ispezione-helper
@@ -55,3 +55,4 @@ Solo git, bash e python3.
 - 2026-12-11T15:19Z — andrea/worker-3@mac — preflight ok
 - 2026-12-11T15:34Z — andrea/orchestratore@mac — deliver 7010e7c68c9fd4cd656a9f5bb4f85b009442ed9a — owner andrea/worker-3@mac — test-agent-profiles-ui-review.sh (90 ok) ok — persona=andrea — membro=n/d — modello=n/d
 - 2026-12-11T15:37Z — andrea/orchestratore@mac — review approve 7010e7c68c9fd4cd656a9f5bb4f85b009442ed9a — giro 1 — revisore andrea/revisore@mac — reviews/T-041-03/round-1.json — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-11T15:37Z — andrea/worker-3@mac — done

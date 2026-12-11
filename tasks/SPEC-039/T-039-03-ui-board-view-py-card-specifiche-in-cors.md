@@ -2,7 +2,7 @@
 id: T-039-03
 spec: SPEC-039
 title: UI board-view.py: card Specifiche in corso con avanzamento per repo e checklist chiusura
-status: in-review
+status: done
 owner: andrea/worker-1@mac
 claimed_at: 2026-12-11T16:40Z
 branch: task/T-039-03-ui-board-view-py-card-specifiche-in-cors
@@ -49,3 +49,4 @@ Solo git, bash e python3.
 - 2026-12-11T16:41Z — andrea/worker-1@mac — preflight ok
 - 2026-12-11T17:00Z — andrea/orchestratore@mac — deliver a7b5339f44679bedc06b171906c5f771a7a91a39 — owner andrea/worker-1@mac — test-board-in-progress-specs.sh e test-board-v062-ux.sh ok — persona=andrea — membro=n/d — modello=n/d
 - 2026-12-11T17:00Z — andrea/orchestratore@mac — review approve a7b5339f44679bedc06b171906c5f771a7a91a39 — giro 1 — revisore andrea/revisore@mac — reviews/T-039-03/round-1.json — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-11T17:00Z — andrea/worker-1@mac — done

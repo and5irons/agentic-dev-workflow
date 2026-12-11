@@ -2,7 +2,7 @@
 id: T-040-02
 spec: SPEC-040
 title: UI board-view.py: stato e azioni opt-in CSRF-safe per grafi sottorepository
-status: in-review
+status: done
 owner: andrea/worker-1@mac
 claimed_at: 2026-12-11T17:01Z
 branch: task/T-040-02-ui-board-view-py-stato-e-azioni-opt-in-c
@@ -50,3 +50,4 @@ Solo git, bash e python3.
 - 2026-12-11T17:01Z — andrea/worker-1@mac — preflight ok
 - 2026-12-11T17:18Z — andrea/orchestratore@mac — deliver 903dba02759eb9581b2bc6c5080cf0078f9faac5 — owner andrea/worker-1@mac — test-board-graphify-multirepo.sh e test-board-graphify.sh ok — persona=andrea — membro=n/d — modello=n/d
 - 2026-12-11T17:18Z — andrea/orchestratore@mac — review approve 903dba02759eb9581b2bc6c5080cf0078f9faac5 — giro 1 — revisore andrea/revisore@mac — reviews/T-040-02/round-1.json — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-11T17:18Z — andrea/worker-1@mac — done

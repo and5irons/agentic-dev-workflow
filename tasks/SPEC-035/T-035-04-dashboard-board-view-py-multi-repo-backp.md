@@ -2,10 +2,10 @@
 id: T-035-04
 spec: SPEC-035
 title: Dashboard board-view.py multi-repo, backport_pending e test E2E
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/opus@mac
+claimed_at: 2026-12-11T07:14Z
+branch: task/T-035-04-dashboard-board-view-py-multi-repo-backp
 delivered_commit:
 approved_commit: 
 review_round:
@@ -16,6 +16,7 @@ requires: git, python3
 external_spec:
 external_id:
 created_at: 2026-12-10T16:52Z
+estimate: 30m
 ---
 
 # T-035-04 — Dashboard board-view.py multi-repo, backport_pending e test E2E
@@ -46,3 +47,4 @@ Estendere la dashboard (`board-view.py`) per mostrare il dettaglio per repositor
 - 2026-12-10T18:21Z — valerio-svg/pi@mac — claim (era todo)
 - 2026-12-10T18:21Z — valerio-svg/pi@mac — preflight ok: git python3
 - 2026-12-10T18:35Z — andrea/orchestratore@mac — rilascio concordato (Valerio fermo, subentra Andrea)
+- 2026-12-11T07:14Z — andrea/opus@mac — claim (era todo)

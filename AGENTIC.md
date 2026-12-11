@@ -30,8 +30,9 @@ se mancano, saltali, non crearli di tua iniziativa e registra l’assenza nel br
 dell’evolutiva. Li crea una persona, o `bash tools/task.sh retro SPEC-NNN`
 quando prepara la prima retrospettiva.
 Se un progetto nuovo è ancora privo di retrospettive, registralo nel brief
-dell’evolutiva. Il freeze, la decisione su un giro oltre il budget e il merge su
-`main` spettano a una persona abilitata. Un profilo di ruolo descrive
+dell’evolutiva. Il freeze, la decisione su un giro oltre il budget, la verifica
+manuale con autorizzazione a merge/push quando è attivo `REQUIRE_HUMAN_TEST=1`
+e il merge su `main` spettano a una persona abilitata. Un profilo di ruolo descrive
 responsabilità e contesto tecnico. L’autorità deriva dai permessi operativi.
 
 ## Brief portabile fra client
@@ -149,10 +150,14 @@ con `--status` per ogni verifica di blocco obbligatoria.
 
 4. L’orchestratore prepara una nuova sessione di revisione in un checkout separato
    allo SHA esatto e dà al revisore un’identità distinta dall’owner. Il revisore
-   consulta spec, criteri e diff dalla base indicata. Riesegue le prove pertinenti
+   consulta spec, criteri e diff dalla base indicata, leggendo per intero i file
+   modificati e ispezionando tutti gli helper, classi base ed extension chiamati
+   anche sulle righe non toccate dal diff. Riesegue le prove pertinenti
    in uno spazio di verifica temporaneo con il sorgente in sola lettura.
    Restituisce il referto, indicando per ogni criterio `passato`, `fallito` o
-   `non verificabile`, con comando ed esito, evidenza osservata o motivo del blocco.
+   `non verificabile`, con comando ed esito, evidenza osservata o motivo del blocco;
+   sui criteri UI dichiara esplicitamente se la verifica è stata solo statica/build
+   oppure eseguita anche a runtime.
    Usa gli ID esistenti, oppure `AC-1`, `AC-2` e così via nell’ordine dei criteri
    per i task storici privi di ID. Usa lo schema `review-report.schema.json`
    nel progetto installato oppure `scaffold/common/review-report.schema.json`
@@ -164,9 +169,20 @@ con `--status` per ogni verifica di blocco obbligatoria.
    Se il task è `changes-requested`, una correzione richiede un nuovo `claim`
    e una nuova consegna. A budget esaurito, serve una decisione umana da
    registrare con `authorize-review <task> "decisione"`.
-6. L’orchestratore integra sul ramo base con `bash tools/task.sh finish <task>`,
-   con l’identità dell’owner richiesta dal comando. Se la punta del ramo è
-   cambiata dopo l’approvazione, prepara una nuova consegna e revisione.
+6. **Separazione tra deliver + review (agente) e verifica manuale + merge/push (umano)**:
+   con `REQUIRE_HUMAN_TEST=1` in `.taskflow`, l’agente si ferma dopo
+   *deliver + review* (consegna, revisione indipendente e registrazione del referto
+   approvato). La **verifica manuale** e l’**autorizzazione a merge/push** spettano
+   all’umano: prima dell’integrazione, una persona verifica il risultato e registra
+   la conferma sul commit approvato con
+   `bash tools/task.sh confirm-test <task> [nota]` (o dal pulsante dedicato in
+   postazione). Solo dopo questa conferma — oppure quando `REQUIRE_HUMAN_TEST=0` —
+   l’orchestratore integra sul ramo base con `bash tools/task.sh finish <task>`,
+   con l’identità dell’owner richiesta dal comando. Il bypass
+   `bash tools/task.sh finish <task> --skip-human-test "<motivo>"` è consentito
+   **solo su istruzione esplicita dell’utente** e viene registrato nel log del task.
+   Se la punta del ramo è cambiata dopo l’approvazione, prepara una nuova consegna
+   e revisione (e una nuova conferma del test manuale se richiesta).
    A integrazione riuscita, `finish` rimuove la worktree locale del task se è
    pulita e accessibile. Se contiene modifiche o file locali, stampa il percorso
    e la conserva. Esegui `git worktree prune` solo dalla macchina che vede

@@ -2,12 +2,12 @@
 id: T-040-01
 spec: SPEC-040
 title: Wizard e install.sh --upgrade: opt-in grafi AST sottorepo, --with-subrepo-graphs e .graphifyignore
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/worker-2@mac
+claimed_at: 2026-12-11T15:18Z
+branch: task/T-040-01-wizard-e-install-sh-upgrade-opt-in-grafi
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-038-04
@@ -45,3 +45,4 @@ Solo git, bash e python3.
 ## Note
 
 ## Log
+- 2026-12-11T15:18Z — andrea/worker-2@mac — claim (era todo)

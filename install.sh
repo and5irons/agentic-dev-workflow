@@ -219,14 +219,14 @@ install_team() {
 GRAPHIFY_URL="https://github.com/Graphify-Labs/graphify"
 graphify_state() {
   if [ -f graphify-out/graph.json ]; then
-    ok "Knowledge Graph: graphify-out/graph.json esiste già (aggiornalo con: graphify --update)"
+    ok "Knowledge Graph: graphify-out/graph.json esiste già (aggiornalo con: graphify update .)"
   elif command -v graphify >/dev/null 2>&1; then
     if [ "$WITH_GRAPHIFY" = 1 ]; then
-      info "Knowledge Graph assente: eseguo graphify in $ROOT"
-      if (cd "$ROOT" && graphify); then ok "Knowledge Graph: graphify eseguito"
-      else echo "⚠ graphify è terminato con errore: l'installazione prosegue; riprova con: graphify" >&2; fi
+      info "Knowledge Graph assente: eseguo graphify update . in $ROOT"
+      if (cd "$ROOT" && graphify update .); then ok "Knowledge Graph: graphify update . eseguito"
+      else echo "⚠ graphify update . è terminato con errore: l'installazione prosegue; riprova con: graphify update ." >&2; fi
     else
-      info "Knowledge Graph assente: crealo con graphify (o dalla dashboard, pulsante «Crea grafo»), oppure rilancia con --with-graphify."
+      info "Knowledge Graph assente: crealo con «graphify update .» (o dalla dashboard, pulsante «Crea grafo»), oppure rilancia con --with-graphify."
     fi
   elif [ "$WITH_GRAPHIFY" = 1 ]; then
     echo "⚠ graphify non è installato: Knowledge Graph non creato (non è bloccante). Installalo da $GRAPHIFY_URL e poi esegui: graphify" >&2

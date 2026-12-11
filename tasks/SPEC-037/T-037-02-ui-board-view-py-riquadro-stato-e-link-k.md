@@ -12,7 +12,7 @@ delivered_commit:
 approved_commit:
 review_round:
 criteria_format: ids
-depends_on:
+depends_on: T-037-01
 requires:
 external_spec:
 external_id:

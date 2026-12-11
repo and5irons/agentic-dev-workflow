@@ -7,8 +7,8 @@ owner: andrea/worker-3@mac
 claimed_at: 2026-12-11T15:19Z
 branch: task/T-041-03-profili-agente-e-guide-ispezione-helper
 delivered_commit: 7010e7c68c9fd4cd656a9f5bb4f85b009442ed9a
-approved_commit: 
-review_round:
+approved_commit: 7010e7c68c9fd4cd656a9f5bb4f85b009442ed9a
+review_round: 1
 criteria_format: ids
 depends_on: T-038-05
 level: base
@@ -18,6 +18,7 @@ external_id:
 created_at: 2026-12-11T14:27Z
 review_mode: report
 delivery_base: 4890f5177e4274bc4616b48f8e114a6587d79070
+review_report: reviews/T-041-03/round-1.json
 ---
 
 # T-041-03 — Profili agente e guide: ispezione helper UI, verifica statica/runtime e separazione test manuale
@@ -53,3 +54,4 @@ Solo git, bash e python3.
 - 2026-12-11T15:19Z — andrea/worker-3@mac — claim (era todo)
 - 2026-12-11T15:19Z — andrea/worker-3@mac — preflight ok
 - 2026-12-11T15:34Z — andrea/orchestratore@mac — deliver 7010e7c68c9fd4cd656a9f5bb4f85b009442ed9a — owner andrea/worker-3@mac — test-agent-profiles-ui-review.sh (90 ok) ok — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-11T15:37Z — andrea/orchestratore@mac — review approve 7010e7c68c9fd4cd656a9f5bb4f85b009442ed9a — giro 1 — revisore andrea/revisore@mac — reviews/T-041-03/round-1.json — persona=andrea — membro=n/d — modello=n/d

@@ -1,0 +1,29 @@
+{
+  "task": "T-041-03",
+  "round": 1,
+  "sha": "7010e7c68c9fd4cd656a9f5bb4f85b009442ed9a",
+  "reviewer": "andrea/revisore@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "agents/reviewer.md, ios-dev.md, mobile-dev.md e profili Codex aggiornati con obbligo ispezione file completi, helper, classi base ed extension."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Richiesta distinzione esplicita verifica statica/build vs runtime nei criteri UI."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "AGENTIC.md e AGENTS.md (+ scaffold/common/) separano deliver+review (agente) da confirm-test e merge/push (umano) con REQUIRE_HUMAN_TEST=1."
+    },
+    {
+      "id": "AC-4",
+      "outcome": "passato",
+      "evidence": "cmp -s AGENTIC.md OK, test-agent-profiles-ui-review.sh (90 ok, 0 falliti) OK."
+    }
+  ],
+  "verdict": "approve"
+}

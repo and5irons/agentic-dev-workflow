@@ -2,12 +2,12 @@
 id: T-038-01
 spec: SPEC-038
 title: sync_base/sync_code sicuri, cmd_adopt multi-repo e lock PID stantio
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/worker-1@mac
+claimed_at: 2026-12-11T14:29Z
+branch: task/T-038-01-sync-base-sync-code-sicuri-cmd-adopt-mul
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: 
@@ -43,3 +43,4 @@ Solo git, bash e python3.
 ## Note
 
 ## Log
+- 2026-12-11T14:29Z — andrea/worker-1@mac — claim (era todo)

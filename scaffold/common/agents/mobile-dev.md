@@ -74,6 +74,7 @@ Regole:
 - Testi in **risorse** (`strings.xml` oppure `Res.string` di CMP), mai stringhe nel codice UI.
 - Accessibilità: `contentDescription` sulle immagini significative, target tattili ≥ 48dp, contrasto del tema.
 - Colori, tipografia e spaziature solo dal **design system**; niente valori sparsi.
+- **Ispezione completa dei file UI**: leggi per intero ogni file modificato e ispeziona **tutti gli helper, classi base ed extension** chiamati nello stesso file, anche sulle righe non toccate dal diff (es. doppio scaling di font, doppio binding, lifecycle o side-effect/modifier già applicati), per prevenire bug runtime sul contesto invariato.
 
 ## 3a. Design system atomico
 
@@ -171,4 +172,5 @@ Chiudi con un resoconto breve:
 1. cosa hai cambiato, per modulo;
 2. i test aggiunti, e i composable aggiunti a design system e showcase;
 3. i comandi lanciati con l'esito, e la coverage dei moduli toccati;
-4. cosa **non** hai potuto verificare (es. build iOS senza Mac, test su dispositivo) — detto chiaramente, non taciuto.
+4. per i **criteri UI**, dichiara esplicitamente se la verifica è stata **solo statica/build** (compilazione Gradle, preview/test statici) oppure **eseguita anche a runtime** (emulatore, dispositivo fisico o esecuzione reale dell'app);
+5. cosa **non** hai potuto verificare (es. build iOS senza Mac, test su dispositivo) — detto chiaramente, non taciuto.

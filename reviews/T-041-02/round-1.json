@@ -1,0 +1,24 @@
+{
+  "task": "T-041-02",
+  "round": 1,
+  "sha": "7a215570d1ad3f883c30922b93e83c7a1fb6af6d",
+  "reviewer": "andrea/revisore@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Decisioni tue visualizza confirm_test con ID task, commit approvato e titolo leggibile."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "POST /action/confirm-test CSRF-safe invoca task.sh confirm-test, aggiorna manual_test_commit e rimuove la decisione pendente; test-board-human-test.sh ok."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "cmp -s tools/board-view.py scaffold/common/tools/board-view.py OK, py_compile OK, test-board-human-test.sh OK."
+    }
+  ],
+  "verdict": "approve"
+}

@@ -1,0 +1,24 @@
+{
+  "task": "T-039-01",
+  "round": 1,
+  "sha": "4c4f41b6f29a5e5406e7f45c5dc9a978ff35e7c2",
+  "reviewer": "andrea/revisore@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "merge_main soppresso di default con REPOS valorizzato, riattivabile con SHOW_MERGE_MAIN=1, invariato su mono-repo; test-board-json-v062.sh ok."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "board --json espone external_id_url, by_repo e missing_to_close strutturati per ogni spec; JSON valido verificato."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "cmp -s tools/task.sh scaffold/common/tools/task.sh OK, bash -n OK, test-board-json-v062.sh e 6 suite di regressione OK."
+    }
+  ],
+  "verdict": "approve"
+}

@@ -1,0 +1,29 @@
+{
+  "task": "T-038-02",
+  "round": 1,
+  "sha": "c3f2cff575111dce4e11d84159e7aa27f99c4434",
+  "reviewer": "andrea/revisore@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "_finish_remove_worktree controlla status --porcelain senza --ignored e rimuove con --force solo se pulita; verificato da test-worktree-branch-cleanup.sh (55 ok, 0 falliti)."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "finish e _backport_cleanup rimuovono worktree e branch locale/remoto dopo integrazione e backport; verificato da test-worktree-branch-cleanup.sh."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "cmd_prune_branches rimuove worktree pulite prima di _delete_task_branch; verificato da test-worktree-branch-cleanup.sh."
+    },
+    {
+      "id": "AC-4",
+      "outcome": "passato",
+      "evidence": "cmp -s tools/task.sh scaffold/common/tools/task.sh OK, bash -n OK, 55 ok / 0 falliti."
+    }
+  ],
+  "verdict": "approve"
+}

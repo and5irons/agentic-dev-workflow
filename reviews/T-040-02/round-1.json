@@ -1,0 +1,29 @@
+{
+  "task": "T-040-02",
+  "round": 1,
+  "sha": "903dba02759eb9581b2bc6c5080cf0078f9faac5",
+  "reviewer": "andrea/revisore@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Card Graphify mostra stato hub e per ogni sottorepository in REPOS (nodi/archi/aggiornamento o URL remoto non clonato)."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "POST /action/graphify CSRF-safe con subrepo genera/aggiorna il grafo AST del sottorepo con .gitignore automatico + link Apri grafo (/graphify/html) per apertura diretta su browser."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "Verificato che nessun grafo sottorepo viene creato automaticamente senza azione utente."
+    },
+    {
+      "id": "AC-4",
+      "outcome": "passato",
+      "evidence": "cmp -s tools/board-view.py scaffold/common/tools/board-view.py OK, py_compile OK, test-board-graphify-multirepo.sh e test-board-graphify.sh OK."
+    }
+  ],
+  "verdict": "approve"
+}

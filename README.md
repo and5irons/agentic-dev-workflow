@@ -158,6 +158,16 @@ Quello che è segnato *in arrivo* è già specificato e congelato, ma non ancora
 - **Configurazioni:** mono-repo (default), ramo protetto (`STATE_BRANCH` + `FINISH_MODE=pr`), hub con fratelli (`REPOS` e `repo:` nel task), ciascuna con il suo `.taskflow` d'esempio nella [guida](scaffold/common/WORKFLOW.md#tre-configurazioni-dove-vive-lo-stato-e-dove-si-integra-il-codice).
 - **Installazione:** `bash install.sh --agentic --state-branch taskflow/state --finish-mode pr --base develop /percorso/progetto`.
 
+## Knowledge Graph multi-repo opt-in e documentazione as-is compatta
+
+Nei progetti hub multi-repo (`REPOS` configurato), indicizzare solo i `.md` dell'hub produce molti componenti sconnessi. Il flusso integra Graphify e la documentazione cross-repo con queste regole (dettagli in [`WORKFLOW.md`](scaffold/common/WORKFLOW.md#knowledge-graph-multi-repo-opt-in-e-documentazione-as-is-compatta)):
+
+- **Grafi AST nei sottorepository solo opt-in (mai automatici):** la creazione dei grafi AST locali (`graphify-out/`, 0 token LLM) nei sottorepo di codice è sempre una scelta esplicita dell'utente (`init-wizard.sh`, `install.sh --upgrade`, flag `--with-subrepo-graphs` o azione dedicata nella postazione), separata dal grafo dell'hub e con `graphify-out/` nel `.gitignore` locale.
+- **Esclusioni con `.graphifyignore`:** usa `.graphifyignore` nell'hub e nei sottorepo per escludere artefatti di build, archivi storici, file generati e `graphify-out/`, riducendo rumore e componenti sconnessi.
+- **Documentazione as-is compatta e grafo unificato nell'hub:** ogni sottorepo ha una documentazione *as-is* compatta verificata dal codice; il grafo unificato nell'hub collega i sottorepo riducendo il consumo di token nelle lavorazioni successive.
+- **Codice come fonte di verità, spec congelate intoccabili:** il codice è fonte di verità per la documentazione *as-is*, senza mai riscrivere automaticamente le specifiche approvate o congelate (eventuali divergenze vanno solo segnalate).
+- **Flusso branch documentale:** gli interventi sulla documentazione *as-is* seguono sempre **`develop → develop`**, senza propagazione automatica su `release`/`master`.
+
 ## La postazione: dove vedere lo stato
 
 ```bash

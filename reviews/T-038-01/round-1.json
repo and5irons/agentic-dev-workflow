@@ -1,0 +1,29 @@
+{
+  "task": "T-038-01",
+  "round": 1,
+  "sha": "6247504d767425e3dd0414f8894c46d1fdfb8946",
+  "reviewer": "andrea/revisore@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "sync_base/sync_code in tools/task.sh usano fetch+rebase esplicito su refs/remotes/$REMOTE/$br; test-sync-adopt-lock.sh (2/2) passato."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "cmd_adopt/_adopt_apply risolvono task_code_context ed eseguono ls-remote/rev-parse nel repo fratello; test-sync-adopt-lock.sh (3/3) passato."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "lock() salva PID in .git/taskflow.lock/pid e rimuove lock orfani con ! kill -0; _exit_cleanup usa rm -rf; test-sync-adopt-lock.sh (2/2) passato."
+    },
+    {
+      "id": "AC-4",
+      "outcome": "passato",
+      "evidence": "cmp -s tools/task.sh scaffold/common/tools/task.sh OK, bash -n OK, bash tests/test-sync-adopt-lock.sh (8 controlli) OK, task.sh check OK."
+    }
+  ],
+  "verdict": "approve"
+}

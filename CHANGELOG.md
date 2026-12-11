@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.6.2
+
+- **Stabilità motore, worktree e pulizia rami (`SPEC-038`)**:
+  - `sync_base()` e `sync_code()` usano `git fetch` + `git rebase --autostash` espliciti sul ramo risolto (`${STATE_BRANCH:-$BASE_BRANCH}`), eliminando `fatal: Cannot rebase onto multiple branches` con `FETCH_HEAD` multipli o `STATE_BRANCH` vuoto.
+  - `task.sh adopt` risolve `repo:` in modalità hub multi-repo (`REPOS`) operando sul checkout del repository fratello.
+  - Mutex `.git/taskflow.lock` con PID (`pid`): rileva e rimuove automaticamente i lock orfani di processi terminati.
+  - Pulizia automatica obbligatoria di worktree (anche con artefatti gitignored come `build/` o `local.properties`) e branch locali/remoti al termine di `finish`, `backport` e `prune-branches`.
+  - Supporto `WORKTREE_SYMLINKS` / `WORKTREE_SYMLINKS_<repo>` in `.taskflow`, `task.sh install-hooks --append` idempotente per concatenare `.githooks` esistenti e verifica guidata dei rami per-repo nelle macro-specifiche hotfix.
+  - Gestione idempotente di `graphify-out/` nel `.gitignore` in `install.sh --upgrade` e `POST /action/graphify`.
+  - Diagnostica chiara di porta occupata in `tools/avvia.sh` (porta, PID occupante best-effort, suggerimento `--port <N>`) e gate preliminare di fattibilità build/test in `tasks/_TEMPLATE.md` e `AGENTIC.md`.
+- **Dashboard UX multi-repo (`SPEC-039`)**:
+  - Nuova card **«Specifiche in corso»** con avanzamento aggregato per repository (`by_repo`) e checklist puntuale di cosa manca alla chiusura (`missing_to_close`).
+  - Soppressione di default della decisione `merge_main` nei progetti multi-repo (`REPOS`, opt-in tramite `SHOW_MERGE_MAIN=1`).
+  - Badge visibile in intestazione quando la dashboard gira in sola lettura (senza `--allow-freeze`), nota informativa sul carattere locale del Knowledge Graph e pillola `external_id` su Spec e Task con link opzionale sicuro (`EXTERNAL_ID_URL`).
+- **Knowledge Graph multi-repo opt-in e apertura diretta su browser (`SPEC-040`)**:
+  - Scelta esplicita **opt-in** in `init-wizard.sh` e `install.sh --upgrade` (`--with-subrepo-graphs`) per generare i grafi AST locali nei sottorepository, con template `scaffold/common/.graphifyignore`.
+  - Stato per-repo e azioni opt-in CSRF-safe nella card Graphify della dashboard, con **pulsante diretto «Apri grafo»** (`/graphify/html?project=0&repo=<nome>`) per aprire uno per uno i `graph.html` dell'hub e dei sottorepository nel browser.
+  - Documentazione del flusso as-is compatto verificato dal codice (`WORKFLOW.md`, `README.md`): codice fonte di verità senza riscrivere spec congelate, flusso branch `develop → develop`.
+- **Gate test manuale umano e qualità revisione UI (`SPEC-041`)**:
+  - Parametro `REQUIRE_HUMAN_TEST=1` in `.taskflow`, comando `task.sh confirm-test`, blocco in `finish` (con bypass esplicito `--skip-human-test "<motivo>"`), decisione `confirm_test` in `board --json` e pulsante CSRF-safe **«Conferma test manuale»** in dashboard.
+  - Profili agente (`reviewer.md`, `ios-dev.md`, `mobile-dev.md` e Codex TOML) e guide `AGENTIC.md`/`AGENTS.md` aggiornati con obbligo di ispezione completa file/helper/extension UI, distinzione verifica statica vs runtime e separazione deliver/review vs merge umano.
+
 ## 0.6.1
 
 - Fix comando CLI Graphify: `board-view.py` (`POST /action/graphify`) e `install.sh --with-graphify` ora invocano `graphify update .` (che genera e aggiorna `graphify-out/graph.json`, `graph.html` e `GRAPH_REPORT.md` senza bisogno di API key LLM) al posto di `graphify` / `graphify --update`.

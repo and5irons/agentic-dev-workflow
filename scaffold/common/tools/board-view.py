@@ -77,6 +77,8 @@ DECISION_TEXT = {
     "retro": lambda d: "Rivedere retrospettiva{}".format(
         " {} (docs/retrospettive/{}.md)".format(d["spec"], d["spec"]) if str(d.get("spec") or "").strip() else ""),
     "merge_main": lambda d: "Merge su main — {} commit in attesa".format(d.get("commits", "")),
+    "confirm_test": lambda d: "Conferma test manuale {} ({}) — {}".format(
+        d.get("task", ""), (d.get("sha") or "")[:10], d.get("title", "")),
     "pr_closed": lambda d: "PR chiusa senza merge {} — {}: finish di nuovo o nuova consegna".format(
         d.get("task", ""), d.get("pr_url") or "PR aperta a mano"),
 }
@@ -115,6 +117,7 @@ a.pill,a.author-toggle{text-decoration:none}a.pill:hover{background:#27364F}
 .freeze-row{align-items:center}.freeze-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .freezing{background:#1E3A8A;color:#DBEAFE}
 .freeze-error{flex-basis:100%;margin:6px 0 0;padding:8px 10px;border:1px solid #7F1D1D;border-radius:8px;background:#2A1215;color:#FECACA;white-space:pre-wrap;word-break:break-word}
+.graphify-warn{flex-basis:100%;margin:6px 0 0;padding:8px 10px;border:1px solid #5B4513;border-radius:8px;background:#1F1A10;color:#FDE68A;white-space:pre-wrap;word-break:break-word}
 .spec-dialog{display:none;position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:100;padding:4vh 16px;box-sizing:border-box}
 .spec-dialog:target{display:flex;align-items:center;justify-content:center}
 .spec-dialog-panel{width:100%;max-width:900px;max-height:85vh;overflow:auto;box-sizing:border-box;padding:0 28px 24px;background:#171A21;border:1px solid #262B36;border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
@@ -130,6 +133,10 @@ a.pill,a.author-toggle{text-decoration:none}a.pill:hover{background:#27364F}
 .config-form input[type=text]{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:7px 10px;background:#0F1115;color:#E6E8EC;border:1px solid #262B36;border-radius:6px;font:13px 'JetBrains Mono',ui-monospace,Menlo,monospace}
 .config-form button{margin-top:14px}.flow-form{padding:4px 0 14px;border-bottom:1px solid #262B36}
 .config-done{margin:10px 0 0;color:#86EFAC}
+.readonly-note{flex-basis:100%;padding:7px 12px;border:1px solid #5B4513;border-radius:8px;background:#1F1A10;color:#FDE68A;font-size:12px}
+.readonly-note code{font-family:'JetBrains Mono',ui-monospace,Menlo,monospace;color:#FEF3C7}
+.ext-id{background:#132A2E;color:#5EEAD4;border:1px solid #115E59}
+a.ext-id:hover{background:#164E63;color:#CCFBF1}
 """
 
 
@@ -421,11 +428,29 @@ def taskflow_settings(folder):
     if out.returncode:
         return None
     values = dict(item.partition("=")[::2] for item in out.stdout.split("\0") if "=" in item)
-    repos = [word.partition("=")[0] for word in values.get("REPOS", "").split()
-             if word.partition("=")[2] and re.fullmatch(REPO_NAME_RE, word.partition("=")[0])]
-    return {"repos": repos, "remote": values.get("REMOTE") or "origin",
+    repos = []
+    repo_sources = {}
+    for word in values.get("REPOS", "").split():
+        name, sep, src = word.partition("=")
+        if sep and src and re.fullmatch(REPO_NAME_RE, name):
+            repos.append(name)
+            repo_sources[name] = src
+    return {"repos": repos, "repo_sources": repo_sources, "remote": values.get("REMOTE") or "origin",
             "push_meta": values.get("PUSH_META") or values.get("PUSH") or "1",
             "state_branch": values.get("STATE_BRANCH") or values.get("BASE_BRANCH") or "develop"}
+
+
+def _is_remote_repo_url(src):
+    return bool(re.match(r"^(?:https?|ssh|git|file)://", src) or re.match(r"^[^/\s]+@[^:\s]+:", src))
+
+
+def resolve_subrepo_dir(hub_folder, name, src):
+    """Risolve la cartella locale di un sottorepository in REPOS: (path_o_None, is_remote_url)."""
+    if _is_remote_repo_url(src):
+        cloned = os.path.join(hub_folder + ".worktrees", ".repos", name)
+        return (cloned if os.path.isdir(cloned) else None), True
+    target = src if os.path.isabs(src) else os.path.normpath(os.path.join(hub_folder, src))
+    return (target if os.path.isdir(target) else None), False
 
 
 def valid_branch_name(value):
@@ -752,6 +777,64 @@ GRAPHIFY_URL = "https://github.com/Graphify-Labs/graphify"
 GRAPHIFY_MAX_BYTES = 64 * 1024 * 1024
 
 
+def git_toplevel(folder):
+    """Cartella radice del repository Git di `folder`, oppure None se non è un repository Git."""
+    res = git_develop(folder, "rev-parse", "--show-toplevel")
+    if res is None or res.returncode != 0:
+        return None
+    return res.stdout.strip() or folder
+
+
+def graphify_is_ignored(folder):
+    """True se graphify-out/ è ignorato da Git, False se non è ignorato, None se non verificabile."""
+    root = git_toplevel(folder)
+    if not root:
+        return None
+    saw_not_ignored = False
+    for target in (GRAPHIFY_OUT, GRAPHIFY_OUT + "/"):
+        res = git_develop(root, "check-ignore", "-q", target)
+        if res is not None and res.returncode == 0:
+            return True
+        if res is not None and res.returncode == 1:
+            saw_not_ignored = True
+    return False if saw_not_ignored else None
+
+
+def ensure_graphify_gitignore(folder):
+    """Assicura in modo idempotente che graphify-out/ sia ignorato da Git; restituisce un avviso se non può."""
+    root = git_toplevel(folder)
+    if not root:
+        return ""
+    ignored = graphify_is_ignored(root)
+    if ignored is True or ignored is None:
+        return ""
+    gitignore = os.path.join(root, ".gitignore")
+    entry = GRAPHIFY_OUT + "/"
+    existing = ""
+    if os.path.exists(gitignore):
+        try:
+            with open(gitignore, "r", encoding="utf-8", errors="replace") as source:
+                existing = source.read()
+        except OSError as exc:
+            return ("{}/ non è ignorato da Git e .gitignore non è leggibile ({}). "
+                    "Aggiungi '{}' a .gitignore per evitare che blocchi freeze o claim.").format(
+                        GRAPHIFY_OUT, exc, entry)
+    lines = [line.strip() for line in existing.splitlines()]
+    if entry not in lines and GRAPHIFY_OUT not in lines and "/" + entry not in lines:
+        prefix = "\n" if existing and not existing.endswith(("\n", "\r")) else ""
+        try:
+            with open(gitignore, "a", encoding="utf-8") as target:
+                target.write(prefix + entry + "\n")
+        except OSError as exc:
+            return ("{}/ non è ignorato da Git e .gitignore non è scrivibile ({}). "
+                    "Aggiungi manualmente '{}' a .gitignore per evitare che blocchi freeze o claim.").format(
+                        GRAPHIFY_OUT, exc, entry)
+    if graphify_is_ignored(root) is False:
+        return ("{}/ non risulta ignorato da Git nonostante .gitignore. "
+                "Verifica le regole di .gitignore per evitare che blocchi freeze o claim.").format(GRAPHIFY_OUT)
+    return ""
+
+
 def graph_counts(path):
     """Nodi, archi e comunità di graph.json (formati nodes/links o nodes/edges); None per ciò che manca o è illeggibile."""
     counts = {"nodes": None, "edges": None, "communities": None}
@@ -777,24 +860,48 @@ def graph_counts(path):
     return counts
 
 
-def graphify_state(folder, data):
-    """Stato del Knowledge Graph del progetto: graph.json, conteggi, data, graph.html, ultimo task fatto e graphify nel PATH."""
+def _graphify_dir_state(folder, installed):
+    """Stato graphify-out di una singola cartella git (hub o sottorepo)."""
     out_dir = os.path.join(folder, GRAPHIFY_OUT)
     graph = os.path.join(out_dir, "graph.json")
-    state = {"installed": shutil.which("graphify") is not None, "exists": os.path.isfile(graph),
-             "nodes": None, "edges": None, "communities": None, "updated_at": "",
-             "html": os.path.isfile(os.path.join(out_dir, "graph.html")), "latest_done": ""}
-    if state["exists"]:
-        state.update(graph_counts(graph))
+    st = {"installed": installed, "exists": os.path.isfile(graph),
+          "nodes": None, "edges": None, "communities": None, "updated_at": "",
+          "html": os.path.isfile(os.path.join(out_dir, "graph.html")),
+          "ignored": graphify_is_ignored(folder)}
+    if st["exists"]:
+        st.update(graph_counts(graph))
         try:
-            state["updated_at"] = datetime.datetime.fromtimestamp(
+            st["updated_at"] = datetime.datetime.fromtimestamp(
                 os.stat(graph).st_mtime, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         except (OSError, OverflowError, ValueError):
             pass
+    return st
+
+
+def graphify_state(folder, data):
+    """Stato del Knowledge Graph del progetto (hub + eventuali sottorepository in REPOS)."""
+    installed = shutil.which("graphify") is not None
+    state = _graphify_dir_state(folder, installed)
+    state["latest_done"] = ""
     done = [m for m in (parse_utc(t.get("completed_at")) for t in (data.get("tasks") or [])
                         if isinstance(t, dict) and t.get("section") == "fatti") if m]
     if done:
         state["latest_done"] = max(done).strftime("%Y-%m-%dT%H:%M:%SZ")
+    subrepos = []
+    settings = taskflow_settings(folder)
+    if settings and settings.get("repos"):
+        sources = settings.get("repo_sources") or {}
+        for name in settings["repos"]:
+            src = sources.get(name, "")
+            sub_dir, is_remote = resolve_subrepo_dir(folder, name, src)
+            if sub_dir:
+                item = _graphify_dir_state(sub_dir, installed)
+                item.update({"name": name, "available": True, "remote_uncloned": False, "folder": sub_dir})
+            else:
+                item = {"name": name, "available": False, "remote_uncloned": is_remote,
+                        "source": src, "exists": False, "html": False, "installed": installed}
+            subrepos.append(item)
+    state["subrepos"] = subrepos
     return state
 
 
@@ -828,14 +935,14 @@ class Cache:
         self.results = {}
         # Azioni avviate dalla postazione, per (cartella, SPEC-NNN) o (cartella, T-NNN-NN): running, done o error.
         self.action_lock, self.freeze_actions, self.backport_actions = threading.Lock(), {}, {}
-        self.graphify_actions = {}
+        self.graphify_actions, self.confirm_test_actions = {}, {}
         # Esiti delle modifiche sincrone ai rami, per (cartella, repo) e (cartella, SPEC-NNN): done o error.
         self.repo_branch_results, self.spec_flow_results = {}, {}
 
     def _decorate(self, value):
         with self.action_lock:
             freezes, backports = dict(self.freeze_actions), dict(self.backport_actions)
-            graphify = dict(self.graphify_actions)
+            graphify, confirms = dict(self.graphify_actions), dict(self.confirm_test_actions)
             repo_branches, spec_flows = dict(self.repo_branch_results), dict(self.spec_flow_results)
 
         def of(actions, folder):
@@ -843,7 +950,12 @@ class Cache:
 
         return [dict(entry, sync_result=self.results.get(i), freeze_actions=of(freezes, self.folders[i]),
                      backport_actions=of(backports, self.folders[i]),
+                     confirm_test_actions=of(confirms, self.folders[i]),
                      graphify_action=of(graphify, self.folders[i]).get("graphify") or {},
+                     graphify_subrepo_actions={
+                         k[len("subrepo:"):]: v for k, v in of(graphify, self.folders[i]).items()
+                         if k.startswith("subrepo:")
+                     },
                      repo_branch_results=of(repo_branches, self.folders[i]),
                      spec_flow_results=of(spec_flows, self.folders[i]))
                 for i, entry in enumerate(value)]
@@ -885,10 +997,16 @@ class Cache:
         self._start_action(self.backport_actions, index, task, guard, "backport",
                            lambda: self._run_backport(index, task))
 
-    def start_graphify(self, index, mode, guard=None):
-        """Come start_freeze, per graphify update . nella cartella del progetto."""
-        self._start_action(self.graphify_actions, index, "graphify", guard, "graphify",
-                           lambda: self._run_graphify(index, mode), mode)
+    def start_confirm_test(self, index, task, guard=None):
+        """Come start_freeze, per task.sh confirm-test T-NNN-NN."""
+        self._start_action(self.confirm_test_actions, index, task, guard, "confirm-test",
+                           lambda: self._run_confirm_test(index, task))
+
+    def start_graphify(self, index, mode, guard=None, subrepo=""):
+        """Come start_freeze, per graphify update . nella cartella dell'hub o di un sottorepository."""
+        action_key = ("subrepo:" + subrepo) if subrepo else "graphify"
+        self._start_action(self.graphify_actions, index, action_key, guard, "graphify",
+                           lambda: self._run_graphify(index, mode, subrepo), mode)
 
     def _start_action(self, actions, index, name, guard, label, work, mode=""):
         key = (self.folders[index], name)
@@ -911,16 +1029,38 @@ class Cache:
         try:
             with self.lock:
                 try:
-                    error = work()
+                    outcome = work()
                 except Exception as exc:  # Lo stato non deve restare running per sempre.
-                    error = "{} non riuscito: errore inatteso ({}).".format(label.capitalize(), exc)
+                    outcome = "{} non riuscito: errore inatteso ({}).".format(label.capitalize(), exc)
                 finally:
                     self.value = None
                 with self.action_lock:
-                    actions[key] = {"state": "error" if error else "done", "message": error}
+                    if isinstance(outcome, dict):
+                        actions[key] = outcome
+                    else:
+                        actions[key] = {"state": "error" if outcome else "done", "message": outcome}
         finally:
             if guard is not None:
                 guard.release()
+
+    def _run_confirm_test(self, index, task):
+        """Rilegge la board e lancia task.sh confirm-test sul task in attesa di verifica manuale."""
+        folder = self.folders[index]
+        data = read_board(folder).get("data", {})
+        pending = [d for d in data.get("decisions", []) if d.get("kind") == "confirm_test" and d.get("task") == task]
+        if data.get("offline") or not pending:
+            return "La conferma test manuale di {} non è più pendente o lo stato non è verificabile.".format(task)
+        script = os.path.join(folder, "tools", "task.sh")
+        try:
+            result = subprocess.run(["bash", script, "confirm-test", task, "Confermato da dashboard"],
+                                    cwd=folder, stdin=subprocess.DEVNULL,
+                                    env=dict(os.environ, GIT_TERMINAL_PROMPT="0"),
+                                    capture_output=True, text=True, errors="replace", timeout=90)
+        except (OSError, subprocess.TimeoutExpired):
+            return "Conferma test manuale non riuscita: timeout o errore avvio."
+        if result.returncode:
+            return "Conferma test manuale non riuscita: " + (result.stderr or result.stdout).strip()[:4000]
+        return ""
 
     def _run_backport(self, index, task):
         """Rilegge la board e lancia task.sh backport sul task ancora pendente. Da chiamare con self.lock acquisito."""
@@ -940,13 +1080,25 @@ class Cache:
             return "Backport non riuscito: " + (result.stderr or result.stdout).strip()[:4000]
         return ""
 
-    def _run_graphify(self, index, mode):
-        """Lancia graphify update . nel progetto. Da chiamare con self.lock acquisito."""
-        folder = self.folders[index]
-        label = "Aggiornamento del grafo" if mode == "update" else "Creazione del grafo"
+    def _run_graphify(self, index, mode, subrepo=""):
+        """Assicura graphify-out/ in .gitignore e lancia graphify update . nell'hub o in un sottorepo."""
+        hub_folder = self.folders[index]
+        if subrepo:
+            settings = taskflow_settings(hub_folder)
+            if not settings or subrepo not in settings.get("repos", []):
+                return "Sottorepository {} non dichiarato in REPOS.".format(subrepo)
+            folder, is_remote = resolve_subrepo_dir(hub_folder, subrepo, (settings.get("repo_sources") or {}).get(subrepo, ""))
+            if not folder:
+                return ("Sottorepository {} non raggiungibile localmente ({}).".format(
+                    subrepo, "URL remoto non clonato" if is_remote else "percorso assente"))
+        else:
+            folder = hub_folder
+        label = ("Aggiornamento del grafo" if mode == "update" else "Creazione del grafo") + (
+            " ({})".format(subrepo) if subrepo else "")
         exe = shutil.which("graphify")
         if not exe:
             return "{} non riuscita: graphify non è nel PATH ({}).".format(label, GRAPHIFY_URL)
+        gitignore_warning = ensure_graphify_gitignore(folder)
         try:
             result = subprocess.run([exe, "update", "."], cwd=folder,
                                     stdin=subprocess.DEVNULL, env=dict(os.environ, GIT_TERMINAL_PROMPT="0"),
@@ -958,6 +1110,10 @@ class Cache:
                                                 or "graphify è terminato con codice {}".format(result.returncode))
         if not os.path.isfile(os.path.join(folder, GRAPHIFY_OUT, "graph.json")):
             return "{} non riuscita: graphify non ha prodotto {}/graph.json.".format(label, GRAPHIFY_OUT)
+        if not gitignore_warning:
+            gitignore_warning = ensure_graphify_gitignore(folder)
+        if gitignore_warning:
+            return {"state": "done", "message": gitignore_warning, "warning": gitignore_warning}
         return ""
 
     def _run_freeze(self, index, spec, expected):
@@ -1311,14 +1467,53 @@ def done_controls(view, selected, authors, repo=""):
     return "".join(out)
 
 
-def done_task_line(t, view):
-    line = task_line(t)
+def done_task_line(t, view, external_id_url=""):
+    line = task_line(t, external_id_url=external_id_url)
     found = done_duration(t)
     if view == "duration" and found:
         minutes, actual = found
         line = line[:-len("</div></div>")] + ' · <span class="eta mono">{} {}</span></div></div>'.format(
             "durata" if actual else "stima", e(minutes_text(minutes)))
     return line
+
+
+def external_id_href(ext_id, url_template):
+    """Restituisce un URL http(s) sicuro da url_template ed ext_id, o stringa vuota se non valido."""
+    if not isinstance(ext_id, str) or not isinstance(url_template, str):
+        return ""
+    ext_id = ext_id.strip()
+    tpl = url_template.strip()
+    if not ext_id or not tpl or re.search(r"[\x00-\x1f\x7f\s]", tpl):
+        return ""
+    if not tpl.lower().startswith(("http://", "https://")):
+        return ""
+    try:
+        tpl_parsed = urlsplit(tpl)
+    except ValueError:
+        return ""
+    if tpl_parsed.scheme.lower() not in ("http", "https") or not tpl_parsed.netloc or "{id}" in tpl_parsed.netloc:
+        return ""
+    encoded = quote(ext_id, safe="")
+    candidate = tpl.replace("{id}", encoded) if "{id}" in tpl else tpl + encoded
+    try:
+        parsed = urlsplit(candidate)
+    except ValueError:
+        return ""
+    if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc:
+        return ""
+    return candidate
+
+
+def external_id_pill(ext_id, url_template=""):
+    """Pillola/badge per external_id: link sicuro se external_id_url è http(s), altrimenti span."""
+    if not isinstance(ext_id, str) or not ext_id.strip():
+        return ""
+    label = ext_id.strip()
+    href = external_id_href(label, url_template)
+    if href:
+        return ('<a href="{}" target="_blank" rel="noopener noreferrer" class="pill ext-id mono" '
+                'title="Ticket esterno {}">{}</a>').format(e(href), e(label), e(label))
+    return '<span class="pill ext-id mono" title="Ticket esterno {}">{}</span>'.format(e(label), e(label))
 
 
 def skill_pills(skills):
@@ -1377,8 +1572,10 @@ def pending_backports(t):
     return [b for b in value if isinstance(b, str) and b] if isinstance(value, list) else []
 
 
-def task_line(t, now=None):
-    bits = ['<div class="row"><div><span class="mono">{}</span> {}</div><div class="small muted">'.format(e(t.get("id")), e(t.get("title")))]
+def task_line(t, now=None, external_id_url=""):
+    ext_pill = external_id_pill(t.get("external_id"), external_id_url)
+    bits = ['<div class="row"><div><span class="mono">{}</span> {}{}</div><div class="small muted">'.format(
+        e(t.get("id")), e(t.get("title")), (" " + ext_pill) if ext_pill else "")]
     extra = []
     if t.get("repo"):
         extra.append('<span class="pill mono">repo {}</span>'.format(e(t["repo"])))
@@ -1807,6 +2004,35 @@ def render_freeze(decision, entry, tasks, index, token):
 BACKPORT_RUNNING = "Backport in corso…"
 
 
+CONFIRM_TEST_RUNNING = "Conferma test in corso…"
+
+
+def render_confirm_test(dec, entry, index, token):
+    """Riga di Decisioni tue per confirm_test con pulsante CSRF-safe 'Conferma test manuale'."""
+    task_id = dec.get("task") or ""
+    action = (entry.get("confirm_test_actions") or {}).get(task_id) or {}
+    running = action.get("state") == "running"
+    text = DECISION_TEXT["confirm_test"](dec)
+    pills = []
+    if dec.get("sha"):
+        pills.append('<span class="pill mono">{}</span>'.format(e(dec["sha"][:10])))
+    if running:
+        pills.append('<span class="pill freezing" role="status">{}</span>'.format(CONFIRM_TEST_RUNNING))
+    elif token and re.fullmatch(r"T-[0-9]+-[0-9]+", task_id) and not entry.get("data", {}).get("offline"):
+        pills.append('<form method="POST" action="/action/confirm-test">'
+                     '<input type="hidden" name="csrf" value="{}">'
+                     '<input type="hidden" name="repo" value="{}">'
+                     '<input type="hidden" name="task_id" value="{}">'
+                     '<button type="submit">Conferma test manuale</button></form>'.format(
+                         e(token), index, e(task_id)))
+    error = ""
+    if action.get("state") == "error":
+        error = ('<div class="freeze-error small" role="alert"><strong>Conferma test non completata.</strong> {}</div>'
+                 ).format(e(action.get("message")))
+    return ('<div class="row freeze-row backport-row"><span>{}</span><span class="freeze-actions">{}</span>{}</div>'
+            ).format(e(text), "".join(pills), error)
+
+
 def render_backport(decisions, entry, task, index, token):
     """Riga di Backport e conferme su Hub: decisioni del task, repo, rami mancanti e pulsante opt-in."""
     task_id = decisions[0].get("task") or ""
@@ -1841,15 +2067,21 @@ def render_backport(decisions, entry, task, index, token):
 GRAPHIFY_RUNNING = {"create": "In generazione…", "update": "In aggiornamento…"}
 
 
-def graphify_form(index, mode, token, label):
+def graphify_form(index, mode, token, label, subrepo=""):
+    sub = '<input type="hidden" name="subrepo" value="{}">'.format(e(subrepo)) if subrepo else ""
     return ('<form method="POST" action="/action/graphify">'
             '<input type="hidden" name="csrf" value="{}"><input type="hidden" name="repo" value="{}">'
-            '<input type="hidden" name="mode" value="{}"><button type="submit">{}</button></form>').format(
-                e(token), index, mode, e(label))
+            '<input type="hidden" name="mode" value="{}">{}<button type="submit">{}</button></form>').format(
+                e(token), index, mode, sub, e(label))
+
+
+def graphify_open_link(index, subrepo=""):
+    href = "/graphify/html?project={}{}".format(index, ("&repo=" + quote(subrepo, safe="")) if subrepo else "")
+    return '<a class="pill" href="{}" target="_blank" rel="noopener noreferrer">Apri grafo</a>'.format(e(href))
 
 
 def render_graphify(entry, index, token):
-    """Sezione Knowledge Graph (Graphify): stato di graphify-out/graph.json e azioni opt-in create/update."""
+    """Sezione Knowledge Graph (Graphify): stato hub + sottorepository, apertura HTML nel browser e azioni opt-in."""
     state = entry.get("graphify")
     if not isinstance(state, dict):
         return ""
@@ -1857,6 +2089,8 @@ def render_graphify(entry, index, token):
     running = action.get("state") == "running"
     can_run = bool(token) and bool(state.get("installed")) and not running
     out = [open_board_section("Knowledge Graph (Graphify)")]
+    out.append('<p class="small muted" style="margin:0 0 8px">Grafo locale (non versionato su Git): '
+               'ogni postazione lo genera con «Crea grafo»</p>')
     if state.get("exists"):
         bits = []
         for key, label in (("nodes", "nodi"), ("edges", "archi"), ("communities", "comunità")):
@@ -1869,8 +2103,10 @@ def render_graphify(entry, index, token):
             bits.append('<span class="pill mono">aggiornato <time datetime="{0}">{0}</time></span>'.format(e(updated)))
         out.append('<div class="views small" style="margin:0 0 6px">{}</div>'.format("".join(bits)))
         if state.get("html"):
-            out.append('<div class="small muted">Visualizzazione: <code>{}</code></div>'.format(
-                e(os.path.join(entry.get("folder", ""), GRAPHIFY_OUT, "graph.html"))))
+            out.append('<div class="small muted" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">'
+                       '{} <span>Visualizzazione: <code>{}</code></span></div>'.format(
+                           graphify_open_link(index),
+                           e(os.path.join(entry.get("folder", ""), GRAPHIFY_OUT, "graph.html"))))
         graph_time, done_time = parse_utc(updated), parse_utc(state.get("latest_done"))
         if graph_time and done_time and graph_time < done_time:
             out.append('<div class="small" style="margin-top:6px"><span class="pill backport mono" role="status">'
@@ -1891,6 +2127,188 @@ def render_graphify(entry, index, token):
     if action.get("state") == "error":
         out.append('<div class="freeze-error small" role="alert"><strong>Grafo non completato.</strong> {}</div>'.format(
             e(action.get("message"))))
+    elif action.get("warning"):
+        out.append('<div class="graphify-warn small" role="alert"><strong>Avviso .gitignore.</strong> {}</div>'.format(
+            e(action.get("warning"))))
+    elif state.get("exists") and state.get("ignored") is False:
+        out.append('<div class="graphify-warn small" role="alert"><strong>Avviso .gitignore.</strong> '
+                   '{0}/ non è ignorato da Git: aggiungi <code>{0}/</code> a <code>.gitignore</code> '
+                   'per evitare che blocchi freeze o claim.</div>'.format(e(GRAPHIFY_OUT)))
+
+    subrepos = state.get("subrepos") or []
+    sub_actions = entry.get("graphify_subrepo_actions") or {}
+    if subrepos:
+        out.append('<div class="group small muted">Grafi sottorepository (opt-in)</div>')
+        for sr in subrepos:
+            rname = sr.get("name") or ""
+            sact = sub_actions.get(rname) or {}
+            srun = sact.get("state") == "running"
+            out.append('<div class="row freeze-row" style="align-items:center"><div><span class="pill mono">repo {}</span> '.format(e(rname)))
+            if not sr.get("available"):
+                why = "URL remoto non clonato" if sr.get("remote_uncloned") else "percorso locale assente"
+                out.append('<span class="small muted">{}</span></div></div>'.format(e(why)))
+                continue
+            if sr.get("exists"):
+                sbits = []
+                for key, lbl in (("nodes", "nodi"), ("edges", "archi")):
+                    if isinstance(sr.get(key), int):
+                        sbits.append("{} {}".format(sr[key], lbl))
+                if sr.get("updated_at"):
+                    sbits.append(sr["updated_at"])
+                out.append('<span class="small muted mono">{}</span>'.format(e(" · ".join(sbits) or "presente")))
+                smode, slabel = "update", "Aggiorna"
+            else:
+                out.append('<span class="small muted">non generato</span>')
+                smode, slabel = "create", "Crea grafo"
+            out.append('</div><span class="freeze-actions">')
+            if sr.get("html"):
+                out.append(graphify_open_link(index, rname))
+            if srun:
+                out.append('<span class="pill freezing" role="status">{}</span>'.format(
+                    e(GRAPHIFY_RUNNING.get(sact.get("mode"), GRAPHIFY_RUNNING["create"]))))
+            elif token and sr.get("installed"):
+                out.append(graphify_form(index, smode, token, slabel, rname))
+            out.append('</span>')
+            if sact.get("state") == "error":
+                out.append('<div class="freeze-error small" role="alert"><strong>Grafo {} non completato.</strong> {}</div>'.format(
+                    e(rname), e(sact.get("message"))))
+            elif sact.get("warning"):
+                out.append('<div class="graphify-warn small" role="alert"><strong>Avviso .gitignore ({}).</strong> {}</div>'.format(
+                    e(rname), e(sact.get("warning"))))
+            out.append('</div>')
+    out.append("</details></section>")
+    return "".join(out)
+
+
+def _spec_by_repo_fallback(spec, tasks):
+    """Ricostruisce by_repo dai task se il JSON legacy non include il campo."""
+    groups = {}
+    sid = spec.get("id")
+    for t in tasks:
+        if t.get("spec") != sid:
+            continue
+        rname = t.get("repo") or HUB_REPO
+        row = groups.setdefault(rname, {
+            "repo": rname, "total": 0, "done": 0, "in_progress": 0,
+            "in_review": 0, "changes_requested": 0, "integrating": 0,
+            "todo": 0, "suspended": 0, "backport_pending": 0,
+        })
+        row["total"] += 1
+        st = t.get("status") or ""
+        if st == "done":
+            row["done"] += 1
+        elif st == "in-progress":
+            row["in_progress"] += 1
+        elif st == "in-review":
+            row["in_review"] += 1
+        elif st == "changes-requested":
+            row["changes_requested"] += 1
+        elif st == "integrating":
+            row["integrating"] += 1
+        elif st == "suspended":
+            row["suspended"] += 1
+        else:
+            row["todo"] += 1
+        bp = t.get("backport_pending") or []
+        row["backport_pending"] += len(bp) if isinstance(bp, list) else (1 if bp else 0)
+    return [groups[k] for k in sorted(groups)]
+
+
+def _spec_missing_fallback(spec, tasks):
+    """Ricostruisce missing_to_close dai task se il JSON legacy non include il campo."""
+    out = []
+    sid = spec.get("id")
+    for t in tasks:
+        if t.get("spec") != sid:
+            continue
+        tid = t.get("id") or ""
+        rname = t.get("repo") or HUB_REPO
+        st = t.get("status") or ""
+        if st in ("in-review", "changes-requested"):
+            out.append({"kind": "review", "task": tid, "repo": rname, "status": st,
+                        "label": "{} ({}): review {}".format(tid, rname, st)})
+        elif st == "integrating":
+            out.append({"kind": "integration", "task": tid, "repo": rname, "status": st,
+                        "label": "{} ({}): integrazione in attesa".format(tid, rname)})
+        elif st != "done":
+            out.append({"kind": "task", "task": tid, "repo": rname, "status": st,
+                        "label": "{} ({}): {}".format(tid, rname, st or "todo")})
+        for bp in (t.get("backport_pending") or []):
+            out.append({"kind": "backport", "task": tid, "repo": rname, "target": bp,
+                        "label": "{} ({}): backport su {}".format(tid, rname, bp)})
+    return out
+
+
+def _format_repo_progress(row):
+    """Sintesi leggibile per singolo repo, es. 'android: 2/2 done + backport OK'."""
+    name = row.get("repo") or HUB_REPO
+    total = int(row.get("total") or 0)
+    done = int(row.get("done") or 0)
+    bp = int(row.get("backport_pending") or 0)
+    if total > 0 and done == total:
+        suffix = " + {} backport pendent{}".format(bp, "e" if bp == 1 else "i") if bp else " + backport OK"
+        return "{}: {}/{} done{}".format(name, done, total, suffix)
+    bits = []
+    if done:
+        bits.append("{}/{} done".format(done, total))
+    for key, label in (("in_progress", "in-progress"), ("in_review", "in-review"),
+                       ("changes_requested", "changes-requested"), ("integrating", "integrating"),
+                       ("suspended", "suspended"), ("todo", "todo")):
+        n = int(row.get(key) or 0)
+        if n:
+            bits.append("{} {}".format(n, label))
+    if bp:
+        bits.append("{} backport pendent{}".format(bp, "e" if bp == 1 else "i"))
+    return "{}: {}".format(name, ", ".join(bits) if bits else "0 task")
+
+
+def render_in_progress_specs(specs, tasks, external_id_url=""):
+    """Card dedicata alle specifiche in corso (frozen/attive o con backport/task residui)."""
+    active = []
+    for s in specs:
+        status = s.get("status") or ""
+        if status in ("draft", "parked"):
+            continue
+        by_repo = s.get("by_repo") if isinstance(s.get("by_repo"), list) else _spec_by_repo_fallback(s, tasks)
+        missing = s.get("missing_to_close") if isinstance(s.get("missing_to_close"), list) else _spec_missing_fallback(s, tasks)
+        total = int(s.get("tasks_total") or 0)
+        done = int(s.get("tasks_done") or 0)
+        if status == "done" and not missing:
+            continue
+        if status in ("frozen", "ready") or (total > done) or missing:
+            active.append((s, by_repo, missing))
+    if not active:
+        return ""
+    out = [open_board_section('Specifiche in corso <span class="muted small">· {}</span>'.format(len(active)))]
+    for s, by_repo, missing in active:
+        total = int(s.get("tasks_total") or 0)
+        done = int(s.get("tasks_done") or 0)
+        pct = int(100 * done / total) if total else 0
+        ext_pill = external_id_pill(s.get("external_id"), external_id_url)
+        flow = spec_branch_label(s, "")
+        flow_pill = ' <span class="pill mono">{}</span>'.format(e(flow)) if flow else ""
+        out.append(
+            '<div class="row" style="display:block"><div style="display:flex;justify-content:space-between;gap:12px">'
+            '<span><span class="mono muted">{}</span> {}{}{}</span>'
+            '<span class="mono muted" style="white-space:nowrap">{} / {}</span></div>'
+            '<div class="bar" style="margin-top:6px"><i style="width:{}%"></i></div>'.format(
+                e(s.get("id")), e(s.get("title")), (" " + ext_pill) if ext_pill else "", flow_pill,
+                done, total, pct))
+        if by_repo:
+            pills = "".join('<span class="pill mono">{}</span>'.format(e(_format_repo_progress(r))) for r in by_repo)
+            out.append('<div class="views small" style="margin-top:6px">{}</div>'.format(pills))
+        if missing:
+            items = []
+            for m in missing:
+                label = m.get("label") if isinstance(m, dict) else str(m)
+                if not label and isinstance(m, dict):
+                    label = "{} ({})".format(m.get("task") or m.get("kind") or "elemento", m.get("status") or m.get("target") or "")
+                items.append('<li>{}</li>'.format(e(label)))
+            out.append('<div class="small" style="margin-top:6px"><strong>Cosa manca alla chiusura:</strong>'
+                       '<ul style="margin:4px 0 0 18px;padding:0">{}</ul></div>'.format("".join(items)))
+        else:
+            out.append('<div class="small muted" style="margin-top:6px">Pronta alla chiusura.</div>')
+        out.append('</div>')
     out.append("</details></section>")
     return "".join(out)
 
@@ -1903,6 +2321,7 @@ def render_project(entry, query=None, index=0, token=None, known_authors=None, f
             e(name), e(entry["error"]), render_develop(entry, index, token))
     d = entry["data"]
     src = d.get("source", {})
+    external_id_url = d.get("external_id_url") or ""
     workers = d.get("workers") or {}
     tasks = d.get("tasks", [])
     by_id = {t.get("id"): t for t in tasks}
@@ -1974,12 +2393,12 @@ def render_project(entry, query=None, index=0, token=None, known_authors=None, f
                 if view == "author" and done_author(by_id[tid]) != group:
                     group = done_author(by_id[tid])
                     out.append('<div class="group mono small muted">{}</div>'.format(e(group)))
-                out.append(done_task_line(by_id[tid], view))
+                out.append(done_task_line(by_id[tid], view, external_id_url))
             out.append("</details></section>")
             continue
         for tid in ids:
             if tid in by_id:
-                out.append(task_line(by_id[tid]))
+                out.append(task_line(by_id[tid], external_id_url=external_id_url))
         out.append("</details></section>")
     out.append('</div><div class="side">')
 
@@ -1992,6 +2411,9 @@ def render_project(entry, query=None, index=0, token=None, known_authors=None, f
     for dec in decisions:
         if dec.get("kind") == "backport":
             backports.setdefault((dec.get("task") or "", dec.get("spec") or ""), []).append(dec)
+            continue
+        if dec.get("kind") == "confirm_test":
+            out.append(render_confirm_test(dec, entry, index, freeze_token))
             continue
         if dec.get("kind") == "freeze" and entry.get("freeze_documents") is not None:
             row, dialog = render_freeze(dec, entry, tasks, index, freeze_token)
@@ -2065,6 +2487,10 @@ def render_project(entry, query=None, index=0, token=None, known_authors=None, f
         out.append("</div>")
     out.append("</details></section>")
 
+    in_progress_html = render_in_progress_specs(d.get("specs") or [], tasks, external_id_url)
+    if in_progress_html:
+        out.append(in_progress_html)
+
     out.append(open_board_section("Spec"))
     hub_base = src.get("base_ref") or src.get("ref") or ""
     if src.get("kind") == "remote" or hub_base.startswith("origin/"):
@@ -2090,11 +2516,13 @@ def render_project(entry, query=None, index=0, token=None, known_authors=None, f
         impacted = ('<div class="views small" style="margin:6px 0 0">{}</div>'.format("".join(pills))) if pills else ""
         if repos and s.get("status") != "done":
             impacted += spec_repo_lines(s.get("repo_branches") or [], by_id)
+        ext_pill = external_id_pill(s.get("external_id"), external_id_url)
         out.append('<div class="row" style="display:block"><div style="display:flex;justify-content:space-between;gap:12px">'
-                   '<span><span class="mono muted">{}</span> {} <span class="small muted">({}, {})</span></span>'
+                   '<span><span class="mono muted">{}</span> {}{} <span class="small muted">({}, {})</span></span>'
                    '<span class="mono muted" style="white-space:nowrap">{} / {}</span></div>{}<div class="bar" style="margin-top:6px">'
                    '<i style="width:{}%"></i></div></div>'.format(
-                       e(s.get("id")), e(s.get("title")), e(s.get("status")), e(s.get("lane")), done, total, impacted, pct))
+                       e(s.get("id")), e(s.get("title")), (" " + ext_pill) if ext_pill else "",
+                       e(s.get("status")), e(s.get("lane")), done, total, impacted, pct))
     out.append("</details></section></div></div>")
     out.append(render_dep_graph(tasks, d.get("specs") or [], bool(repos), repo, index))
     parked_tasks = visible(sections.get("parcheggiati", []))
@@ -2103,11 +2531,12 @@ def render_project(entry, query=None, index=0, token=None, known_authors=None, f
                    '<summary>Sviluppi futuri / Nice to have <span class="muted small">· {} task</span></summary>'.format(
                        len(parked_tasks)))
         for spec in parked_specs:
-            out.append('<div class="row"><span class="mono muted">{}</span> {}</div>'.format(
-                e(spec.get("id")), e(spec.get("title"))))
+            ext_pill = external_id_pill(spec.get("external_id"), external_id_url)
+            out.append('<div class="row"><span><span class="mono muted">{}</span> {}{}</span></div>'.format(
+                e(spec.get("id")), e(spec.get("title")), (" " + ext_pill) if ext_pill else ""))
         for tid in parked_tasks:
             if tid in by_id:
-                out.append(task_line(by_id[tid]))
+                out.append(task_line(by_id[tid], external_id_url=external_id_url))
         out.append('</details>')
     # Fuori dalle colonne: il dialog resta visibile anche con Decisioni tue chiusa.
     out.extend(dialogs)
@@ -2132,16 +2561,20 @@ def render_page(entries, every, query=None, token=None, restart=None, freeze_tok
     known_authors = {done_author(t) for entry in entries for t in entry.get("data", {}).get("tasks", [])
                      if t.get("section") == "fatti"}
     body = "".join(render_project(x, query, i, token, known_authors, freeze_token) for i, x in enumerate(entries))
+    readonly_badge = ("" if freeze_token else
+                      '<div class="readonly-note" role="status">'
+                      'Modalità sola lettura — avvia con <code>--allow-freeze</code> per abilitare '
+                      'configurazione rami, grafo e freeze</div>')
     return ('<!doctype html><html lang="it"><head><meta charset="utf-8">'
             '<meta http-equiv="refresh" content="{every}"><meta name="viewport" content="width=device-width,initial-scale=1">'
             '<title>Postazione</title><style>{css}</style></head><body><div class="wrap">'
             '<header><div><div class="small muted" style="text-transform:uppercase;letter-spacing:.08em">Postazione</div>'
             '<h1>Stato dei progetti</h1></div><div class="small muted">si aggiorna ogni {every} s · '
-            '{now}</div></header>{restart}{body}'
+            '{now}</div>{readonly_badge}</header>{restart}{body}'
             '<p class="small muted" style="margin-top:28px">Prenotare, approvare e integrare si fa con '
             '<span class="mono">tools/task.sh</span>.</p></div></body></html>').format(
                 every=int(every), css=CSS, body=body, now=e(time.strftime("%d/%m %H:%M:%S")),
-                restart=render_restart(restart, token))
+                readonly_badge=readonly_badge, restart=render_restart(restart, token))
 
 
 def make_handler(cache, every, restart=None, allow_freeze=False, readonly=False):
@@ -2186,16 +2619,59 @@ def make_handler(cache, every, restart=None, allow_freeze=False, readonly=False)
                     None if readonly else token, restart, token if allow_freeze and not readonly else None))
             if path == "/status.json":
                 return self._send(200, "application/json; charset=utf-8", json.dumps(cache.get(), ensure_ascii=False))
+            if path == "/graphify/html":
+                return self._serve_graphify_html(parse_qs(self.path.partition("?")[2]))
             return self._send(404, "text/plain; charset=utf-8", "Non trovato.\n")
+
+        def _serve_graphify_html(self, q):
+            plain = "text/plain; charset=utf-8"
+            proj = (q.get("project") or ["0"])[0]
+            sub = (q.get("repo") or [""])[0]
+            if not re.fullmatch(r"[0-9]{1,8}", proj):
+                return self._send(400, plain, "Progetto non valido.\n")
+            index = int(proj)
+            if not 0 <= index < len(cache.folders):
+                return self._send(404, plain, "Progetto non configurato.\n")
+            hub_folder = cache.folders[index]
+            if sub:
+                if not re.fullmatch(REPO_NAME_RE, sub):
+                    return self._send(400, plain, "Sottorepository non valido.\n")
+                settings = taskflow_settings(hub_folder)
+                if not settings or sub not in settings.get("repos", []):
+                    return self._send(404, plain, "Sottorepository non configurato.\n")
+                target, _ = resolve_subrepo_dir(hub_folder, sub, (settings.get("repo_sources") or {}).get(sub, ""))
+                if not target:
+                    return self._send(404, plain, "Sottorepository non disponibile localmente.\n")
+            else:
+                target = hub_folder
+            html_path = os.path.join(target, GRAPHIFY_OUT, "graph.html")
+            if not os.path.isfile(html_path):
+                return self._send(404, plain, "Grafo HTML non trovato.\n")
+            try:
+                content = read_text(html_path)
+            except OSError:
+                return self._send(500, plain, "Impossibile leggere graph.html.\n")
+            data = content.encode("utf-8")
+            try:
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.end_headers()
+                self.wfile.write(data)
+            except (BrokenPipeError, ConnectionResetError):
+                self.close_connection = True
 
         def do_POST(self):
             updating = self.path == "/restart-dashboard" and restart is not None
             freezing = self.path == "/action/freeze" and allow_freeze
             backporting = self.path == "/action/backport" and allow_freeze
+            confirming = self.path == "/action/confirm-test" and allow_freeze
             configuring = self.path == "/action/repo-branches" and allow_freeze
             flowing = self.path == "/action/spec-flow" and allow_freeze
             graphifying = self.path == "/action/graphify" and allow_freeze
-            acting = freezing or backporting or configuring or flowing or graphifying
+            acting = freezing or backporting or confirming or configuring or flowing or graphifying
             if readonly or (self.path != "/align-develop" and not updating and not acting):
                 return self._refuse()
             plain = "text/plain; charset=utf-8"
@@ -2212,7 +2688,7 @@ def make_handler(cache, every, restart=None, allow_freeze=False, readonly=False)
             try:
                 fields = parse_qs(self.rfile.read(int(length)).decode('ascii'), keep_blank_values=True,
                                   strict_parsing=True, max_num_fields=8 if configuring else 7 if flowing
-                                  else 4 if freezing else 3 if backporting or graphifying else 2)
+                                  else 4 if freezing or graphifying else 3 if backporting or confirming else 2)
             except (OSError, ValueError):
                 return self._send(400, plain, "Modulo non valido.\n")
             key = "csrf" if acting else "token"
@@ -2222,6 +2698,8 @@ def make_handler(cache, every, restart=None, allow_freeze=False, readonly=False)
                 return self._freeze(fields)
             if backporting:
                 return self._backport(fields)
+            if confirming:
+                return self._confirm_test(fields)
             if graphifying:
                 return self._graphify(fields)
             if configuring:
@@ -2263,6 +2741,19 @@ def make_handler(cache, every, restart=None, allow_freeze=False, readonly=False)
             cache.start_freeze(index, spec, commit, restart.guard if restart is not None else None)
             return self._send(303, plain, "Freeze avviato: lo stato è nella postazione.\n", location="/")
 
+        def _confirm_test(self, fields):
+            plain = "text/plain; charset=utf-8"
+            if set(fields) != {"csrf", "repo", "task_id"} or any(len(v) != 1 for v in fields.values()):
+                return self._send(400, plain, "Modulo di conferma test non valido.\n")
+            repo, task = fields["repo"][0], fields["task_id"][0]
+            if not (re.fullmatch(r"[0-9]{1,8}", repo) and re.fullmatch(r"T-[0-9]+-[0-9]+", task)):
+                return self._send(400, plain, "Repository o task non valido.\n")
+            index = int(repo)
+            if index >= len(cache.folders):
+                return self._send(404, plain, "Repository non configurato.\n")
+            cache.start_confirm_test(index, task, restart.guard if restart is not None else None)
+            return self._send(303, plain, "Conferma test avviata: lo stato è nella postazione.\n", location="/")
+
         def _backport(self, fields):
             plain = "text/plain; charset=utf-8"
             if set(fields) != {"csrf", "repo", "task_id"} or any(len(v) != 1 for v in fields.values()):
@@ -2278,15 +2769,24 @@ def make_handler(cache, every, restart=None, allow_freeze=False, readonly=False)
 
         def _graphify(self, fields):
             plain = "text/plain; charset=utf-8"
-            if set(fields) != {"csrf", "repo", "mode"} or any(len(v) != 1 for v in fields.values()):
+            allowed = {"csrf", "repo", "mode", "subrepo"}
+            required = {"csrf", "repo", "mode"}
+            if not (required <= set(fields) <= allowed) or any(len(v) != 1 for v in fields.values()):
                 return self._send(400, plain, "Modulo del grafo non valido.\n")
             repo, mode = fields["repo"][0], fields["mode"][0]
+            subrepo = fields.get("subrepo", [""])[0]
             if not (re.fullmatch(r"[0-9]{1,8}", repo) and mode in ("create", "update")):
                 return self._send(400, plain, "Repository o modalità non valida.\n")
+            if subrepo and not re.fullmatch(REPO_NAME_RE, subrepo):
+                return self._send(400, plain, "Sottorepository non valido.\n")
             index = int(repo)
             if index >= len(cache.folders):
                 return self._send(404, plain, "Repository non configurato.\n")
-            cache.start_graphify(index, mode, restart.guard if restart is not None else None)
+            if subrepo:
+                settings = taskflow_settings(cache.folders[index])
+                if not settings or subrepo not in settings.get("repos", []):
+                    return self._send(404, plain, "Sottorepository non configurato.\n")
+            cache.start_graphify(index, mode, restart.guard if restart is not None else None, subrepo)
             return self._send(303, plain, "Grafo avviato: lo stato è nella postazione.\n", location="/")
 
         def _guarded(self, work):

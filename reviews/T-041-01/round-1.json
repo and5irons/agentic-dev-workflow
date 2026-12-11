@@ -1,0 +1,29 @@
+{
+  "task": "T-041-01",
+  "round": 1,
+  "sha": "2ed32ffb3c621ad4f10825b71d2004332c091662",
+  "reviewer": "andrea/revisore@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "REQUIRE_HUMAN_TEST=0|1 letto da .taskflow, validato in check, gate attivo in cmd_finish con --skip-human-test; test-human-test-gate.sh ok."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "task.sh confirm-test registra manual_test_commit/by/at e log via transact."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "board --json emette decisione confirm_test quando REQUIRE_HUMAN_TEST=1 e task approvato senza conferma."
+    },
+    {
+      "id": "AC-4",
+      "outcome": "passato",
+      "evidence": "cmp -s tools/task.sh scaffold/common/tools/task.sh OK, bash -n OK, test-human-test-gate.sh (5/5) OK."
+    }
+  ],
+  "verdict": "approve"
+}

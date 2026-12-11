@@ -77,6 +77,8 @@ DECISION_TEXT = {
     "retro": lambda d: "Rivedere retrospettiva{}".format(
         " {} (docs/retrospettive/{}.md)".format(d["spec"], d["spec"]) if str(d.get("spec") or "").strip() else ""),
     "merge_main": lambda d: "Merge su main — {} commit in attesa".format(d.get("commits", "")),
+    "confirm_test": lambda d: "Conferma test manuale {} ({}) — {}".format(
+        d.get("task", ""), (d.get("sha") or "")[:10], d.get("title", "")),
     "pr_closed": lambda d: "PR chiusa senza merge {} — {}: finish di nuovo o nuova consegna".format(
         d.get("task", ""), d.get("pr_url") or "PR aperta a mano"),
 }
@@ -933,14 +935,14 @@ class Cache:
         self.results = {}
         # Azioni avviate dalla postazione, per (cartella, SPEC-NNN) o (cartella, T-NNN-NN): running, done o error.
         self.action_lock, self.freeze_actions, self.backport_actions = threading.Lock(), {}, {}
-        self.graphify_actions = {}
+        self.graphify_actions, self.confirm_test_actions = {}, {}
         # Esiti delle modifiche sincrone ai rami, per (cartella, repo) e (cartella, SPEC-NNN): done o error.
         self.repo_branch_results, self.spec_flow_results = {}, {}
 
     def _decorate(self, value):
         with self.action_lock:
             freezes, backports = dict(self.freeze_actions), dict(self.backport_actions)
-            graphify = dict(self.graphify_actions)
+            graphify, confirms = dict(self.graphify_actions), dict(self.confirm_test_actions)
             repo_branches, spec_flows = dict(self.repo_branch_results), dict(self.spec_flow_results)
 
         def of(actions, folder):
@@ -948,6 +950,7 @@ class Cache:
 
         return [dict(entry, sync_result=self.results.get(i), freeze_actions=of(freezes, self.folders[i]),
                      backport_actions=of(backports, self.folders[i]),
+                     confirm_test_actions=of(confirms, self.folders[i]),
                      graphify_action=of(graphify, self.folders[i]).get("graphify") or {},
                      graphify_subrepo_actions={
                          k[len("subrepo:"):]: v for k, v in of(graphify, self.folders[i]).items()
@@ -994,6 +997,11 @@ class Cache:
         self._start_action(self.backport_actions, index, task, guard, "backport",
                            lambda: self._run_backport(index, task))
 
+    def start_confirm_test(self, index, task, guard=None):
+        """Come start_freeze, per task.sh confirm-test T-NNN-NN."""
+        self._start_action(self.confirm_test_actions, index, task, guard, "confirm-test",
+                           lambda: self._run_confirm_test(index, task))
+
     def start_graphify(self, index, mode, guard=None, subrepo=""):
         """Come start_freeze, per graphify update . nella cartella dell'hub o di un sottorepository."""
         action_key = ("subrepo:" + subrepo) if subrepo else "graphify"
@@ -1034,6 +1042,25 @@ class Cache:
         finally:
             if guard is not None:
                 guard.release()
+
+    def _run_confirm_test(self, index, task):
+        """Rilegge la board e lancia task.sh confirm-test sul task in attesa di verifica manuale."""
+        folder = self.folders[index]
+        data = read_board(folder).get("data", {})
+        pending = [d for d in data.get("decisions", []) if d.get("kind") == "confirm_test" and d.get("task") == task]
+        if data.get("offline") or not pending:
+            return "La conferma test manuale di {} non è più pendente o lo stato non è verificabile.".format(task)
+        script = os.path.join(folder, "tools", "task.sh")
+        try:
+            result = subprocess.run(["bash", script, "confirm-test", task, "Confermato da dashboard"],
+                                    cwd=folder, stdin=subprocess.DEVNULL,
+                                    env=dict(os.environ, GIT_TERMINAL_PROMPT="0"),
+                                    capture_output=True, text=True, errors="replace", timeout=90)
+        except (OSError, subprocess.TimeoutExpired):
+            return "Conferma test manuale non riuscita: timeout o errore avvio."
+        if result.returncode:
+            return "Conferma test manuale non riuscita: " + (result.stderr or result.stdout).strip()[:4000]
+        return ""
 
     def _run_backport(self, index, task):
         """Rilegge la board e lancia task.sh backport sul task ancora pendente. Da chiamare con self.lock acquisito."""
@@ -1977,6 +2004,35 @@ def render_freeze(decision, entry, tasks, index, token):
 BACKPORT_RUNNING = "Backport in corso…"
 
 
+CONFIRM_TEST_RUNNING = "Conferma test in corso…"
+
+
+def render_confirm_test(dec, entry, index, token):
+    """Riga di Decisioni tue per confirm_test con pulsante CSRF-safe 'Conferma test manuale'."""
+    task_id = dec.get("task") or ""
+    action = (entry.get("confirm_test_actions") or {}).get(task_id) or {}
+    running = action.get("state") == "running"
+    text = DECISION_TEXT["confirm_test"](dec)
+    pills = []
+    if dec.get("sha"):
+        pills.append('<span class="pill mono">{}</span>'.format(e(dec["sha"][:10])))
+    if running:
+        pills.append('<span class="pill freezing" role="status">{}</span>'.format(CONFIRM_TEST_RUNNING))
+    elif token and re.fullmatch(r"T-[0-9]+-[0-9]+", task_id) and not entry.get("data", {}).get("offline"):
+        pills.append('<form method="POST" action="/action/confirm-test">'
+                     '<input type="hidden" name="csrf" value="{}">'
+                     '<input type="hidden" name="repo" value="{}">'
+                     '<input type="hidden" name="task_id" value="{}">'
+                     '<button type="submit">Conferma test manuale</button></form>'.format(
+                         e(token), index, e(task_id)))
+    error = ""
+    if action.get("state") == "error":
+        error = ('<div class="freeze-error small" role="alert"><strong>Conferma test non completata.</strong> {}</div>'
+                 ).format(e(action.get("message")))
+    return ('<div class="row freeze-row backport-row"><span>{}</span><span class="freeze-actions">{}</span>{}</div>'
+            ).format(e(text), "".join(pills), error)
+
+
 def render_backport(decisions, entry, task, index, token):
     """Riga di Backport e conferme su Hub: decisioni del task, repo, rami mancanti e pulsante opt-in."""
     task_id = decisions[0].get("task") or ""
@@ -2356,6 +2412,9 @@ def render_project(entry, query=None, index=0, token=None, known_authors=None, f
         if dec.get("kind") == "backport":
             backports.setdefault((dec.get("task") or "", dec.get("spec") or ""), []).append(dec)
             continue
+        if dec.get("kind") == "confirm_test":
+            out.append(render_confirm_test(dec, entry, index, freeze_token))
+            continue
         if dec.get("kind") == "freeze" and entry.get("freeze_documents") is not None:
             row, dialog = render_freeze(dec, entry, tasks, index, freeze_token)
             out.append(row)
@@ -2608,10 +2667,11 @@ def make_handler(cache, every, restart=None, allow_freeze=False, readonly=False)
             updating = self.path == "/restart-dashboard" and restart is not None
             freezing = self.path == "/action/freeze" and allow_freeze
             backporting = self.path == "/action/backport" and allow_freeze
+            confirming = self.path == "/action/confirm-test" and allow_freeze
             configuring = self.path == "/action/repo-branches" and allow_freeze
             flowing = self.path == "/action/spec-flow" and allow_freeze
             graphifying = self.path == "/action/graphify" and allow_freeze
-            acting = freezing or backporting or configuring or flowing or graphifying
+            acting = freezing or backporting or confirming or configuring or flowing or graphifying
             if readonly or (self.path != "/align-develop" and not updating and not acting):
                 return self._refuse()
             plain = "text/plain; charset=utf-8"
@@ -2628,7 +2688,7 @@ def make_handler(cache, every, restart=None, allow_freeze=False, readonly=False)
             try:
                 fields = parse_qs(self.rfile.read(int(length)).decode('ascii'), keep_blank_values=True,
                                   strict_parsing=True, max_num_fields=8 if configuring else 7 if flowing
-                                  else 4 if freezing or graphifying else 3 if backporting else 2)
+                                  else 4 if freezing or graphifying else 3 if backporting or confirming else 2)
             except (OSError, ValueError):
                 return self._send(400, plain, "Modulo non valido.\n")
             key = "csrf" if acting else "token"
@@ -2638,6 +2698,8 @@ def make_handler(cache, every, restart=None, allow_freeze=False, readonly=False)
                 return self._freeze(fields)
             if backporting:
                 return self._backport(fields)
+            if confirming:
+                return self._confirm_test(fields)
             if graphifying:
                 return self._graphify(fields)
             if configuring:
@@ -2678,6 +2740,19 @@ def make_handler(cache, every, restart=None, allow_freeze=False, readonly=False)
                 return self._send(404, plain, "Repository non configurato.\n")
             cache.start_freeze(index, spec, commit, restart.guard if restart is not None else None)
             return self._send(303, plain, "Freeze avviato: lo stato è nella postazione.\n", location="/")
+
+        def _confirm_test(self, fields):
+            plain = "text/plain; charset=utf-8"
+            if set(fields) != {"csrf", "repo", "task_id"} or any(len(v) != 1 for v in fields.values()):
+                return self._send(400, plain, "Modulo di conferma test non valido.\n")
+            repo, task = fields["repo"][0], fields["task_id"][0]
+            if not (re.fullmatch(r"[0-9]{1,8}", repo) and re.fullmatch(r"T-[0-9]+-[0-9]+", task)):
+                return self._send(400, plain, "Repository o task non valido.\n")
+            index = int(repo)
+            if index >= len(cache.folders):
+                return self._send(404, plain, "Repository non configurato.\n")
+            cache.start_confirm_test(index, task, restart.guard if restart is not None else None)
+            return self._send(303, plain, "Conferma test avviata: lo stato è nella postazione.\n", location="/")
 
         def _backport(self, fields):
             plain = "text/plain; charset=utf-8"

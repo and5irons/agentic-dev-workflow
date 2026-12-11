@@ -2017,6 +2017,139 @@ def render_graphify(entry, index, token):
     return "".join(out)
 
 
+def _spec_by_repo_fallback(spec, tasks):
+    """Ricostruisce by_repo dai task se il JSON legacy non include il campo."""
+    groups = {}
+    sid = spec.get("id")
+    for t in tasks:
+        if t.get("spec") != sid:
+            continue
+        rname = t.get("repo") or HUB_REPO
+        row = groups.setdefault(rname, {
+            "repo": rname, "total": 0, "done": 0, "in_progress": 0,
+            "in_review": 0, "changes_requested": 0, "integrating": 0,
+            "todo": 0, "suspended": 0, "backport_pending": 0,
+        })
+        row["total"] += 1
+        st = t.get("status") or ""
+        if st == "done":
+            row["done"] += 1
+        elif st == "in-progress":
+            row["in_progress"] += 1
+        elif st == "in-review":
+            row["in_review"] += 1
+        elif st == "changes-requested":
+            row["changes_requested"] += 1
+        elif st == "integrating":
+            row["integrating"] += 1
+        elif st == "suspended":
+            row["suspended"] += 1
+        else:
+            row["todo"] += 1
+        bp = t.get("backport_pending") or []
+        row["backport_pending"] += len(bp) if isinstance(bp, list) else (1 if bp else 0)
+    return [groups[k] for k in sorted(groups)]
+
+
+def _spec_missing_fallback(spec, tasks):
+    """Ricostruisce missing_to_close dai task se il JSON legacy non include il campo."""
+    out = []
+    sid = spec.get("id")
+    for t in tasks:
+        if t.get("spec") != sid:
+            continue
+        tid = t.get("id") or ""
+        rname = t.get("repo") or HUB_REPO
+        st = t.get("status") or ""
+        if st in ("in-review", "changes-requested"):
+            out.append({"kind": "review", "task": tid, "repo": rname, "status": st,
+                        "label": "{} ({}): review {}".format(tid, rname, st)})
+        elif st == "integrating":
+            out.append({"kind": "integration", "task": tid, "repo": rname, "status": st,
+                        "label": "{} ({}): integrazione in attesa".format(tid, rname)})
+        elif st != "done":
+            out.append({"kind": "task", "task": tid, "repo": rname, "status": st,
+                        "label": "{} ({}): {}".format(tid, rname, st or "todo")})
+        for bp in (t.get("backport_pending") or []):
+            out.append({"kind": "backport", "task": tid, "repo": rname, "target": bp,
+                        "label": "{} ({}): backport su {}".format(tid, rname, bp)})
+    return out
+
+
+def _format_repo_progress(row):
+    """Sintesi leggibile per singolo repo, es. 'android: 2/2 done + backport OK'."""
+    name = row.get("repo") or HUB_REPO
+    total = int(row.get("total") or 0)
+    done = int(row.get("done") or 0)
+    bp = int(row.get("backport_pending") or 0)
+    if total > 0 and done == total:
+        suffix = " + {} backport pendent{}".format(bp, "e" if bp == 1 else "i") if bp else " + backport OK"
+        return "{}: {}/{} done{}".format(name, done, total, suffix)
+    bits = []
+    if done:
+        bits.append("{}/{} done".format(done, total))
+    for key, label in (("in_progress", "in-progress"), ("in_review", "in-review"),
+                       ("changes_requested", "changes-requested"), ("integrating", "integrating"),
+                       ("suspended", "suspended"), ("todo", "todo")):
+        n = int(row.get(key) or 0)
+        if n:
+            bits.append("{} {}".format(n, label))
+    if bp:
+        bits.append("{} backport pendent{}".format(bp, "e" if bp == 1 else "i"))
+    return "{}: {}".format(name, ", ".join(bits) if bits else "0 task")
+
+
+def render_in_progress_specs(specs, tasks, external_id_url=""):
+    """Card dedicata alle specifiche in corso (frozen/attive o con backport/task residui)."""
+    active = []
+    for s in specs:
+        status = s.get("status") or ""
+        if status in ("draft", "parked"):
+            continue
+        by_repo = s.get("by_repo") if isinstance(s.get("by_repo"), list) else _spec_by_repo_fallback(s, tasks)
+        missing = s.get("missing_to_close") if isinstance(s.get("missing_to_close"), list) else _spec_missing_fallback(s, tasks)
+        total = int(s.get("tasks_total") or 0)
+        done = int(s.get("tasks_done") or 0)
+        if status == "done" and not missing:
+            continue
+        if status in ("frozen", "ready") or (total > done) or missing:
+            active.append((s, by_repo, missing))
+    if not active:
+        return ""
+    out = [open_board_section('Specifiche in corso <span class="muted small">· {}</span>'.format(len(active)))]
+    for s, by_repo, missing in active:
+        total = int(s.get("tasks_total") or 0)
+        done = int(s.get("tasks_done") or 0)
+        pct = int(100 * done / total) if total else 0
+        ext_pill = external_id_pill(s.get("external_id"), external_id_url)
+        flow = spec_branch_label(s, "")
+        flow_pill = ' <span class="pill mono">{}</span>'.format(e(flow)) if flow else ""
+        out.append(
+            '<div class="row" style="display:block"><div style="display:flex;justify-content:space-between;gap:12px">'
+            '<span><span class="mono muted">{}</span> {}{}{}</span>'
+            '<span class="mono muted" style="white-space:nowrap">{} / {}</span></div>'
+            '<div class="bar" style="margin-top:6px"><i style="width:{}%"></i></div>'.format(
+                e(s.get("id")), e(s.get("title")), (" " + ext_pill) if ext_pill else "", flow_pill,
+                done, total, pct))
+        if by_repo:
+            pills = "".join('<span class="pill mono">{}</span>'.format(e(_format_repo_progress(r))) for r in by_repo)
+            out.append('<div class="views small" style="margin-top:6px">{}</div>'.format(pills))
+        if missing:
+            items = []
+            for m in missing:
+                label = m.get("label") if isinstance(m, dict) else str(m)
+                if not label and isinstance(m, dict):
+                    label = "{} ({})".format(m.get("task") or m.get("kind") or "elemento", m.get("status") or m.get("target") or "")
+                items.append('<li>{}</li>'.format(e(label)))
+            out.append('<div class="small" style="margin-top:6px"><strong>Cosa manca alla chiusura:</strong>'
+                       '<ul style="margin:4px 0 0 18px;padding:0">{}</ul></div>'.format("".join(items)))
+        else:
+            out.append('<div class="small muted" style="margin-top:6px">Pronta alla chiusura.</div>')
+        out.append('</div>')
+    out.append("</details></section>")
+    return "".join(out)
+
+
 def render_project(entry, query=None, index=0, token=None, known_authors=None, freeze_token=None):
     folder = entry["folder"]
     name = os.path.basename(os.path.abspath(folder)) or folder
@@ -2187,6 +2320,10 @@ def render_project(entry, query=None, index=0, token=None, known_authors=None, f
                 e(t.get("id")), " ".join(where + timing_bits(by_id.get(t.get("id")) or t, now, False))))
         out.append("</div>")
     out.append("</details></section>")
+
+    in_progress_html = render_in_progress_specs(d.get("specs") or [], tasks, external_id_url)
+    if in_progress_html:
+        out.append(in_progress_html)
 
     out.append(open_board_section("Spec"))
     hub_base = src.get("base_ref") or src.get("ref") or ""

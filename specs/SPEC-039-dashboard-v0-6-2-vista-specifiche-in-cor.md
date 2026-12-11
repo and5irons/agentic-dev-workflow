@@ -1,7 +1,7 @@
 ---
 id: SPEC-039
 title: Dashboard v0.6.2: vista specifiche in corso, ticket esterni e chiarezza UX
-status: frozen
+status: done
 author: and5irons@andferriw2
 created_at: 2026-12-11T14:22Z
 frozen_at: 2026-12-11T14:29Z

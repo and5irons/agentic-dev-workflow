@@ -1,0 +1,29 @@
+{
+  "task": "T-040-01",
+  "round": 1,
+  "sha": "b8abc7de595540acaf7a6a0f41e6568886de19d2",
+  "reviewer": "andrea/revisore@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "init-wizard.sh e install.sh distinguono grafo hub da grafi AST sottorepo con prompt opt-in [y/N] e default no in non-interattivo."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "--with-subrepo-graphs genera grafi AST su sottorepo locali, aggiorna .gitignore e salta URL remoti non clonati con avviso; test-graphify-multirepo-optin: ok."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "scaffold/common/.graphifyignore creato con esclusioni mirate."
+    },
+    {
+      "id": "AC-4",
+      "outcome": "passato",
+      "evidence": "cmp -s tools/init-wizard.sh scaffold/common/tools/init-wizard.sh OK, bash -n OK, test-graphify-multirepo-optin: ok."
+    }
+  ],
+  "verdict": "approve"
+}

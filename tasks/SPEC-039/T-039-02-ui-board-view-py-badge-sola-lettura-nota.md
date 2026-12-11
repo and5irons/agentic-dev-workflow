@@ -2,7 +2,7 @@
 id: T-039-02
 spec: SPEC-039
 title: UI board-view.py: badge sola lettura, nota Graphify locale e pillola/link external_id
-status: in-review
+status: done
 owner: andrea/worker-1@mac
 claimed_at: 2026-12-11T16:06Z
 branch: task/T-039-02-ui-board-view-py-badge-sola-lettura-nota
@@ -50,3 +50,4 @@ Solo git, bash e python3.
 - 2026-12-11T16:06Z — andrea/worker-1@mac — preflight ok
 - 2026-12-11T16:19Z — andrea/orchestratore@mac — deliver 261b1c668c7f7015d89075230b5df47758bf8d76 — owner andrea/worker-1@mac — test-board-v062-ux.sh e test-board-graphify.sh ok — persona=andrea — membro=n/d — modello=n/d
 - 2026-12-11T16:19Z — andrea/orchestratore@mac — review approve 261b1c668c7f7015d89075230b5df47758bf8d76 — giro 1 — revisore andrea/revisore@mac — reviews/T-039-02/round-1.json — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-11T16:20Z — andrea/worker-1@mac — done

@@ -11,7 +11,7 @@ approved_commit:
 review_round:
 criteria_format: ids
 depends_on: T-038-05
-level: forte
+level: base
 requires:
 external_spec:
 external_id:
@@ -21,23 +21,29 @@ created_at: 2026-12-11T14:27Z
 # T-041-03 — Profili agente e guide: ispezione helper UI, verifica statica/runtime e separazione test manuale
 
 ## Obiettivo
-Una frase: cosa esiste/funziona alla fine di questo task.
+Aggiornare i profili agente (`reviewer.md`, `ios-dev.md`, `mobile-dev.md` + Codex) e `AGENTIC.md`/`AGENTS.md` con obbligo di ispezione helper/extension UI, distinzione verifica statica/runtime e separazione deliver/review vs test manuale umano.
 
 ## File toccati
-Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri task paralleli; test nuovi in file dedicati.
-- `path/del/file`
+- `agents/reviewer.md`
+- `scaffold/common/agents/ios-dev.md`
+- `scaffold/common/agents/mobile-dev.md`
+- `AGENTIC.md`
+- `scaffold/common/AGENTIC.md`
+- `AGENTS.md`
+- `scaffold/common/AGENTS.md`
+- `tests/test-agent-profiles-ui-review.sh` (nuovo)
 
 ## Ambiente richiesto
-Senza `requires:` il task chiede solo git e shell. Altrimenti una riga per capacità, con il motivo:
-- `android-emulator`: es. i test strumentali girano su un AVD.
+Solo git, bash e python3.
 
 ## Livello del modello
-- `forte`: perché serve un modello forte (es. area nuova, scelte di progetto). Scrivi `level: base` se il lavoro è
-  meccanico e i criteri bastano a guidarlo: costa meno token.
+- `base`.
 
 ## Criteri di accettazione
-- [ ] AC-1: Comportamento osservabile da verificare.
-- [ ] AC-2: Build e test passano, nessuna regressione.
+- [ ] AC-1: `agents/reviewer.md`, `scaffold/common/agents/ios-dev.md` e `scaffold/common/agents/mobile-dev.md` (e gli eventuali profili Codex se rigenerati) richiedono di leggere per intero i file modificati e ispezionare helper, classi base ed extension chiamati anche su righe non toccate dal diff.
+- [ ] AC-2: Nel referto sui criteri UI è richiesto di dichiarare esplicitamente se la verifica è stata solo statica/build o anche a runtime.
+- [ ] AC-3: `AGENTIC.md` e `AGENTS.md` (+ `scaffold/common/`) separano chiaramente deliver+review (agente) da conferma test manuale + merge/push (umano) quando `REQUIRE_HUMAN_TEST=1`.
+- [ ] AC-4: `bash tests/test-agent-profiles-ui-review.sh` + `bash tools/task.sh check` passano.
 
 ## Note
 

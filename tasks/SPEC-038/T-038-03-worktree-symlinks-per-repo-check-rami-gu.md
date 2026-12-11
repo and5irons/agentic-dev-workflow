@@ -21,23 +21,24 @@ created_at: 2026-12-11T14:26Z
 # T-038-03 — WORKTREE_SYMLINKS per-repo, check rami guidato e install-hooks --append
 
 ## Obiettivo
-Una frase: cosa esiste/funziona alla fine di questo task.
+Supportare `WORKTREE_SYMLINKS` / `WORKTREE_SYMLINKS_<repo>` alla creazione worktree, aggiungere `install-hooks --append` per `.githooks` esistenti e rendere esplicito il check/override dei rami per-repo in macro-specifiche multi-repo.
 
 ## File toccati
-Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri task paralleli; test nuovi in file dedicati.
-- `path/del/file`
+- `tools/task.sh`
+- `scaffold/common/tools/task.sh`
+- `tests/test-worktree-symlinks-and-hooks.sh` (nuovo)
 
 ## Ambiente richiesto
-Senza `requires:` il task chiede solo git e shell. Altrimenti una riga per capacità, con il motivo:
-- `android-emulator`: es. i test strumentali girano su un AVD.
+Solo git, bash e python3.
 
 ## Livello del modello
-- `forte`: perché serve un modello forte (es. area nuova, scelte di progetto). Scrivi `level: base` se il lavoro è
-  meccanico e i criteri bastano a guidarlo: costa meno token.
+- `forte`.
 
 ## Criteri di accettazione
-- [ ] AC-1: Comportamento osservabile da verificare.
-- [ ] AC-2: Build e test passano, nessuna regressione.
+- [ ] AC-1: `cmd_worktree()` legge `WORKTREE_SYMLINKS_<repo>` (o `WORKTREE_SYMLINKS`) da `.taskflow` e crea symlink relativi/sicuri dal checkout principale del repo alla nuova worktree per i file esistenti, prima di eseguire l'eventuale `post-worktree.sh`.
+- [ ] AC-2: `task.sh install-hooks --append` quando `core.hooksPath` punta a una directory esistente (es. `.githooks`) accoda in modo idempotente `bash tools/hooks/pre-commit || exit $?` al `pre-commit` esistente (rendendolo eseguibile) senza sovrascrivere gli hook del progetto.
+- [ ] AC-3: In modalità hub multi-repo, `cmd_worktree()` / `cmd_claim()` segnala chiaramente il ramo base/destinazione risolto per il repo del task e, se un repo di una macro-spec hotfix non ha `BRANCH_RELEASE_<repo>` configurato, guida all'override esplicito senza richiedere una spec separata.
+- [ ] AC-4: `tools/task.sh` e `scaffold/common/tools/task.sh` sono identici e `bash tests/test-worktree-symlinks-and-hooks.sh` + `bash tools/task.sh check` passano.
 
 ## Note
 

@@ -34,7 +34,7 @@ cat > "$TMP/bin/graphify" <<MOCK
 for _ in \$(seq 1 300); do [ -e "$TMP/gate" ] && break; sleep 0.1; done
 [ ! -e "$TMP/fail" ] || { echo 'graphify finto: errore <b>simulato</b>' >&2; exit 3; }
 mkdir -p graphify-out
-if [ "\${1:-}" = --update ]; then
+if [ "\${1:-}" = update ] && [ -f graphify-out/graph.json ]; then
   printf '{"nodes":[{"id":1},{"id":2},{"id":3},{"id":4}],"links":[{},{},{}]}' > graphify-out/graph.json
 else
   printf '{"nodes":[{"id":1},{"id":2},{"id":3}],"links":[{},{}]}' > graphify-out/graph.json
@@ -185,7 +185,7 @@ try:
                     '\n## Log\n- 2099-01-01T00:00Z — test/worker@local — done\n')
     done = subprocess.run(['git', '-C', repo, 'commit', '-qa', '--no-verify', '-m', 'task fatto'], capture_output=True, text=True)
     assert done.returncode == 0, done.stdout + done.stderr
-    body = card(wait(request, lambda p: 'Da aggiornare: graphify --update' in p))
+    body = card(wait(request, lambda p: 'Da aggiornare: graphify update .' in p))
     assert 'Aggiorna grafo' in body
 
     # Aggiornamento: stato In aggiornamento…, poi conteggi nuovi.

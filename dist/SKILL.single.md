@@ -82,7 +82,7 @@ Test della skill: `bash tests/test.sh` (remoto locale, due colleghi, corsa sul c
 
 ## File da creare
 
-Versione 0.6.0. Copia esatta della cartella `scaffold/`: non modificare questa sezione a mano, rigenerala con `tools/build-single.py`.
+Versione 0.6.1. Copia esatta della cartella `scaffold/`: non modificare questa sezione a mano, rigenerala con `tools/build-single.py`.
 
 ### `.taskflow`
 ```bash

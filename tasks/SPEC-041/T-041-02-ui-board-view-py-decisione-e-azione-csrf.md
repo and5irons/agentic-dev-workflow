@@ -11,7 +11,7 @@ approved_commit:
 review_round:
 criteria_format: ids
 depends_on: T-040-02,T-041-01
-level: forte
+level: base
 requires:
 external_spec:
 external_id:
@@ -21,23 +21,23 @@ created_at: 2026-12-11T14:27Z
 # T-041-02 — UI board-view.py: decisione e azione CSRF-safe Conferma test manuale
 
 ## Obiettivo
-Una frase: cosa esiste/funziona alla fine di questo task.
+Mostrare in `board-view.py` la decisione `confirm_test` in *Decisioni tue* e offrire il pulsante CSRF-safe «Conferma test manuale» con `--allow-freeze`.
 
 ## File toccati
-Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri task paralleli; test nuovi in file dedicati.
-- `path/del/file`
+- `tools/board-view.py`
+- `scaffold/common/tools/board-view.py`
+- `tests/test-board-human-test.sh` (nuovo)
 
 ## Ambiente richiesto
-Senza `requires:` il task chiede solo git e shell. Altrimenti una riga per capacità, con il motivo:
-- `android-emulator`: es. i test strumentali girano su un AVD.
+Solo git, bash e python3.
 
 ## Livello del modello
-- `forte`: perché serve un modello forte (es. area nuova, scelte di progetto). Scrivi `level: base` se il lavoro è
-  meccanico e i criteri bastano a guidarlo: costa meno token.
+- `base`.
 
 ## Criteri di accettazione
-- [ ] AC-1: Comportamento osservabile da verificare.
-- [ ] AC-2: Build e test passano, nessuna regressione.
+- [ ] AC-1: Quando `board --json` include una decisione `confirm_test`, *Decisioni tue* la visualizza con ID task, commit approvato e testo leggibile.
+- [ ] AC-2: Con `--allow-freeze`, la voce offre un pulsante CSRF-safe (`POST /action/confirm-test`) che invoca `task.sh confirm-test <task>` in modo sicuro e aggiorna lo stato.
+- [ ] AC-3: `tools/board-view.py` e `scaffold/common/tools/board-view.py` sono identici e `bash tests/test-board-human-test.sh` + `bash tools/task.sh check` passano.
 
 ## Note
 

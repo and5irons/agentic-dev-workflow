@@ -21,23 +21,24 @@ created_at: 2026-12-11T14:27Z
 # T-041-01 — REQUIRE_HUMAN_TEST, task.sh confirm-test, gate finish e stato in board --json
 
 ## Obiettivo
-Una frase: cosa esiste/funziona alla fine di questo task.
+Implementare `REQUIRE_HUMAN_TEST=1`, il comando `task.sh confirm-test`, il blocco in `cmd_finish` (con `--skip-human-test "motivo"`) e la decisione `confirm_test` in `board --json`.
 
 ## File toccati
-Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri task paralleli; test nuovi in file dedicati.
-- `path/del/file`
+- `tools/task.sh`
+- `scaffold/common/tools/task.sh`
+- `tests/test-human-test-gate.sh` (nuovo)
 
 ## Ambiente richiesto
-Senza `requires:` il task chiede solo git e shell. Altrimenti una riga per capacità, con il motivo:
-- `android-emulator`: es. i test strumentali girano su un AVD.
+Solo git, bash e python3.
 
 ## Livello del modello
-- `forte`: perché serve un modello forte (es. area nuova, scelte di progetto). Scrivi `level: base` se il lavoro è
-  meccanico e i criteri bastano a guidarlo: costa meno token.
+- `forte`.
 
 ## Criteri di accettazione
-- [ ] AC-1: Comportamento osservabile da verificare.
-- [ ] AC-2: Build e test passano, nessuna regressione.
+- [ ] AC-1: `.taskflow` supporta `REQUIRE_HUMAN_TEST=0|1` (default `0`). Quando `REQUIRE_HUMAN_TEST=1`, `task.sh finish` su un task approvato fallisce se `manual_test_commit` non coincide con `approved_commit`, salvo `--skip-human-test "<motivo>"` (registrato nel log).
+- [ ] AC-2: `task.sh confirm-test <task> [nota]` verifica che il task sia approvato, registra `manual_test_commit`, `manual_test_by`, `manual_test_at` nel frontmatter e nel log del task (via `transact`).
+- [ ] AC-3: `task.sh board --json` espone una decisione `confirm_test` per i task approvati che attendono conferma test manuale quando `REQUIRE_HUMAN_TEST=1`.
+- [ ] AC-4: `tools/task.sh` e `scaffold/common/tools/task.sh` sono identici e `bash tests/test-human-test-gate.sh` + `bash tools/task.sh check` passano.
 
 ## Note
 

@@ -21,23 +21,24 @@ created_at: 2026-12-11T14:26Z
 # T-040-02 — UI board-view.py: stato e azioni opt-in CSRF-safe per grafi sottorepository
 
 ## Obiettivo
-Una frase: cosa esiste/funziona alla fine di questo task.
+Estendere la card Knowledge Graph in `board-view.py` per mostrare lo stato dei grafi di ciascun sottorepository e offrire azioni opt-in CSRF-safe di generazione/aggiornamento.
 
 ## File toccati
-Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri task paralleli; test nuovi in file dedicati.
-- `path/del/file`
+- `tools/board-view.py`
+- `scaffold/common/tools/board-view.py`
+- `tests/test-board-graphify-multirepo.sh` (nuovo)
 
 ## Ambiente richiesto
-Senza `requires:` il task chiede solo git e shell. Altrimenti una riga per capacità, con il motivo:
-- `android-emulator`: es. i test strumentali girano su un AVD.
+Solo git, bash e python3.
 
 ## Livello del modello
-- `forte`: perché serve un modello forte (es. area nuova, scelte di progetto). Scrivi `level: base` se il lavoro è
-  meccanico e i criteri bastano a guidarlo: costa meno token.
+- `forte`.
 
 ## Criteri di accettazione
-- [ ] AC-1: Comportamento osservabile da verificare.
-- [ ] AC-2: Build e test passano, nessuna regressione.
+- [ ] AC-1: Quando `REPOS` è configurato, la card Graphify mostra lo stato del grafo dell'hub e una riga per ciascun sottorepository locale (presente/assente, nodi/archi, ultimo aggiornamento; indicazione chiara se URL remoto non clonato).
+- [ ] AC-2: Con `--allow-freeze`, espone un'azione asincrona CSRF-safe (`POST /action/graphify` con `repo=<nome>`) per generare/aggiornare su richiesta il grafo AST del singolo sottorepository, garantendo che `graphify-out/` sia ignorato in quel repo.
+- [ ] AC-3: Senza azione esplicita dell'utente nessun grafo sottorepo viene generato automaticamente.
+- [ ] AC-4: `tools/board-view.py` e `scaffold/common/tools/board-view.py` sono identici e `bash tests/test-board-graphify-multirepo.sh` + `bash tools/task.sh check` passano.
 
 ## Note
 

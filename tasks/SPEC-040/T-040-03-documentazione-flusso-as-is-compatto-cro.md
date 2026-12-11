@@ -11,7 +11,7 @@ approved_commit:
 review_round:
 criteria_format: ids
 depends_on: 
-level: forte
+level: base
 requires:
 external_spec:
 external_id:
@@ -21,23 +21,24 @@ created_at: 2026-12-11T14:26Z
 # T-040-03 — Documentazione flusso as-is compatto cross-repo (develop->develop, codice fonte di verità)
 
 ## Obiettivo
-Una frase: cosa esiste/funziona alla fine di questo task.
+Documentare nel workflow la convenzione multi-repo per documentazione as-is compatta verificata dal codice, grafi AST dei sottorepo e flusso `develop -> develop`.
 
 ## File toccati
-Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri task paralleli; test nuovi in file dedicati.
-- `path/del/file`
+- `WORKFLOW.md`
+- `scaffold/common/WORKFLOW.md`
+- `README.md`
+- `tests/test-doc-graphify-multirepo.sh` (nuovo)
 
 ## Ambiente richiesto
-Senza `requires:` il task chiede solo git e shell. Altrimenti una riga per capacità, con il motivo:
-- `android-emulator`: es. i test strumentali girano su un AVD.
+Solo git, bash e python3.
 
 ## Livello del modello
-- `forte`: perché serve un modello forte (es. area nuova, scelte di progetto). Scrivi `level: base` se il lavoro è
-  meccanico e i criteri bastano a guidarlo: costa meno token.
+- `base`.
 
 ## Criteri di accettazione
-- [ ] AC-1: Comportamento osservabile da verificare.
-- [ ] AC-2: Build e test passano, nessuna regressione.
+- [ ] AC-1: `WORKFLOW.md` (e `scaffold/common/WORKFLOW.md`) e `README.md` documentano chiaramente: scelta opt-in dei grafi AST nei sottorepo, uso di `.graphifyignore`, documentazione as-is compatta verificata dal codice per ridurre i token.
+- [ ] AC-2: È esplicitato che il codice è fonte di verità per l'as-is senza riscrivere automaticamente spec congelate (eventuali divergenze solo segnalate) e che l'aggiornamento documentale usa il flusso `develop → develop` senza propagazione automatica su `release`/`master`.
+- [ ] AC-3: `WORKFLOW.md` e `scaffold/common/WORKFLOW.md` sono allineati e `bash tests/test-doc-graphify-multirepo.sh` + `bash tools/task.sh check` passano.
 
 ## Note
 

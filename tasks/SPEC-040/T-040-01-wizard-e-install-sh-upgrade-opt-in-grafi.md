@@ -21,23 +21,26 @@ created_at: 2026-12-11T14:26Z
 # T-040-01 — Wizard e install.sh --upgrade: opt-in grafi AST sottorepo, --with-subrepo-graphs e .graphifyignore
 
 ## Obiettivo
-Una frase: cosa esiste/funziona alla fine di questo task.
+Aggiungere in `init-wizard.sh` e `install.sh --upgrade` la scelta esplicita opt-in per generare i grafi AST nei sottorepository (`--with-subrepo-graphs`) e il template `.graphifyignore`.
 
 ## File toccati
-Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri task paralleli; test nuovi in file dedicati.
-- `path/del/file`
+- `tools/init-wizard.sh`
+- `scaffold/common/tools/init-wizard.sh`
+- `install.sh`
+- `scaffold/common/.graphifyignore` (nuovo)
+- `tests/test-graphify-multirepo-optin.sh` (nuovo)
 
 ## Ambiente richiesto
-Senza `requires:` il task chiede solo git e shell. Altrimenti una riga per capacità, con il motivo:
-- `android-emulator`: es. i test strumentali girano su un AVD.
+Solo git, bash e python3.
 
 ## Livello del modello
-- `forte`: perché serve un modello forte (es. area nuova, scelte di progetto). Scrivi `level: base` se il lavoro è
-  meccanico e i criteri bastano a guidarlo: costa meno token.
+- `forte`.
 
 ## Criteri di accettazione
-- [ ] AC-1: Comportamento osservabile da verificare.
-- [ ] AC-2: Build e test passano, nessuna regressione.
+- [ ] AC-1: Nei progetti multi-repo (`REPOS` configurato), `init-wizard.sh` e `install.sh --upgrade` chiedono esplicitamente all'utente (opt-in, default no in non-interattivo) se generare i grafi AST locali nei sottorepository raggiungibili, distinguendolo dal grafo dell'hub.
+- [ ] AC-2: Il flag non interattivo `--with-subrepo-graphs` abilita la generazione sui sottorepo locali raggiungibili, saltando con avviso chiaro eventuali URL remoti non clonati, e verifica/aggiunge `graphify-out/` al `.gitignore` del sottorepo.
+- [ ] AC-3: Esiste il template `scaffold/common/.graphifyignore` con esclusioni sensate per build/archivi/graphify-out.
+- [ ] AC-4: `tools/init-wizard.sh` e `scaffold/common/tools/init-wizard.sh` sono identici e `bash tests/test-graphify-multirepo-optin.sh` + `bash tools/task.sh check` passano.
 
 ## Note
 

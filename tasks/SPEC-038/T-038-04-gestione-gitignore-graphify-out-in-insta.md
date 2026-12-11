@@ -11,7 +11,7 @@ approved_commit:
 review_round:
 criteria_format: ids
 depends_on: 
-level: forte
+level: base
 requires:
 external_spec:
 external_id:
@@ -21,23 +21,24 @@ created_at: 2026-12-11T14:26Z
 # T-038-04 — Gestione .gitignore graphify-out in install.sh --upgrade e POST /action/graphify
 
 ## Obiettivo
-Una frase: cosa esiste/funziona alla fine di questo task.
+Assicurare che `install.sh --upgrade` e `POST /action/graphify` in `board-view.py` verifichino se `graphify-out/` è ignorato da Git e lo gestiscano senza sporcare `git status`.
 
 ## File toccati
-Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri task paralleli; test nuovi in file dedicati.
-- `path/del/file`
+- `install.sh`
+- `tools/board-view.py`
+- `scaffold/common/tools/board-view.py`
+- `tests/test-graphify-gitignore.sh` (nuovo)
 
 ## Ambiente richiesto
-Senza `requires:` il task chiede solo git e shell. Altrimenti una riga per capacità, con il motivo:
-- `android-emulator`: es. i test strumentali girano su un AVD.
+Solo git, bash e python3.
 
 ## Livello del modello
-- `forte`: perché serve un modello forte (es. area nuova, scelte di progetto). Scrivi `level: base` se il lavoro è
-  meccanico e i criteri bastano a guidarlo: costa meno token.
+- `base`.
 
 ## Criteri di accettazione
-- [ ] AC-1: Comportamento osservabile da verificare.
-- [ ] AC-2: Build e test passano, nessuna regressione.
+- [ ] AC-1: `install.sh --upgrade` (e `--update`) controlla `git check-ignore -q graphify-out` nel progetto target; se non è ignorato, aggiunge `graphify-out/` a `.gitignore` in modo idempotente (o segnala chiaramente l'azione eseguita).
+- [ ] AC-2: In `board-view.py`, prima/dopo `POST /action/graphify`, verifica `git check-ignore -q graphify-out`; se non è ignorato, aggiunge `graphify-out/` a `.gitignore` (o mostra un avviso chiaro nella card se non scrivibile) evitando che `require_clean()` blocchi `freeze`/`claim`.
+- [ ] AC-3: `tools/board-view.py` e `scaffold/common/tools/board-view.py` sono identici e `bash tests/test-graphify-gitignore.sh` + `bash tools/task.sh check` passano.
 
 ## Note
 

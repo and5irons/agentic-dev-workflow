@@ -21,23 +21,24 @@ created_at: 2026-12-11T14:26Z
 # T-038-02 — Pulizia automatica worktree gitignored e branch dopo merge e backport
 
 ## Obiettivo
-Una frase: cosa esiste/funziona alla fine di questo task.
+Garantire la rimozione automatica di TUTTE le worktree (anche con artefatti gitignored come `build/` o `local.properties`) e dei relativi branch locali/remoti al completamento di merge e backport.
 
 ## File toccati
-Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri task paralleli; test nuovi in file dedicati.
-- `path/del/file`
+- `tools/task.sh`
+- `scaffold/common/tools/task.sh`
+- `tests/test-worktree-branch-cleanup.sh` (nuovo)
 
 ## Ambiente richiesto
-Senza `requires:` il task chiede solo git e shell. Altrimenti una riga per capacità, con il motivo:
-- `android-emulator`: es. i test strumentali girano su un AVD.
+Solo git, bash e python3.
 
 ## Livello del modello
-- `forte`: perché serve un modello forte (es. area nuova, scelte di progetto). Scrivi `level: base` se il lavoro è
-  meccanico e i criteri bastano a guidarlo: costa meno token.
+- `forte`.
 
 ## Criteri di accettazione
-- [ ] AC-1: Comportamento osservabile da verificare.
-- [ ] AC-2: Build e test passano, nessuna regressione.
+- [ ] AC-1: `_finish_remove_worktree()` verifica `git -C "$path" status --porcelain` (senza `--ignored`): se è vuoto (solo file ignorati da `.gitignore`), rimuove la worktree con `worktree remove --force`; se ci sono modifiche tracciate o file untracked non ignorati, la conserva.
+- [ ] AC-2: Dopo `finish` (su ramo singolo e su target multi-ramo) e al completamento dell'ultimo backport via `task.sh backport`, la worktree del task e i branch locale e remoto vengono eliminati automaticamente (dopo verifica che il tip sia antenato del ramo integrato).
+- [ ] AC-3: `task.sh prune-branches` ripulisce anche eventuali worktree pulite associate ai rami dei task `done` prima di eliminare i branch locali.
+- [ ] AC-4: `tools/task.sh` e `scaffold/common/tools/task.sh` sono identici e `bash tests/test-worktree-branch-cleanup.sh` + `bash tools/task.sh check` passano.
 
 ## Note
 

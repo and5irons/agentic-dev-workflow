@@ -48,3 +48,4 @@ Estendere la dashboard (`board-view.py`) per mostrare il dettaglio per repositor
 - 2026-12-10T18:21Z — valerio-svg/pi@mac — preflight ok: git python3
 - 2026-12-10T18:35Z — andrea/orchestratore@mac — rilascio concordato (Valerio fermo, subentra Andrea)
 - 2026-12-11T07:14Z — andrea/opus@mac — claim (era todo)
+- 2026-12-11T07:14Z — andrea/opus@mac — preflight ok: git python3

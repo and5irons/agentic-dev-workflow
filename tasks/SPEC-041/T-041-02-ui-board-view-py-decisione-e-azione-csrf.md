@@ -2,12 +2,12 @@
 id: T-041-02
 spec: SPEC-041
 title: UI board-view.py: decisione e azione CSRF-safe Conferma test manuale
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/worker-1@mac
+claimed_at: 2026-12-11T17:18Z
+branch: task/T-041-02-ui-board-view-py-decisione-e-azione-csrf
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-040-02,T-041-01
@@ -42,3 +42,4 @@ Solo git, bash e python3.
 ## Note
 
 ## Log
+- 2026-12-11T17:18Z — andrea/worker-1@mac — claim (era todo)

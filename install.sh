@@ -13,6 +13,8 @@
 #   --client claude          con --team: tutti i membri su un solo client (specialista e revisore opus, worker sonnet,
 #                            un worker haiku solo base); senza --client la squadra resta quella del preset
 #   --update                 aggiorna gli strumenti; con --local --agentic attiva le worktree locali
+#   --upgrade                sinonimo di --update; segnala anche lo stato del Knowledge Graph (graphify-out/graph.json)
+#   --with-graphify          se manca graphify-out/graph.json ed esiste graphify nel PATH, lo crea eseguendo graphify (mai bloccante)
 #   --force                  sovrascrive anche i file già presenti
 #   --hooks-path <percorso>  forza core.hooksPath (senza: non tocca un hook già configurato altrove)
 #   --release-branch <nome>  ramo di release nella CI (default: origin/HEAD, poi main o master)
@@ -31,7 +33,7 @@ if [ "${1:-}" = --wizard ]; then
 fi
 SRC="$INSTALL_ROOT/scaffold"
 TEAM=""; CLIENT=""; STACK=generic; BASE=develop; CI=github; UPDATE=0; FORCE=0; LOCAL=0; AGENTIC=0; TARGET=""
-HOOKS_PATH=""; RELEASE_BRANCH=""; NO_CLAUDE_MD=0; STATE_BRANCH=""; FINISH_MODE=""
+HOOKS_PATH=""; RELEASE_BRANCH=""; NO_CLAUDE_MD=0; STATE_BRANCH=""; FINISH_MODE=""; WITH_GRAPHIFY=0
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -40,7 +42,8 @@ while [ $# -gt 0 ]; do
     --client) CLIENT="${2:-}"; [ -n "$CLIENT" ] || { echo "✗ --client: claude" >&2; exit 1; }; shift ;;
     --base)  BASE="${2:-}"; shift ;;
     --ci)    CI="${2:-}"; shift ;;
-    --update) UPDATE=1 ;;
+    --update|--upgrade) UPDATE=1 ;;
+    --with-graphify) WITH_GRAPHIFY=1 ;;
     --local) LOCAL=1 ;;
     --agentic) AGENTIC=1 ;;
     --force) FORCE=1 ;;
@@ -50,7 +53,7 @@ while [ $# -gt 0 ]; do
     --claude-md) ;; # compatibilità: CLAUDE.md è già creato di default
     --state-branch) STATE_BRANCH="${2:-}"; [ -n "$STATE_BRANCH" ] || { echo "✗ --state-branch: nome richiesto" >&2; exit 1; }; shift ;;
     --finish-mode) FINISH_MODE="${2:-}"; [ -n "$FINISH_MODE" ] || { echo "✗ --finish-mode: merge oppure pr" >&2; exit 1; }; shift ;;
-    -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,24p' "$0"; exit 0 ;;
     -*) echo "✗ Opzione sconosciuta: $1" >&2; exit 1 ;;
     *) TARGET="$1" ;;
   esac
@@ -211,6 +214,28 @@ install_team() {
     put "$SRC/common/agents/codex/ios-dev.toml" .codex/agents/ios-dev.toml
   fi
 }
+# Knowledge Graph (SPEC-037 RF-3): segnala lo stato di graphify-out/graph.json; con --with-graphify lo crea.
+# Non fa mai fallire l'installazione: graphify assente o in errore produce solo un avviso.
+GRAPHIFY_URL="https://github.com/Graphify-Labs/graphify"
+graphify_state() {
+  if [ -f graphify-out/graph.json ]; then
+    ok "Knowledge Graph: graphify-out/graph.json esiste già (aggiornalo con: graphify --update)"
+  elif command -v graphify >/dev/null 2>&1; then
+    if [ "$WITH_GRAPHIFY" = 1 ]; then
+      info "Knowledge Graph assente: eseguo graphify in $ROOT"
+      if (cd "$ROOT" && graphify); then ok "Knowledge Graph: graphify eseguito"
+      else echo "⚠ graphify è terminato con errore: l'installazione prosegue; riprova con: graphify" >&2; fi
+    else
+      info "Knowledge Graph assente: crealo con graphify (o dalla dashboard, pulsante «Crea grafo»), oppure rilancia con --with-graphify."
+    fi
+  elif [ "$WITH_GRAPHIFY" = 1 ]; then
+    echo "⚠ graphify non è installato: Knowledge Graph non creato (non è bloccante). Installalo da $GRAPHIFY_URL e poi esegui: graphify" >&2
+  else
+    info "Knowledge Graph assente: per crearlo installa graphify ($GRAPHIFY_URL) ed esegui graphify, oppure usa la dashboard."
+  fi
+  return 0
+}
+
 if [ "$UPDATE" = 1 ]; then
   # In aggiornamento la squadra si aggiunge solo se la chiedi con --team.
   install_team
@@ -218,6 +243,7 @@ if [ "$UPDATE" = 1 ]; then
   enable_state_branch
   enable_finish_mode
   bash tools/task.sh check || true
+  graphify_state
   ok "Aggiornato. Controlla con: git diff tools/ WORKFLOW.md"
   exit 0
 fi
@@ -315,6 +341,8 @@ elif ! bash tools/task.sh check; then
 fi
 [ -n "$TEAM" ] || [ "$AGENTIC" != 1 ] ||
   info "Nessuna squadra: per proporne una per la tecnologia del progetto usa install.sh --update --team kmp|ios|godot|web|generic."
+
+graphify_state
 
 echo
 if ! git rev-parse --verify -q "$BASE" >/dev/null 2>&1 && ! git rev-parse --verify -q "origin/$BASE" >/dev/null 2>&1; then

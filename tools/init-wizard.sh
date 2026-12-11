@@ -13,6 +13,7 @@ import getpass
 import os
 import re
 import shlex
+import shutil
 import socket
 import subprocess
 import sys
@@ -23,6 +24,36 @@ def output(*command, cwd=None):
     result = subprocess.run(command, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                             universal_newlines=True)
     return result.stdout.strip() if result.returncode == 0 else ''
+
+
+GRAPHIFY_URL = 'https://github.com/Graphify-Labs/graphify'
+
+
+def graphify_status(target):
+    # Stato del Knowledge Graph nel progetto: (graph.json presente, graphify nel PATH).
+    return (target / 'graphify-out' / 'graph.json').is_file(), shutil.which('graphify') is not None
+
+
+def graphify_preview(target, requested):
+    exists, installed = graphify_status(target)
+    if exists:
+        return 'Knowledge Graph: graphify-out/graph.json esiste già (aggiornalo con: graphify --update).'
+    if installed:
+        return 'Knowledge Graph: assente; ' + ('verrà creato con graphify (--with-graphify).' if requested
+                                              else 'puoi crearlo con --with-graphify o dalla dashboard.')
+    return ('Avviso: graphify non è installato, il Knowledge Graph non sarà creato (non è bloccante). '
+            'Installalo da {} e poi esegui: graphify'.format(GRAPHIFY_URL))
+
+
+def graphify_requested(args, questions, target):
+    # Con --with-graphify la creazione è richiesta; in interattivo la si propone se graphify c'è e il grafo manca.
+    if args.with_graphify:
+        return True
+    exists, installed = graphify_status(target)
+    if not questions.interactive or exists or not installed:
+        return False
+    print('Creare ora il Knowledge Graph con graphify? (yes/no) [no]: ', end='', file=sys.stderr, flush=True)
+    return questions.input.readline().strip() == 'yes'
 
 
 def answers_from(path):
@@ -240,6 +271,8 @@ Le chiavi omesse usano i default. Per applicare serve CONFIRM=yes.''')
     parser.add_argument('target', type=Path)
     parser.add_argument('--answers', type=Path)
     parser.add_argument('--dry-run', action='store_true')
+    parser.add_argument('--with-graphify', action='store_true',
+                        help='dopo l\'installazione crea il Knowledge Graph eseguendo graphify (se disponibile; mai bloccante)')
     args = parser.parse_args(sys.argv[2:])
     scaffold = root / 'scaffold'
     if not (root / 'install.sh').is_file() or not scaffold.is_dir():
@@ -302,6 +335,7 @@ Le chiavi omesse usano i default. Per applicare serve CONFIRM=yes.''')
                  or key.startswith(('BRANCH_DEV_', 'BRANCH_RELEASE_', 'BRANCH_STORE_', 'HOTFIX_MERGE_INTO_'))]
     if permanent:
         print('Rami permanenti e politica fix: ' + '; '.join('{}={}'.format(key, value) for key, value in permanent))
+    print(graphify_preview(target, args.with_graphify))
     print('--- .taskflow ---\n{}--- team.tsv (proposta) ---\n{}'.format(config, team), end='')
     if settings['PUSH_META'] or settings['PUSH_CODE']:
         print('Nota: PUSH_META/PUSH_CODE sono salvati; valgono solo con un motore che li supporta.')
@@ -323,6 +357,8 @@ Le chiavi omesse usano i default. Per applicare serve CONFIRM=yes.''')
     for filename, data in (('.taskflow', config), ('team.tsv', team)):
         with (target / filename).open('x', encoding='utf-8') as file:
             file.write(data)
+    if graphify_requested(args, q, target):
+        command.insert(2, '--with-graphify')
     subprocess.run(command, check=True)
     if state:
         print('Prima di gestire spec e task, porta la configurazione sul ramo di stato {}.'.format(state))

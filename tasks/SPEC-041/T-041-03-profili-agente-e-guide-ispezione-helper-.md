@@ -2,12 +2,12 @@
 id: T-041-03
 spec: SPEC-041
 title: Profili agente e guide: ispezione helper UI, verifica statica/runtime e separazione test manuale
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/worker-3@mac
+claimed_at: 2026-12-11T15:19Z
+branch: task/T-041-03-profili-agente-e-guide-ispezione-helper
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-038-05
@@ -48,3 +48,4 @@ Solo git, bash e python3.
 ## Note
 
 ## Log
+- 2026-12-11T15:19Z — andrea/worker-3@mac — claim (era todo)

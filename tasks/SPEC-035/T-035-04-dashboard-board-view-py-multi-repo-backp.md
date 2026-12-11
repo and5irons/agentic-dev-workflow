@@ -2,7 +2,7 @@
 id: T-035-04
 spec: SPEC-035
 title: Dashboard board-view.py multi-repo, backport_pending e test E2E
-status: in-review
+status: done
 owner: andrea/opus@mac
 claimed_at: 2026-12-11T07:14Z
 branch: task/T-035-04-dashboard-board-view-py-multi-repo-backp
@@ -54,3 +54,4 @@ Estendere la dashboard (`board-view.py`) per mostrare il dettaglio per repositor
 - 2026-12-11T07:14Z — andrea/opus@mac — preflight ok: git python3
 - 2026-12-11T07:27Z — andrea/orchestratore@mac — deliver eea161a7a89b08e4675f60070ca090c4bbce4f8d — owner andrea/opus@mac — vista multi-repo per macro-spec, rami permanenti per repo, backport_pending in Decisioni tue, POST /action/backport asincrono CSRF-safe e test E2E ok — persona=andrea — membro=n/d — modello=github-copilot/claude-opus-5.5
 - 2026-12-11T07:32Z — andrea/orchestratore@mac — review approve eea161a7a89b08e4675f60070ca090c4bbce4f8d — giro 1 — revisore andrea/codex@mac — reviews/T-035-04/round-1.json — persona=andrea — membro=n/d — modello=github-copilot/gpt-5.3-codex
+- 2026-12-11T07:32Z — andrea/opus@mac — done

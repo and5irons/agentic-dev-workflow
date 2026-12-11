@@ -7,8 +7,8 @@ owner: andrea/worker-1@mac
 claimed_at: 2026-12-11T14:29Z
 branch: task/T-038-01-sync-base-sync-code-sicuri-cmd-adopt-mul
 delivered_commit: 6247504d767425e3dd0414f8894c46d1fdfb8946
-approved_commit: 
-review_round:
+approved_commit: 6247504d767425e3dd0414f8894c46d1fdfb8946
+review_round: 1
 criteria_format: ids
 depends_on: 
 level: forte
@@ -18,6 +18,7 @@ external_id:
 created_at: 2026-12-11T14:26Z
 review_mode: report
 delivery_base: 865fe75662cbcf0a6ff495b0444016160ee99018
+review_report: reviews/T-038-01/round-1.json
 ---
 
 # T-038-01 — sync_base/sync_code sicuri, cmd_adopt multi-repo e lock PID stantio
@@ -48,3 +49,4 @@ Solo git, bash e python3.
 - 2026-12-11T14:29Z — andrea/worker-1@mac — claim (era todo)
 - 2026-12-11T14:29Z — andrea/worker-1@mac — preflight ok
 - 2026-12-11T14:42Z — andrea/orchestratore@mac — deliver 6247504d767425e3dd0414f8894c46d1fdfb8946 — owner andrea/worker-1@mac — test-sync-adopt-lock.sh ok — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-11T14:49Z — andrea/orchestratore@mac — review approve 6247504d767425e3dd0414f8894c46d1fdfb8946 — giro 1 — revisore andrea/revisore@mac — reviews/T-038-01/round-1.json — persona=andrea — membro=n/d — modello=n/d

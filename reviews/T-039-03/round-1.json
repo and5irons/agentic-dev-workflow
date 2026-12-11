@@ -1,0 +1,24 @@
+{
+  "task": "T-039-03",
+  "round": 1,
+  "sha": "a7b5339f44679bedc06b171906c5f771a7a91a39",
+  "reviewer": "andrea/revisore@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "render_in_progress_specs mostra la card Specifiche in corso per spec frozen/attive ed esclude spec done senza residui."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Mostra avanzamento per repo (es. android: 2/2 done + 1 backport pendente, ios: 1 in-progress, 1 todo) e checklist Cosa manca alla chiusura."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "cmp -s tools/board-view.py scaffold/common/tools/board-view.py OK, py_compile OK, test-board-in-progress-specs.sh e test-board-v062-ux.sh OK."
+    }
+  ],
+  "verdict": "approve"
+}

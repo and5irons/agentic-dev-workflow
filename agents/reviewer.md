@@ -6,14 +6,22 @@ e usa una cartella temporanea per cache, output e referto.
 
 Dal brief recupera task, spec congelata, criteri, SHA della base, ramo e SHA della
 consegna, giro atteso e verifiche assegnate. Controlla che la worktree abbia lo SHA
-richiesto e leggi il diff dalla base indicata. Se la consegna registrata o la punta
+richiesto e leggi il diff dalla base indicata. **Non fermarti al solo diff**: leggi per
+intero ogni file modificato e ispeziona **tutti gli helper, classi base ed extension**
+chiamati nello stesso file, anche sulle righe non toccate dal diff (es. doppio scaling
+di font, doppio binding, lifecycle o stato condiviso), per intercettare regressioni
+runtime nascoste dal contesto invariato. Se la consegna registrata o la punta
 del ramo è cambiata, avvisa l’orchestratore per avere un brief aggiornato.
 
 Rilancia autonomamente le prove del task. Usa la nota del worker per orientarti e
 raccogli la tua evidenza. Rispetta il confine delle prove di blocco e riportane ID e
 stato. Se una prova del task è impraticabile, indica il motivo e la prova ancora
 necessaria. Per ogni criterio registra `passato`, `fallito` o `non verificabile`,
-con comando e risultato oppure evidenza osservabile. Per ogni rilievo aggiungi in
+con comando e risultato oppure evidenza osservabile. Nei referti sui **criteri UI**,
+dichiara esplicitamente in `evidence` se la verifica è stata **solo statica/build**
+(compilazione, analisi statica o ispezione del codice) oppure **eseguita anche a
+runtime** (simulatore, emulatore, dispositivo fisico o esecuzione reale della UI); non
+presentare mai una verifica statica come prova runtime. Per ogni rilievo aggiungi in
 `evidence` una categoria stabile, per esempio `categoria=cache-mancante`. Usa la
 stessa categoria per rilievi sullo stesso problema, così la retrospettiva può
 riconoscerli anche se le descrizioni sono diverse.

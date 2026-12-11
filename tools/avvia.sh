@@ -64,6 +64,22 @@ policy_file="$state/policy"
 
 # Abbina PID, data di avvio e comando. Un PID riciclato non identifica la postazione.
 process_signature() { LC_ALL=C ps -ww -p "$1" -o lstart= -o command=; }
+# Rileva best-effort PID e comando del processo in ascolto su una porta TCP locale.
+port_owner_info() {
+  local p="$1" info=""
+  if command -v lsof >/dev/null 2>&1; then
+    info="$(lsof -nP -iTCP:"$p" -sTCP:LISTEN 2>/dev/null | awk 'NR==2 {print "PID " $2 " (" $1 ")"}' || true)"
+  fi
+  if [ -z "$info" ] && command -v ss >/dev/null 2>&1; then
+    info="$(ss -ltnp "sport = :$p" 2>/dev/null | awk 'NR>1 && out=="" && $NF ~ /pid=/ {
+      line = $NF; cmd = ""; pid = ""
+      if (match(line, /"[^"]+"/)) cmd = substr(line, RSTART+1, RLENGTH-2)
+      if (match(line, /pid=[0-9]+/)) pid = substr(line, RSTART+4, RLENGTH-4)
+      if (pid != "") out = (cmd != "" ? "PID " pid " (" cmd ")" : "PID " pid)
+    } END { if (out != "") print out }' || true)"
+  fi
+  printf '%s' "$info"
+}
 read_running() {
   [ -s "$pid_file" ] && [ -s "$signature_file" ] && [ -s "$url_file" ] || return 1
   read -r pid < "$pid_file" || return 1
@@ -158,6 +174,25 @@ else
     sleep 0.1
   done
   if [ -z "$url" ]; then
+    if ! kill -0 "$pid" 2>/dev/null; then
+      wait "$pid" 2>/dev/null || true
+      pending_pid=""
+    fi
+    owner=""
+    if [ "$port" -gt 0 ]; then
+      owner="$(port_owner_info "$port")"
+    fi
+    if [ "$port" -gt 0 ] && { [ -n "$owner" ] || grep -Eiq 'Address already in use|EADDRINUSE|Errno (48|98)|gi[aà] in uso' "$log" 2>/dev/null; }; then
+      next_port=$((port < 65535 ? port + 1 : 4791))
+      if [ -n "$owner" ]; then
+        printf '✗ Porta %s già occupata da %s.\n' "$port" "$owner" >&2
+      else
+        printf '✗ Porta %s già occupata (Address already in use).\n' "$port" >&2
+      fi
+      printf '  Suggerimento: usa un'\''altra porta con --port <N> (es. --port %s) oppure verifica/ferma il processo esistente.\n' "$next_port" >&2
+      printf '  Log completo: %s\n' "$log" >&2
+      exit 1
+    fi
     die "Avvio della postazione fallito. Consulta $log."
   fi
   process_signature "$pid" > "$signature_file" || die "La postazione si è chiusa. Consulta $log."

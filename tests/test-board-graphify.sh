@@ -119,7 +119,7 @@ for mode in ((), ('--allow-freeze',)):
         assert code == 200 and '<script' not in page.lower()
         body = card(page)
         assert 'Nessun grafo presente' in body and URL in body and 'graphify non è nel PATH' in body
-        assert 'Crea grafo' not in body and '/action/graphify' not in body
+        assert 'Crea grafo (graphify)' not in body and '/action/graphify' not in body
         data = json.loads(request('/status.json')[2])[0]['graphify']
         assert data['installed'] is False and data['exists'] is False
     finally:
@@ -131,7 +131,7 @@ for mode in ((), ('--readonly',)):
     try:
         page = request()[2]
         body = card(page)
-        assert 'Nessun grafo presente' in body and 'Crea grafo' not in body and '/action/graphify' not in page
+        assert 'Nessun grafo presente' in body and 'Crea grafo (graphify)' not in body and '/action/graphify' not in page
         assert request('/action/graphify', 'POST', {'csrf': 'x', 'repo': '0', 'mode': 'create'})[0] == 405
         assert not os.path.exists(out_dir)
     finally:
@@ -167,7 +167,7 @@ try:
     assert code == 303 and headers['Location'] == '/' and elapsed < 5, (code, elapsed)
     page = request()[2]
     body = card(page)
-    assert 'In generazione…' in body and 'Crea grafo' not in body and '<form' not in body
+    assert 'In generazione…' in body and 'Crea grafo (graphify)' not in body and '<form' not in body
     assert json.loads(request('/status.json')[2])[0]['graphify_action']['state'] == 'running'
     code, _, _, elapsed = post(form)  # doppio invio: nessun secondo processo
     assert code == 303 and elapsed < 5
@@ -177,7 +177,7 @@ try:
     assert '3 nodi' in body and '2 archi' in body and 'Nessun grafo presente' not in body
     assert re.search(r'aggiornato <time datetime="20\d\d-\d\d-\d\dT\d\d:\d\d:\d\dZ">', body)
     assert 'graphify-out/graph.html' in body and 'Da aggiornare' not in body
-    assert 'name="mode" value="update"' in body and 'Crea grafo' not in body
+    assert 'name="mode" value="update"' in body and 'Crea grafo (graphify)' not in body
 
     # Task completato più recente del grafo: avviso di obsolescenza.
     task = next(__import__('pathlib').Path(repo, 'tasks/SPEC-000').glob('T-000-01-*.md'))

@@ -34,26 +34,55 @@ def graphify_status(target):
     return (target / 'graphify-out' / 'graph.json').is_file(), shutil.which('graphify') is not None
 
 
-def graphify_preview(target, requested):
+def graphify_preview(target, requested, is_multirepo=False):
     exists, installed = graphify_status(target)
+    label = 'Knowledge Graph (hub)' if is_multirepo else 'Knowledge Graph'
     if exists:
-        return 'Knowledge Graph: graphify-out/graph.json esiste già (aggiornalo con: graphify update .).'
+        return '{}: graphify-out/graph.json esiste già (aggiornalo con: graphify update .).'.format(label)
     if installed:
-        return 'Knowledge Graph: assente; ' + ('verrà creato con graphify (--with-graphify).' if requested
-                                              else 'puoi crearlo con --with-graphify o dalla dashboard.')
-    return ('Avviso: graphify non è installato, il Knowledge Graph non sarà creato (non è bloccante). '
-            'Installalo da {} e poi esegui: graphify'.format(GRAPHIFY_URL))
+        return '{}: assente; '.format(label) + ('verrà creato con graphify (--with-graphify).' if requested
+                                                else 'puoi crearlo con --with-graphify o dalla dashboard.')
+    return ('Avviso: graphify non è installato, il {} non sarà creato (non è bloccante). '
+            'Installalo da {} e poi esegui: graphify'.format(label, GRAPHIFY_URL))
 
 
-def graphify_requested(args, questions, target):
+def subrepo_graphs_preview(repos_value, requested):
+    if not repos_value:
+        return ''
+    if shutil.which('graphify') is None:
+        return ('Grafi AST sottorepository (REPOS): graphify non è installato, non saranno creati '
+                '(opt-in non bloccante).')
+    if requested:
+        return ('Grafi AST sottorepository (REPOS): verranno generati nei sottorepo locali raggiungibili '
+                '(graphify update ., 0 token LLM, --with-subrepo-graphs); gli URL remoti non clonati saranno saltati.')
+    return ('Grafi AST sottorepository (REPOS): opt-in separato dal grafo dell\'hub (mai automatico; '
+            'usa --with-subrepo-graphs o conferma al prompt interattivo).')
+
+
+def graphify_requested(args, questions, target, is_multirepo=False):
     # Con --with-graphify la creazione è richiesta; in interattivo la si propone se graphify c'è e il grafo manca.
     if args.with_graphify:
         return True
     exists, installed = graphify_status(target)
     if not questions.interactive or exists or not installed:
         return False
-    print('Creare ora il Knowledge Graph con graphify? (yes/no) [no]: ', end='', file=sys.stderr, flush=True)
-    return questions.input.readline().strip() == 'yes'
+    scope = " dell'hub" if is_multirepo else ''
+    print('Creare ora il Knowledge Graph{} con graphify? (yes/no) [no]: '.format(scope),
+          end='', file=sys.stderr, flush=True)
+    return questions.input.readline().strip().lower() in ('y', 'yes', 's', 'si', 'sì')
+
+
+def subrepo_graphs_requested(args, questions, settings):
+    # Opt-in esplicito per i grafi AST locali nei sottorepository (SPEC-040 RF-1): mai automatico in non-interattivo.
+    if not settings.get('REPOS'):
+        return False
+    if args.with_subrepo_graphs:
+        return True
+    if not questions.interactive or shutil.which('graphify') is None:
+        return False
+    print('Generare anche i grafi AST locali (graphify update ., 0 token LLM) nei sottorepository locali raggiungibili in REPOS? [y/N]: ',
+          end='', file=sys.stderr, flush=True)
+    return questions.input.readline().strip().lower() in ('y', 'yes', 's', 'si', 'sì')
 
 
 def answers_from(path):
@@ -272,7 +301,9 @@ Le chiavi omesse usano i default. Per applicare serve CONFIRM=yes.''')
     parser.add_argument('--answers', type=Path)
     parser.add_argument('--dry-run', action='store_true')
     parser.add_argument('--with-graphify', action='store_true',
-                        help='dopo l\'installazione crea il Knowledge Graph eseguendo graphify (se disponibile; mai bloccante)')
+                        help='dopo l\'installazione crea il Knowledge Graph dell\'hub eseguendo graphify (se disponibile; mai bloccante)')
+    parser.add_argument('--with-subrepo-graphs', action='store_true',
+                        help='(opt-in, multi-repo) dopo l\'installazione genera i grafi AST locali (0 token LLM) nei sottorepository locali in REPOS')
     args = parser.parse_args(sys.argv[2:])
     scaffold = root / 'scaffold'
     if not (root / 'install.sh').is_file() or not scaffold.is_dir():
@@ -335,7 +366,11 @@ Le chiavi omesse usano i default. Per applicare serve CONFIRM=yes.''')
                  or key.startswith(('BRANCH_DEV_', 'BRANCH_RELEASE_', 'BRANCH_STORE_', 'HOTFIX_MERGE_INTO_'))]
     if permanent:
         print('Rami permanenti e politica fix: ' + '; '.join('{}={}'.format(key, value) for key, value in permanent))
-    print(graphify_preview(target, args.with_graphify))
+    is_multirepo = bool(settings.get('REPOS'))
+    print(graphify_preview(target, args.with_graphify, is_multirepo=is_multirepo))
+    subrepo_preview = subrepo_graphs_preview(settings.get('REPOS', ''), args.with_subrepo_graphs)
+    if subrepo_preview:
+        print(subrepo_preview)
     print('--- .taskflow ---\n{}--- team.tsv (proposta) ---\n{}'.format(config, team), end='')
     if settings['PUSH_META'] or settings['PUSH_CODE']:
         print('Nota: PUSH_META/PUSH_CODE sono salvati; valgono solo con un motore che li supporta.')
@@ -357,9 +392,12 @@ Le chiavi omesse usano i default. Per applicare serve CONFIRM=yes.''')
     for filename, data in (('.taskflow', config), ('team.tsv', team)):
         with (target / filename).open('x', encoding='utf-8') as file:
             file.write(data)
-    if graphify_requested(args, q, target):
+    if graphify_requested(args, q, target, is_multirepo=is_multirepo):
         command.insert(2, '--with-graphify')
-    subprocess.run(command, check=True)
+    if subrepo_graphs_requested(args, q, settings):
+        command.insert(2, '--with-subrepo-graphs')
+    subprocess.run(command, check=True, stdin=subprocess.DEVNULL,
+                   env=dict(os.environ, TASKFLOW_NONINTERACTIVE='1'))
     if state:
         print('Prima di gestire spec e task, porta la configurazione sul ramo di stato {}.'.format(state))
     return 0

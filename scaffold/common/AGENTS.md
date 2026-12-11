@@ -11,3 +11,10 @@ portabile in [AGENTIC.md](AGENTIC.md). Verifica task, checkout, SHA e prove
 assegnate dai file versionati e dal registro Git. Quando prepari un’evolutiva,
 parti dall’indice in `docs/retrospettive/README.md` e collega le lezioni
 pertinenti a criteri, test o decisioni.
+
+Quando in `.taskflow` è attivo `REQUIRE_HUMAN_TEST=1`, le responsabilità sono
+separate: l'agente esegue *deliver + review* (implementazione, consegna e
+revisione indipendente), mentre la *verifica manuale* e l'*autorizzazione a
+merge/push* spettano all'umano tramite `bash tools/task.sh confirm-test <task>`
+prima di `finish`. Il bypass `--skip-human-test` è consentito solo su istruzione
+esplicita dell'utente.

@@ -1,0 +1,29 @@
+{
+  "task": "T-039-02",
+  "round": 1,
+  "sha": "261b1c668c7f7015d89075230b5df47758bf8d76",
+  "reviewer": "andrea/revisore@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Badge modalità sola lettura nell'intestazione senza --allow-freeze, assente con --allow-freeze; test-board-v062-ux.sh ok."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Nota Graphify locale non versionato su Git presente in render_graphify; test-board-graphify.sh aggiornato e passato."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "Pillola external_id su Spec e Task con link sicuro http/https validato e protezione da javascript:; verificato."
+    },
+    {
+      "id": "AC-4",
+      "outcome": "passato",
+      "evidence": "cmp -s tools/board-view.py scaffold/common/tools/board-view.py OK, py_compile OK, test passati."
+    }
+  ],
+  "verdict": "approve"
+}

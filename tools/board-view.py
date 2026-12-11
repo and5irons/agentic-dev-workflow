@@ -426,11 +426,29 @@ def taskflow_settings(folder):
     if out.returncode:
         return None
     values = dict(item.partition("=")[::2] for item in out.stdout.split("\0") if "=" in item)
-    repos = [word.partition("=")[0] for word in values.get("REPOS", "").split()
-             if word.partition("=")[2] and re.fullmatch(REPO_NAME_RE, word.partition("=")[0])]
-    return {"repos": repos, "remote": values.get("REMOTE") or "origin",
+    repos = []
+    repo_sources = {}
+    for word in values.get("REPOS", "").split():
+        name, sep, src = word.partition("=")
+        if sep and src and re.fullmatch(REPO_NAME_RE, name):
+            repos.append(name)
+            repo_sources[name] = src
+    return {"repos": repos, "repo_sources": repo_sources, "remote": values.get("REMOTE") or "origin",
             "push_meta": values.get("PUSH_META") or values.get("PUSH") or "1",
             "state_branch": values.get("STATE_BRANCH") or values.get("BASE_BRANCH") or "develop"}
+
+
+def _is_remote_repo_url(src):
+    return bool(re.match(r"^(?:https?|ssh|git|file)://", src) or re.match(r"^[^/\s]+@[^:\s]+:", src))
+
+
+def resolve_subrepo_dir(hub_folder, name, src):
+    """Risolve la cartella locale di un sottorepository in REPOS: (path_o_None, is_remote_url)."""
+    if _is_remote_repo_url(src):
+        cloned = os.path.join(hub_folder + ".worktrees", ".repos", name)
+        return (cloned if os.path.isdir(cloned) else None), True
+    target = src if os.path.isabs(src) else os.path.normpath(os.path.join(hub_folder, src))
+    return (target if os.path.isdir(target) else None), False
 
 
 def valid_branch_name(value):
@@ -840,25 +858,48 @@ def graph_counts(path):
     return counts
 
 
-def graphify_state(folder, data):
-    """Stato del Knowledge Graph del progetto: graph.json, conteggi, data, graph.html, ultimo task fatto e graphify nel PATH."""
+def _graphify_dir_state(folder, installed):
+    """Stato graphify-out di una singola cartella git (hub o sottorepo)."""
     out_dir = os.path.join(folder, GRAPHIFY_OUT)
     graph = os.path.join(out_dir, "graph.json")
-    state = {"installed": shutil.which("graphify") is not None, "exists": os.path.isfile(graph),
-             "nodes": None, "edges": None, "communities": None, "updated_at": "",
-             "html": os.path.isfile(os.path.join(out_dir, "graph.html")), "latest_done": "",
-             "ignored": graphify_is_ignored(folder)}
-    if state["exists"]:
-        state.update(graph_counts(graph))
+    st = {"installed": installed, "exists": os.path.isfile(graph),
+          "nodes": None, "edges": None, "communities": None, "updated_at": "",
+          "html": os.path.isfile(os.path.join(out_dir, "graph.html")),
+          "ignored": graphify_is_ignored(folder)}
+    if st["exists"]:
+        st.update(graph_counts(graph))
         try:
-            state["updated_at"] = datetime.datetime.fromtimestamp(
+            st["updated_at"] = datetime.datetime.fromtimestamp(
                 os.stat(graph).st_mtime, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         except (OSError, OverflowError, ValueError):
             pass
+    return st
+
+
+def graphify_state(folder, data):
+    """Stato del Knowledge Graph del progetto (hub + eventuali sottorepository in REPOS)."""
+    installed = shutil.which("graphify") is not None
+    state = _graphify_dir_state(folder, installed)
+    state["latest_done"] = ""
     done = [m for m in (parse_utc(t.get("completed_at")) for t in (data.get("tasks") or [])
                         if isinstance(t, dict) and t.get("section") == "fatti") if m]
     if done:
         state["latest_done"] = max(done).strftime("%Y-%m-%dT%H:%M:%SZ")
+    subrepos = []
+    settings = taskflow_settings(folder)
+    if settings and settings.get("repos"):
+        sources = settings.get("repo_sources") or {}
+        for name in settings["repos"]:
+            src = sources.get(name, "")
+            sub_dir, is_remote = resolve_subrepo_dir(folder, name, src)
+            if sub_dir:
+                item = _graphify_dir_state(sub_dir, installed)
+                item.update({"name": name, "available": True, "remote_uncloned": False, "folder": sub_dir})
+            else:
+                item = {"name": name, "available": False, "remote_uncloned": is_remote,
+                        "source": src, "exists": False, "html": False, "installed": installed}
+            subrepos.append(item)
+    state["subrepos"] = subrepos
     return state
 
 
@@ -908,6 +949,10 @@ class Cache:
         return [dict(entry, sync_result=self.results.get(i), freeze_actions=of(freezes, self.folders[i]),
                      backport_actions=of(backports, self.folders[i]),
                      graphify_action=of(graphify, self.folders[i]).get("graphify") or {},
+                     graphify_subrepo_actions={
+                         k[len("subrepo:"):]: v for k, v in of(graphify, self.folders[i]).items()
+                         if k.startswith("subrepo:")
+                     },
                      repo_branch_results=of(repo_branches, self.folders[i]),
                      spec_flow_results=of(spec_flows, self.folders[i]))
                 for i, entry in enumerate(value)]
@@ -949,10 +994,11 @@ class Cache:
         self._start_action(self.backport_actions, index, task, guard, "backport",
                            lambda: self._run_backport(index, task))
 
-    def start_graphify(self, index, mode, guard=None):
-        """Come start_freeze, per graphify update . nella cartella del progetto."""
-        self._start_action(self.graphify_actions, index, "graphify", guard, "graphify",
-                           lambda: self._run_graphify(index, mode), mode)
+    def start_graphify(self, index, mode, guard=None, subrepo=""):
+        """Come start_freeze, per graphify update . nella cartella dell'hub o di un sottorepository."""
+        action_key = ("subrepo:" + subrepo) if subrepo else "graphify"
+        self._start_action(self.graphify_actions, index, action_key, guard, "graphify",
+                           lambda: self._run_graphify(index, mode, subrepo), mode)
 
     def _start_action(self, actions, index, name, guard, label, work, mode=""):
         key = (self.folders[index], name)
@@ -1007,10 +1053,21 @@ class Cache:
             return "Backport non riuscito: " + (result.stderr or result.stdout).strip()[:4000]
         return ""
 
-    def _run_graphify(self, index, mode):
-        """Assicura graphify-out/ in .gitignore e lancia graphify update . nel progetto. Da chiamare con self.lock acquisito."""
-        folder = self.folders[index]
-        label = "Aggiornamento del grafo" if mode == "update" else "Creazione del grafo"
+    def _run_graphify(self, index, mode, subrepo=""):
+        """Assicura graphify-out/ in .gitignore e lancia graphify update . nell'hub o in un sottorepo."""
+        hub_folder = self.folders[index]
+        if subrepo:
+            settings = taskflow_settings(hub_folder)
+            if not settings or subrepo not in settings.get("repos", []):
+                return "Sottorepository {} non dichiarato in REPOS.".format(subrepo)
+            folder, is_remote = resolve_subrepo_dir(hub_folder, subrepo, (settings.get("repo_sources") or {}).get(subrepo, ""))
+            if not folder:
+                return ("Sottorepository {} non raggiungibile localmente ({}).".format(
+                    subrepo, "URL remoto non clonato" if is_remote else "percorso assente"))
+        else:
+            folder = hub_folder
+        label = ("Aggiornamento del grafo" if mode == "update" else "Creazione del grafo") + (
+            " ({})".format(subrepo) if subrepo else "")
         exe = shutil.which("graphify")
         if not exe:
             return "{} non riuscita: graphify non è nel PATH ({}).".format(label, GRAPHIFY_URL)
@@ -1954,15 +2011,21 @@ def render_backport(decisions, entry, task, index, token):
 GRAPHIFY_RUNNING = {"create": "In generazione…", "update": "In aggiornamento…"}
 
 
-def graphify_form(index, mode, token, label):
+def graphify_form(index, mode, token, label, subrepo=""):
+    sub = '<input type="hidden" name="subrepo" value="{}">'.format(e(subrepo)) if subrepo else ""
     return ('<form method="POST" action="/action/graphify">'
             '<input type="hidden" name="csrf" value="{}"><input type="hidden" name="repo" value="{}">'
-            '<input type="hidden" name="mode" value="{}"><button type="submit">{}</button></form>').format(
-                e(token), index, mode, e(label))
+            '<input type="hidden" name="mode" value="{}">{}<button type="submit">{}</button></form>').format(
+                e(token), index, mode, sub, e(label))
+
+
+def graphify_open_link(index, subrepo=""):
+    href = "/graphify/html?project={}{}".format(index, ("&repo=" + quote(subrepo, safe="")) if subrepo else "")
+    return '<a class="pill" href="{}" target="_blank" rel="noopener noreferrer">Apri grafo</a>'.format(e(href))
 
 
 def render_graphify(entry, index, token):
-    """Sezione Knowledge Graph (Graphify): stato di graphify-out/graph.json e azioni opt-in create/update."""
+    """Sezione Knowledge Graph (Graphify): stato hub + sottorepository, apertura HTML nel browser e azioni opt-in."""
     state = entry.get("graphify")
     if not isinstance(state, dict):
         return ""
@@ -1984,8 +2047,10 @@ def render_graphify(entry, index, token):
             bits.append('<span class="pill mono">aggiornato <time datetime="{0}">{0}</time></span>'.format(e(updated)))
         out.append('<div class="views small" style="margin:0 0 6px">{}</div>'.format("".join(bits)))
         if state.get("html"):
-            out.append('<div class="small muted">Visualizzazione: <code>{}</code></div>'.format(
-                e(os.path.join(entry.get("folder", ""), GRAPHIFY_OUT, "graph.html"))))
+            out.append('<div class="small muted" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">'
+                       '{} <span>Visualizzazione: <code>{}</code></span></div>'.format(
+                           graphify_open_link(index),
+                           e(os.path.join(entry.get("folder", ""), GRAPHIFY_OUT, "graph.html"))))
         graph_time, done_time = parse_utc(updated), parse_utc(state.get("latest_done"))
         if graph_time and done_time and graph_time < done_time:
             out.append('<div class="small" style="margin-top:6px"><span class="pill backport mono" role="status">'
@@ -2013,6 +2078,48 @@ def render_graphify(entry, index, token):
         out.append('<div class="graphify-warn small" role="alert"><strong>Avviso .gitignore.</strong> '
                    '{0}/ non è ignorato da Git: aggiungi <code>{0}/</code> a <code>.gitignore</code> '
                    'per evitare che blocchi freeze o claim.</div>'.format(e(GRAPHIFY_OUT)))
+
+    subrepos = state.get("subrepos") or []
+    sub_actions = entry.get("graphify_subrepo_actions") or {}
+    if subrepos:
+        out.append('<div class="group small muted">Grafi sottorepository (opt-in)</div>')
+        for sr in subrepos:
+            rname = sr.get("name") or ""
+            sact = sub_actions.get(rname) or {}
+            srun = sact.get("state") == "running"
+            out.append('<div class="row freeze-row" style="align-items:center"><div><span class="pill mono">repo {}</span> '.format(e(rname)))
+            if not sr.get("available"):
+                why = "URL remoto non clonato" if sr.get("remote_uncloned") else "percorso locale assente"
+                out.append('<span class="small muted">{}</span></div></div>'.format(e(why)))
+                continue
+            if sr.get("exists"):
+                sbits = []
+                for key, lbl in (("nodes", "nodi"), ("edges", "archi")):
+                    if isinstance(sr.get(key), int):
+                        sbits.append("{} {}".format(sr[key], lbl))
+                if sr.get("updated_at"):
+                    sbits.append(sr["updated_at"])
+                out.append('<span class="small muted mono">{}</span>'.format(e(" · ".join(sbits) or "presente")))
+                smode, slabel = "update", "Aggiorna"
+            else:
+                out.append('<span class="small muted">non generato</span>')
+                smode, slabel = "create", "Crea grafo"
+            out.append('</div><span class="freeze-actions">')
+            if sr.get("html"):
+                out.append(graphify_open_link(index, rname))
+            if srun:
+                out.append('<span class="pill freezing" role="status">{}</span>'.format(
+                    e(GRAPHIFY_RUNNING.get(sact.get("mode"), GRAPHIFY_RUNNING["create"]))))
+            elif token and sr.get("installed"):
+                out.append(graphify_form(index, smode, token, slabel, rname))
+            out.append('</span>')
+            if sact.get("state") == "error":
+                out.append('<div class="freeze-error small" role="alert"><strong>Grafo {} non completato.</strong> {}</div>'.format(
+                    e(rname), e(sact.get("message"))))
+            elif sact.get("warning"):
+                out.append('<div class="graphify-warn small" role="alert"><strong>Avviso .gitignore ({}).</strong> {}</div>'.format(
+                    e(rname), e(sact.get("warning"))))
+            out.append('</div>')
     out.append("</details></section>")
     return "".join(out)
 
@@ -2453,7 +2560,49 @@ def make_handler(cache, every, restart=None, allow_freeze=False, readonly=False)
                     None if readonly else token, restart, token if allow_freeze and not readonly else None))
             if path == "/status.json":
                 return self._send(200, "application/json; charset=utf-8", json.dumps(cache.get(), ensure_ascii=False))
+            if path == "/graphify/html":
+                return self._serve_graphify_html(parse_qs(self.path.partition("?")[2]))
             return self._send(404, "text/plain; charset=utf-8", "Non trovato.\n")
+
+        def _serve_graphify_html(self, q):
+            plain = "text/plain; charset=utf-8"
+            proj = (q.get("project") or ["0"])[0]
+            sub = (q.get("repo") or [""])[0]
+            if not re.fullmatch(r"[0-9]{1,8}", proj):
+                return self._send(400, plain, "Progetto non valido.\n")
+            index = int(proj)
+            if not 0 <= index < len(cache.folders):
+                return self._send(404, plain, "Progetto non configurato.\n")
+            hub_folder = cache.folders[index]
+            if sub:
+                if not re.fullmatch(REPO_NAME_RE, sub):
+                    return self._send(400, plain, "Sottorepository non valido.\n")
+                settings = taskflow_settings(hub_folder)
+                if not settings or sub not in settings.get("repos", []):
+                    return self._send(404, plain, "Sottorepository non configurato.\n")
+                target, _ = resolve_subrepo_dir(hub_folder, sub, (settings.get("repo_sources") or {}).get(sub, ""))
+                if not target:
+                    return self._send(404, plain, "Sottorepository non disponibile localmente.\n")
+            else:
+                target = hub_folder
+            html_path = os.path.join(target, GRAPHIFY_OUT, "graph.html")
+            if not os.path.isfile(html_path):
+                return self._send(404, plain, "Grafo HTML non trovato.\n")
+            try:
+                content = read_text(html_path)
+            except OSError:
+                return self._send(500, plain, "Impossibile leggere graph.html.\n")
+            data = content.encode("utf-8")
+            try:
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.end_headers()
+                self.wfile.write(data)
+            except (BrokenPipeError, ConnectionResetError):
+                self.close_connection = True
 
         def do_POST(self):
             updating = self.path == "/restart-dashboard" and restart is not None
@@ -2479,7 +2628,7 @@ def make_handler(cache, every, restart=None, allow_freeze=False, readonly=False)
             try:
                 fields = parse_qs(self.rfile.read(int(length)).decode('ascii'), keep_blank_values=True,
                                   strict_parsing=True, max_num_fields=8 if configuring else 7 if flowing
-                                  else 4 if freezing else 3 if backporting or graphifying else 2)
+                                  else 4 if freezing or graphifying else 3 if backporting else 2)
             except (OSError, ValueError):
                 return self._send(400, plain, "Modulo non valido.\n")
             key = "csrf" if acting else "token"
@@ -2545,15 +2694,24 @@ def make_handler(cache, every, restart=None, allow_freeze=False, readonly=False)
 
         def _graphify(self, fields):
             plain = "text/plain; charset=utf-8"
-            if set(fields) != {"csrf", "repo", "mode"} or any(len(v) != 1 for v in fields.values()):
+            allowed = {"csrf", "repo", "mode", "subrepo"}
+            required = {"csrf", "repo", "mode"}
+            if not (required <= set(fields) <= allowed) or any(len(v) != 1 for v in fields.values()):
                 return self._send(400, plain, "Modulo del grafo non valido.\n")
             repo, mode = fields["repo"][0], fields["mode"][0]
+            subrepo = fields.get("subrepo", [""])[0]
             if not (re.fullmatch(r"[0-9]{1,8}", repo) and mode in ("create", "update")):
                 return self._send(400, plain, "Repository o modalità non valida.\n")
+            if subrepo and not re.fullmatch(REPO_NAME_RE, subrepo):
+                return self._send(400, plain, "Sottorepository non valido.\n")
             index = int(repo)
             if index >= len(cache.folders):
                 return self._send(404, plain, "Repository non configurato.\n")
-            cache.start_graphify(index, mode, restart.guard if restart is not None else None)
+            if subrepo:
+                settings = taskflow_settings(cache.folders[index])
+                if not settings or subrepo not in settings.get("repos", []):
+                    return self._send(404, plain, "Sottorepository non configurato.\n")
+            cache.start_graphify(index, mode, restart.guard if restart is not None else None, subrepo)
             return self._send(303, plain, "Grafo avviato: lo stato è nella postazione.\n", location="/")
 
         def _guarded(self, work):

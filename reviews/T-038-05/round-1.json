@@ -1,0 +1,24 @@
+{
+  "task": "T-038-05",
+  "round": 1,
+  "sha": "a9f2ce297566a53c2ddd25344d8072631bdacc30",
+  "reviewer": "andrea/revisore@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "avvia.sh rileva porta occupata (lsof/ss + fallback log), stampa porta, PID e suggerimento --port; test-avvia-port-and-template.sh (27 ok, 0 falliti) passato."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Gate preliminare di fattibilità build/test presente in tasks/_TEMPLATE.md, AGENTIC.md e copie scaffold/common/."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "cmp -s OK per avvia.sh, _TEMPLATE.md e AGENTIC.md; bash -n OK; test-avvia-port-and-template.sh e task.sh check OK."
+    }
+  ],
+  "verdict": "approve"
+}

@@ -7,8 +7,8 @@ owner: andrea/worker-1@mac
 claimed_at: 2026-12-11T15:48Z
 branch: task/T-039-01-board-json-filtro-merge-main-multi-repo
 delivered_commit: 4c4f41b6f29a5e5406e7f45c5dc9a978ff35e7c2
-approved_commit: 
-review_round:
+approved_commit: 4c4f41b6f29a5e5406e7f45c5dc9a978ff35e7c2
+review_round: 1
 criteria_format: ids
 depends_on: T-038-03
 level: forte
@@ -18,6 +18,7 @@ external_id:
 created_at: 2026-12-11T14:26Z
 review_mode: report
 delivery_base: ffc49e8dda5dacb4d8734979cee29387cd279bd7
+review_report: reviews/T-039-01/round-1.json
 ---
 
 # T-039-01 — board --json: filtro merge_main multi-repo, EXTERNAL_ID_URL e chiusura per macro-spec
@@ -47,3 +48,4 @@ Solo git, bash e python3.
 - 2026-12-11T15:48Z — andrea/worker-1@mac — claim (era todo)
 - 2026-12-11T15:48Z — andrea/worker-1@mac — preflight ok
 - 2026-12-11T16:05Z — andrea/orchestratore@mac — deliver 4c4f41b6f29a5e5406e7f45c5dc9a978ff35e7c2 — owner andrea/worker-1@mac — test-board-json-v062.sh e regressioni board ok — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-11T16:05Z — andrea/orchestratore@mac — review approve 4c4f41b6f29a5e5406e7f45c5dc9a978ff35e7c2 — giro 1 — revisore andrea/revisore@mac — reviews/T-039-01/round-1.json — persona=andrea — membro=n/d — modello=n/d

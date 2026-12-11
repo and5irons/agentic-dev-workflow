@@ -42,9 +42,9 @@ Solo git, bash e python3.
 - `base`.
 
 ## Criteri di accettazione
-- [ ] AC-1: Quando la porta richiesta in `avvia.sh` è già occupata (`Address already in use`), stampa un messaggio diagnostico chiaro con la porta, eventuale PID/processo occupante (best-effort) e suggerimento di `--port <N>`.
-- [ ] AC-2: `tasks/_TEMPLATE.md` e `AGENTIC.md` (inclusi `scaffold/common/`) includono il gate obbligatorio pre-implementazione: verificare la fattibilità di build e test nell'ambiente corrente prima di scrivere codice o consumare token.
-- [ ] AC-3: Le copie in `tools/` / root e `scaffold/common/` sono allineate e `bash tests/test-avvia-port-and-template.sh` + `bash tools/task.sh check` passano.
+- [x] AC-1: Quando la porta richiesta in `avvia.sh` è già occupata (`Address already in use`), stampa un messaggio diagnostico chiaro con la porta, eventuale PID/processo occupante (best-effort) e suggerimento di `--port <N>`.
+- [x] AC-2: `tasks/_TEMPLATE.md` e `AGENTIC.md` (inclusi `scaffold/common/`) includono il gate obbligatorio pre-implementazione: verificare la fattibilità di build e test nell'ambiente corrente prima di scrivere codice o consumare token.
+- [x] AC-3: Le copie in `tools/` / root e `scaffold/common/` sono allineate e `bash tests/test-avvia-port-and-template.sh` + `bash tools/task.sh check` passano.
 
 ## Note
 
@@ -53,3 +53,4 @@ Solo git, bash e python3.
 - 2026-12-11T14:30Z — andrea/worker-3@mac — preflight ok
 - 2026-12-11T14:42Z — andrea/orchestratore@mac — deliver a9f2ce297566a53c2ddd25344d8072631bdacc30 — owner andrea/worker-3@mac — test-avvia-port-and-template.sh e test-board-restart.sh ok — persona=andrea — membro=n/d — modello=n/d
 - 2026-12-11T14:50Z — andrea/orchestratore@mac — review approve a9f2ce297566a53c2ddd25344d8072631bdacc30 — giro 1 — revisore andrea/revisore@mac — reviews/T-038-05/round-1.json — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-11T15:04Z — andrea/worker-3@mac — done (integrato su develop inclusa modifica a tasks/_TEMPLATE.md)

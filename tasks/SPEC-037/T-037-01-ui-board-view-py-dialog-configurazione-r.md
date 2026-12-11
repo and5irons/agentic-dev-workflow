@@ -2,14 +2,14 @@
 id: T-037-01
 spec: SPEC-037
 title: UI board-view.py: dialog configurazione rami per-repo e override flussi pre-freeze
-status: todo
+status: in-progress
 level: forte
 estimate: 25m
-owner:
-claimed_at:
-branch:
+owner: andrea/opus@mac
+claimed_at: 2026-12-11T07:34Z
+branch: task/T-037-01-ui-board-view-py-dialog-configurazione-r
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-035-04,T-036-01
@@ -37,3 +37,4 @@ Permettere dalla dashboard (via dialog CSRF-safe opt-in) di configurare i rami p
 ## Note
 
 ## Log
+- 2026-12-11T07:34Z — andrea/opus@mac — claim (era todo)

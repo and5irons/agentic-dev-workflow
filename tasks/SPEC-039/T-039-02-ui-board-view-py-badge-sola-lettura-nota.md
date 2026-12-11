@@ -2,12 +2,12 @@
 id: T-039-02
 spec: SPEC-039
 title: UI board-view.py: badge sola lettura, nota Graphify locale e pillola/link external_id
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/worker-1@mac
+claimed_at: 2026-12-11T16:06Z
+branch: task/T-039-02-ui-board-view-py-badge-sola-lettura-nota
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-038-04,T-039-01
@@ -43,3 +43,4 @@ Solo git, bash e python3.
 ## Note
 
 ## Log
+- 2026-12-11T16:06Z — andrea/worker-1@mac — claim (era todo)

@@ -1,0 +1,24 @@
+{
+  "task": "T-037-03",
+  "round": 1,
+  "sha": "b31971f237d2efcf55f7e7187af0188fcf5decd0",
+  "reviewer": "andrea/codex@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "In `tools/init-wizard.sh` sono stati aggiunti `--with-graphify` (riga 274), il rilevamento stato/preview (`GRAPHIFY_URL`, `graphify_status`, `graphify_preview` alle righe 29-45) e la proposta interattiva di creazione (`graphify_requested`, prompt \"Creare ora il Knowledge Graph...\" riga 55) con inoltro a install (`command.insert(2, '--with-graphify')`, riga 361). Il caso senza graphify resta non bloccante con avviso e riferimento installazione. `tests/test-graphify-init.sh` copre senza graphify, con mock graphify, modalità `--answers` e interattiva (righe 82-121) ed è passato (`test-graphify-init: ok`)."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "In `install.sh` `--upgrade` è sinonimo di `--update` (`--update|--upgrade`, riga 45) e `--with-graphify` è parsato (riga 46). La funzione `graphify_state` (righe 220-236) distingue: grafo presente -> messaggio con `graphify --update`; grafo assente + graphify disponibile + `--with-graphify` -> esegue `graphify`; graphify assente o errore -> solo warning non bloccante (`return 0`). La funzione è invocata sia in `--upgrade` (riga 246) sia a fine installazione iniziale (riga 345). `tests/test-graphify-init.sh` verifica i rami `--upgrade` con/ senza graphify, con `--with-graphify`, grafo già presente e graphify fallito (righe 35-68), con esito positivo."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "Retrocompatibilità e allineamento verificati: `tests/test-graphify-init.sh` include `cmp tools/init-wizard.sh scaffold/common/tools/init-wizard.sh` (riga 8) e `bash -n` su `install.sh` e wizard (riga 9). Artefatti orchestratore sullo SHA confermano: `diff -u tools/init-wizard.sh scaffold/common/tools/init-wizard.sh` exit 0; `bash -n install.sh tools/init-wizard.sh` exit 0; `bash tests/test-graphify-init.sh` exit 0; test esistenti `bash tests/test-init-wizard.sh` exit 0; `bash tools/task.sh check` exit 0."
+    }
+  ],
+  "verdict": "approve"
+}

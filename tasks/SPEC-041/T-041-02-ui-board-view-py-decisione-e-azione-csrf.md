@@ -7,8 +7,8 @@ owner: andrea/worker-1@mac
 claimed_at: 2026-12-11T17:18Z
 branch: task/T-041-02-ui-board-view-py-decisione-e-azione-csrf
 delivered_commit: 7a215570d1ad3f883c30922b93e83c7a1fb6af6d
-approved_commit: 
-review_round:
+approved_commit: 7a215570d1ad3f883c30922b93e83c7a1fb6af6d
+review_round: 1
 criteria_format: ids
 depends_on: T-040-02,T-041-01
 level: base
@@ -18,6 +18,7 @@ external_id:
 created_at: 2026-12-11T14:27Z
 review_mode: report
 delivery_base: 2246ca4241b8a620c7a94d0160987506234e650d
+review_report: reviews/T-041-02/round-1.json
 ---
 
 # T-041-02 — UI board-view.py: decisione e azione CSRF-safe Conferma test manuale
@@ -47,3 +48,4 @@ Solo git, bash e python3.
 - 2026-12-11T17:18Z — andrea/worker-1@mac — claim (era todo)
 - 2026-12-11T17:18Z — andrea/worker-1@mac — preflight ok
 - 2026-12-11T17:20Z — andrea/orchestratore@mac — deliver 7a215570d1ad3f883c30922b93e83c7a1fb6af6d — owner andrea/worker-1@mac — test-board-human-test.sh ok — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-11T17:20Z — andrea/orchestratore@mac — review approve 7a215570d1ad3f883c30922b93e83c7a1fb6af6d — giro 1 — revisore andrea/revisore@mac — reviews/T-041-02/round-1.json — persona=andrea — membro=n/d — modello=n/d

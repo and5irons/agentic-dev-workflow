@@ -1,7 +1,7 @@
 ---
 id: SPEC-037
 title: Dashboard v0.6: configurazione rami per-repo da UI e stato Knowledge Graph (Graphify)
-status: frozen
+status: done
 author: andrea/orchestratore@mac
 created_at: 2026-12-10T17:17Z
 frozen_at: 2026-12-11T07:22Z

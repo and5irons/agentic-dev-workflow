@@ -39,3 +39,4 @@ Integrare in `tools/init-wizard.sh` (radice e scaffold) e `install.sh` (in parti
 
 ## Log
 - 2026-12-11T07:22Z — andrea/sonnet@mac — claim (era todo)
+- 2026-12-11T07:22Z — andrea/sonnet@mac — preflight ko: manca bash — durata_s=0

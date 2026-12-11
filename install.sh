@@ -15,6 +15,7 @@
 #   --update                 aggiorna gli strumenti; con --local --agentic attiva le worktree locali
 #   --upgrade                sinonimo di --update; segnala anche lo stato del Knowledge Graph (graphify-out/graph.json)
 #   --with-graphify          se manca graphify-out/graph.json ed esiste graphify nel PATH, lo crea eseguendo graphify (mai bloccante)
+#   --with-subrepo-graphs    (opt-in, multi-repo) genera i grafi AST locali (0 token LLM) nei sottorepository locali in REPOS
 #   --force                  sovrascrive anche i file già presenti
 #   --hooks-path <percorso>  forza core.hooksPath (senza: non tocca un hook già configurato altrove)
 #   --release-branch <nome>  ramo di release nella CI (default: origin/HEAD, poi main o master)
@@ -33,7 +34,7 @@ if [ "${1:-}" = --wizard ]; then
 fi
 SRC="$INSTALL_ROOT/scaffold"
 TEAM=""; CLIENT=""; STACK=generic; BASE=develop; CI=github; UPDATE=0; FORCE=0; LOCAL=0; AGENTIC=0; TARGET=""
-HOOKS_PATH=""; RELEASE_BRANCH=""; NO_CLAUDE_MD=0; STATE_BRANCH=""; FINISH_MODE=""; WITH_GRAPHIFY=0
+HOOKS_PATH=""; RELEASE_BRANCH=""; NO_CLAUDE_MD=0; STATE_BRANCH=""; FINISH_MODE=""; WITH_GRAPHIFY=0; WITH_SUBREPO_GRAPHS=0
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -44,6 +45,7 @@ while [ $# -gt 0 ]; do
     --ci)    CI="${2:-}"; shift ;;
     --update|--upgrade) UPDATE=1 ;;
     --with-graphify) WITH_GRAPHIFY=1 ;;
+    --with-subrepo-graphs) WITH_SUBREPO_GRAPHS=1 ;;
     --local) LOCAL=1 ;;
     --agentic) AGENTIC=1 ;;
     --force) FORCE=1 ;;
@@ -53,7 +55,7 @@ while [ $# -gt 0 ]; do
     --claude-md) ;; # compatibilità: CLAUDE.md è già creato di default
     --state-branch) STATE_BRANCH="${2:-}"; [ -n "$STATE_BRANCH" ] || { echo "✗ --state-branch: nome richiesto" >&2; exit 1; }; shift ;;
     --finish-mode) FINISH_MODE="${2:-}"; [ -n "$FINISH_MODE" ] || { echo "✗ --finish-mode: merge oppure pr" >&2; exit 1; }; shift ;;
-    -h|--help) sed -n '2,24p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,25p' "$0"; exit 0 ;;
     -*) echo "✗ Opzione sconosciuta: $1" >&2; exit 1 ;;
     *) TARGET="$1" ;;
   esac
@@ -214,26 +216,62 @@ install_team() {
     put "$SRC/common/agents/codex/ios-dev.toml" .codex/agents/ios-dev.toml
   fi
 }
-# Knowledge Graph (SPEC-037 RF-3): segnala lo stato di graphify-out/graph.json; con --with-graphify lo crea.
+# Knowledge Graph (SPEC-037 RF-3, SPEC-040 RF-1/RF-3): segnala lo stato di graphify-out/graph.json;
+# con --with-graphify crea il grafo dell'hub; nei progetti multi-repo i grafi AST dei sottorepo sono opt-in separati.
 # Non fa mai fallire l'installazione: graphify assente o in errore produce solo un avviso.
 GRAPHIFY_URL="https://github.com/Graphify-Labs/graphify"
-# Verifica che graphify-out/ sia ignorato da Git nel progetto target (SPEC-038 RF-2).
-ensure_graphify_gitignore() {
-  git -C "$ROOT" rev-parse --show-toplevel >/dev/null 2>&1 || return 0
-  if git -C "$ROOT" check-ignore -q graphify-out 2>/dev/null ||
-     git -C "$ROOT" check-ignore -q graphify-out/ 2>/dev/null; then
+read_taskflow_repos() {
+  [ -f "$ROOT/.taskflow" ] || return 0
+  bash -c 'REPOS=""; . "$1" >/dev/null 2>&1 || exit 0; printf "%s\n" "$REPOS"' _ "$ROOT/.taskflow"
+}
+repo_is_url() {
+  case "$1" in *://*) return 0 ;; [A-Za-z]:[\\/]*) return 1 ;; *:*) case "${1%%:*}" in ""|*/*) return 1 ;; esac; return 0 ;; esac
+  return 1
+}
+hub_main_checkout() {
+  local project
+  project="$(git -C "$ROOT" worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p')"
+  printf '%s\n' "${project:-$ROOT}"
+}
+# Copia il template .graphifyignore se manca (non invasivo: non sovrascrive file esistenti).
+ensure_graphifyignore() {
+  local repo_dir="${1:-$ROOT}" label="${2:-}" prefix=""
+  [ -z "$label" ] || prefix="[$label] "
+  [ -f "$SRC/common/.graphifyignore" ] || return 0
+  if [ -e "$repo_dir/.graphifyignore" ]; then
     return 0
   fi
-  local ignore="$ROOT/.gitignore"
+  if [ ! -w "$repo_dir" ]; then
+    echo "⚠ ${prefix}Impossibile creare .graphifyignore in $repo_dir: copialo manualmente da scaffold/common/.graphifyignore." >&2
+    return 0
+  fi
+  if cp "$SRC/common/.graphifyignore" "$repo_dir/.graphifyignore" 2>/dev/null; then
+    chmod u+w "$repo_dir/.graphifyignore" 2>/dev/null || true
+    ok "${prefix}.graphifyignore copiato dal template"
+  else
+    echo "⚠ ${prefix}Impossibile scrivere $repo_dir/.graphifyignore." >&2
+  fi
+  return 0
+}
+# Verifica che graphify-out/ sia ignorato da Git nel repository indicato (SPEC-038 RF-2, SPEC-040 RF-1).
+ensure_graphify_gitignore() {
+  local repo_dir="${1:-$ROOT}" label="${2:-}" prefix=""
+  [ -z "$label" ] || prefix="[$label] "
+  git -C "$repo_dir" rev-parse --show-toplevel >/dev/null 2>&1 || return 0
+  if git -C "$repo_dir" check-ignore -q graphify-out 2>/dev/null ||
+     git -C "$repo_dir" check-ignore -q graphify-out/ 2>/dev/null; then
+    return 0
+  fi
+  local ignore="$repo_dir/.gitignore"
   if [ -f "$ignore" ] && grep -qxE '/?graphify-out/?' "$ignore"; then
     return 0
   fi
   if [ -e "$ignore" ] && [ ! -w "$ignore" ]; then
-    echo "⚠ .gitignore non è scrivibile: aggiungi manualmente 'graphify-out/' a $ignore per evitare che graphify-out/ sporchi git status." >&2
+    echo "⚠ ${prefix}.gitignore non è scrivibile: aggiungi manualmente 'graphify-out/' a $ignore per evitare che graphify-out/ sporchi git status." >&2
     return 0
   fi
-  if [ ! -e "$ignore" ] && [ ! -w "$ROOT" ]; then
-    echo "⚠ Impossibile creare .gitignore in $ROOT: aggiungi manualmente 'graphify-out/' per evitare che graphify-out/ sporchi git status." >&2
+  if [ ! -e "$ignore" ] && [ ! -w "$repo_dir" ]; then
+    echo "⚠ ${prefix}Impossibile creare .gitignore in $repo_dir: aggiungi manualmente 'graphify-out/' per evitare che graphify-out/ sporchi git status." >&2
     return 0
   fi
   if (
@@ -242,28 +280,119 @@ ensure_graphify_gitignore() {
     fi
     printf 'graphify-out/\n' >> "$ignore"
   ) 2>/dev/null; then
-    ok ".gitignore: aggiunto graphify-out/"
+    ok "${prefix}.gitignore: aggiunto graphify-out/"
   else
-    echo "⚠ Impossibile scrivere $ignore: aggiungi manualmente 'graphify-out/' per evitare che graphify-out/ sporchi git status." >&2
+    echo "⚠ ${prefix}Impossibile scrivere $ignore: aggiungi manualmente 'graphify-out/' per evitare che graphify-out/ sporchi git status." >&2
   fi
   return 0
 }
 graphify_state() {
+  local repos_val scope=""
+  repos_val="$(read_taskflow_repos)"
+  [ -z "$repos_val" ] || scope=" (hub)"
   if [ -f graphify-out/graph.json ]; then
-    ok "Knowledge Graph: graphify-out/graph.json esiste già (aggiornalo con: graphify update .)"
+    ok "Knowledge Graph${scope}: graphify-out/graph.json esiste già (aggiornalo con: graphify update .)"
   elif command -v graphify >/dev/null 2>&1; then
     if [ "$WITH_GRAPHIFY" = 1 ]; then
-      info "Knowledge Graph assente: eseguo graphify update . in $ROOT"
-      if (cd "$ROOT" && graphify update .); then ok "Knowledge Graph: graphify update . eseguito"
+      ensure_graphifyignore "$ROOT" "${scope:+hub}"
+      info "Knowledge Graph${scope} assente: eseguo graphify update . in $ROOT"
+      if (cd "$ROOT" && graphify update .); then ok "Knowledge Graph${scope}: graphify update . eseguito"
       else echo "⚠ graphify update . è terminato con errore: l'installazione prosegue; riprova con: graphify update ." >&2; fi
     else
-      info "Knowledge Graph assente: crealo con «graphify update .» (o dalla dashboard, pulsante «Crea grafo»), oppure rilancia con --with-graphify."
+      info "Knowledge Graph${scope} assente: crealo con «graphify update .» (o dalla dashboard, pulsante «Crea grafo»), oppure rilancia con --with-graphify."
     fi
   elif [ "$WITH_GRAPHIFY" = 1 ]; then
-    echo "⚠ graphify non è installato: Knowledge Graph non creato (non è bloccante). Installalo da $GRAPHIFY_URL e poi esegui: graphify" >&2
+    echo "⚠ graphify non è installato: Knowledge Graph${scope} non creato (non è bloccante). Installalo da $GRAPHIFY_URL e poi esegui: graphify" >&2
   else
-    info "Knowledge Graph assente: per crearlo installa graphify ($GRAPHIFY_URL) ed esegui graphify, oppure usa la dashboard."
+    info "Knowledge Graph${scope} assente: per crearlo installa graphify ($GRAPHIFY_URL) ed esegui graphify, oppure usa la dashboard."
   fi
+  return 0
+}
+# Grafi AST locali nei sottorepository configurati in REPOS (SPEC-040 RF-1): opt-in esplicito, mai automatico.
+graphify_subrepos_state() {
+  local repos_val hub_root entry_list w name src sub_dir cloned_dir reply run_subrepos=0
+  repos_val="$(read_taskflow_repos)"
+  if [ -z "$repos_val" ]; then
+    if [ "$WITH_SUBREPO_GRAPHS" = 1 ]; then
+      info "Grafi AST sottorepository: nessun sottorepository configurato in REPOS."
+    fi
+    return 0
+  fi
+
+  if ! command -v graphify >/dev/null 2>&1; then
+    if [ "$WITH_SUBREPO_GRAPHS" = 1 ]; then
+      echo "⚠ graphify non è installato: grafi AST dei sottorepository non creati (non è bloccante). Installalo da $GRAPHIFY_URL e poi esegui: graphify update ." >&2
+    else
+      info "Grafi AST sottorepository (multi-repo, opt-in separato dal grafo dell'hub): installa graphify ($GRAPHIFY_URL) e rilancia con --with-subrepo-graphs."
+    fi
+    return 0
+  fi
+
+  if [ "$WITH_SUBREPO_GRAPHS" = 1 ]; then
+    run_subrepos=1
+  elif [ -t 0 ] && [ "${TASKFLOW_NONINTERACTIVE:-0}" != 1 ]; then
+    printf 'Progetto multi-repo (REPOS configurato): generare anche i grafi AST locali (graphify update ., 0 token LLM) nei sottorepository locali raggiungibili, separatamente dal grafo dell'\''hub? [y/N]: ' >&2
+    reply=""
+    if IFS= read -r reply; then
+      case "$reply" in
+        y|Y|yes|YES|Yes|s|S|si|SI|Si|sì|SÌ|Sì) run_subrepos=1 ;;
+      esac
+    fi
+  else
+    info "Grafi AST sottorepository (multi-repo): opt-in non attivo, nessun grafo generato nei sottorepo (scelta separata dal grafo dell'hub). Usa --with-subrepo-graphs per generarli (0 token LLM)."
+    return 0
+  fi
+
+  if [ "$run_subrepos" != 1 ]; then
+    info "Grafi AST sottorepository: saltati su scelta dell'utente (opt-in)."
+    return 0
+  fi
+
+  hub_root="$(hub_main_checkout)"
+  entry_list="$(set -f; for w in $repos_val; do printf '%s\n' "$w"; done)"
+  while IFS= read -r w; do
+    [ -n "$w" ] || continue
+    name="${w%%=*}"
+    src="${w#*=}"
+    if [ "$w" = "$name" ] || [ -z "$src" ]; then
+      echo "⚠ REPOS: voce non valida '$w' — saltata." >&2
+      continue
+    fi
+    if repo_is_url "$src"; then
+      cloned_dir="${hub_root}.worktrees/.repos/$name"
+      if [ -d "$cloned_dir" ] && git -C "$cloned_dir" rev-parse --show-toplevel >/dev/null 2>&1; then
+        sub_dir="$(cd "$cloned_dir" && pwd -P)"
+      else
+        echo "⚠ Sottorepo '$name' ($src): URL remoto non clonato localmente — saltato senza clonare." >&2
+        continue
+      fi
+    else
+      case "$src" in
+        /*|[A-Za-z]:[\\/]*) sub_dir="$src" ;;
+        *) sub_dir="$hub_root/$src" ;;
+      esac
+      if [ ! -d "$sub_dir" ]; then
+        echo "⚠ Sottorepo '$name' ($src): percorso locale assente ($sub_dir) — saltato." >&2
+        continue
+      fi
+      sub_dir="$(cd "$sub_dir" && pwd -P)"
+      if ! git -C "$sub_dir" rev-parse --show-toplevel >/dev/null 2>&1; then
+        echo "⚠ Sottorepo '$name' ($src): $sub_dir non è un repository git — saltato." >&2
+        continue
+      fi
+    fi
+
+    ensure_graphifyignore "$sub_dir" "$name"
+    ensure_graphify_gitignore "$sub_dir" "$name"
+    info "[$name] Genero/aggiorno grafo AST locale (0 token LLM): graphify update . in $sub_dir"
+    if (cd "$sub_dir" && graphify update .); then
+      ok "[$name] Grafo AST locale: graphify update . eseguito"
+    else
+      echo "⚠ [$name] graphify update . è terminato con errore: proseguo comunque." >&2
+    fi
+  done <<EOF
+$entry_list
+EOF
   return 0
 }
 
@@ -276,6 +405,7 @@ if [ "$UPDATE" = 1 ]; then
   ensure_graphify_gitignore
   bash tools/task.sh check || true
   graphify_state
+  graphify_subrepos_state
   ok "Aggiornato. Controlla con: git diff tools/ WORKFLOW.md"
   exit 0
 fi
@@ -376,6 +506,7 @@ fi
 
 ensure_graphify_gitignore
 graphify_state
+graphify_subrepos_state
 
 echo
 if ! git rev-parse --verify -q "$BASE" >/dev/null 2>&1 && ! git rev-parse --verify -q "origin/$BASE" >/dev/null 2>&1; then

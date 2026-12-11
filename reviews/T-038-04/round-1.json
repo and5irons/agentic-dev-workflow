@@ -1,0 +1,24 @@
+{
+  "task": "T-038-04",
+  "round": 1,
+  "sha": "15cacd10d3dc04ca68cfe5c7d01d9af2bd5bad88",
+  "reviewer": "andrea/revisore@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "install.sh ensure_graphify_gitignore verifica git check-ignore e aggiorna .gitignore in modo idempotente in --upgrade/--update; test-graphify-gitignore.sh passato."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "board-view.py verifica e aggiorna .gitignore prima/dopo POST /action/graphify e mostra avviso se non scrivibile; test-graphify-gitignore.sh passato."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "cmp -s tools/board-view.py scaffold/common/tools/board-view.py OK, py_compile OK, bash -n install.sh OK, test-graphify-gitignore.sh e task.sh check OK."
+    }
+  ],
+  "verdict": "approve"
+}

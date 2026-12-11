@@ -2,7 +2,7 @@
 id: T-040-01
 spec: SPEC-040
 title: Wizard e install.sh --upgrade: opt-in grafi AST sottorepo, --with-subrepo-graphs e .graphifyignore
-status: in-review
+status: done
 owner: andrea/worker-2@mac
 claimed_at: 2026-12-11T15:18Z
 branch: task/T-040-01-wizard-e-install-sh-upgrade-opt-in-grafi
@@ -52,3 +52,4 @@ Solo git, bash e python3.
 - 2026-12-11T15:19Z — andrea/worker-2@mac — preflight ok
 - 2026-12-11T15:34Z — andrea/orchestratore@mac — deliver b8abc7de595540acaf7a6a0f41e6568886de19d2 — owner andrea/worker-2@mac — test-graphify-multirepo-optin.sh ok — persona=andrea — membro=n/d — modello=n/d
 - 2026-12-11T15:36Z — andrea/orchestratore@mac — review approve b8abc7de595540acaf7a6a0f41e6568886de19d2 — giro 1 — revisore andrea/revisore@mac — reviews/T-040-01/round-1.json — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-11T15:36Z — andrea/worker-2@mac — done

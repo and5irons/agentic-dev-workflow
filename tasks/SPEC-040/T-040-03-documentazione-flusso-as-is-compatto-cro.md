@@ -2,11 +2,11 @@
 id: T-040-03
 spec: SPEC-040
 title: Documentazione flusso as-is compatto cross-repo (develop->develop, codice fonte di verità)
-status: in-progress
+status: in-review
 owner: andrea/worker-4@mac
 claimed_at: 2026-12-11T14:30Z
 branch: task/T-040-03-documentazione-flusso-as-is-compatto-cro
-delivered_commit:
+delivered_commit: d87813b7337bd70fbf22cb87163c69c915cb622c
 approved_commit: 
 review_round:
 criteria_format: ids
@@ -16,6 +16,8 @@ requires:
 external_spec:
 external_id:
 created_at: 2026-12-11T14:26Z
+review_mode: report
+delivery_base: a7710a9907ff0b23d101e2a34edd4f744b059d5e
 ---
 
 # T-040-03 — Documentazione flusso as-is compatto cross-repo (develop->develop, codice fonte di verità)
@@ -45,3 +47,4 @@ Solo git, bash e python3.
 ## Log
 - 2026-12-11T14:30Z — andrea/worker-4@mac — claim (era todo)
 - 2026-12-11T14:30Z — andrea/worker-4@mac — preflight ok
+- 2026-12-11T14:42Z — andrea/orchestratore@mac — deliver d87813b7337bd70fbf22cb87163c69c915cb622c — owner andrea/worker-4@mac — test-doc-graphify-multirepo.sh ok — persona=andrea — membro=n/d — modello=n/d

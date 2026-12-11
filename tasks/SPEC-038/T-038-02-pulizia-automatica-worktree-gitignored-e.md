@@ -2,12 +2,12 @@
 id: T-038-02
 spec: SPEC-038
 title: Pulizia automatica worktree gitignored e branch dopo merge e backport
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/worker-1@mac
+claimed_at: 2026-12-11T15:18Z
+branch: task/T-038-02-pulizia-automatica-worktree-gitignored-e
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-038-01
@@ -43,3 +43,4 @@ Solo git, bash e python3.
 ## Note
 
 ## Log
+- 2026-12-11T15:18Z — andrea/worker-1@mac — claim (era todo)

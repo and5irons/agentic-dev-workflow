@@ -1,10 +1,10 @@
 ---
 id: SPEC-038
 title: Stabilità motore v0.6.2: sync_base, pulizia worktree/rami, hook, gate fattibilità test e graphify gitignore
-status: draft
+status: frozen
 author: and5irons@andferriw2
 created_at: 2026-12-11T14:21Z
-frozen_at:
+frozen_at: 2026-12-11T14:28Z
 amends: SPEC-023
 target: corrente
 lane_branch:

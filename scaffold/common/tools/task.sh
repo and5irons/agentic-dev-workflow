@@ -4642,6 +4642,436 @@ _board_layers() {
   done
 }
 
+# Stato normalizzato SDD / Walden per board --json (SPEC-042 RF-6):
+# emette una riga D per ogni spec SDD o Walden, degradando in modo pulito se walden manca o fallisce.
+_board_sdd() {
+  local sref="$1"
+  command -v python3 >/dev/null 2>&1 || return 0
+  python3 - "$sref" "$SPECS_DIR" "$TASKS_DIR" "$REVIEWS_DIR" "$ROOT" <<'PYBSDD' 2>/dev/null || true
+import json
+import os
+import re
+import shutil
+import stat
+import subprocess
+import sys
+
+sref, specs_dir, tasks_dir, reviews_dir, root_dir = sys.argv[1:6]
+root_real = os.path.realpath(root_dir)
+
+
+def git_out(*args):
+    try:
+        r = subprocess.run(["git", *args], capture_output=True, text=True, timeout=10)
+        return r.stdout if r.returncode == 0 else None
+    except Exception:
+        return None
+
+
+tree_raw = git_out("ls-tree", "-r", "--name-only", sref, "--", specs_dir, tasks_dir, reviews_dir, ".walden")
+if tree_raw is None:
+    sys.exit(0)
+tree_files = [line for line in tree_raw.splitlines() if line]
+tree_set = set(tree_files)
+
+spec_manifest_re = re.compile(r"^" + re.escape(specs_dir) + r"/(SPEC-[0-9]+)(?:-[^/]+)?\.md$")
+manifests = []
+for path in tree_files:
+    m = spec_manifest_re.match(path)
+    if m:
+        manifests.append((m.group(1), path))
+
+if not manifests:
+    sys.exit(0)
+
+VALID_FEATURE_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
+AC_LINE_RE = re.compile(
+    r"^(\s*)[-*+]\s+(?:\*\*|`)?(R\d+\.AC\d+)(?:(?:\*\*|`)?\s*[:—–-]|:\*\*)\s*(.*)$"
+)
+ROUND_RE = re.compile(r"^" + re.escape(reviews_dir) + r"/([^/]+)/round-(\d+)\.json$")
+
+
+def parse_frontmatter_text(body):
+    fm = {}
+    covers = []
+    lines = (body or "").splitlines()
+    if not lines or lines[0].strip() != "---":
+        return fm, covers
+    i = 1
+    while i < len(lines) and lines[i].strip() != "---":
+        line = lines[i]
+        if ":" in line and not line[0].isspace():
+            key, val = line.split(":", 1)
+            key = key.strip()
+            val = val.strip()
+            if key not in fm:
+                fm[key] = val
+            if key == "covers":
+                if val:
+                    cleaned = val[1:-1] if val.startswith("[") and val.endswith("]") else val
+                    for part in re.split(r"[,\s]+", cleaned):
+                        tok = part.strip().strip("'\"")
+                        if tok and tok not in covers:
+                            covers.append(tok)
+                else:
+                    j = i + 1
+                    while j < len(lines) and lines[j].strip() != "---":
+                        m = re.match(r"^\s+-\s+(.+?)\s*$", lines[j])
+                        if not m:
+                            break
+                        tok = m.group(1).strip().strip("'\"")
+                        if tok and tok not in covers:
+                            covers.append(tok)
+                        j += 1
+                    i = j - 1
+        i += 1
+    return fm, covers
+
+
+def parse_requirements_ac_ids(text):
+    ids = []
+    seen = set()
+    in_fence = False
+    fence_char = ""
+    for line in (text or "").splitlines():
+        stripped = line.strip()
+        fm_fence = re.match(r"^(`{3,}|~{3,})", stripped)
+        if fm_fence:
+            ch = fm_fence.group(1)[0]
+            if not in_fence:
+                in_fence = True
+                fence_char = ch
+            elif ch == fence_char:
+                in_fence = False
+                fence_char = ""
+            continue
+        if in_fence or stripped.startswith(">"):
+            continue
+        m_ac = AC_LINE_RE.match(line)
+        if m_ac:
+            ac_id = m_ac.group(2)
+            if ac_id not in seen:
+                seen.add(ac_id)
+                ids.append(ac_id)
+    return ids
+
+
+def safe_read_local(rel_parts):
+    cand = os.path.join(root_real, *rel_parts)
+    if not os.path.lexists(cand):
+        return None, False
+    expected_dir = os.path.realpath(os.path.join(root_real, *rel_parts[:-1]))
+    try:
+        if os.path.commonpath([root_real, expected_dir]) != root_real:
+            return None, True
+        resolved = os.path.realpath(cand)
+        if os.path.commonpath([root_real, resolved]) != root_real:
+            return None, True
+        if os.path.commonpath([expected_dir, resolved]) != expected_dir:
+            return None, True
+        st = os.stat(resolved)
+        if not stat.S_ISREG(st.st_mode):
+            return None, True
+        with open(resolved, "r", encoding="utf-8", errors="replace") as fh:
+            return fh.read(524288), True
+    except OSError:
+        return None, True
+
+
+def read_walden_doc(feature, doc_name):
+    text, existed_local = safe_read_local((".walden", "specs", feature, doc_name))
+    if existed_local:
+        return text
+    rel = f".walden/specs/{feature}/{doc_name}"
+    if rel in tree_set:
+        return git_out("show", f"{sref}:{rel}")
+    return None
+
+
+rev_by_task = {}
+for path in tree_files:
+    m = ROUND_RE.match(path)
+    if m:
+        rev_by_task.setdefault(m.group(1), []).append((int(m.group(2)), 0, path))
+
+tasks_by_spec = {}
+task_re = re.compile(r"^" + re.escape(tasks_dir) + r"/(SPEC-[0-9]+)/(T-[^/]+\.md)$")
+for path in tree_files:
+    m = task_re.match(path)
+    if m:
+        tasks_by_spec.setdefault(m.group(1), []).append(path)
+
+
+def task_trace_from_git(spec_id, ac_ids):
+    req_set = set(ac_ids)
+    ac_tasks = {ac_id: [] for ac_id in ac_ids}
+    unknown_covers = 0
+    tpaths = sorted(tasks_by_spec.get(spec_id, []))
+    for tpath in tpaths:
+        tbody = git_out("show", f"{sref}:{tpath}") or ""
+        tfm, covers = parse_frontmatter_text(tbody)
+        tid = tfm.get("id") or os.path.splitext(os.path.basename(tpath))[0]
+        tstatus = tfm.get("status", "").strip()
+        candidates = list(rev_by_task.get(tid, []))
+        fm_report = (tfm.get("review_report") or "").strip()
+        fm_round_raw = (tfm.get("review_round") or "").strip()
+        fm_round = int(fm_round_raw) if fm_round_raw.isdigit() else 0
+        if fm_report and fm_report in tree_set:
+            rm = re.search(r"round-(\d+)\.json$", fm_report)
+            rnum = int(rm.group(1)) if rm else fm_round
+            candidates.append((rnum, 1, fm_report))
+        verdict = None
+        if candidates:
+            candidates.sort(key=lambda item: (item[0], item[1]))
+            _, _, rpath = candidates[-1]
+            rraw = git_out("show", f"{sref}:{rpath}")
+            if rraw:
+                try:
+                    rdata = json.loads(rraw)
+                    v = rdata.get("verdict") if isinstance(rdata, dict) else None
+                    verdict = v if v in ("approve", "changes") else "invalid"
+                except ValueError:
+                    verdict = "invalid"
+        elif (tfm.get("approved_commit") or "").strip():
+            verdict = "approve"
+        verified = (tstatus == "done" and verdict == "approve")
+        for c in covers:
+            if c in req_set:
+                ac_tasks[c].append(verified)
+            else:
+                unknown_covers += 1
+    covered_ac = sum(1 for ac in ac_ids if ac_tasks[ac])
+    verified_ac = sum(1 for ac in ac_ids if ac_tasks[ac] and all(ac_tasks[ac]))
+    uncovered_ac = len(ac_ids) - covered_ac
+    return len(tpaths), covered_ac, verified_ac, uncovered_ac, unknown_covers
+
+
+def find_walden_bin():
+    b = shutil.which("walden")
+    if b:
+        return b
+    home_bin = os.path.join(os.environ.get("HOME", ""), ".local", "bin", "walden")
+    if home_bin and os.path.isfile(home_bin) and os.access(home_bin, os.X_OK):
+        return home_bin
+    return None
+
+
+def extract_walden_phases(data):
+    phases = {}
+    res = data.get("result") if isinstance(data.get("result"), dict) else {}
+    docs = res.get("documents") if isinstance(res.get("documents"), list) else data.get("documents")
+    if isinstance(docs, list):
+        for item in docs:
+            if not isinstance(item, dict):
+                continue
+            name = str(item.get("name") or item.get("phase") or "").strip().lower()
+            if name.endswith(".md"):
+                name = name[:-3]
+            if name:
+                phases[name] = item
+    ph = res.get("phases") if res.get("phases") is not None else data.get("phases")
+    if isinstance(ph, dict):
+        for k, v in ph.items():
+            name = str(k).strip().lower()
+            if name.endswith(".md"):
+                name = name[:-3]
+            if isinstance(v, dict):
+                phases.setdefault(name, v)
+            elif isinstance(v, str):
+                phases.setdefault(name, {"status": v})
+    elif isinstance(ph, list):
+        for item in ph:
+            if not isinstance(item, dict):
+                continue
+            name = str(item.get("phase") or item.get("name") or "").strip().lower()
+            if name.endswith(".md"):
+                name = name[:-3]
+            if name:
+                phases.setdefault(name, item)
+    return phases
+
+
+def map_walden_phase(info):
+    if not isinstance(info, dict):
+        return "missing"
+    st = str(info.get("status") or "").strip().lower()
+    fresh = info.get("fresh")
+    stale = info.get("stale")
+    if st in ("", "missing", "absent", "none"):
+        return "missing"
+    if fresh is False or stale is True or st == "stale":
+        return "stale"
+    if st == "approved":
+        return "approved"
+    return "draft"
+
+
+walden_bin = None
+walden_checked = False
+
+for spec_id, mpath in manifests:
+    mbody = git_out("show", f"{sref}:{mpath}") or ""
+    fm, _ = parse_frontmatter_text(mbody)
+    wf = fm.get("walden_feature", "").strip()
+    eng = fm.get("spec_engine", "").strip()
+    spec_prefix = f"{specs_dir}/{spec_id}/"
+    has_spec_dir = any(p.startswith(spec_prefix) for p in tree_files)
+
+    if wf or eng == "walden":
+        engine = "walden"
+    elif eng == "sdd" or (eng != "legacy" and has_spec_dir):
+        engine = "sdd"
+    else:
+        continue
+
+    if engine == "sdd":
+        req_rel = f"{specs_dir}/{spec_id}/requirements.md"
+        des_rel = f"{specs_dir}/{spec_id}/design.md"
+        req_exists = req_rel in tree_set
+        des_exists = des_rel in tree_set
+        req_text = (git_out("show", f"{sref}:{req_rel}") or "") if req_exists else ""
+        ac_ids = parse_requirements_ac_ids(req_text) if req_exists else []
+        task_count, covered_ac, verified_ac, uncovered_ac, unknown_covers = task_trace_from_git(spec_id, ac_ids)
+        total_ac = len(ac_ids)
+        holes = uncovered_ac + unknown_covers
+        pr = fm.get("phase_requirements", "").strip()
+        pd = fm.get("phase_design", "").strip()
+        pt = fm.get("phase_tasks", "").strip()
+        p_req = "missing" if not req_exists else ("approved" if pr == "approved" else "draft")
+        p_des = "missing" if not des_exists else ("approved" if pd == "approved" else "draft")
+        if pt == "approved":
+            p_tsk = "approved" if task_count > 0 else "missing"
+        elif pt == "draft" or task_count > 0:
+            p_tsk = "draft"
+        else:
+            p_tsk = "missing"
+        rtf = (
+            p_req == "approved"
+            and p_des == "approved"
+            and p_tsk == "approved"
+            and total_ac > 0
+            and covered_ac == total_ac
+            and holes == 0
+            and task_count > 0
+        )
+        print(f"D\t{spec_id}\tsdd\t\t{p_req}\t{p_des}\t{p_tsk}\t{1 if rtf else 0}\t{total_ac}\t{covered_ac}\t{verified_ac}\t{holes}")
+    else:
+        wf_valid = bool(wf and VALID_FEATURE_RE.fullmatch(wf))
+        p_req = p_des = p_tsk = "missing"
+        total_ac = covered_ac = verified_ac = holes = 0
+        walden_status_ok = False
+        trace_ok = False
+
+        if wf_valid:
+            if not walden_checked:
+                walden_bin = find_walden_bin()
+                walden_checked = True
+            if walden_bin:
+                try:
+                    st_proc = subprocess.run(
+                        [walden_bin, "status", wf, "--json"],
+                        cwd=root_dir,
+                        stdin=subprocess.DEVNULL,
+                        capture_output=True,
+                        text=True,
+                        timeout=5,
+                    )
+                    if st_proc.returncode == 0 and st_proc.stdout.strip():
+                        st_data = json.loads(st_proc.stdout)
+                        if isinstance(st_data, dict):
+                            st_res = st_data.get("result") if isinstance(st_data.get("result"), dict) else {}
+                            if st_data.get("ok") is not False and st_res.get("exit_code", 0) in (0, None):
+                                phases = extract_walden_phases(st_data)
+                                if phases:
+                                    walden_status_ok = True
+                                    p_req = map_walden_phase(phases.get("requirements"))
+                                    p_des = map_walden_phase(phases.get("design"))
+                                    p_tsk = map_walden_phase(phases.get("tasks"))
+                except Exception:
+                    walden_status_ok = False
+
+                try:
+                    tr_proc = subprocess.run(
+                        [walden_bin, "trace", wf, "--json"],
+                        cwd=root_dir,
+                        stdin=subprocess.DEVNULL,
+                        capture_output=True,
+                        text=True,
+                        timeout=5,
+                    )
+                    if tr_proc.returncode == 0 and tr_proc.stdout.strip():
+                        tr_data = json.loads(tr_proc.stdout)
+                        if isinstance(tr_data, dict):
+                            tr_res = tr_data.get("result") if isinstance(tr_data.get("result"), dict) else {}
+                            if tr_data.get("ok") is not False and tr_res.get("exit_code", 0) in (0, None):
+                                tobj = tr_res.get("trace") if isinstance(tr_res.get("trace"), dict) else (
+                                    tr_data.get("trace") if isinstance(tr_data.get("trace"), dict) else tr_res or tr_data
+                                )
+                                stmts = tobj.get("statements") if isinstance(tobj, dict) else None
+                                if isinstance(stmts, list):
+                                    stmt_ids = []
+                                    seen_s = set()
+                                    for item in stmts:
+                                        sid = (item.get("id") if isinstance(item, dict) else str(item or "")).strip()
+                                        if sid and sid not in seen_s:
+                                            seen_s.add(sid)
+                                            stmt_ids.append(sid)
+                                    holes_raw = tobj.get("holes") if isinstance(tobj, dict) else None
+                                    if isinstance(holes_raw, list):
+                                        holes = len(holes_raw)
+                                    elif isinstance(holes_raw, int) and holes_raw >= 0:
+                                        holes = holes_raw
+                                    else:
+                                        holes = 0
+                                    total_ac = len(stmt_ids)
+                                    if any(isinstance(s, dict) and "covered" in s for s in stmts):
+                                        covered_ac = sum(1 for s in stmts if isinstance(s, dict) and s.get("covered"))
+                                    else:
+                                        covered_ac = max(0, total_ac - holes)
+                                    if any(isinstance(s, dict) and "verified" in s for s in stmts):
+                                        verified_ac = sum(1 for s in stmts if isinstance(s, dict) and s.get("verified"))
+                                    else:
+                                        _, _, verified_ac, _, _ = task_trace_from_git(spec_id, stmt_ids)
+                                    trace_ok = True
+                except Exception:
+                    trace_ok = False
+
+            if not walden_status_ok:
+                fallback = {}
+                for pname, fname in (("requirements", "requirements.md"), ("design", "design.md"), ("tasks", "tasks.md")):
+                    content = read_walden_doc(wf, fname)
+                    if content is None:
+                        fallback[pname] = "missing"
+                    else:
+                        dfm, _ = parse_frontmatter_text(content)
+                        dst = dfm.get("status", "").strip().lower()
+                        if dst == "approved":
+                            fallback[pname] = "approved"
+                        elif dst == "stale":
+                            fallback[pname] = "stale"
+                        else:
+                            fallback[pname] = "draft"
+                p_req, p_des, p_tsk = fallback["requirements"], fallback["design"], fallback["tasks"]
+
+            if not trace_ok:
+                req_content = read_walden_doc(wf, "requirements.md")
+                ac_ids = parse_requirements_ac_ids(req_content) if req_content else []
+                _, covered_ac, verified_ac, uncovered_ac, unknown_covers = task_trace_from_git(spec_id, ac_ids)
+                total_ac = len(ac_ids)
+                holes = uncovered_ac + unknown_covers
+
+        rtf = (
+            walden_status_ok
+            and p_req == "approved"
+            and p_des == "approved"
+            and p_tsk == "approved"
+            and holes == 0
+        )
+        feat_out = wf if wf_valid else ""
+        print(f"D\t{spec_id}\twalden\t{feat_out}\t{p_req}\t{p_des}\t{p_tsk}\t{1 if rtf else 0}\t{total_ac}\t{covered_ac}\t{verified_ac}\t{holes}")
+PYBSDD
+}
+
 _BOARD_OUT_AWK='
 BEGIN { FS = "\t"; external_id_url = ENVIRON["BOARD_EXTERNAL_ID_URL"] }
 function esc(s) { gsub(/\\/, "\\\\", s); gsub(/"/, "\\\"", s); return "\"" s "\"" }
@@ -4725,6 +5155,13 @@ $1 == "P" {
 $1 == "H" {
   agent_count[$2]++; a = agent_count[$2]
   agent_name[$2,a] = $3; agent_state[$2,a] = $4; next
+}
+$1 == "D" {
+  sp = $2; S_has_sdd[sp] = 1; S_sdd_eng[sp] = $3; S_sdd_feat[sp] = $4
+  S_sdd_req[sp] = $5; S_sdd_des[sp] = $6; S_sdd_tsk[sp] = $7
+  S_sdd_rtf[sp] = ($8 == "1" ? 1 : 0)
+  S_sdd_tot[sp] = $9 + 0; S_sdd_cov[sp] = $10 + 0; S_sdd_ver[sp] = $11 + 0; S_sdd_hol[sp] = $12 + 0
+  next
 }
 END {
   nsec = split("lavorabili in_corso in_revisione in_integrazione da_correggere bloccati fatti altro parcheggiati", SEC, " ")
@@ -4885,7 +5322,7 @@ END {
     }
     exit
   }
-  printf "{\"schema\":%d,\"source\":{\"ref\":%s,\"kind\":%s,\"commit\":%s,\"commit_time\":%s,\"base_ref\":%s},", schema, esc(ref), esc(kind), esc(commit), esc(ctime), esc(base)
+  printf "{\"schema\":%d,\"spec_engine\":%s,\"source\":{\"ref\":%s,\"kind\":%s,\"commit\":%s,\"commit_time\":%s,\"base_ref\":%s},", schema, esc(spec_engine == "" ? "legacy" : spec_engine), esc(ref), esc(kind), esc(commit), esc(ctime), esc(base)
   printf "\"fetched_at\":%s,\"offline\":%s,\"external_id_url\":%s,", (fetched == "" ? "null" : esc(fetched)), offline, esc(external_id_url)
   printf "\"layers\":{\"prs\":{\"available\":%s,\"provider\":%s},\"herdr\":{\"available\":%s,\"scope\":\"locale\"}},",
     (layer["prs"] == "" ? "false" : "true"), (layer["prs"] == "" ? "null" : esc(layer["prs"])),
@@ -4946,7 +5383,15 @@ END {
         (a > 1 ? "," : ""), esc(MC_kind[sp, a]), esc(MC_task[sp, a]), esc(MC_repo[sp, a]),
         esc(MC_status[sp, a]), esc(MC_target[sp, a]), esc(MC_label[sp, a])
     }
-    printf "]}"
+    printf "]"
+    if (S_has_sdd[sp]) {
+      printf ",\"sdd\":{\"engine\":%s,\"feature\":%s,\"phases\":{\"requirements\":%s,\"design\":%s,\"tasks\":%s},\"ready_to_freeze\":%s,\"trace\":{\"total_ac\":%d,\"covered_ac\":%d,\"verified_ac\":%d,\"holes\":%d}}",
+        esc(S_sdd_eng[sp]), (S_sdd_eng[sp] == "walden" && S_sdd_feat[sp] != "" ? esc(S_sdd_feat[sp]) : "null"),
+        esc(S_sdd_req[sp]), esc(S_sdd_des[sp]), esc(S_sdd_tsk[sp]),
+        (S_sdd_rtf[sp] ? "true" : "false"),
+        S_sdd_tot[sp], S_sdd_cov[sp], S_sdd_ver[sp], S_sdd_hol[sp]
+    }
+    printf "}"
   }
   printf "],\"tasks\":["
   for (k = 1; k <= nt; k++) {
@@ -5072,13 +5517,15 @@ cmd_board() {
     fi
   fi
   # La configurazione che conta è quella pubblicata sul ramo di stato, non quella locale.
-  local cfg agentic maxw require_human_test ignore_branches show_merge_main external_id_url cfg_repos has_repos=0 main ahead=0
+  local cfg agentic maxw require_human_test ignore_branches show_merge_main external_id_url cfg_repos has_repos=0 main ahead=0 spec_engine
   cfg="$(git show "$sref:.taskflow" 2>/dev/null || true)"
   agentic="$(printf '%s\n' "$cfg" | awk -F= '/^AGENTIC=/{v=$2} END{print v+0}')"
   maxw="$(printf '%s\n' "$cfg" | awk -F= '/^MAX_WORKERS=/{v=$2} END{print (v=="" ? 100 : v+0)}')"
   # Leggi le chiavi come dati dal ramo di stato, senza eseguire la configurazione remota.
   require_human_test="$(_board_cfg_get "$cfg" REQUIRE_HUMAN_TEST)"
   [ "$require_human_test" = 1 ] || require_human_test=0
+  spec_engine="$(_board_cfg_get "$cfg" SPEC_ENGINE)"
+  case "$spec_engine" in sdd|walden|legacy) ;; *) spec_engine=legacy ;; esac
   ignore_branches="$(_board_cfg_get "$cfg" IGNORE_BRANCHES)"
   show_merge_main="$(_board_cfg_get "$cfg" SHOW_MERGE_MAIN)"
   external_id_url="$(_board_cfg_get "$cfg" EXTERNAL_ID_URL)"
@@ -5093,8 +5540,8 @@ cmd_board() {
   if [ "$BASE_BRANCH" != main ] && git rev-parse -q --verify "$main" >/dev/null; then
     ahead="$(git rev-list --count "$main..$ref" 2>/dev/null || echo 0)"
   fi
-  { _board_rows "$ref" "$sref" "$ignore_branches"; _board_team "$sref"; _board_layers "$offline"; } | \
-    BOARD_EXTERNAL_ID_URL="$external_id_url" awk -v mode="$mode" -v schema="$BOARD_SCHEMA" -v ref="$sref" -v base="$ref" -v kind="$kind" \
+  { _board_rows "$ref" "$sref" "$ignore_branches"; _board_team "$sref"; _board_layers "$offline"; _board_sdd "$sref"; } | \
+    BOARD_EXTERNAL_ID_URL="$external_id_url" awk -v mode="$mode" -v schema="$BOARD_SCHEMA" -v spec_engine="$spec_engine" -v ref="$sref" -v base="$ref" -v kind="$kind" \
     -v commit="$(git rev-parse "$sref")" -v ctime="$(git log -1 --format=%cI "$sref")" \
     -v fetched="$fetched" -v offline="$offline" -v agentic="$agentic" -v maxw="$maxw" \
     -v require_human_test="$require_human_test" \

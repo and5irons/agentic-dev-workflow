@@ -2,11 +2,11 @@
 id: T-042-02
 spec: SPEC-042
 title: validate-spec, approve-phase e gate SDD in freeze e check
-status: in-progress
+status: in-review
 owner: andrea/worker-1@mac
 claimed_at: 2026-12-14T16:52Z
 branch: task/T-042-02-validate-spec-approve-phase-e-gate-sdd-freeze-check
-delivered_commit:
+delivered_commit: b12064b3c07d612b9ec4a26743e99a04044a085b
 approved_commit: 
 review_round:
 criteria_format: ids
@@ -17,6 +17,8 @@ estimate: 45m
 external_spec:
 external_id:
 created_at: 2026-12-14T16:19Z
+review_mode: report
+delivery_base: d8aa1b530afd1b31f9c8ca56c3bbafd0365b3103
 ---
 
 # T-042-02 — validate-spec, approve-phase e gate SDD in freeze e check
@@ -50,3 +52,4 @@ Verificare che `bash`, `git` e `python3` siano eseguibili nell'ambiente corrente
 - 2026-12-14T16:52Z — andrea/worker-1@mac — claim (era todo)
 - 2026-12-14T16:52Z — andrea/worker-1@mac — preflight ok
 - 2026-12-14T16:52Z — andrea/worker-1@mac — preflight ok
+- 2026-12-14T17:27Z — andrea/orchestratore@mac — deliver b12064b3c07d612b9ec4a26743e99a04044a085b — owner andrea/worker-1@mac — test-sdd-spec-phases.sh 143/143 e task.sh check ok — persona=andrea — membro=n/d — modello=n/d

@@ -1,0 +1,29 @@
+{
+  "task": "T-042-01",
+  "round": 2,
+  "sha": "67799e6305c84c83dacf5b7f3ac85d855a2dcbc1",
+  "reviewer": "andrea/revisore@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Invariato rispetto a giro 1 (rebase pulito su develop 78d203c); SPEC_ENGINE=sdd default in scaffold/common/.taskflow e fallback legacy verificati."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Template SDD in specs/ integrati sul ramo base (78d203c) e identici a scaffold/common/specs/."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "new-spec SDD e --legacy invariati rispetto a giro 1; nessun file in specs/ modificato sul ramo task."
+    },
+    {
+      "id": "AC-4",
+      "outcome": "passato",
+      "evidence": "Rebase pulito senza conflitti su 78d203c; parita' root <-> scaffold/common confermata e test-sdd-spec-phases.sh 74/74 OK."
+    }
+  ],
+  "verdict": "approve"
+}

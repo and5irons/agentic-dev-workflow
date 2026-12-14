@@ -7,8 +7,8 @@ owner: andrea/worker-1@mac
 claimed_at: 2026-12-14T16:51Z
 branch: task/T-042-01-spec-engine-sdd-template-ears-design-e-new-spec
 delivered_commit: 67799e6305c84c83dacf5b7f3ac85d855a2dcbc1
-approved_commit: 
-review_round: 1
+approved_commit: 67799e6305c84c83dacf5b7f3ac85d855a2dcbc1
+review_round: 2
 criteria_format: ids
 depends_on:
 level: base
@@ -19,7 +19,7 @@ external_id:
 created_at: 2026-12-14T16:19Z
 review_mode: report
 delivery_base: 78d203c35d3dfc270e3c67ff4c36c1cc1de17a2c
-review_report: reviews/T-042-01/round-1.json
+review_report: reviews/T-042-01/round-2.json
 ---
 
 # T-042-01 — SPEC_ENGINE=sdd in .taskflow, template SDD (requirements.md EARS + design.md) e new-spec
@@ -64,3 +64,4 @@ Verificare che `bash` (compatibile bash 3.2 macOS), `git` e `python3` siano eseg
 - 2026-12-14T16:46Z — andrea/orchestratore@mac — review approve 503269dfe107942123202980b23cc0d0e4710c48 — giro 1 — revisore andrea/revisore@mac — reviews/T-042-01/round-1.json — persona=andrea — membro=n/d — modello=n/d
 - 2026-12-14T16:51Z — andrea/worker-1@mac — claim (era in-review)
 - 2026-12-14T16:51Z — andrea/orchestratore@mac — deliver 67799e6305c84c83dacf5b7f3ac85d855a2dcbc1 — owner andrea/worker-1@mac — rebase su develop dopo template specs/ sul ramo base; 74/74 test ok — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-14T16:52Z — andrea/orchestratore@mac — review approve 67799e6305c84c83dacf5b7f3ac85d855a2dcbc1 — giro 2 — revisore andrea/revisore@mac — reviews/T-042-01/round-2.json — persona=andrea — membro=n/d — modello=n/d

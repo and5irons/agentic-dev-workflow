@@ -1,0 +1,29 @@
+{
+  "task": "T-042-02",
+  "round": 1,
+  "sha": "b12064b3c07d612b9ec4a26743e99a04044a085b",
+  "reviewer": "andrea/revisore@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Ispezione di _sdd_validate_py e cmd_validate_spec (tools/task.sh): valida requirements.md (EARS, Acceptance check:, assenza duplicati), design.md (5 sezioni canoniche e tabella Copertura requisiti) e covers: dei task, con --json ed exit non-zero sui difetti. tests/test-sdd-spec-phases.sh 143/143 OK."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Ispezione di _approve_phase_apply e cmd_approve_phase: richiede identita' persona senza /agente, impone ordine requirements -> design -> tasks, valida fase e aggiorna phase_<fase>: approved via transact."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "Ispezione di spec_is_sdd, _freeze_apply e cmd_freeze: blocca freeze SDD senza validate-spec verde, 3 fasi approved e copertura 100% R*.AC*; supporta --skip-sdd-check registrato in sdd_check_skipped e ## Log."
+    },
+    {
+      "id": "AC-4",
+      "outcome": "passato",
+      "evidence": "cmd_check valida spec SDD attive senza errori sulle spec legacy; bash -n OK; diff -q tools/task.sh <-> scaffold/common/tools/task.sh identici; tests/test-sdd-spec-phases.sh 143/143 OK e task.sh check OK."
+    }
+  ],
+  "verdict": "approve"
+}

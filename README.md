@@ -229,7 +229,7 @@ libreria standard: niente da installare.
    python3 tools/board-view.py --open ../app ../backend
    ```
    Una cartella senza il flusso compare come scheda d'errore, senza fermare le altre.
-4. **Aggiornamento:** ogni 20 secondi (`--every`, da 1 a 3600); gli stessi dati in JSON sono su `/status.json`.
+4. **Aggiornamento:** `avvia.sh` usa 120 secondi di default (`--every N`, da 1 a 3600; `board-view.py` avviato da solo usa 20 s). Dalla dashboard si può mettere in pausa o cambiare l'intervallo di refresh (`?refresh=off` / `?refresh=N`); gli stessi dati in JSON sono su `/status.json`.
 5. **Per fermarla:** `bash tools/avvia.sh --stop` (o `Ctrl+C` se l'hai avviata in primo piano).
 6. **Da un'altra macchina** (il portatile mentre gli agenti girano sul Mac mini, per esempio): la pagina risponde solo
    su 127.0.0.1 e localhost, di proposito. Non aprirla in rete: usa un tunnel SSH dal computer da cui vuoi guardare,

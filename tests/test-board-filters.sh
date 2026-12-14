@@ -35,7 +35,7 @@ data = {"source": {}, "sections": {"fatti": ids}, "tasks": tasks}
 entries = [{"folder": "/x/prog", "data": data}]
 def section(query):
     page = bv.render_page(entries, 20, query)
-    check("<script" not in page.lower(), "script presente")
+    check("<script" not in page.replace('<script src="/board.js" defer></script>', "").lower(), "script inline presente")
     start = page.index("Fatti")
     return page, page[start:page.index("</section>", start)]
 def order(query):
@@ -107,14 +107,15 @@ try:
     url = "http://%s:%d/?done_sort=alpha&done_author=luca%%2Fm%%40x" % (bv.HOST, srv.server_address[1])
     resp = urllib.request.urlopen(url)
     body = resp.read().decode()
-    check("default-src 'none'" in resp.headers["Content-Security-Policy"], "CSP")
-    check('http-equiv="refresh" content="20"' in body, "meta refresh (senza url=: ricarica l'URL corrente con la query)")
-    check("<script" not in body.lower(), "script nella pagina servita")
+    check("default-src 'none'" in resp.headers["Content-Security-Policy"] and "script-src 'self'" in resp.headers["Content-Security-Policy"], "CSP")
+    check('http-equiv="refresh"' not in body, "nessun meta refresh")
+    check('<script src="/board.js" defer></script>' in body and 'data-state-hash="' in body, "live polling via board.js")
+    check("<script" not in body.replace('<script src="/board.js" defer></script>', "").lower(), "script inline nella pagina servita")
     check(re.findall(r"T-\d+-\d+", re.sub(r'href="[^"]*"', "", body[body.index("Fatti"):body.index("</section>", body.index("Fatti"))])) == ["T-0-05", "T-1-01", "T-1-03"], "ordine via HTTP")
     check(urllib.request.urlopen("http://%s:%d/?done_sort=%%ff&done_author=%%ff" % (bv.HOST, srv.server_address[1])).status == 200, "query non valida")
 finally:
     srv.shutdown(); srv.server_close()
 PY
 
-grep -q '<script' "$BV" && fail "board-view.py contiene <script" || true
+grep -qE '<script[^>]*>[^<]' "$BV" && fail "board-view.py contiene script inline" || true
 echo "OK: test-board-filters"

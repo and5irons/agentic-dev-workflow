@@ -152,8 +152,9 @@ tasks = [task("T-7-01", section="lavorabili", status="todo", completed_at="2026-
          task("T-7-02", section="lavorabili", status="todo", completed_at="2026-12-09T10:00Z")]
 page = bv.render_page([{"folder": "/x/prog", "data": {"source": {}, "sections": {"lavorabili": ["T-7-01", "T-7-02"]}, "tasks": tasks}}], 20)
 check(page.index("T-7-01") < page.index("T-7-02"), "lavorabili deve mantenere l'ordine originale")
-# CSP: nessuno script introdotto
-check("<script" not in page, "la pagina non deve contenere script")
+# CSP: nessuno script inline introdotto (solo /board.js esterno)
+check('<script src="/board.js" defer></script>' in page, "deve includere /board.js")
+check("<script" not in page.replace('<script src="/board.js" defer></script>', ""), "la pagina non deve contenere script inline")
 PY
 
 echo "OK: test-board-done-order"

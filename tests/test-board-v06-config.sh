@@ -9,7 +9,7 @@ trap 'rm -rf "$TMP"' EXIT
 
 diff -u "$ROOT/tools/board-view.py" "$ROOT/scaffold/common/tools/board-view.py"
 PYTHONPYCACHEPREFIX="$TMP/pycache" python3 -m py_compile "$ROOT/tools/board-view.py"
-if grep -qi '<script' "$ROOT/tools/board-view.py"; then echo 'board-view.py contiene <script' >&2; exit 1; fi
+if grep -qiE '<script[^>]*>[^<]' "$ROOT/tools/board-view.py"; then echo 'board-view.py contiene script inline' >&2; exit 1; fi
 
 export TASKFLOW_ME=test/worker@local GIT_TERMINAL_PROMPT=0
 
@@ -128,16 +128,29 @@ def stop(process):
 taskflow = read('.taskflow')
 head = git('rev-parse', 'HEAD').strip()
 
-# 1. Senza --allow-freeze (default) e con --readonly: nessun link o form, POST rifiutati con 405.
+# 1. Senza --allow-freeze (default) e con --readonly: Configura rami e dialog in sola lettura visibili,
+#    ma nessun <form> né riferimenti a /action/repo-branches o /action/spec-flow, e POST rifiutati con 405.
 for mode in ((), ('--readonly',)):
     process, origin, request = serve(*mode)
     try:
         code, headers, page = request()
-        assert code == 200 and '<script' not in page.lower()
+        assert code == 200 and '<script' not in page.replace('<script src="/board.js" defer></script>', '').lower()
         assert "default-src 'none'" in headers['Content-Security-Policy']
-        assert 'Configura rami' not in page and 'repo-dialog-' not in page
+        repos = box(page, 'Repo fratelli')
+        for name in ('android', 'ios'):
+            assert '<a class="pill" href="#repo-dialog-0-{}">Configura rami</a>'.format(name) in repos, repos
+            ro_dialog = dialog(page, 'repo-dialog-0-{}'.format(name))
+            assert 'role="dialog"' in ro_dialog and '<a class="pill" href="#">Chiudi</a>' in ro_dialog
+            assert '<form' not in ro_dialog
+            assert 'tools/avvia.sh --allow-freeze' in ro_dialog
+        ro_android = dialog(page, 'repo-dialog-0-android')
+        for value in ('master', 'release', 'develop', 'release, develop'):
+            assert value in ro_android, (value, ro_android)
+        assert '(default globale)' in dialog(page, 'repo-dialog-0-ios')
         assert '/action/repo-branches' not in page and '/action/spec-flow' not in page
         assert 'Correggi rami per repo' not in page
+        if mode == ('--readonly',):
+            assert '<form' not in page
         for path in ('/action/repo-branches', '/action/spec-flow'):
             assert request(path, 'POST', dict(csrf='x', repo='0'))[0] == 405, (mode, path)
             assert request(path)[0] == 404
@@ -148,7 +161,7 @@ assert read('.taskflow') == taskflow and git('rev-parse', 'HEAD').strip() == hea
 process, origin, request = serve('--allow-freeze')
 try:
     code, _, page = request()
-    assert code == 200 and '<script' not in page.lower()
+    assert code == 200 and '<script' not in page.replace('<script src="/board.js" defer></script>', '').lower()
     repos = box(page, 'Repo fratelli')
     for name in ('android', 'ios'):
         assert '<a class="pill" href="#repo-dialog-0-{}">Configura rami</a>'.format(name) in repos, repos
@@ -315,7 +328,7 @@ try:
     assert action.get('state') == 'done', action
     assert 'status: frozen' in read('specs/SPEC-000-*.md')
     page = request()[2]
-    assert 'spec-dialog-0-SPEC-000' not in page and '<script' not in page.lower()
+    assert 'spec-dialog-0-SPEC-000' not in page and '<script' not in page.replace('<script src="/board.js" defer></script>', '').lower()
     assert git('status', '--porcelain') == ''
 finally:
     stop(process)

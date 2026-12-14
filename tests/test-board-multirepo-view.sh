@@ -10,7 +10,7 @@ fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
 python3 -m py_compile "$BV" || fail "py_compile board-view.py"
 rm -rf "$HERE/tools/__pycache__" 2>/dev/null || true
 cmp -s "$BV" "$HERE/scaffold/common/tools/board-view.py" || fail "board-view.py diverge dallo scaffold"
-if grep -q '<script' "$BV"; then fail "board-view.py contiene <script"; fi
+if grep -qE '<script[^>]*>[^<]' "$BV"; then fail "board-view.py contiene script inline"; fi
 
 TZ=UTC BV="$BV" python3 - <<'PY' || fail "rendering multi-repo board-view.py"
 import importlib.util, os, re, sys
@@ -48,7 +48,7 @@ data = {"source": {}, "sections": sections, "tasks": tasks, "repos": repos, "spe
 entries = [{"folder": "/x/prog", "data": data}]
 def render(query=None, ents=entries):
     page = bv.render_page(ents, 20, query)
-    check("<script" not in page.lower(), "script presente")
+    check("<script" not in page.replace('<script src="/board.js" defer></script>', "").lower(), "script inline presente")
     return page
 def box(page, title):
     m = re.search(r"<h2>%s</h2>(.*?)</section>" % title, page, re.S)
@@ -98,7 +98,7 @@ check('aria-current="true">Tutti<' in bar, "Tutti attivo di default")
 for name in ("hub", "android", "ios"):
     check('href="?repo=%s">%s<' % (name, name) in bar, "link repo " + name)
 check(page.index(">Repo<") < page.index('class="kpis"'), "barra in cima al progetto")
-check('<meta http-equiv="refresh" content="20">' in page, "meta refresh")
+check('http-equiv="refresh"' not in page and '<script src="/board.js" defer></script>' in page, "live polling")
 for q, expect in (({"repo": ["android"]}, ["T-1-01", "T-1-02", "T-1-03", "T-1-07"]),
                   ({"repo": ["ios"]}, ["T-1-04", "T-1-05", "T-1-08", "T-2-01"]),
                   ({"repo": ["hub"]}, ["T-1-06", "T-1-09", "T-3-01"])):
@@ -127,7 +127,7 @@ check(got == ["T-1-07"], "fatti filtrati per repo e autore: %r" % got)
 # Valori invalidi / XSS: ricadono su Tutti, nulla di non escapato
 for bad in ("<script>alert(1)</script>", "nope", "ANDROID", "android\"onmouseover=\"x", "../etc", "javascript:alert(1)"):
     p = render({"repo": [bad], "done_sort": ["<u>zz"], "done_author": ["<i>x"]})
-    check("<script" not in p.lower() and "<u>zz" not in p and "<i>x" not in p and "onmouseover" not in p.replace("&quot;", ""), "XSS " + bad)
+    check("<script" not in p.replace('<script src="/board.js" defer></script>', "").lower() and "<u>zz" not in p and "<i>x" not in p and "onmouseover" not in p.replace("&quot;", ""), "XSS " + bad)
     check('aria-current="true">Tutti<' in p, "repo invalido → Tutti: " + bad)
     check(sorted(set(ids(p[p.index('<div class="main">'):p.index('<div class="side">')]))) ==
           sorted(set(ids(page[page.index('<div class="main">'):page.index('<div class="side">')]))), "invalido = default")
@@ -160,9 +160,10 @@ try:
     csp = r.headers["Content-Security-Policy"]
 finally:
     srv.shutdown(); srv.server_close()
-assert csp == "default-src 'none'; style-src 'unsafe-inline'", csp
+assert csp == "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'", csp
 assert "T-1" in body.split('<div class="side">')[0] and "T-2" not in body.split('<div class="side">')[0].split('class="main"')[1], "filtro via HTTP"
-assert 'http-equiv="refresh"' in body and "<script" not in body.lower()
+assert 'http-equiv="refresh"' not in body and '<script src="/board.js" defer></script>' in body
+assert "<script" not in body.replace('<script src="/board.js" defer></script>', "").lower()
 PY
 
 printf 'OK: board-view multi-repo (Repo fratelli, pill Spec/Chi lavora, filtro ?repo=)\n'

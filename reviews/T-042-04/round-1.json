@@ -1,0 +1,29 @@
+{
+  "task": "T-042-04",
+  "round": 1,
+  "sha": "628eb272b3fc5bebc54b042a8091591b97450dd0",
+  "reviewer": "andrea/revisore@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "tools/probes/walden.sh (identico a scaffold/common/tools/probes/walden.sh) usa find_bin su PATH e $HOME/.local/bin/walden, valida walden version --json >= v0.10.4 senza mai installare la CLI; walden in CAPABILITIES. tests/test-walden-adapter.sh 126/126 OK."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "new-spec con SPEC_ENGINE=walden / --walden-feature crea/collega feature via walden feature init; freeze valida 3 fasi approved+fresh via walden status/validate --json con bypass --skip-walden-check; check retrocompatibile su SDD/legacy."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "sync-walden-tasks e new-task --walden-task parsano i leaf task da tasks.md in modo idempotente preservando tutti gli 8 campi protetti (repo, depends_on, level, requires, skills, estimate, status, owner)."
+    },
+    {
+      "id": "AC-4",
+      "outcome": "passato",
+      "evidence": "_walden_after_finish esegue walden task complete/verify --task e sull'ultimo task walden trace + release check --json senza mai mutare .walden/ a mano; parita' root <-> scaffold/common, bash -n OK, 126/126 + 89/89 OK."
+    }
+  ],
+  "verdict": "approve"
+}

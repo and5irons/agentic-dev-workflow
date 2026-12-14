@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.3
+
+- **Default `MAX_WORKERS=100` per nuovi progetti e installazioni**:
+  - Aggiornato il valore di default di `MAX_WORKERS` da `2` a `100` in `scaffold/common/.taskflow`, `tools/init-wizard.sh`, `tools/task.sh` (fallback quando la chiave è assente in `.taskflow`) e `README.md`, così ogni nuovo progetto e installazione parte con fino a 100 worker attivi invece di fermarsi a 2.
+
 ## 0.6.2
 
 - **Stabilità motore, worktree e pulizia rami (`SPEC-038`)**:

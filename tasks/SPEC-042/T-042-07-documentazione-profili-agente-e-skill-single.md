@@ -55,3 +55,4 @@ Verificare che `python3 tools/build-single.py` e `bash tools/task.sh check` sian
 ## Log
 - 2026-12-14T23:11Z — andrea/worker-1@mac — claim (era todo)
 - 2026-12-14T23:11Z — andrea/worker-1@mac — preflight ok
+- 2026-12-14T23:11Z — andrea/worker-1@mac — preflight ok

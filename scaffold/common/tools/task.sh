@@ -734,20 +734,32 @@ _new_spec_apply() {
       _write_default_design_md "SPEC-$n" "$NEW_SPEC_TITLE" "$author" "$ts" "$des_f"
     fi
     printf '%s\n%s\n%s\n' "$f" "$req_f" "$des_f"
+  elif [ "$NEW_SPEC_ENGINE" = walden ]; then
+    fm_set "$f" spec_engine walden
+    fm_set "$f" walden_feature "$NEW_SPEC_WALDEN_FEATURE"
+    fm_set "$f" external_spec ".walden/specs/$NEW_SPEC_WALDEN_FEATURE"
+    printf '%s\n' "$f"
   else
     printf '%s\n' "$f"
   fi
 }
 
 cmd_new_spec() {
-  local usage='Uso: task.sh new-spec "Titolo" [--type standard|hotfix|standalone|custom] [--base <ramo>] [--merge-into <rami|none>] [--legacy] [--wizard]'
-  local title="${1:-}" kind="" base="" destinations="" wizard=0 legacy=0 msg
+  local usage='Uso: task.sh new-spec "Titolo" [--type standard|hotfix|standalone|custom] [--base <ramo>] [--merge-into <rami|none>] [--legacy] [--walden-feature <slug>] [--wizard]'
+  local title="${1:-}" kind="" base="" destinations="" wizard=0 legacy=0 walden_feature="" msg
   [ -n "$title" ] || die "$usage"
   shift
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --wizard) wizard=1; shift ;;
       --legacy) legacy=1; shift ;;
+      --walden-feature)
+        [ "$#" -ge 2 ] && [ -n "${2:-}" ] && [[ "$2" != --* ]] || die "$usage"
+        walden_feature="$2"; shift 2 ;;
+      --walden-feature=*)
+        walden_feature="${1#--walden-feature=}"
+        [ -n "$walden_feature" ] || die "$usage"
+        shift ;;
       --type|--base|--merge-into)
         [ "$#" -ge 2 ] && [[ "$2" != --* ]] || die "$usage"
         case "$1" in --type) kind="$2" ;; --base) base="$2" ;; --merge-into) destinations="$2" ;; esac
@@ -755,6 +767,9 @@ cmd_new_spec() {
       *) die "$usage" ;;
     esac
   done
+  if [ "$legacy" = 1 ] && [ -n "$walden_feature" ]; then
+    die "Non puoi combinare --legacy e --walden-feature."
+  fi
   if [ "$wizard" = 1 ]; then
     kind="$(spec_wizard_answer 'Tipo di spec (standard/hotfix/standalone/custom)' "${kind:-standard}")" || exit 1
     base="$(spec_wizard_answer 'Ramo di partenza' "${base:-$BASE_BRANCH}")" || exit 1
@@ -764,7 +779,31 @@ cmd_new_spec() {
   if msg="$(spec_branch_policy_error "$kind" "$base" "$destinations")"; then die "$msg"; fi
   NEW_SPEC_TITLE="$title"; NEW_SPEC_KIND="$kind"; NEW_SPEC_BASE="$base"; NEW_SPEC_DESTINATIONS="$destinations"
   NEW_SPEC_ENGINE="$SPEC_ENGINE"
-  [ "$legacy" = 1 ] && NEW_SPEC_ENGINE=legacy
+  NEW_SPEC_WALDEN_FEATURE=""
+  if [ "$legacy" = 1 ]; then
+    NEW_SPEC_ENGINE=legacy
+  elif [ -n "$walden_feature" ]; then
+    NEW_SPEC_ENGINE=walden
+    NEW_SPEC_WALDEN_FEATURE="$walden_feature"
+  elif [ "$NEW_SPEC_ENGINE" = walden ]; then
+    NEW_SPEC_WALDEN_FEATURE="$(slug "$title")"
+  fi
+  if [ "$NEW_SPEC_ENGINE" = walden ]; then
+    _walden_valid_feature_slug "$NEW_SPEC_WALDEN_FEATURE" ||
+      die "Slug feature Walden non valido: '${NEW_SPEC_WALDEN_FEATURE}' (usa lettere, cifre, '.', '_' o '-'; es. --walden-feature mio-slug)."
+    if [ -d ".walden/specs/$NEW_SPEC_WALDEN_FEATURE" ]; then
+      info "Feature Walden già presente: collego .walden/specs/$NEW_SPEC_WALDEN_FEATURE"
+    else
+      _walden_require_cli || exit 1
+      local w_out
+      if ! w_out="$("$WALDEN_BIN" feature init "$NEW_SPEC_WALDEN_FEATURE" 2>&1)"; then
+        [ -z "$w_out" ] || printf '%s\n' "$w_out" >&2
+        die "walden feature init $NEW_SPEC_WALDEN_FEATURE fallito."
+      fi
+      [ -d ".walden/specs/$NEW_SPEC_WALDEN_FEATURE" ] ||
+        die "walden feature init $NEW_SPEC_WALDEN_FEATURE non ha creato .walden/specs/$NEW_SPEC_WALDEN_FEATURE/."
+    fi
+  fi
   local created f
   if [ "$PUSH_META" = 1 ]; then
     # Prenotazione atomica: pull → primo ID libero → stub → commit → push; se il push è rifiutato si ricalcola l'ID.
@@ -780,6 +819,8 @@ cmd_new_spec() {
   mkdir -p "$TASKS_DIR/SPEC-$n"
   if [ "$NEW_SPEC_ENGINE" = sdd ]; then
     ok "Creata $f (+ $SPECS_DIR/SPEC-$n/requirements.md e $SPECS_DIR/SPEC-$n/design.md) — compila requisiti e design, poi aggiungi i task con: task.sh new-task SPEC-$n \"Titolo\""
+  elif [ "$NEW_SPEC_ENGINE" = walden ]; then
+    ok "Creata $f (Walden feature: $NEW_SPEC_WALDEN_FEATURE → .walden/specs/$NEW_SPEC_WALDEN_FEATURE) — importa i task con: task.sh sync-walden-tasks SPEC-$n"
   else
     ok "Creata $f — compilala, poi aggiungi i task con: task.sh new-task SPEC-$n \"Titolo\""
   fi
@@ -792,6 +833,14 @@ _new_task_apply() {
   local st; st="$(fm_get "$sf" status)"
   [ "$st" = "done" ] && { echo "✗ $NEW_TASK_SPEC è chiusa: apri una nuova spec (amends: $NEW_TASK_SPEC)." >&2; return 1; }
   [ "$st" = "frozen" ] && echo "→ Attenzione: $NEW_TASK_SPEC è congelata. Aggiungi solo task che non cambiano i requisiti." >&2
+  if [ -n "${NEW_TASK_WALDEN_TASK:-}" ]; then
+    local wf; wf="$(fm_get "$sf" walden_feature)"
+    [ -n "$wf" ] || { echo "✗ $NEW_TASK_SPEC non ha walden_feature: configurato: impossibile usare --walden-task." >&2; return 1; }
+    _walden_valid_feature_slug "$wf" || { echo "✗ $NEW_TASK_SPEC: walden_feature '$wf' non valido." >&2; return 1; }
+    [ -f ".walden/specs/$wf/tasks.md" ] || { echo "✗ File .walden/specs/$wf/tasks.md non trovato." >&2; return 1; }
+    _walden_sync_tasks_py "$NEW_TASK_SPEC" "$wf" "$TASKS_DIR" "$NEW_TASK_WALDEN_TASK" "$NEW_TASK_TITLE" "$NEW_TASK_DEPS" "$(now)"
+    return $?
+  fi
   local num="${NEW_TASK_SPEC#SPEC-}" dir="$TASKS_DIR/$NEW_TASK_SPEC" last n
   mkdir -p "$dir"
   last="$(find "$dir" -name "T-$num-*.md" | sed -n "s/.*T-$num-\([0-9][0-9]*\).*/\1/p" | sort -n | tail -1)"
@@ -803,8 +852,8 @@ _new_task_apply() {
 }
 
 cmd_new_task() {
-  local usage='Uso: task.sh new-task SPEC-NNN "Titolo" [--depends T-..,T-..] [--covers "R1.AC1, R1.AC2"]'
-  local spec="${1:-}" title="${2:-}" deps="" covers=""
+  local usage='Uso: task.sh new-task SPEC-NNN "Titolo" [--depends T-..,T-..] [--covers "R1.AC1, R1.AC2"] [--walden-task <leaf-id>]'
+  local spec="${1:-}" title="${2:-}" deps="" covers="" walden_task=""
   [ "$#" -ge 2 ] && [ -n "$spec" ] && [ -n "$title" ] || die "$usage"
   shift 2
   while [ "$#" -gt 0 ]; do
@@ -812,31 +861,46 @@ cmd_new_task() {
       --depends)
         [ "$#" -ge 2 ] && [[ "${2:-}" != --* ]] || die "$usage"
         deps="$2"; shift 2 ;;
+      --depends=*)
+        deps="${1#--depends=}"; shift ;;
       --covers)
         [ "$#" -ge 2 ] && [[ "${2:-}" != --* ]] || die "$usage"
         case "$2" in *$'\n'*|*$'\r'*) die "Il valore di --covers deve stare su una riga." ;; esac
         covers="$(printf '%s' "$2" | tr ',' '\n' | awk '{gsub(/^[ \t]+|[ \t]+$/,""); if(length($0)) { printf "%s%s", (n++ ? ", " : ""), $0 }}')"
         [ -n "$covers" ] || die "Indica almeno un AC dopo --covers."
         shift 2 ;;
+      --walden-task)
+        [ "$#" -ge 2 ] && [ -n "${2:-}" ] && [[ "$2" != --* ]] || die "$usage"
+        walden_task="$2"; shift 2 ;;
+      --walden-task=*)
+        walden_task="${1#--walden-task=}"
+        [ -n "$walden_task" ] || die "$usage"
+        shift ;;
       *) die "$usage" ;;
     esac
   done
-  NEW_TASK_SPEC="$spec"; NEW_TASK_TITLE="$title"; NEW_TASK_DEPS="$deps"; NEW_TASK_COVERS="$covers"
-  local f
+  NEW_TASK_SPEC="$spec"; NEW_TASK_TITLE="$title"; NEW_TASK_DEPS="$deps"; NEW_TASK_COVERS="$covers"; NEW_TASK_WALDEN_TASK="$walden_task"
+  local f=""
   if [ "$PUSH_META" = 1 ]; then
     # Prenotazione atomica: pull → primo ID libero → stub → commit → push; se il push è rifiutato si ricalcola l'ID.
     lock; require_base
     transact "task($spec): nuovo task \"$title\"" _new_task_apply
-    f="$(git diff-tree --no-commit-id --name-only -r HEAD | head -1)"
+    if [ "${TRANSACTION_CHANGED:-0}" = 1 ]; then
+      f="$(git diff-tree --no-commit-id --name-only -r HEAD | head -1)"
+    fi
   else
     f="$(_new_task_apply)" || exit 1
   fi
-  ok "Creato $f"
+  if [ -n "$f" ]; then
+    ok "Creato $f"
+  else
+    ok "$spec: task Walden $walden_task già sincronizzato (nessuna modifica)."
+  fi
 }
 
 # Ambiente richiesto (SPEC-003): capacità che un task può dichiarare in requires:.
 # Catalogo di base, più le sonde del progetto in tools/probes/ e tools/probes.local/ (<nome>.sh).
-CAPABILITIES="git python3 node android-sdk android-emulator adb-device xcode ios-simulator godot4 gh glab herdr"
+CAPABILITIES="git python3 node android-sdk android-emulator adb-device xcode ios-simulator godot4 gh glab herdr walden"
 known_capability() {
   local c="$1" base
   in_list "$c" "$CAPABILITIES" && return 0
@@ -1189,6 +1253,7 @@ spec_is_sdd() {
   eng="$(fm_get "$sf" spec_engine)"
   [ "$eng" = sdd ] && return 0
   [ "$eng" != walden ] || return 1
+  [ -z "$(fm_get "$sf" walden_feature)" ] || return 1
   id="$(fm_get "$sf" id)"
   [ -n "$id" ] && [ -d "$SPECS_DIR/$id" ]
 }
@@ -2482,9 +2547,1075 @@ cmd_approve_phase() {
   fi
 }
 
+# ---------- Adapter opzionale Walden (SPEC-042 RF-4) ----------
+# Strettamente opzionale: non installa né scarica mai la CLI walden e non modifica mai file sotto .walden/ a mano.
+_walden_bin() {
+  if command -v walden >/dev/null 2>&1; then
+    command -v walden
+    return 0
+  fi
+  if [ -x "$HOME/.local/bin/walden" ]; then
+    printf '%s\n' "$HOME/.local/bin/walden"
+    return 0
+  fi
+  return 1
+}
+
+_walden_valid_feature_slug() {
+  local s="${1:-}"
+  [ -n "$s" ] || return 1
+  case "$s" in *..*|*/*|*\\*) return 1 ;; esac
+  printf '%s' "$s" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]*$'
+}
+
+_walden_parse_version() {
+  local raw="$1"
+  if command -v python3 >/dev/null 2>&1; then
+    WALDEN_RAW="$raw" python3 - <<'PY'
+import json
+import os
+import re
+import sys
+
+raw = os.environ.get("WALDEN_RAW", "")
+candidates = []
+try:
+    data = json.loads(raw)
+    if isinstance(data, dict):
+        if data.get("ok") is False:
+            sys.exit(2)
+        res = data.get("result") if isinstance(data.get("result"), dict) else {}
+        for val in (
+            data.get("version"),
+            data.get("cli_version"),
+            res.get("version"),
+            res.get("cli_version"),
+            res.get("summary"),
+        ):
+            if isinstance(val, str) and val.strip():
+                candidates.append(val)
+except Exception:
+    pass
+candidates.append(raw)
+
+ver = None
+for text in candidates:
+    m = re.search(r"v?(\d+)\.(\d+)\.(\d+)", text)
+    if m:
+        ver = (int(m.group(1)), int(m.group(2)), int(m.group(3)))
+        break
+
+if ver is None:
+    sys.exit(2)
+
+print(f"{ver[0]}.{ver[1]}.{ver[2]}")
+sys.exit(0 if ver >= (0, 10, 4) else 1)
+PY
+  else
+    printf '%s\n' "$raw" | awk '
+      { buf = buf "\n" $0 }
+      END {
+        if (buf ~ /"ok"[[:space:]]*:[[:space:]]*false/) exit 2
+        if (match(buf, /[0-9]+\.[0-9]+\.[0-9]+/)) {
+          v = substr(buf, RSTART, RLENGTH)
+          split(v, a, ".")
+          maj = a[1] + 0; min = a[2] + 0; pat = a[3] + 0
+          print maj "." min "." pat
+          if (maj > 0 || (maj == 0 && (min > 10 || (min == 10 && pat >= 4)))) exit 0
+          exit 1
+        }
+        exit 2
+      }
+    '
+  fi
+}
+
+_walden_require_cli() {
+  local bin raw ver rc=0
+  WALDEN_BIN=""; WALDEN_VERSION=""
+  bin="$(_walden_bin)" || {
+    echo "✗ CLI walden non trovata (cercata in PATH e \$HOME/.local/bin/walden). Installa manualmente walden >= v0.10.4." >&2
+    return 1
+  }
+  raw="$("$bin" version --json 2>&1)" || {
+    echo "✗ CLI walden ($bin): 'walden version --json' fallito (richiesto >= v0.10.4)." >&2
+    return 3
+  }
+  ver="$(_walden_parse_version "$raw")" || rc=$?
+  case "$rc" in
+    0)
+      WALDEN_BIN="$bin"
+      WALDEN_VERSION="$ver"
+      return 0 ;;
+    1)
+      echo "✗ CLI walden v$ver non compatibile ($bin): richiesto >= v0.10.4. Aggiorna manualmente walden." >&2
+      return 2 ;;
+    *)
+      echo "✗ CLI walden ($bin): versione non rilevabile da 'walden version --json' (richiesto >= v0.10.4)." >&2
+      return 3 ;;
+  esac
+}
+
+spec_is_walden() {
+  local sf="$1"
+  [ -f "$sf" ] || return 1
+  [ -n "$(fm_get "$sf" walden_feature)" ] || [ "$(fm_get "$sf" spec_engine)" = walden ]
+}
+
+_walden_validate_freeze() {
+  local spec_id="$1" wf="$2"
+  _walden_valid_feature_slug "$wf" || { echo "✗ $spec_id: walden_feature '$wf' non valido." >&2; return 1; }
+  _walden_require_cli || return 1
+  [ -d ".walden/specs/$wf" ] || { echo "✗ $spec_id: directory feature Walden assente (.walden/specs/$wf/)." >&2; return 1; }
+  command -v python3 >/dev/null 2>&1 || { echo "✗ La verifica Walden richiede python3." >&2; return 1; }
+  local status_out="" status_rc=0 val_out="" val_rc=0
+  status_out="$("$WALDEN_BIN" status "$wf" --json 2>&1)" || status_rc=$?
+  val_out="$("$WALDEN_BIN" validate "$wf" --all --json 2>&1)" || val_rc=$?
+  W_SPEC_ID="$spec_id" W_FEATURE="$wf" \
+  W_STATUS_OUT="$status_out" W_STATUS_RC="$status_rc" \
+  W_VAL_OUT="$val_out" W_VAL_RC="$val_rc" \
+  python3 - <<'PYWFRZ'
+import json
+import os
+import sys
+
+spec_id = os.environ["W_SPEC_ID"]
+feature = os.environ["W_FEATURE"]
+status_out = os.environ["W_STATUS_OUT"]
+status_rc = int(os.environ["W_STATUS_RC"])
+val_out = os.environ["W_VAL_OUT"]
+val_rc = int(os.environ["W_VAL_RC"])
+
+errors = []
+REQUIRED_PHASES = ("requirements", "design", "tasks")
+
+
+def parse_json_payload(raw, label):
+    try:
+        data = json.loads(raw)
+        if isinstance(data, dict):
+            return data
+        errors.append(f"[{label}] output JSON non è un oggetto per '{feature}'")
+        return None
+    except Exception:
+        snippet = raw.strip().splitlines()[0] if raw.strip() else "output vuoto"
+        errors.append(f"[{label}] output JSON non valido per '{feature}': {snippet[:200]}")
+        return None
+
+
+def extract_phases(data):
+    phases = {}
+    res = data.get("result") if isinstance(data.get("result"), dict) else {}
+    docs = res.get("documents") if isinstance(res.get("documents"), list) else data.get("documents")
+    if isinstance(docs, list):
+        for item in docs:
+            if not isinstance(item, dict):
+                continue
+            name = str(item.get("name") or item.get("phase") or "").strip().lower()
+            if name.endswith(".md"):
+                name = name[:-3]
+            if name:
+                phases[name] = item
+    ph = res.get("phases") if res.get("phases") is not None else data.get("phases")
+    if isinstance(ph, dict):
+        for k, v in ph.items():
+            name = str(k).strip().lower()
+            if name.endswith(".md"):
+                name = name[:-3]
+            if isinstance(v, dict):
+                phases.setdefault(name, v)
+            elif isinstance(v, str):
+                phases.setdefault(name, {"status": v})
+    elif isinstance(ph, list):
+        for item in ph:
+            if not isinstance(item, dict):
+                continue
+            name = str(item.get("phase") or item.get("name") or "").strip().lower()
+            if name.endswith(".md"):
+                name = name[:-3]
+            if name:
+                phases.setdefault(name, item)
+    return phases
+
+
+st_data = parse_json_payload(status_out, "walden status")
+if st_data is not None:
+    st_res = st_data.get("result") if isinstance(st_data.get("result"), dict) else {}
+    if status_rc != 0 or st_data.get("ok") is False or st_res.get("exit_code", 0) not in (0, None):
+        summary = st_res.get("summary") or st_data.get("summary") or f"exit {status_rc}"
+        errors.append(f"[walden status] fallito per '{feature}': {summary}")
+    else:
+        phases = extract_phases(st_data)
+        for p in REQUIRED_PHASES:
+            info = phases.get(p)
+            if not isinstance(info, dict):
+                errors.append(f"[walden status] fase '{p}' assente nella risposta per '{feature}'")
+                continue
+            st = str(info.get("status") or "").strip().lower()
+            if st != "approved":
+                errors.append(f"[walden status] fase '{p}' non approvata (status={st or 'n/d'})")
+            fresh = info.get("fresh")
+            stale = info.get("stale")
+            if fresh is False or stale is True or (fresh is not True and stale is not False):
+                errors.append(f"[walden status] fase '{p}' non fresca (fresh={fresh})")
+elif status_rc != 0 and not errors:
+    errors.append(f"[walden status] exit {status_rc}")
+
+val_data = parse_json_payload(val_out, "walden validate")
+if val_data is not None:
+    val_res = val_data.get("result") if isinstance(val_data.get("result"), dict) else {}
+    val_errs = val_res.get("errors") if isinstance(val_res.get("errors"), list) else val_data.get("errors")
+    failed = (
+        val_rc != 0
+        or val_data.get("ok") is False
+        or val_res.get("exit_code", 0) not in (0, None)
+        or val_res.get("valid") is False
+        or val_data.get("valid") is False
+        or (isinstance(val_errs, list) and len(val_errs) > 0)
+    )
+    if failed:
+        summary = val_res.get("summary") or val_data.get("summary") or f"exit {val_rc}"
+        errors.append(f"[walden validate] validazione fallita per '{feature}': {summary}")
+        if isinstance(val_errs, list):
+            for ve in val_errs:
+                errors.append(f"[walden validate] {ve}")
+elif val_rc != 0 and not errors:
+    errors.append(f"[walden validate] exit {val_rc}")
+
+if errors:
+    for err in errors:
+        print(f"✗ {spec_id}: {err}", file=sys.stderr)
+    sys.exit(1)
+sys.exit(0)
+PYWFRZ
+}
+
+_walden_sync_tasks_py() {
+  local spec_id="$1" wf="$2" tasks_dir="$3" only_leaf="${4:-}" override_title="${5:-}" override_deps="${6:-}" now_ts="${7:-$(now)}"
+  command -v python3 >/dev/null 2>&1 || { echo "✗ La sincronizzazione task Walden richiede python3." >&2; return 1; }
+  python3 - "$spec_id" "$wf" "$tasks_dir" "$only_leaf" "$override_title" "$override_deps" "$now_ts" <<'PYWSYNC'
+import ast
+import json
+import re
+import shlex
+import sys
+from pathlib import Path
+
+spec_id, feature, tasks_dir_str, only_leaf, override_title, override_deps, now_ts = sys.argv[1:]
+tasks_md_path = Path(".walden") / "specs" / feature / "tasks.md"
+tasks_dir = Path(tasks_dir_str)
+spec_tasks_dir = tasks_dir / spec_id
+template_path = tasks_dir / "_TEMPLATE.md"
+
+if not tasks_md_path.is_file():
+    print(f"✗ File non trovato: {tasks_md_path}", file=sys.stderr)
+    sys.exit(1)
+
+TASK_LINE_RE = re.compile(r"^(\s*)[-*+]\s+\[([ xX])\]\s+(\d+(?:\.\d+)*)\.?\s+(.+?)\s*$")
+REQ_RE = re.compile(r"^(\s*)(?:[-*+]\s+)?(?:\*\*)?Requirements(?:\*\*)?\s*:\s*(.*)$", re.IGNORECASE)
+DESIGN_RE = re.compile(r"^(\s*)(?:[-*+]\s+)?(?:\*\*)?Design(?:\*\*)?\s*:\s*(.*)$", re.IGNORECASE)
+VERIF_RE = re.compile(r"^(\s*)(?:[-*+]\s+)?(?:\*\*)?Verification(?:\*\*)?\s*:\s*(.*)$", re.IGNORECASE)
+CMD_RE = re.compile(r"^(\s*)(?:[-*+]\s+)?(?:\*\*)?command(?:\*\*)?\s*:\s*(.*)$", re.IGNORECASE)
+EXPECT_RE = re.compile(r"^(\s*)(?:[-*+]\s+)?(?:\*\*)?expect_output(?:\*\*)?\s*:\s*(.*)$", re.IGNORECASE)
+COVERS_RE = re.compile(r"^(\s*)(?:[-*+]\s+)?(?:\*\*)?covers(?:\*\*)?\s*:\s*(.*)$", re.IGNORECASE)
+
+
+def slugify(text):
+    s = re.sub(r"[^a-z0-9]", "-", text.lower())
+    s = re.sub(r"-+", "-", s).strip("-")
+    return s[:40]
+
+
+def parse_id_list(raw):
+    val = raw.strip()
+    if not val:
+        return []
+    if val.startswith("[") and val.endswith("]"):
+        for loader in (json.loads, ast.literal_eval):
+            try:
+                arr = loader(val)
+                if isinstance(arr, list):
+                    return [str(x).strip().strip("`") for x in arr if str(x).strip()]
+            except Exception:
+                pass
+        val = val[1:-1]
+    out = []
+    for part in re.split(r"[,\s]+", val):
+        tok = part.strip().strip("`'\"")
+        if tok and tok not in out:
+            out.append(tok)
+    return out
+
+
+def parse_command_value(raw):
+    val = raw.strip()
+    if not val:
+        return ""
+    if val.startswith("[") and val.endswith("]"):
+        for loader in (json.loads, ast.literal_eval):
+            try:
+                arr = loader(val)
+                if isinstance(arr, list):
+                    return " ".join(shlex.quote(str(x)) for x in arr)
+            except Exception:
+                pass
+    if (val.startswith('"') and val.endswith('"')) or (val.startswith("'") and val.endswith("'")):
+        try:
+            parsed = json.loads(val) if val.startswith('"') else ast.literal_eval(val)
+            if isinstance(parsed, str):
+                return parsed
+        except Exception:
+            return val[1:-1]
+    return val.strip("`")
+
+
+def parse_string_value(raw):
+    val = raw.strip()
+    if not val:
+        return ""
+    if (val.startswith('"') and val.endswith('"')) or (val.startswith("'") and val.endswith("'")):
+        try:
+            parsed = json.loads(val) if val.startswith('"') else ast.literal_eval(val)
+            if isinstance(parsed, str):
+                return parsed
+        except Exception:
+            return val[1:-1]
+    return val.strip("`")
+
+
+def parse_walden_tasks_md(path):
+    raw_lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    idx = 0
+    if raw_lines and raw_lines[0].strip() == "---":
+        idx = 1
+        while idx < len(raw_lines) and raw_lines[idx].strip() != "---":
+            idx += 1
+        idx += 1
+
+    tasks = []
+    in_fence = False
+    current = None
+    section = None
+    verif_indent = -1
+
+    for line in raw_lines[idx:]:
+        stripped = line.strip()
+        if stripped.startswith("```"):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
+        if stripped.startswith("#"):
+            current = None
+            section = None
+            continue
+
+        tm = TASK_LINE_RE.match(line)
+        if tm:
+            indent = len(tm.group(1).expandtabs(2))
+            checked = tm.group(2).lower() == "x"
+            tid = tm.group(3)
+            title = tm.group(4).strip()
+            current = {
+                "id": tid,
+                "title": title,
+                "checked": checked,
+                "indent": indent,
+                "requirements": [],
+                "design": [],
+                "verifications": [],
+            }
+            tasks.append(current)
+            section = None
+            verif_indent = -1
+            continue
+
+        if current is None or not stripped:
+            continue
+
+        line_indent = len(line[: len(line) - len(line.lstrip())].expandtabs(2))
+        if line_indent <= current["indent"]:
+            current = None
+            section = None
+            continue
+
+        rm = REQ_RE.match(line)
+        if rm:
+            section = "requirements"
+            for item in parse_id_list(rm.group(2)):
+                if item not in current["requirements"]:
+                    current["requirements"].append(item)
+            continue
+
+        dm = DESIGN_RE.match(line)
+        if dm:
+            section = "design"
+            dval = dm.group(2).strip()
+            if dval:
+                current["design"].append(dval)
+            continue
+
+        vm = VERIF_RE.match(line)
+        if vm:
+            section = "verification"
+            verif_indent = len(vm.group(1).expandtabs(2))
+            vval = vm.group(2).strip()
+            if vval:
+                current["verifications"].append(
+                    {"command": parse_command_value(vval), "expect_output": "", "covers": []}
+                )
+            continue
+
+        if section == "verification" and line_indent > verif_indent:
+            cm = CMD_RE.match(line)
+            if cm:
+                cmd_str = parse_command_value(cm.group(2))
+                is_bullet = bool(re.match(r"^\s*[-*+]\s+", line))
+                if is_bullet or not current["verifications"] or current["verifications"][-1].get("command"):
+                    current["verifications"].append({"command": cmd_str, "expect_output": "", "covers": []})
+                else:
+                    current["verifications"][-1]["command"] = cmd_str
+                continue
+            em = EXPECT_RE.match(line)
+            if em:
+                if not current["verifications"]:
+                    current["verifications"].append({"command": "", "expect_output": "", "covers": []})
+                current["verifications"][-1]["expect_output"] = parse_string_value(em.group(2))
+                continue
+            covm = COVERS_RE.match(line)
+            if covm:
+                if not current["verifications"]:
+                    current["verifications"].append({"command": "", "expect_output": "", "covers": []})
+                for item in parse_id_list(covm.group(2)):
+                    if item not in current["verifications"][-1]["covers"]:
+                        current["verifications"][-1]["covers"].append(item)
+                continue
+        elif section == "requirements":
+            bm = re.match(r"^\s*[-*+]\s+(.+?)\s*$", line)
+            if bm:
+                for item in parse_id_list(bm.group(1)):
+                    if item not in current["requirements"]:
+                        current["requirements"].append(item)
+        elif section == "design":
+            bm = re.match(r"^\s*[-*+]\s+(.+?)\s*$", line)
+            if bm:
+                current["design"].append(bm.group(1).strip())
+
+    # Identify leaf tasks (tasks with no children by ID prefix or indentation nesting)
+    all_ids = [t["id"] for t in tasks]
+    leaves = []
+    for i, t in enumerate(tasks):
+        tid_prefix = t["id"] + "."
+        has_id_child = any(oid.startswith(tid_prefix) for oid in all_ids)
+        has_indent_child = (i + 1 < len(tasks)) and (tasks[i + 1]["indent"] > t["indent"])
+        if not has_id_child and not has_indent_child:
+            leaves.append(t)
+    return leaves
+
+
+def read_frontmatter(path):
+    fm = {}
+    lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    if not lines or lines[0].strip() != "---":
+        return fm
+    for line in lines[1:]:
+        if line.strip() == "---":
+            break
+        if ":" in line and not line[0].isspace():
+            k, v = line.split(":", 1)
+            k = k.strip()
+            if k not in fm:
+                fm[k] = v.strip()
+    return fm
+
+
+def update_frontmatter_keys(text, updates):
+    lines = text.splitlines(keepends=True)
+    if not lines or lines[0].strip() != "---":
+        return text
+    end_idx = None
+    for i in range(1, len(lines)):
+        if lines[i].strip() == "---":
+            end_idx = i
+            break
+    if end_idx is None:
+        return text
+
+    seen = set()
+    new_fm = [lines[0]]
+    for line in lines[1:end_idx]:
+        if ":" in line and not line[0].isspace():
+            k = line.split(":", 1)[0].strip()
+            if k in updates and k not in seen:
+                val = updates[k]
+                new_fm.append(f"{k}: {val}\n" if val else f"{k}:\n")
+                seen.add(k)
+                continue
+        new_fm.append(line)
+    for k, val in updates.items():
+        if k not in seen:
+            new_fm.append(f"{k}: {val}\n" if val else f"{k}:\n")
+    new_fm.extend(lines[end_idx:])
+    return "".join(new_fm)
+
+
+def build_covers(leaf):
+    out = []
+    for step in leaf["verifications"]:
+        for c in step.get("covers", []):
+            if c not in out:
+                out.append(c)
+    for r in leaf["requirements"]:
+        if r not in out:
+            out.append(r)
+    return out
+
+
+def extract_checked_ac(text):
+    checked = set()
+    in_crit = False
+    for line in text.splitlines():
+        if re.match(r"^##\s+Criteri di accettazione\s*$", line):
+            in_crit = True
+            continue
+        if in_crit and re.match(r"^##\s+", line):
+            in_crit = False
+            continue
+        if in_crit:
+            m = re.match(r"^\s*[-*+]\s+\[([xX])\]\s+(AC-\d+)\b", line)
+            if m:
+                checked.add(m.group(2))
+    return checked
+
+
+def build_criteria_lines(leaf, covers_list, existing_checked):
+    lines = []
+    ac_num = 1
+    mark1 = "x" if f"AC-{ac_num}" in existing_checked else " "
+    if covers_list:
+        cov_txt = ", ".join(covers_list)
+        lines.append(
+            f"- [{mark1}] AC-{ac_num}: Implementare il leaf task Walden {leaf['id']} ({leaf['title']}) coprendo {cov_txt}."
+        )
+    else:
+        lines.append(
+            f"- [{mark1}] AC-{ac_num}: Implementare il leaf task Walden {leaf['id']} ({leaf['title']})."
+        )
+    if leaf["verifications"]:
+        for step in leaf["verifications"]:
+            ac_num += 1
+            mark = "x" if f"AC-{ac_num}" in existing_checked else " "
+            parts = []
+            if step.get("command"):
+                parts.append(f"`{step['command']}`")
+            if step.get("expect_output"):
+                parts.append(f"output atteso: `{step['expect_output']}`")
+            if step.get("covers"):
+                parts.append(f"copre: {', '.join(step['covers'])}")
+            detail = " — ".join(parts) if parts else "verifica Walden superata"
+            lines.append(f"- [{mark}] AC-{ac_num}: Verifica Walden superata: {detail}.")
+    else:
+        ac_num += 1
+        mark = "x" if f"AC-{ac_num}" in existing_checked else " "
+        lines.append(f"- [{mark}] AC-{ac_num}: Build e test passano senza regressioni.")
+    return lines
+
+
+def build_verifica_section(leaf, feature_name):
+    out = [
+        "## Verifica Walden",
+        f"- Feature: `{feature_name}` (`.walden/specs/{feature_name}/tasks.md`)",
+        f"- Leaf task: `{leaf['id']}` — {leaf['title']}",
+    ]
+    if leaf["requirements"]:
+        reqs = ", ".join(f"`{r}`" for r in leaf["requirements"])
+        out.append(f"- Requirements: {reqs}")
+    else:
+        out.append("- Requirements: n/d")
+    if leaf["design"]:
+        out.append(f"- Design: {'; '.join(leaf['design'])}")
+    else:
+        out.append("- Design: n/d")
+    if leaf["verifications"]:
+        out.append("- Prove:")
+        for idx_s, step in enumerate(leaf["verifications"], 1):
+            cmd = step.get("command") or "n/d"
+            out.append(f"  {idx_s}. Comando: `{cmd}`")
+            if step.get("expect_output"):
+                out.append(f"     - Output atteso: `{step['expect_output']}`")
+            if step.get("covers"):
+                cov = ", ".join(f"`{c}`" for c in step["covers"])
+                out.append(f"     - Copre: {cov}")
+    else:
+        out.append("- Prove: nessuna verifica dichiarata in tasks.md")
+    return "\n".join(out) + "\n"
+
+
+def replace_section(text, heading, new_body_lines):
+    lines = text.splitlines(keepends=True)
+    pat = re.compile(rf"^##\s+{re.escape(heading)}\s*$")
+    start = None
+    for i, line in enumerate(lines):
+        if pat.match(line.rstrip("\r\n")):
+            start = i
+            break
+    if start is None:
+        return None
+    end = len(lines)
+    for j in range(start + 1, len(lines)):
+        if re.match(r"^##\s+", lines[j]):
+            end = j
+            break
+    block = [f"## {heading}\n"] + [l + "\n" for l in new_body_lines] + ["\n"]
+    return "".join(lines[:start] + block + lines[end:])
+
+
+def upsert_verifica_section(text, verifica_block):
+    lines = text.splitlines(keepends=True)
+    pat = re.compile(r"^##\s+Verifica Walden\s*$")
+    start = None
+    for i, line in enumerate(lines):
+        if pat.match(line.rstrip("\r\n")):
+            start = i
+            break
+    if start is not None:
+        end = len(lines)
+        for j in range(start + 1, len(lines)):
+            if re.match(r"^##\s+", lines[j]):
+                end = j
+                break
+        return "".join(lines[:start] + [verifica_block + "\n"] + lines[end:])
+
+    # Insert before ## Note or ## Log, else append
+    for anchor in (r"^##\s+Note\s*$", r"^##\s+Log\s*$"):
+        apat = re.compile(anchor)
+        for i, line in enumerate(lines):
+            if apat.match(line.rstrip("\r\n")):
+                prefix = "".join(lines[:i])
+                if not prefix.endswith("\n\n"):
+                    prefix = prefix.rstrip("\n") + "\n\n"
+                return prefix + verifica_block + "\n" + "".join(lines[i:])
+    base = text.rstrip("\n") + "\n\n" if text.strip() else ""
+    return base + verifica_block
+
+
+def render_new_task(task_id, title, deps, leaf, feature_name, covers_str, criteria_lines, verifica_block):
+    if template_path.is_file():
+        tpl = template_path.read_text(encoding="utf-8", errors="replace")
+    else:
+        tpl = (
+            "---\n"
+            "id: {{ID}}\n"
+            "spec: {{SPEC}}\n"
+            "title: {{TITLE}}\n"
+            "status: todo\n"
+            "owner:\n"
+            "claimed_at:\n"
+            "branch:\n"
+            "delivered_commit:\n"
+            "approved_commit:\n"
+            "review_round:\n"
+            "criteria_format: ids\n"
+            "depends_on: {{DEPS}}\n"
+            "covers:\n"
+            "level: forte\n"
+            "requires:\n"
+            "external_spec:\n"
+            "external_id:\n"
+            "walden_feature:\n"
+            "walden_task:\n"
+            "created_at: {{DATE}}\n"
+            "---\n\n"
+            "# {{ID}} — {{TITLE}}\n\n"
+            "## Obiettivo\n\n"
+            "## File toccati\n- `path/del/file`\n\n"
+            "## Ambiente richiesto\n\n"
+            "## Verifica preliminare fattibilità\n\n"
+            "## Livello del modello\n- `forte`\n\n"
+            "## Criteri di accettazione\n\n"
+            "## Note\n\n"
+            "## Log\n"
+        )
+    content = (
+        tpl.replace("{{ID}}", task_id)
+        .replace("{{SPEC}}", spec_id)
+        .replace("{{TITLE}}", title)
+        .replace("depends_on: {{DEPS}}", f"depends_on: {deps}" if deps else "depends_on:")
+        .replace("{{DEPS}}", deps)
+        .replace("{{DATE}}", now_ts)
+    )
+    content = update_frontmatter_keys(
+        content,
+        {
+            "covers": covers_str,
+            "external_spec": f".walden/specs/{feature_name}/tasks.md",
+            "external_id": f"{feature_name}:{leaf['id']}",
+            "walden_feature": feature_name,
+            "walden_task": leaf["id"],
+        },
+    )
+    obj_replaced = replace_section(
+        content,
+        "Obiettivo",
+        [f"Leaf task Walden `{leaf['id']}` (`{feature_name}`): {leaf['title']}."],
+    )
+    if obj_replaced is not None:
+        content = obj_replaced
+    crit_replaced = replace_section(content, "Criteri di accettazione", criteria_lines)
+    if crit_replaced is not None:
+        content = crit_replaced
+    content = upsert_verifica_section(content, verifica_block)
+    return content
+
+
+leaves = parse_walden_tasks_md(tasks_md_path)
+if not leaves:
+    print(f"✗ Nessun leaf task trovato in {tasks_md_path}.", file=sys.stderr)
+    sys.exit(1)
+
+if only_leaf:
+    selected = [l for l in leaves if l["id"] == only_leaf]
+    if not selected:
+        avail = ", ".join(l["id"] for l in leaves)
+        print(
+            f"✗ Leaf task Walden '{only_leaf}' non trovato in {tasks_md_path} (disponibili: {avail}).",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+else:
+    selected = leaves
+
+spec_tasks_dir.mkdir(parents=True, exist_ok=True)
+spec_num = spec_id[len("SPEC-") :]
+existing_by_wt = {}
+last_num = 0
+for tf in sorted(spec_tasks_dir.glob(f"T-{spec_num}-*.md")):
+    m = re.match(rf"^T-{re.escape(spec_num)}-(\d+)", tf.name)
+    if m:
+        last_num = max(last_num, int(m.group(1)))
+    fm = read_frontmatter(tf)
+    wt = fm.get("walden_task", "").strip()
+    if wt and wt not in existing_by_wt:
+        existing_by_wt[wt] = tf
+
+changed_files = []
+for leaf in selected:
+    covers_list = build_covers(leaf)
+    covers_str = ", ".join(covers_list)
+    verifica_block = build_verifica_section(leaf, feature)
+
+    if leaf["id"] in existing_by_wt:
+        tf = existing_by_wt[leaf["id"]]
+        old_text = tf.read_text(encoding="utf-8", errors="replace")
+        existing_checked = extract_checked_ac(old_text)
+        criteria_lines = build_criteria_lines(leaf, covers_list, existing_checked)
+        # Aggiorna SOLO i metadati Walden: mai repo:, depends_on:, level:, requires:, skills:, estimate:, status:, owner:.
+        new_text = update_frontmatter_keys(
+            old_text,
+            {
+                "walden_feature": feature,
+                "walden_task": leaf["id"],
+                "external_id": f"{feature}:{leaf['id']}",
+                "external_spec": f".walden/specs/{feature}/tasks.md",
+                "covers": covers_str,
+            },
+        )
+        crit_replaced = replace_section(new_text, "Criteri di accettazione", criteria_lines)
+        if crit_replaced is not None:
+            new_text = crit_replaced
+        new_text = upsert_verifica_section(new_text, verifica_block)
+        if new_text != old_text:
+            tf.write_text(new_text, encoding="utf-8")
+            changed_files.append(str(tf))
+    else:
+        last_num += 1
+        task_id = f"T-{spec_num}-{last_num:02d}"
+        title = override_title if override_title else leaf["title"]
+        sl = slugify(title) or f"walden-{slugify(leaf['id'])}"
+        tf = spec_tasks_dir / f"{task_id}-{sl}.md"
+        criteria_lines = build_criteria_lines(leaf, covers_list, set())
+        new_text = render_new_task(
+            task_id,
+            title,
+            override_deps,
+            leaf,
+            feature,
+            covers_str,
+            criteria_lines,
+            verifica_block,
+        )
+        tf.write_text(new_text, encoding="utf-8")
+        existing_by_wt[leaf["id"]] = tf
+        changed_files.append(str(tf))
+
+for p in changed_files:
+    print(p)
+PYWSYNC
+}
+
+_sync_walden_tasks_apply() {
+  local sf st wf
+  sf="$(spec_file "$SYNC_WALDEN_SPEC")" || return 1
+  st="$(fm_get "$sf" status)"
+  [ "$st" != "done" ] || { echo "✗ $SYNC_WALDEN_SPEC è chiusa: apri una nuova spec (amends: $SYNC_WALDEN_SPEC)." >&2; return 1; }
+  [ "$st" != "frozen" ] || echo "→ Attenzione: $SYNC_WALDEN_SPEC è congelata. Sincronizza solo task coerenti con la spec." >&2
+  wf="$(fm_get "$sf" walden_feature)"
+  [ -n "$wf" ] || { echo "✗ $SYNC_WALDEN_SPEC non ha walden_feature: configurato." >&2; return 1; }
+  _walden_valid_feature_slug "$wf" || { echo "✗ $SYNC_WALDEN_SPEC: walden_feature '$wf' non valido." >&2; return 1; }
+  [ -f ".walden/specs/$wf/tasks.md" ] || { echo "✗ File .walden/specs/$wf/tasks.md non trovato." >&2; return 1; }
+  _walden_sync_tasks_py "$SYNC_WALDEN_SPEC" "$wf" "$TASKS_DIR" "" "" "" "$(now)"
+}
+
+cmd_sync_walden_tasks() {
+  local usage="Uso: task.sh sync-walden-tasks SPEC-NNN"
+  local spec="${1:-}"
+  [ "$#" = 1 ] && [[ "$spec" =~ ^SPEC-[0-9]+$ ]] || die "$usage"
+  SYNC_WALDEN_SPEC="$spec"
+  local sf wf changed="" count=0
+  sf="$(spec_file "$spec")"
+  wf="$(fm_get "$sf" walden_feature)"
+  [ -n "$wf" ] || die "$spec non ha walden_feature: configurato."
+  if [ "$PUSH_META" = 1 ]; then
+    lock; require_base
+    transact "task($spec): sync-walden-tasks ($wf)" _sync_walden_tasks_apply
+    if [ "${TRANSACTION_CHANGED:-0}" = 1 ]; then
+      changed="$(git diff-tree --no-commit-id --name-only -r HEAD)"
+    fi
+  else
+    changed="$(_sync_walden_tasks_apply)" || exit 1
+  fi
+  if [ -n "$changed" ]; then
+    count="$(printf '%s\n' "$changed" | awk 'NF{c++} END{print c+0}')"
+    ok "$spec: sincronizzati $count file task da .walden/specs/$wf/tasks.md."
+  else
+    ok "$spec: tutti i task Walden da .walden/specs/$wf/tasks.md sono già sincronizzati (nessuna modifica)."
+  fi
+}
+
+_walden_log_apply() {
+  local tf
+  tf="$(task_file "$WALDEN_LOG_TASK")" || return 1
+  log_line "$tf" "$WALDEN_LOG_MSG"
+  echo "$tf"
+}
+
+_walden_record_task_log() {
+  local tid="$1" msg="$2"
+  WALDEN_LOG_TASK="$tid"
+  WALDEN_LOG_MSG="$msg"
+  if [ "$(git rev-parse --abbrev-ref HEAD 2>/dev/null || true)" != "$STATE_BRANCH" ]; then
+    return 0
+  fi
+  if ! state_split && [ "$PUSH_CODE" = 0 ]; then
+    ( PUSH_META=0 transact "task($tid): evidenza walden" _walden_log_apply ) >/dev/null 2>&1 ||
+      info "⚠ Impossibile committare la voce di log Walden su $tid (stato del task preservato)."
+  else
+    ( transact "task($tid): evidenza walden" _walden_log_apply ) >/dev/null 2>&1 ||
+      info "⚠ Impossibile committare la voce di log Walden su $tid (stato del task preservato)."
+  fi
+}
+
+_walden_leaf_is_checked() {
+  local wf="$1" wt="$2"
+  local tmd=".walden/specs/$wf/tasks.md"
+  [ -f "$tmd" ] || return 1
+  awk -v wt="$wt" '
+    /^---[[:space:]]*$/ { if (NR==1) { fm=1; next } else if (fm) { fm=0; next } }
+    fm { next }
+    /^[[:space:]]*[-*+][[:space:]]+\[[xX]\][[:space:]]+/ {
+      line=$0
+      sub(/^[[:space:]]*[-*+][[:space:]]+\[[xX]\][[:space:]]+/, "", line)
+      split(line, a, /[[:space:]]+/)
+      id=a[1]; sub(/\.$/, "", id)
+      if (id == wt) { found=1; exit 0 }
+    }
+    END { exit(found ? 0 : 1) }
+  ' "$tmd"
+}
+
+_walden_after_finish() {
+  local arg tid="" tf sid sf wt wf cli_ok=0 is_last=0
+  for arg in "$@"; do
+    case "$arg" in
+      T-[0-9]*-[0-9]*) tid="$arg"; break ;;
+    esac
+  done
+  [ -n "$tid" ] || tid="${ID:-}"
+  [ -n "$tid" ] || return 0
+  tf="$(task_file "$tid" 2>/dev/null)" || return 0
+  [ "$(fm_get "$tf" status)" = done ] || return 0
+  sid="$(fm_get "$tf" spec)"
+  sf="$(spec_file "$sid" 2>/dev/null)" || return 0
+  wt="$(fm_get "$tf" walden_task)"
+  wf="$(fm_get "$tf" walden_feature)"
+  [ -n "$wf" ] || wf="$(fm_get "$sf" walden_feature)"
+  if [ -z "$wt" ] && [ -z "$wf" ]; then
+    return 0
+  fi
+  if [ -z "$wf" ] || ! _walden_valid_feature_slug "$wf"; then
+    [ -z "$wt" ] || info "⚠ Evidenza Walden pendente per $tid: walden_feature mancante o non valido."
+    return 0
+  fi
+  case "$(fm_get "$sf" status)" in done|ready) is_last=1 ;; esac
+
+  if _walden_require_cli 2>/dev/null; then
+    cli_ok=1
+  fi
+
+  if [ -n "$wt" ]; then
+    if [ "$cli_ok" != 1 ]; then
+      info "⚠ Evidenza Walden pendente per $tid ($wf/$wt): CLI walden >= v0.10.4 non disponibile. Esegui manualmente: walden task complete $wf $wt --json"
+      _walden_record_task_log "$tid" "walden-evidence: pendente ($wf/$wt) — CLI walden non disponibile o < v0.10.4"
+    else
+      local action="" w_out="" w_rc=0 parsed="" status_tag="" summary=""
+      if _walden_leaf_is_checked "$wf" "$wt"; then
+        action="verify --task"
+        w_out="$("$WALDEN_BIN" verify "$wf" --task "$wt" --json 2>&1)" || w_rc=$?
+      else
+        action="task complete"
+        w_out="$("$WALDEN_BIN" task complete "$wf" "$wt" --json 2>&1)" || w_rc=$?
+        if [ "$w_rc" != 0 ] || printf '%s' "$w_out" | grep -qiE 'already[[:space:]]+(completed|complete|done)'; then
+          if printf '%s' "$w_out" | grep -qiE 'already[[:space:]]+(completed|complete|done)'; then
+            action="verify --task"
+            w_rc=0
+            w_out="$("$WALDEN_BIN" verify "$wf" --task "$wt" --json 2>&1)" || w_rc=$?
+          fi
+        fi
+      fi
+      if command -v python3 >/dev/null 2>&1; then
+        parsed="$(W_OUT="$w_out" W_RC="$w_rc" python3 - <<'PYWEV'
+import json
+import os
+
+raw = os.environ["W_OUT"]
+rc = int(os.environ["W_RC"])
+ok = (rc == 0)
+summary = ""
+try:
+    d = json.loads(raw)
+    if isinstance(d, dict):
+        res = d.get("result") if isinstance(d.get("result"), dict) else {}
+        if d.get("ok") is False or res.get("exit_code", 0) not in (0, None):
+            ok = False
+        summary = str(res.get("summary") or d.get("summary") or "").strip()
+except Exception:
+    pass
+if not summary:
+    first = raw.strip().splitlines()[0] if raw.strip() else f"exit {rc}"
+    summary = first[:200]
+summary = " ".join(summary.split())
+print(("OK\t" if ok else "ERR\t") + summary)
+PYWEV
+)"
+        status_tag="${parsed%%	*}"
+        summary="${parsed#*	}"
+      else
+        if [ "$w_rc" = 0 ]; then status_tag=OK; else status_tag=ERR; fi
+        summary="exit $w_rc"
+      fi
+      if [ "$status_tag" = OK ]; then
+        ok "Evidenza Walden registrata ($action $wf/$wt): $summary"
+        _walden_record_task_log "$tid" "walden-evidence: ok ($action $wf/$wt) — $summary"
+      else
+        info "⚠ Evidenza Walden pendente per $tid ($wf/$wt): '$action' fallito ($summary). Stato del task preservato; completa a mano con: walden $action $wf $wt --json"
+        _walden_record_task_log "$tid" "walden-evidence: pendente ($action $wf/$wt fallito) — $summary"
+      fi
+    fi
+  fi
+
+  if [ "$is_last" = 1 ]; then
+    if [ "$cli_ok" != 1 ]; then
+      info "⚠ Riepilogo Walden ($wf) alla chiusura di $sid saltato: CLI walden >= v0.10.4 non disponibile."
+      return 0
+    fi
+    local tr_out="" tr_rc=0 rc_out="" rc_rc=0
+    tr_out="$("$WALDEN_BIN" trace "$wf" --json 2>&1)" || tr_rc=$?
+    rc_out="$("$WALDEN_BIN" release check "$wf" --json 2>&1)" || rc_rc=$?
+    if command -v python3 >/dev/null 2>&1; then
+      W_FEATURE="$wf" W_VER="$WALDEN_VERSION" \
+      W_TR_OUT="$tr_out" W_TR_RC="$tr_rc" \
+      W_RC_OUT="$rc_out" W_RC_RC="$rc_rc" \
+      python3 - <<'PYWSUM'
+import json
+import os
+import re
+
+feature = os.environ["W_FEATURE"]
+ver = os.environ["W_VER"]
+tr_out = os.environ["W_TR_OUT"]
+tr_rc = int(os.environ["W_TR_RC"])
+rc_out = os.environ["W_RC_OUT"]
+rc_rc = int(os.environ["W_RC_RC"])
+
+# 1. walden trace (read-only; tollerante verso versioni senza trace)
+tr_data = None
+try:
+    parsed = json.loads(tr_out)
+    if isinstance(parsed, dict):
+        tr_data = parsed
+except Exception:
+    pass
+
+unsupported_re = re.compile(r"unknown\s+(sub)?command|unrecognized|not\s+found|usage:", re.IGNORECASE)
+if tr_rc != 0 and (tr_data is None or tr_data.get("ok") is False) and unsupported_re.search(tr_out or ""):
+    print(f"→ Walden trace ({feature}): comando 'trace' non supportato da walden v{ver} (ignorato).")
+elif tr_data is not None and tr_rc == 0 and tr_data.get("ok") is not False:
+    res = tr_data.get("result") if isinstance(tr_data.get("result"), dict) else {}
+    summary = res.get("summary") or tr_data.get("summary") or ""
+    if not summary:
+        tr_obj = res.get("trace") if isinstance(res.get("trace"), dict) else tr_data.get("trace")
+        if isinstance(tr_obj, dict):
+            st_cnt = len(tr_obj.get("statements") or [])
+            hl_cnt = len(tr_obj.get("holes") or [])
+            summary = f"{st_cnt} statement(s), {hl_cnt} hole(s)"
+        else:
+            summary = "ok"
+    print(f"✓ Walden trace ({feature}): {summary}")
+else:
+    snippet = ""
+    if tr_data is not None:
+        res = tr_data.get("result") if isinstance(tr_data.get("result"), dict) else {}
+        snippet = str(res.get("summary") or tr_data.get("summary") or "")
+    if not snippet:
+        snippet = (tr_out.strip().splitlines()[0] if tr_out.strip() else f"exit {tr_rc}")[:200]
+    print(f"→ Walden trace ({feature}): avviso — {snippet}")
+
+# 2. walden release check (read-only)
+rc_data = None
+try:
+    parsed = json.loads(rc_out)
+    if isinstance(parsed, dict):
+        rc_data = parsed
+except Exception:
+    pass
+
+if rc_data is not None:
+    res = rc_data.get("result") if isinstance(rc_data.get("result"), dict) else {}
+    rel = res.get("release") if isinstance(res.get("release"), dict) else {}
+    releasable = rel.get("releasable")
+    if releasable is None:
+        releasable = (rc_rc == 0 and rc_data.get("ok") is not False)
+    summary = str(res.get("summary") or rc_data.get("summary") or ("RELEASABLE" if releasable else "NOT RELEASABLE"))
+    mark = "✓" if releasable else "→"
+    print(f"{mark} Walden release check ({feature}): {summary}")
+    blockers = res.get("blockers") if isinstance(res.get("blockers"), list) else rc_data.get("blockers")
+    if isinstance(blockers, list) and blockers:
+        for b in blockers[:5]:
+            print(f"  - {b}")
+else:
+    snippet = (rc_out.strip().splitlines()[0] if rc_out.strip() else f"exit {rc_rc}")[:200]
+    print(f"→ Walden release check ({feature}): avviso — {snippet}")
+PYWSUM
+    else
+      info "Walden trace ($wf): exit $tr_rc; release check: exit $rc_rc."
+    fi
+  fi
+  return 0
+}
+
 _freeze_apply() {
   require_operator persona || return 1
-  local sf tg; sf="$(spec_file "$ID")" || return 1
+  local sf tg wf; sf="$(spec_file "$ID")" || return 1
   [ "$(fm_get "$sf" status)" = "draft" ] || { echo "✗ $ID non è in draft (stato: $(fm_get "$sf" status))" >&2; return 1; }
   [ -n "$(find "$TASKS_DIR/$ID" -name 'T-*.md' 2>/dev/null)" ] || { echo "✗ $ID non ha task: scomponila prima di congelarla" >&2; return 1; }
   tg="${FREEZE_TARGET:-$(fm_get "$sf" target)}"
@@ -2501,6 +3632,13 @@ _freeze_apply() {
       return 1
     fi
   fi
+  wf="$(fm_get "$sf" walden_feature)"
+  if [ -n "$wf" ] && [ "${FREEZE_SKIP_WALDEN:-0}" != 1 ]; then
+    if ! _walden_validate_freeze "$ID" "$wf"; then
+      echo "✗ $ID: freeze Walden bloccato per feature '$wf'. Approva e mantieni fresche le 3 fasi (requirements, design, tasks) in Walden, oppure usa --skip-walden-check \"<motivo>\"." >&2
+      return 1
+    fi
+  fi
   [ -z "$FREEZE_TARGET" ] || fm_set "$sf" target "$FREEZE_TARGET"
   # Il target si decide al freeze: una spec non corrente ha un ramo di integrazione proprio.
   if is_lane_target "$tg"; then fm_set "$sf" lane_branch "lane/$(basename "$sf" .md)"; fi
@@ -2508,12 +3646,16 @@ _freeze_apply() {
     fm_set "$sf" sdd_check_skipped "$FREEZE_SKIP_SDD_REASON"
     _spec_log_line "$sf" "skip-sdd-check: $FREEZE_SKIP_SDD_REASON"
   fi
+  if [ -n "$wf" ] && [ "${FREEZE_SKIP_WALDEN:-0}" = 1 ]; then
+    fm_set "$sf" walden_check_skipped "$FREEZE_SKIP_WALDEN_REASON"
+    _spec_log_line "$sf" "skip-walden-check: $FREEZE_SKIP_WALDEN_REASON"
+  fi
   fm_set "$sf" status frozen; fm_set "$sf" frozen_at "$(now)"
   echo "$sf"
 }
 cmd_freeze() {
-  local usage='Uso: task.sh freeze SPEC-NNN [--target corrente|futura|<versione>] [--skip-sdd-check "<motivo>"]'
-  ID="${1:-}"; FREEZE_TARGET=""; FREEZE_SKIP_SDD=0; FREEZE_SKIP_SDD_REASON=""
+  local usage='Uso: task.sh freeze SPEC-NNN [--target corrente|futura|<versione>] [--skip-sdd-check "<motivo>"] [--skip-walden-check "<motivo>"]'
+  ID="${1:-}"; FREEZE_TARGET=""; FREEZE_SKIP_SDD=0; FREEZE_SKIP_SDD_REASON=""; FREEZE_SKIP_WALDEN=0; FREEZE_SKIP_WALDEN_REASON=""
   [ -n "$ID" ] || die "$usage"
   shift
   while [ "$#" -gt 0 ]; do
@@ -2532,6 +3674,17 @@ cmd_freeze() {
           die 'Uso: --skip-sdd-check "<motivo>" (richiede un motivo non vuoto).'
         case "$FREEZE_SKIP_SDD_REASON" in *$'\n'*|*$'\r'*) die "Il motivo di --skip-sdd-check deve stare su una riga." ;; esac
         FREEZE_SKIP_SDD=1; shift ;;
+      --skip-walden-check)
+        [ "$#" -ge 2 ] && [ -n "$(printf '%s' "${2:-}" | tr -d '[:space:]')" ] && [[ "$2" != --* ]] ||
+          die 'Uso: --skip-walden-check "<motivo>" (richiede un motivo non vuoto).'
+        case "$2" in *$'\n'*|*$'\r'*) die "Il motivo di --skip-walden-check deve stare su una riga." ;; esac
+        FREEZE_SKIP_WALDEN=1; FREEZE_SKIP_WALDEN_REASON="$2"; shift 2 ;;
+      --skip-walden-check=*)
+        FREEZE_SKIP_WALDEN_REASON="${1#--skip-walden-check=}"
+        [ -n "$(printf '%s' "$FREEZE_SKIP_WALDEN_REASON" | tr -d '[:space:]')" ] ||
+          die 'Uso: --skip-walden-check "<motivo>" (richiede un motivo non vuoto).'
+        case "$FREEZE_SKIP_WALDEN_REASON" in *$'\n'*|*$'\r'*) die "Il motivo di --skip-walden-check deve stare su una riga." ;; esac
+        FREEZE_SKIP_WALDEN=1; shift ;;
       *) die "$usage" ;;
     esac
   done
@@ -3099,6 +4252,7 @@ EOF
 $(for f in $dup; do fm_get "$f" id; done | sort | uniq -d)
 DUP
   done
+  local has_active_walden_spec=0
   for f in $(all_specs); do
     local id st; id="$(fm_get "$f" id)"; st="$(fm_get "$f" status)"
     case "$(basename "$f")" in "$id"-*|"$id".md) ;; *) e "$f: id '$id' non coerente col nome file";; esac
@@ -3113,7 +4267,20 @@ DUP
     if ! spec_is_editable "$st" && is_lane_target "$tg" && [ -z "$lb" ]; then e "$f: target '$tg' senza lane_branch"; fi
     case "$lb" in ""|lane/*) ;; *) e "$f: lane_branch '$lb' deve iniziare con lane/";; esac
     case "$(fm_get "$f" repo)" in ""|"$REPO_HUB") ;; *) e "$f: repo '$(fm_get "$f" repo)' non valido nella spec (vuoto oppure $REPO_HUB)";; esac
-    case "$(fm_get "$f" spec_engine)" in ""|sdd|walden|legacy) ;; *) e "$f: spec_engine '$(fm_get "$f" spec_engine)' non valido (sdd, walden o legacy)";; esac
+    local sp_eng sp_wf
+    sp_eng="$(fm_get "$f" spec_engine)"
+    sp_wf="$(fm_get "$f" walden_feature)"
+    case "$sp_eng" in ""|sdd|walden|legacy) ;; *) e "$f: spec_engine '$sp_eng' non valido (sdd, walden o legacy)";; esac
+    if [ -n "$sp_wf" ]; then
+      _walden_valid_feature_slug "$sp_wf" || e "$f: walden_feature '$sp_wf' non valido"
+      if [ "$st" != done ]; then
+        has_active_walden_spec=1
+        [ -d ".walden/specs/$sp_wf" ] || e "$f: directory feature Walden mancante (.walden/specs/$sp_wf/)"
+      fi
+    elif [ "$sp_eng" = walden ] && [ "$st" != done ]; then
+      has_active_walden_spec=1
+      e "$f: spec_engine: walden richiede walden_feature:"
+    fi
     if spec_is_sdd "$f"; then
       local sdd_chk
       if ! sdd_chk="$(_sdd_validate_py "$id" "$f" "$SPECS_DIR" "$TASKS_DIR" check text 2>&1)"; then
@@ -3122,6 +4289,28 @@ DUP
       fi
     fi
   done
+  if [ "$SPEC_ENGINE" = walden ] || [ "$has_active_walden_spec" = 1 ]; then
+    local w_rc=0 w_err=""
+    w_err="$(_walden_require_cli 2>&1)" || w_rc=$?
+    if [ "$w_rc" = 2 ] || [ "$w_rc" = 3 ]; then
+      printf '%s\n' "$w_err" >&2
+      err=1
+    elif [ "$w_rc" != 0 ]; then
+      if [ -d ".walden" ] || [ "$has_active_walden_spec" = 1 ]; then
+        printf '%s\n' "$w_err" >&2
+        err=1
+      else
+        echo "⚠ SPEC_ENGINE=walden: CLI walden non trovata e .walden/ non ancora inizializzata (installa manualmente walden >= v0.10.4 ed esegui 'walden repo init')." >&2
+      fi
+    fi
+    if [ ! -d ".walden" ]; then
+      if [ "$has_active_walden_spec" = 1 ]; then
+        e "Spec Walden attiva ma manca la directory .walden/ (esegui 'walden repo init')."
+      elif [ "$w_rc" = 0 ]; then
+        echo "⚠ SPEC_ENGINE=walden: directory .walden/ non ancora inizializzata (esegui 'walden repo init')." >&2
+      fi
+    fi
+  fi
   for f in $(all_tasks); do
     local id st sp; id="$(fm_get "$f" id)"; st="$(fm_get "$f" status)"; sp="$(fm_get "$f" spec)"
     case "$(basename "$f")" in "$id"-*|"$id".md) ;; *) e "$f: id '$id' non coerente col nome file";; esac
@@ -6801,15 +7990,16 @@ cmd_brief() {
 usage() { cat <<EOF
 Uso: tools/task.sh <comando>
 
-  new-spec "Titolo" [--type <tipo>] [--base <ramo>] [--merge-into <rami|none>] [--legacy] [--wizard]
+  new-spec "Titolo" [--type <tipo>] [--base <ramo>] [--merge-into <rami|none>] [--legacy] [--walden-feature <slug>] [--wizard]
                                        crea una bozza (tipi: standard, hotfix, standalone, custom)
-  new-task SPEC-NNN "Titolo" [--depends T-..,T-..] [--covers "R1.AC1, R1.AC2"]
+  new-task SPEC-NNN "Titolo" [--depends T-..,T-..] [--covers "R1.AC1, R1.AC2"] [--walden-task <leaf-id>]
+  sync-walden-tasks SPEC-NNN           importa/sincronizza in modo idempotente i leaf task da .walden/specs/<feature>/tasks.md
   validate-spec SPEC-NNN [--json] [--phase requirements|design|tasks]
                                        valida requirements.md (EARS), design.md (5 sezioni + copertura) e covers: dei task
   trace SPEC-NNN [--json|--markdown]   matrice di tracciabilità AC → Task → Stato & Referto di revisione (segnala i buchi)
   approve-phase SPEC-NNN requirements|design|tasks
                                        approva una fase SDD in ordine (solo persona senza /agente)
-  freeze SPEC-NNN [--target T] [--skip-sdd-check "<motivo>"]
+  freeze SPEC-NNN [--target T] [--skip-sdd-check "<motivo>"] [--skip-walden-check "<motivo>"]
                                        congela la spec (commit su $BASE_BRANCH; push se PUSH=1);
                                        target futura o una versione: crea il ramo di corsia lane/SPEC-NNN-…
   available [--lane L | --all]          task prenotabili adesso (di default solo la corsia corrente)
@@ -6895,8 +8085,8 @@ case "$cmd" in
     cmd_block_check "$@"
     # --status e --abandon non chiudono nulla: restano senza scritture.
     case " $* " in *" --status "*|*" --abandon "*) ;; *) retro_alla_chiusura "$@" ;; esac ;;
-  new-spec) cmd_new_spec "$@";; new-task) cmd_new_task "$@";; validate-spec) cmd_validate_spec "$@";; trace) cmd_trace "$@";; approve-phase) cmd_approve_phase "$@";; freeze) cmd_freeze "$@";;
-  claim) cmd_claim "$@";; finish) cmd_finish "$@"; _sdd_finish_trace_summary "$@"; retro_alla_chiusura "$@";; pause) cmd_pause "$@";; release) cmd_release "$@"; retro_alla_chiusura "$@";; list) cmd_list "$@";; available) cmd_available "$@";;
+  new-spec) cmd_new_spec "$@";; new-task) cmd_new_task "$@";; sync-walden-tasks) cmd_sync_walden_tasks "$@";; validate-spec) cmd_validate_spec "$@";; trace) cmd_trace "$@";; approve-phase) cmd_approve_phase "$@";; freeze) cmd_freeze "$@";;
+  claim) cmd_claim "$@";; finish) cmd_finish "$@"; _walden_after_finish "$@"; _sdd_finish_trace_summary "$@"; retro_alla_chiusura "$@";; pause) cmd_pause "$@";; release) cmd_release "$@"; retro_alla_chiusura "$@";; list) cmd_list "$@";; available) cmd_available "$@";;
   lane-sync) cmd_lane_sync "$@";;
   promote) cmd_promote "$@";;
   sync) cmd_sync "$@";; backport) cmd_backport "$@" && retro_alla_chiusura "$@";;

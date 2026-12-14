@@ -2,7 +2,7 @@
 id: T-042-04
 spec: SPEC-042
 title: Adapter opzionale Walden: sonda walden.sh, new-spec/freeze Walden, sync-walden-tasks ed evidenze in finish
-status: in-review
+status: done
 owner: andrea/worker-2@mac
 claimed_at: 2026-12-14T20:58Z
 branch: task/T-042-04-adapter-opzionale-walden-sonda-sync-evidenze
@@ -61,3 +61,4 @@ Verificare che `bash`, `git` e `python3` siano eseguibili nell'ambiente corrente
 - 2026-12-14T20:59Z — andrea/worker-2@mac — preflight ok
 - 2026-12-14T21:38Z — andrea/orchestratore@mac — deliver 628eb272b3fc5bebc54b042a8091591b97450dd0 — owner andrea/worker-2@mac — merge pulito su develop, test-walden-adapter.sh 126/126 e test-sdd-trace-brief-finish.sh 89/89 ok — persona=andrea — membro=n/d — modello=n/d
 - 2026-12-14T21:43Z — andrea/orchestratore@mac — review approve 628eb272b3fc5bebc54b042a8091591b97450dd0 — giro 1 — revisore andrea/revisore@mac — reviews/T-042-04/round-1.json — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-14T21:43Z — andrea/worker-2@mac — done

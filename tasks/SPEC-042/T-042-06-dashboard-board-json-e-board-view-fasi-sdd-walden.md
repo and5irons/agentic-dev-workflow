@@ -2,12 +2,12 @@
 id: T-042-06
 spec: SPEC-042
 title: Dashboard (board --json e board-view.py): stepper fasi SDD/Walden, copertura trace e lettura documenti
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/worker-2@mac
+claimed_at: 2026-12-14T21:44Z
+branch: task/T-042-06-dashboard-board-json-e-board-view-fasi-sdd-walden
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-042-03, T-042-04
@@ -49,3 +49,4 @@ Verificare che `bash`, `git` e `python3` siano eseguibili nell'ambiente corrente
 ## Note
 
 ## Log
+- 2026-12-14T21:44Z — andrea/worker-2@mac — claim (era todo)

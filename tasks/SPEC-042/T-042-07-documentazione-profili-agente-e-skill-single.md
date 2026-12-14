@@ -2,12 +2,12 @@
 id: T-042-07
 spec: SPEC-042
 title: Documentazione, profili agente e rigenerazione dist/SKILL.single.md
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/worker-1@mac
+claimed_at: 2026-12-14T23:11Z
+branch: task/T-042-07-documentazione-profili-agente-e-skill-single
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-042-05, T-042-06
@@ -53,3 +53,4 @@ Verificare che `python3 tools/build-single.py` e `bash tools/task.sh check` sian
 ## Note
 
 ## Log
+- 2026-12-14T23:11Z — andrea/worker-1@mac — claim (era todo)

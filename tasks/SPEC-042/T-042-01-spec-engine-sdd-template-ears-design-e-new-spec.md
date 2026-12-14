@@ -56,3 +56,4 @@ Verificare che `bash` (compatibile bash 3.2 macOS), `git` e `python3` siano eseg
 ## Log
 - 2026-12-14T16:28Z — andrea/worker-1@mac — claim (era todo)
 - 2026-12-14T16:28Z — andrea/worker-1@mac — preflight ok
+- 2026-12-14T16:28Z — andrea/worker-1@mac — preflight ok

@@ -2,12 +2,12 @@
 id: T-042-05
 spec: SPEC-042
 title: Wizard e install.sh: default SPEC_ENGINE=sdd, opzione walden/legacy e --upgrade opt-in
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/worker-1@mac
+claimed_at: 2026-12-14T21:43Z
+branch: task/T-042-05-wizard-e-install-sh-default-sdd-opzione-walden-upgrade
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-042-01, T-042-04
@@ -48,3 +48,4 @@ Verificare che `bash`, `git` e `python3` siano eseguibili nell'ambiente corrente
 ## Note
 
 ## Log
+- 2026-12-14T21:43Z — andrea/worker-1@mac — claim (era todo)

@@ -82,7 +82,7 @@ Test della skill: `bash tests/test.sh` (remoto locale, due colleghi, corsa sul c
 
 ## File da creare
 
-Versione 0.6.3. Copia esatta della cartella `scaffold/`: non modificare questa sezione a mano, rigenerala con `tools/build-single.py`.
+Versione 0.6.4. Copia esatta della cartella `scaffold/`: non modificare questa sezione a mano, rigenerala con `tools/build-single.py`.
 
 ### `.taskflow`
 ```bash
@@ -1414,7 +1414,12 @@ _release_apply() {
     if [ "${SKIP_HUMAN_TEST:-0}" = 1 ]; then
       log_line "$tf" "skip-human-test: $SKIP_HUMAN_TEST_REASON"
     fi
-    fm_set "$tf" status done; log_line "$tf" "done"
+    [ -z "${RELEASE_MODEL:-}" ] || fm_set "$tf" model "$RELEASE_MODEL"
+    [ -z "${RELEASE_TOKENS:-}" ] || _task_add_tokens "$tf" "$RELEASE_TOKENS"
+    local done_log="done"
+    [ -z "${RELEASE_MODEL:-}" ] || done_log="$done_log — modello=$RELEASE_MODEL"
+    [ -z "${RELEASE_TOKENS:-}" ] || done_log="$done_log — token=$RELEASE_TOKENS"
+    fm_set "$tf" status done; log_line "$tf" "$done_log"
   else
     fm_set "$tf" status suspended; log_line "$tf" "suspended: $REASON"
   fi
@@ -1437,12 +1442,32 @@ close_spec_if_done() {
   fi
 }
 cmd_release() {
-  ID="${1:-}"; MODE=""; REASON=""; FORCE=0; shift || true
-  while [ $# -gt 0 ]; do case "$1" in
-    --done) MODE=done ;; --suspend) MODE=suspend; REASON="${2:-}"; shift ;; --force) FORCE=1 ;; esac; shift; done
-  [ -n "$ID" ] && [ -n "$MODE" ] || die "Uso: task.sh release T-NNN-NN --done | --suspend \"motivo\" [--force]"
+  ID="${1:-}"; MODE=""; REASON=""; FORCE=0; RELEASE_MODEL=""; RELEASE_TOKENS=""; shift || true
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --done) MODE=done; shift ;;
+      --suspend) MODE=suspend; REASON="${2:-}"; shift 2 || shift ;;
+      --force) FORCE=1; shift ;;
+      --model)
+        [ -n "${2:-}" ] && [[ "$2" != --* ]] || die "Manca il valore per --model."
+        case "$2" in *$'\r'*|*$'\n'*|*$'\t'*) die "Il valore di --model deve stare su una riga." ;; esac
+        [ -z "$RELEASE_MODEL" ] || die "Specifica un solo modello."
+        RELEASE_MODEL="$2"; shift 2 ;;
+      --tokens)
+        [ -n "${2:-}" ] && [[ "$2" != --* ]] || die "Manca il valore per --tokens."
+        case "$2" in *$'\r'*|*$'\n'*|*$'\t'*) die "Il valore di --tokens deve stare su una riga." ;; esac
+        [ -z "$RELEASE_TOKENS" ] || die "Specifica un solo valore di token."
+        [[ "$2" =~ ^[0-9]+$ ]] || die "Valore non valido per --tokens: '$2' (atteso intero non negativo)."
+        RELEASE_TOKENS="$2"; shift 2 ;;
+      *) die "Opzione sconosciuta: $1." ;;
+    esac
+  done
+  [ -n "$ID" ] && [ -n "$MODE" ] || die "Uso: task.sh release T-NNN-NN --done [--model <modello>] [--tokens <N>] | --suspend \"motivo\" [--force]"
   [ "$AGENTIC" != 1 ] || die "In modalità agentica usa finish o pause dal checkout del ramo base."
   [ "$MODE" = suspend ] && [ -z "$REASON" ] && die "Indica il motivo della sospensione."
+  if [ "$MODE" != done ] && { [ -n "$RELEASE_MODEL" ] || [ -n "$RELEASE_TOKENS" ]; }; then
+    die "--model e --tokens si usano solo con --done."
+  fi
   if [ "$MODE" = suspend ] && [ "$BRANCHES" = 1 ] && [ "$PUSH_CODE" = 1 ]; then
     local tf0 br; tf0="$(task_file "$ID")"; br="$(fm_get "$tf0" branch)"
     git ls-remote --exit-code --heads "$REMOTE" "$br" >/dev/null 2>&1 || info "Attenzione: il ramo $br non è su $REMOTE. Pushalo, così chi riprende il task trova il lavoro."
@@ -1883,32 +1908,52 @@ _BOARD_FM_AWK='
 n == 1 { i = index($0, ":"); if (i) { k = substr($0, 1, i - 1); v = substr($0, i + 1)
          sub(/^[ \t]+/, "", v); sub(/[ \t]+$/, "", v); gsub(/\t/, " ", v); if (!(k in f)) f[k] = v }; next }
 n >= 2 && /^##[[:space:]]/ { infiles = ($0 ~ /^##[[:space:]]+File toccati/); inlog = ($0 ~ /^##[[:space:]]+Log/); next }
-# Log: ultima voce timestampata e ultima voce di chiusura (finish / done), per completed_at dei task done.
-n >= 2 && inlog && /^- [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]/ {
-  ts = $0; sub(/^- /, "", ts); sub(/[ \t].*$/, "", ts); lastts = ts
-  sep = " — "; m = $0; j = index(m, sep); if (j) { m = substr(m, j + length(sep)); j = index(m, sep); if (j) { m = substr(m, j + length(sep))
-    if (m ~ /^(finish|done)([^[:alnum:]]|$)/) donets = ts } }
+# Log: ultima voce timestampata e ultima voce di chiusura (finish / done), per completed_at dei task done;
+# fallback su modello=<val> e token=<N> per task storici senza model/tokens nel frontmatter.
+n >= 2 && inlog && /^- / {
+  if (/^- [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]/) {
+    ts = $0; sub(/^- /, "", ts); sub(/[ \t].*$/, "", ts); lastts = ts
+    sep = " — "; m = $0; j = index(m, sep); if (j) { m = substr(m, j + length(sep)); j = index(m, sep); if (j) { m = substr(m, j + length(sep))
+      if (m ~ /^(finish|done)([^[:alnum:]]|$)/) donets = ts } }
+  }
+  np = split($0, parts, " — ")
+  for (pi = 1; pi <= np; pi++) {
+    p = parts[pi]; sub(/^[ \t]+/, "", p); sub(/[ \t]+$/, "", p)
+    if (index(p, "modello=") == 1) {
+      mv = substr(p, 9)
+      if (mv != "" && mv != "n/d" && mv != "ND" && mv != "NA") log_model = mv
+    }
+    if (match(p, /(^|[ \t])token=[0-9]+($|[ \t])/)) {
+      tv = substr(p, RSTART, RLENGTH); sub(/^.*token=/, "", tv); sub(/[ \t].*$/, "", tv)
+      log_tokens += tv + 0; has_log_tokens = 1
+    }
+  }
 }
 n >= 2 && infiles && /^- `/ { s = $0; sub(/^- `/, "", s); sub(/`.*$/, "", s); files = files (files == "" ? "" : ",") s }
 END { completed = ""
       if (f["status"] == "done") completed = (donets != "" ? donets : (lastts != "" ? lastts : f["claimed_at"]))
+      mod = (f["model"] != "" ? f["model"] : log_model)
+      tok = (f["tokens"] != "" ? f["tokens"] : (has_log_tokens ? log_tokens : ""))
       printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s", kind, f["id"], f["spec"], f["title"], f["status"],
       f["owner"], f["branch"], f["claimed_at"], f["depends_on"], f["delivered_commit"], f["approved_commit"],
       f["review_round"], f["target"], files "\t" f["level"] "\t" f["external_spec"] "\t" f["external_id"] \
       "\t" f["pr_url"] "\t" f["integration_commit"] "\t" f["repo"] "\t" f["estimate"] "\t" completed
       if (kind == "S") printf "\t%s\t%s\t%s", f["spec_type"], f["base_branch"], f["merge_into"]
-      else printf "\t%s\t%s\t%s\t%s\t%s", f["backport_pending"], f["skills"], f["manual_test_commit"], f["manual_test_by"], f["manual_test_at"] }'
+      else printf "\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s", f["backport_pending"], f["skills"], f["manual_test_commit"], f["manual_test_by"], f["manual_test_at"], mod, f["review_model"], tok }'
 
 # Una riga per spec (S) e per task (T); i task hanno in coda sha, ora e pubblicazione del ramo,
 # i commit propri del ramo rispetto al ramo di integrazione e, con FINISH_MODE=pr, PR, commit di
 # integrazione e se questo è già nel ramo di integrazione. Poi una riga per corsia (L).
 _board_rows() {
-  local ref="$1" sref="${2:-$1}" path row br head pub own lref level xspec xid pr ic merged trepo gd cref name est completed pending skills mtc mtby mtat
+  local ref="$1" sref="${2:-$1}" path row br head pub own lref level xspec xid pr ic merged trepo gd cref name est completed pending skills mtc mtby mtat tmodel rmodel tok
   git ls-tree -r --name-only "$sref" -- "$SPECS_DIR" "$TASKS_DIR" 2>/dev/null | while IFS= read -r path; do
     case "$path" in
       "$SPECS_DIR"/SPEC-*.md) git show "$sref:$path" | awk -v kind=S "$_BOARD_FM_AWK"; printf '\t\t\t\t\n' ;;
       "$TASKS_DIR"/SPEC-*/T-*.md)
         row="$(git show "$sref:$path" | awk -v kind=T "$_BOARD_FM_AWK")"
+        tok="${row##*	}"; row="${row%	*}"
+        rmodel="${row##*	}"; row="${row%	*}"
+        tmodel="${row##*	}"; row="${row%	*}"
         mtat="${row##*	}"; row="${row%	*}"
         mtby="${row##*	}"; row="${row%	*}"
         mtc="${row##*	}"; row="${row%	*}"
@@ -1942,7 +1987,7 @@ _board_rows() {
         [ -n "$head" ] || head="$(printf '\t')"
         merged=0
         if [ -n "$ic" ] && [ -n "$gd" ] && git -C "$gd" merge-base --is-ancestor "$ic" "$cref" 2>/dev/null; then merged=1; fi
-        printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$row" "$head" "$pub" "$own" "$level" "$xspec" "$xid" "$pr" "$ic" "$merged" "$trepo" "$est" "$completed" "$pending" "$skills" "$mtc" "$mtby" "$mtat" ;;
+        printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$row" "$head" "$pub" "$own" "$level" "$xspec" "$xid" "$pr" "$ic" "$merged" "$trepo" "$est" "$completed" "$pending" "$skills" "$mtc" "$mtby" "$mtat" "$tmodel" "$rmodel" "$tok" ;;
     esac
   done
   # Repo fratelli dichiarati: nome, ramo base e modalità di finish.
@@ -2119,7 +2164,7 @@ function task_prs(k,   r, n, i, h, s) {
 $1 == "S" { ns++; S_id[ns] = $2; S_title[ns] = $4; S_st[ns] = $5; S_tg[ns] = ($13 == "" ? "corrente" : $13); S_xs[ns] = $16; S_xi[ns] = $17
             S_type[ns] = $23; S_base[ns] = $24; S_merge[ns] = $25
             spec_st[$2] = $5; spec_tg[$2] = S_tg[ns]; spec_xs[$2] = $16; spec_xi[$2] = $17; next }
-$1 == "T" { nt++; for (i = 2; i <= 32; i++) T[nt, i] = $i; task_st[$2] = $5; next }
+$1 == "T" { nt++; for (i = 2; i <= 35; i++) T[nt, i] = $i; task_st[$2] = $5; next }
 $1 == "C" { team_present = 1; team_conf = $2; team_by = $3; team_preset = $4; next }
 $1 == "M" { nm++; for (i = 2; i <= 11; i++) M[nm, i] = $i; next }
 $1 == "R" { nr++; R_name[nr] = $2; R_base[nr] = $3; R_mode[nr] = $4; repo_base[$2] = $3; next }
@@ -2361,9 +2406,10 @@ END {
     printf "%s{\"id\":%s,\"spec\":%s,\"title\":%s,\"status\":%s,\"section\":%s,\"lane\":%s,\"owner\":%s,\"branch\":%s,\"claimed_at\":%s,\"estimate\":%s,\"estimated_end\":%s,\"completed_at\":%s,\"external_spec\":%s,\"external_id\":%s,",
       (k > 1 ? "," : ""), esc(T[k, 2]), esc(T[k, 3]), esc(T[k, 4]), esc(T[k, 5]), esc(T_sec[k]),
       esc(spec_tg[T[k, 3]] == "" ? "corrente" : spec_tg[T[k, 3]]), esc(T[k, 6]), esc(T[k, 7]), esc(T[k, 8]), esc(T_est[k]), esc(T_end[k]), esc(T[k, 27]), esc(T[k, 20]), esc(T[k, 21])
-    printf "\"depends_on\":%s,\"blocked_by\":%s,\"delivered_commit\":%s,\"approved_commit\":%s,\"manual_test_commit\":%s,\"manual_test_by\":%s,\"manual_test_at\":%s,\"review_round\":%s,\"files\":%s,\"level\":%s,\"skills\":%s,\"repo\":%s,\"backport_pending\":%s,",
+    printf "\"depends_on\":%s,\"blocked_by\":%s,\"delivered_commit\":%s,\"approved_commit\":%s,\"manual_test_commit\":%s,\"manual_test_by\":%s,\"manual_test_at\":%s,\"review_round\":%s,\"files\":%s,\"level\":%s,\"skills\":%s,\"repo\":%s,\"backport_pending\":%s,\"model\":%s,\"review_model\":%s,\"tokens\":%s,",
       list(T[k, 9]), list(T_why[k]), esc(T[k, 10]), esc(T[k, 11]), esc(T[k, 30]), esc(T[k, 31]), esc(T[k, 32]), esc(T[k, 12]), list(T[k, 14]), esc((T[k, 19] == "" ? "forte" : T[k, 19])),
-      list(task_skills(k)), (T[k, 25] == "" ? "null" : esc(T[k, 25])), list(T[k, 28])
+      list(task_skills(k)), (T[k, 25] == "" ? "null" : esc(T[k, 25])), list(T[k, 28]),
+      esc(T[k, 33]), esc(T[k, 34]), (T[k, 35] ~ /^[0-9]+$/ && (T[k, 35] + 0) > 0 ? sprintf("%d", T[k, 35] + 0) : "null")
     if (T[k, 23] == "") printf "\"integration\":null,"
     else printf "\"integration\":{\"commit\":%s,\"pr_url\":%s,\"merged\":%s},", esc(T[k, 23]), (T[k, 22] == "" ? "null" : esc(T[k, 22])), (T[k, 24] == "1" ? "true" : "false")
     if (T[k, 15] == "") printf "\"branch_head\":null"
@@ -3198,15 +3244,19 @@ cmd_submit() {
 parse_actor_metadata() {
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --member|--model)
+      --member|--model|--tokens)
         [ -n "${2:-}" ] && [[ "$2" != --* ]] || die "Manca il valore per $1."
         case "$2" in *$'\r'*|*$'\n'*|*$'\t'*) die "Il valore di $1 deve stare su una riga." ;; esac
         if [ "$1" = --member ]; then
           [ -z "$ACTOR_MEMBER" ] || die "Specifica un solo membro."
           ACTOR_MEMBER="$2"
-        else
+        elif [ "$1" = --model ]; then
           [ -z "$ACTOR_MODEL" ] || die "Specifica un solo modello."
           ACTOR_MODEL="$2"
+        else
+          [ -z "$ACTOR_TOKENS" ] || die "Specifica un solo valore di token."
+          [[ "$2" =~ ^[0-9]+$ ]] || die "Valore non valido per --tokens: '$2' (atteso intero non negativo)."
+          ACTOR_TOKENS="$2"
         fi
         shift 2 ;;
       *) die "Opzione sconosciuta: $1." ;;
@@ -3227,7 +3277,19 @@ actor_log_context() {
       ;;
     *@*) person="${identity%@*}" ;;
   esac
-  printf 'persona=%s — membro=%s — modello=%s' "${person:-n/d}" "${member:-n/d}" "${ACTOR_MODEL:-n/d}"
+  if [ -n "${ACTOR_TOKENS:-}" ]; then
+    printf 'persona=%s — membro=%s — modello=%s — token=%s' "${person:-n/d}" "${member:-n/d}" "${ACTOR_MODEL:-n/d}" "$ACTOR_TOKENS"
+  else
+    printf 'persona=%s — membro=%s — modello=%s' "${person:-n/d}" "${member:-n/d}" "${ACTOR_MODEL:-n/d}"
+  fi
+}
+_task_add_tokens() {
+  local file="$1" delta="$2" cur new_total
+  [[ "$delta" =~ ^[0-9]+$ ]] || return 0
+  cur="$(fm_get "$file" tokens)"
+  if ! [[ "$cur" =~ ^[0-9]+$ ]]; then cur=0; fi
+  new_total=$(( 10#$cur + 10#$delta ))
+  fm_set "$file" tokens "$new_total"
 }
 # L'orchestratore registra lo SHA già pubblicato da submit. Nessun aggiornamento
 # ai metadati avviene prima della convalida sullo stato corrente.
@@ -3270,16 +3332,18 @@ _deliver_apply() {
   fm_set "$tf" delivered_commit "$DELIVER_SHA"
   fm_set "$tf" delivery_base "$base"
   fm_set "$tf" approved_commit ""
+  [ -z "${ACTOR_MODEL:-}" ] || fm_set "$tf" model "$ACTOR_MODEL"
+  [ -z "${ACTOR_TOKENS:-}" ] || _task_add_tokens "$tf" "$ACTOR_TOKENS"
   log_line "$tf" "deliver $DELIVER_SHA — owner $DELIVER_OWNER — $DELIVER_NOTE — $(actor_log_context "$DELIVER_OWNER")"
   echo "$tf"
 }
 cmd_deliver() {
   require_agentic
   local ID="${1:-}" DELIVER_SHA="${2:-}" DELIVER_OWNER="${3:-}" DELIVER_NOTE="${4:-}"
-  local ACTOR_MEMBER="" ACTOR_MODEL=""
+  local ACTOR_MEMBER="" ACTOR_MODEL="" ACTOR_TOKENS=""
   [ "$#" -ge 4 ] && [ -n "$ID" ] && is_commit_id "$DELIVER_SHA" &&
     [ -n "$DELIVER_OWNER" ] && [ -n "$DELIVER_NOTE" ] ||
-    die 'Uso: task.sh deliver T-NNN-NN <SHA completo> <owner> "nota" [--member <membro>] [--model <modello>]'
+    die 'Uso: task.sh deliver T-NNN-NN <SHA completo> <owner> "nota" [--member <membro>] [--model <modello>] [--tokens <N>]'
   shift 4
   parse_actor_metadata "$@"
   case "$DELIVER_OWNER$DELIVER_NOTE" in *$'\n'*|*$'\r'*) die "Owner e nota devono stare su una riga." ;; esac
@@ -3420,6 +3484,8 @@ _review_apply() {
   else
     log_line "$tf" "review $verdict $sha — $REASON — $(actor_log_context "$reviewer")"
   fi
+  [ -z "${ACTOR_MODEL:-}" ] || fm_set "$tf" review_model "$ACTOR_MODEL"
+  [ -z "${ACTOR_TOKENS:-}" ] || _task_add_tokens "$tf" "$ACTOR_TOKENS"
   fm_set "$tf" approved_commit ""
   if [ "$verdict" = approve ]; then
     fm_set "$tf" approved_commit "$sha"
@@ -3431,10 +3497,10 @@ _review_apply() {
 }
 cmd_review() {
   require_agentic
-  local ID="${1:-}" CANDIDATE="" VERDICT="" REASON="" REPORT_JSON="" ACTOR_MEMBER="" ACTOR_MODEL=""
+  local ID="${1:-}" CANDIDATE="" VERDICT="" REASON="" REPORT_JSON="" ACTOR_MEMBER="" ACTOR_MODEL="" ACTOR_TOKENS=""
   [[ "$ID" =~ ^T-[0-9]+-[0-9]+$ ]] || die "Indica un task valido."
   if [ "${2:-}" = --report ]; then
-    [ "$#" -ge 3 ] && [ -f "$3" ] || die "Uso: task.sh review T-NNN-NN --report <file JSON> [--member <membro>] [--model <modello>]"
+    [ "$#" -ge 3 ] && [ -f "$3" ] || die "Uso: task.sh review T-NNN-NN --report <file JSON> [--member <membro>] [--model <modello>] [--tokens <N>]"
     REPORT_JSON="$(cat -- "$3")" && [ -n "$REPORT_JSON" ] || die "Referto mancante o vuoto."
     shift 3
   else
@@ -4684,7 +4750,7 @@ def actual_model(value):
 
 
 def event_model(event):
-    match = re.search(r"(?:^| — )modello=(.+)$", event)
+    match = re.search(r"(?:^| — )modello=(.+?)(?: — |$)", event)
     return actual_model(match[1] if match else None)
 
 

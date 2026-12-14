@@ -2,12 +2,12 @@
 id: T-042-03
 spec: SPEC-042
 title: Tracciabilita nativa task.sh trace, campo covers: nei task, brief e riepilogo in finish/retro
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/worker-1@mac
+claimed_at: 2026-12-14T20:58Z
+branch: task/T-042-03-trace-nativo-covers-brief-e-finish-retro
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-042-02
@@ -49,3 +49,4 @@ Verificare che `bash`, `git` e `python3` siano eseguibili nell'ambiente corrente
 ## Note
 
 ## Log
+- 2026-12-14T20:58Z — andrea/worker-1@mac — claim (era todo)

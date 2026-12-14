@@ -28,6 +28,7 @@ Prenotare, approvare e integrare si fa con task.sh.
 """
 import argparse
 import datetime
+import hashlib
 import html
 import json
 import os
@@ -84,59 +85,164 @@ DECISION_TEXT = {
 }
 
 CSS = """
-body{margin:0;background:#0F1115;color:#E6E8EC;font:14px/1.45 Inter,system-ui,-apple-system,sans-serif}
-.wrap{max-width:1440px;margin:0 auto;padding:24px 32px 48px;box-sizing:border-box}
+:root{--bg:#0B0E14;--surface:#121620;--surface-2:#181E2B;--border:rgba(148,163,184,.14);--border-strong:rgba(148,163,184,.28);--text:#EDF2F7;--muted:#8B98AD;--accent:#3B82F6;--accent-hi:#60A5FA;--accent-soft:rgba(59,130,246,.15);--accent-text:#BFDBFE;--ok:#4ADE80;--warn-bg:#1F190E;--warn-border:#664D15;--warn-text:#FBBF24;--err-bg:#291216;--err-border:#7F1D1D;--err-text:#FECACA}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.55 Inter,system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1440px;margin:0 auto;padding:0 32px 56px;box-sizing:border-box}
 .mono{font-family:'JetBrains Mono',ui-monospace,Menlo,monospace}
-.muted{color:#9AA3B2}.small{font-size:12px}
-header{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px 24px;border-bottom:1px solid #262B36;padding-bottom:14px;margin-bottom:18px}
-h1{margin:0;font-size:24px}h2{margin:0 0 10px;font-size:15px}h3{margin:28px 0 12px;font-size:18px}
-.meta{display:flex;flex-wrap:wrap;gap:6px 18px}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:18px}
-.card{background:#171A21;border:1px solid #262B36;border-radius:10px;padding:14px 16px}
-.kpi b{display:block;font-size:28px}
-.cols{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start}
-.main{flex:999 1 560px;min-width:0;display:flex;flex-direction:column;gap:18px}
-.side{flex:1 1 320px;min-width:0;display:flex;flex-direction:column;gap:18px}
-.row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;padding:9px 0;border-top:1px solid #262B36}
-.pill{background:#1E293B;color:#BFDBFE;border-radius:999px;padding:2px 10px;font-size:12px}
-.dot{display:inline-block;width:8px;height:8px;border-radius:4px;margin-right:8px}
-.warn{background:#1F1A10;border-color:#5B4513}.warn h2{color:#FBBF24}
-.err{background:#2A1215;border-color:#7F1D1D;color:#FECACA}
-.bar{height:6px;background:#262B36;border-radius:3px}.bar i{display:block;height:6px;background:#60A5FA;border-radius:3px}
-table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;padding:6px 8px 6px 0;border-top:1px solid #262B36}
-th{color:#9AA3B2;font-weight:500;border-top:0}
+.muted{color:var(--muted)}.small{font-size:12px}
+header{position:sticky;top:0;z-index:40;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px 24px;background:rgba(11,14,20,.88);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--border);margin:0 -32px 24px;padding:14px 32px}
+h1{margin:2px 0 0;font-size:21px;font-weight:700;letter-spacing:-.025em;line-height:1.2}
+h2{margin:0 0 10px;font-size:15px;font-weight:600;letter-spacing:-.01em}
+h3{margin:24px 0 8px;font-size:19px;font-weight:600;letter-spacing:-.015em;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.refresh-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-bottom:14px}
+.status-badge{display:inline-flex;align-items:center;gap:5px;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:500}
+.status-badge.online{background:rgba(74,222,128,.12);color:var(--ok);border:1px solid rgba(74,222,128,.28)}
+.status-badge.offline{background:var(--err-bg);color:#F87171;border:1px solid var(--err-border)}
+.proj-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 18px;padding:10px 14px;margin-bottom:12px;background:var(--surface);border:1px solid var(--border);border-radius:10px}
+.proj-toolbar .views{margin:0}
+.portal{position:relative;margin-bottom:28px}
+.portal-nav{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:5px;margin-bottom:18px;background:var(--surface);border:1px solid var(--border);border-radius:12px}
+.ptab-btn{display:inline-flex;align-items:center;gap:7px;padding:7px 14px;border-radius:8px;font-size:13px;font-weight:500;color:var(--muted);text-decoration:none;cursor:pointer;user-select:none;border:1px solid transparent;transition:background .14s ease,color .14s ease,border-color .14s ease,box-shadow .14s ease}
+.ptab-btn:hover{color:var(--text);background:rgba(255,255,255,.04)}
+.ptab-btn:focus-visible{outline:2px solid var(--accent-hi);outline-offset:1px}
+.ptab-badge{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:19px;padding:0 6px;border-radius:999px;font-size:11px;font-weight:600;background:rgba(148,163,184,.14);color:#CBD5E1;font-variant-numeric:tabular-nums}
+.ptab-badge.zero{opacity:.48}
+.portal-active-board .ptab-btn-board,.portal-active-specs .ptab-btn-specs,.portal-active-repos .ptab-btn-repos,.portal-active-done .ptab-btn-done,.portal-active-team .ptab-btn-team,.portal-active-all .ptab-btn-all{background:var(--accent-soft);color:#fff;border-color:rgba(96,165,250,.38);box-shadow:0 1px 2px rgba(0,0,0,.25),inset 0 -2px 0 var(--accent-hi)}
+.portal-active-board .ptab-btn-board .ptab-badge,.portal-active-specs .ptab-btn-specs .ptab-badge,.portal-active-repos .ptab-btn-repos .ptab-badge,.portal-active-done .ptab-btn-done .ptab-badge,.portal-active-team .ptab-btn-team .ptab-badge,.portal-active-all .ptab-btn-all .ptab-badge{background:rgba(59,130,246,.35);color:#EFF6FF;opacity:1}
+.portal-panels{display:flex;flex-direction:column;gap:18px}
+.portal-panel{display:none}
+.portal-panels>.portal-cols{display:none}
+.board-stack{flex-direction:column;gap:16px}
+.portal-active-board .portal-panels .panel-board{display:block}
+.portal-active-board .portal-panels .panel-board.board-stack{display:flex}
+.portal-active-board .portal-panels>.portal-cols,.portal-active-done .portal-panels>.portal-cols,.portal-active-all .portal-panels>.portal-cols{display:flex}
+.portal-active-specs .portal-panels .panel-specs{display:flex}
+.portal-active-repos .portal-panels .panel-repos{display:flex}
+.portal-active-done .portal-panels .panel-done{display:flex}
+.portal-active-done .portal-panels>.portal-cols>.side{display:none}
+.portal-active-done .portal-panels>.portal-cols>.main{flex:1 1 100%}
+.portal-active-team .portal-panels .panel-team{display:flex}
+.portal-active-all .portal-panels .portal-panel{display:block}
+.portal-active-all .portal-panels .portal-panel.board-stack{display:flex}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;margin:0}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px 18px;box-shadow:0 1px 3px rgba(0,0,0,.22)}
+.card:has(>.board-details>.empty-note){padding:11px 16px}
+.kpi{padding:14px 16px;border-top-width:3px;border-top-style:solid;border-top-color:var(--border-strong);transition:border-color .14s ease}
+.kpi b{display:block;font-size:28px;line-height:1.15;margin-top:6px;letter-spacing:-.025em;font-variant-numeric:tabular-nums}
+.kpi-zero{opacity:.46}.kpi-zero b{color:var(--muted)!important;font-weight:500}
+.restart-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;padding:10px 16px;margin-bottom:16px}
+.restart-bar .restart-info{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.restart-bar form{margin:0}
+.restart-bar button{font:inherit;font-size:12px;font-weight:600;padding:6px 12px;border-radius:8px;border:1px solid var(--border-strong);background:var(--surface-2);color:var(--text);cursor:pointer;transition:background .12s ease,border-color .12s ease}
+.restart-bar button:hover{background:#242C3D;border-color:var(--accent-hi);color:#fff}
+.cols{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
+.main{flex:999 1 560px;min-width:0;display:flex;flex-direction:column;gap:16px}
+.side{flex:1 1 340px;min-width:0;display:flex;flex-direction:column;gap:16px}
+.row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 16px;padding:11px 10px;margin:0 -10px;border-top:1px solid var(--border);border-radius:8px;transition:background .12s ease}
+.row:hover{background:rgba(255,255,255,.03)}
+.empty-note{color:var(--muted);font-size:13px;padding:2px 0}
+.pill{display:inline-flex;align-items:center;gap:4px;background:var(--surface-2);color:#CBD5E1;border:1px solid var(--border);border-radius:999px;padding:2px 10px;font-size:12px;line-height:1.45}
+a.pill,a.author-toggle{text-decoration:none}
+a.pill{background:var(--accent-soft);color:var(--accent-text);border-color:rgba(96,165,250,.32);cursor:pointer;transition:background .12s ease,border-color .12s ease,color .12s ease}
+a.pill:hover{background:rgba(59,130,246,.28);border-color:var(--accent-hi);color:#EFF6FF}
+.pill.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:500}
+a.pill.on:hover{background:#2563EB;border-color:var(--accent-hi);color:#fff}
+.dot{display:inline-block;width:8px;height:8px;border-radius:4px;margin-right:8px;vertical-align:middle}
+.warn{background:var(--warn-bg);border-color:var(--warn-border)}.warn h2{color:var(--warn-text)}
+.card.warn:has(>.board-details>.empty-note){background:var(--surface);border-color:var(--border)}
+.card.warn:has(>.board-details>.empty-note) h2{color:var(--muted)}
+.err{background:var(--err-bg);border-color:var(--err-border);color:var(--err-text)}
+.bar{height:7px;background:var(--surface-2);border-radius:999px;overflow:hidden}.bar i{display:block;height:7px;background:linear-gradient(90deg,#3B82F6,#60A5FA);border-radius:999px}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;padding:7px 8px 7px 0;border-top:1px solid var(--border)}
+th{color:var(--muted);font-weight:500;border-top:0}
 .scroll{overflow-x:auto}
-.claim{color:#BFDBFE}.eta{color:#9AA3B2}
+.claim{color:var(--accent-text)}.eta{color:var(--muted)}
 .views{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:0 0 10px}
-a.pill,a.author-toggle{text-decoration:none}a.pill:hover{background:#27364F}
-.board-details>summary{cursor:pointer}.board-details>summary h2{display:inline;margin:0}
-.board-details[open]>summary{margin-bottom:10px}
-.pill.on{background:#3B82F6;color:#fff}
-.group{margin:12px 0 0;padding-top:8px;border-top:1px solid #262B36}
-.late{background:#2A1215;color:#FECACA;border:1px solid #7F1D1D;border-radius:999px;padding:1px 9px}
+.board-details>summary{cursor:pointer;list-style-position:outside;user-select:none}.board-details>summary h2{display:inline;margin:0}
+.board-details[open]>summary{margin-bottom:12px}
+.group{margin:12px 0 0;padding-top:8px;border-top:1px solid var(--border)}
+.late{background:var(--err-bg);color:var(--err-text);border:1px solid var(--err-border);border-radius:999px;padding:1px 9px}
 .freeze-row{align-items:center}.freeze-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-.freezing{background:#1E3A8A;color:#DBEAFE}
-.freeze-error{flex-basis:100%;margin:6px 0 0;padding:8px 10px;border:1px solid #7F1D1D;border-radius:8px;background:#2A1215;color:#FECACA;white-space:pre-wrap;word-break:break-word}
-.graphify-warn{flex-basis:100%;margin:6px 0 0;padding:8px 10px;border:1px solid #5B4513;border-radius:8px;background:#1F1A10;color:#FDE68A;white-space:pre-wrap;word-break:break-word}
-.spec-dialog{display:none;position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:100;padding:4vh 16px;box-sizing:border-box}
+.freezing{background:#1E3A8A;border-color:#3B82F6;color:#DBEAFE}
+.freeze-error{flex-basis:100%;margin:6px 0 0;padding:8px 12px;border:1px solid var(--err-border);border-radius:8px;background:var(--err-bg);color:var(--err-text);white-space:pre-wrap;word-break:break-word}
+.graphify-warn{flex-basis:100%;margin:6px 0 0;padding:8px 12px;border:1px solid var(--warn-border);border-radius:8px;background:var(--warn-bg);color:#FDE68A;white-space:pre-wrap;word-break:break-word}
+.repo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:14px;margin-top:4px}
+.repo-card{background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;transition:border-color .14s ease}
+.repo-card:hover{border-color:var(--border-strong)}
+.repo-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 12px}
+.repo-title{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-weight:600}
+.repo-branches{display:block;padding:6px 10px;background:rgba(11,14,20,.65);border:1px solid var(--border);border-radius:7px;color:#CBD5E1;line-height:1.5}
+.repo-active-list{display:flex;flex-direction:column;gap:4px;padding-top:6px;border-top:1px solid var(--border)}
+.spec-dialog{display:none;position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:100;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);padding:4vh 16px;box-sizing:border-box}
 .spec-dialog:target{display:flex;align-items:center;justify-content:center}
-.spec-dialog-panel{width:100%;max-width:900px;max-height:85vh;overflow:auto;box-sizing:border-box;padding:0 28px 24px;background:#171A21;border:1px solid #262B36;border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
-.spec-dialog-head{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:18px 0 12px;background:#171A21;border-bottom:1px solid #262B36}
+.spec-dialog-panel{width:100%;max-width:900px;max-height:85vh;overflow:auto;box-sizing:border-box;padding:0 28px 26px;background:var(--surface);border:1px solid var(--border-strong);border-radius:14px;box-shadow:0 24px 64px rgba(0,0,0,.6)}
+.spec-dialog-head{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:18px 0 14px;background:var(--surface);border-bottom:1px solid var(--border);z-index:2}
 .spec-dialog-head h2{margin:0;font-size:18px}.spec-dialog h3{margin:22px 0 8px;font-size:15px}
-.spec-text{margin:16px 0 0;padding:16px 18px;background:#0F1115;border:1px solid #262B36;border-radius:8px;white-space:pre-wrap;word-break:break-word;font:14px/1.65 'JetBrains Mono',ui-monospace,Menlo,monospace}
+.refresh-pause-hint{margin:12px 0 0}
+.spec-text{margin:16px 0 0;padding:16px 18px;background:var(--bg);border:1px solid var(--border);border-radius:8px;white-space:pre-wrap;word-break:break-word;font:13.5px/1.65 'JetBrains Mono',ui-monospace,Menlo,monospace}
 .spec-dialog li{margin:4px 0}.spec-dialog form{margin-top:18px}
-.spec-dialog button{font:inherit;font-weight:600;padding:8px 16px;border-radius:8px;border:1px solid #3B82F6;background:#3B82F6;color:#fff;cursor:pointer}
-.backport{background:#3A2A0F;color:#FDE68A}.backport-row form{margin:0}
+.spec-dialog button{font:inherit;font-weight:600;padding:8px 16px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer;transition:background .12s ease}
+.spec-dialog button:hover{background:#2563EB}
+.readonly-branches{margin:14px 0;padding:12px 14px;background:var(--bg);border:1px solid var(--border);border-radius:8px;display:grid;grid-template-columns:1fr auto;gap:8px 16px;align-items:baseline}
+.readonly-branches dt{margin:0}.readonly-branches dd{margin:0;color:var(--accent-text);text-align:right}
+.backport{background:#3A2A0F;border-color:var(--warn-border);color:#FDE68A}.backport-row form{margin:0}
 .backport-row button{font:inherit;font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;border:1px solid #F59E0B;background:#B45309;color:#fff;cursor:pointer}
-.spec-repos{margin-top:6px}.spec-repos div{margin-top:3px}
+.backport-row button:hover{background:#D97706}
+.spec-repos{margin-top:6px}.spec-repos div{margin-top:4px}
 .config-form label{display:block;margin:12px 0 0}.config-form label .muted{margin-left:6px}
-.config-form input[type=text]{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:7px 10px;background:#0F1115;color:#E6E8EC;border:1px solid #262B36;border-radius:6px;font:13px 'JetBrains Mono',ui-monospace,Menlo,monospace}
-.config-form button{margin-top:14px}.flow-form{padding:4px 0 14px;border-bottom:1px solid #262B36}
+.config-form input[type=text]{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:8px 11px;background:var(--bg);color:var(--text);border:1px solid var(--border-strong);border-radius:7px;font:13px 'JetBrains Mono',ui-monospace,Menlo,monospace}
+.config-form input[type=text]:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px rgba(59,130,246,.25)}
+.config-form button{margin-top:16px}.flow-form{padding:4px 0 14px;border-bottom:1px solid var(--border)}
 .config-done{margin:10px 0 0;color:#86EFAC}
-.readonly-note{flex-basis:100%;padding:7px 12px;border:1px solid #5B4513;border-radius:8px;background:#1F1A10;color:#FDE68A;font-size:12px}
+.readonly-note{flex-basis:100%;padding:7px 12px;border:1px solid var(--warn-border);border-radius:8px;background:var(--warn-bg);color:#FDE68A;font-size:12px}
 .readonly-note code{font-family:'JetBrains Mono',ui-monospace,Menlo,monospace;color:#FEF3C7}
 .ext-id{background:#132A2E;color:#5EEAD4;border:1px solid #115E59}
-a.ext-id:hover{background:#164E63;color:#CCFBF1}
+a.ext-id:hover{background:#164E63;color:#CCFBF1;border-color:#2DD4BF}
+[hidden]{display:none!important}
+.live-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:4px;vertical-align:middle}
+.live-banner{background:var(--accent)!important;border-color:var(--accent-hi)!important;color:#fff!important;font-weight:600}
+.metrics-summary{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:10px 14px;margin:10px 0 12px;background:var(--surface-2);border:1px solid var(--border);border-radius:10px}
+.metrics-summary .metrics-group{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.metrics-summary .metrics-val{font-weight:600;color:var(--text)}
+.model-pill{background:rgba(192,132,252,.14);color:#E9D5FF;border-color:rgba(192,132,252,.32)}
+.review-model-pill{background:rgba(59,130,246,.12);color:#BFDBFE;border-color:rgba(96,165,250,.28)}
+.tok-pill{background:rgba(45,212,191,.12);color:#99F6E4;border-color:rgba(45,212,191,.3)}
+@media (max-width:720px){.wrap{padding:0 16px 40px}header{margin:0 -16px 18px;padding:12px 16px}.repo-grid{grid-template-columns:1fr}.ptab-btn{padding:6px 10px;font-size:12px}}
+"""
+
+BOARD_JS = """(function () {
+  var body = document.body;
+  if (!body) return;
+  var current = body.getAttribute("data-state-hash") || "";
+  var pollMs = parseInt(body.getAttribute("data-poll-ms") || "5000", 10);
+  if (!isFinite(pollMs) || pollMs < 3000) pollMs = 3000;
+  var banner = document.getElementById("live-update-banner");
+  function isBusy() {
+    var h = window.location.hash || "";
+    if (h.indexOf("#repo-dialog-") === 0 || h.indexOf("#spec-dialog-") === 0) return true;
+    var el = document.activeElement;
+    return !!(el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA"));
+  }
+  function check() {
+    if (document.hidden) return;
+    fetch("/state-hash", { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (!d || !d.hash || !current || d.hash === current) return;
+        if (isBusy()) {
+          if (banner) banner.removeAttribute("hidden");
+          return;
+        }
+        window.location.reload();
+      })
+      .catch(function () {});
+  }
+  window.setInterval(check, pollMs);
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden) check();
+  });
+})();
 """
 
 
@@ -800,6 +906,32 @@ def graphify_is_ignored(folder):
     return False if saw_not_ignored else None
 
 
+def ensure_graphify_local_exclude(folder):
+    """Aggiunge graphify-out/ a .git/info/exclude senza sporcare il checkout (per auto-graphify)."""
+    root = git_toplevel(folder)
+    if not root or graphify_is_ignored(root) is not False:
+        return ""
+    res = git_develop(root, "rev-parse", "--git-common-dir")
+    if res is None or res.returncode != 0 or not res.stdout.strip():
+        return ""
+    common = res.stdout.strip()
+    if not os.path.isabs(common):
+        common = os.path.join(root, common)
+    exclude = os.path.join(common, "info", "exclude")
+    entry = GRAPHIFY_OUT + "/"
+    try:
+        os.makedirs(os.path.dirname(exclude), exist_ok=True)
+        existing = read_text(exclude) if os.path.exists(exclude) else ""
+        lines = [line.strip() for line in existing.splitlines()]
+        if entry not in lines and GRAPHIFY_OUT not in lines and "/" + entry not in lines:
+            prefix = "\n" if existing and not existing.endswith(("\n", "\r")) else ""
+            with open(exclude, "a", encoding="utf-8") as target:
+                target.write(prefix + entry + "\n")
+    except OSError:
+        return ""
+    return ""
+
+
 def ensure_graphify_gitignore(folder):
     """Assicura in modo idempotente che graphify-out/ sia ignorato da Git; restituisce un avviso se non può."""
     root = git_toplevel(folder)
@@ -926,16 +1058,75 @@ def read_board(folder):
             "freeze_documents": freeze_documents(folder, data), "graphify": graphify_state(folder, data)}
 
 
+def compute_state_hash(entries):
+    """Digest SHA-256 (primi 16 hex) stabile sullo stato dei progetti e delle azioni."""
+    payload = []
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        item = {"folder": entry.get("folder"), "error": entry.get("error")}
+        data = entry.get("data")
+        if isinstance(data, dict):
+            src = data.get("source") or {}
+            item["commit"] = src.get("commit")
+            item["offline"] = bool(data.get("offline"))
+            item["sections"] = data.get("sections") or {}
+            item["decisions"] = data.get("decisions") or []
+            item["tasks"] = [
+                {
+                    "id": t.get("id"),
+                    "section": t.get("section"),
+                    "owner": t.get("owner"),
+                    "model": t.get("model"),
+                    "review_model": t.get("review_model"),
+                    "tokens": t.get("tokens"),
+                }
+                for t in (data.get("tasks") or []) if isinstance(t, dict)
+            ]
+        g = entry.get("graphify")
+        if isinstance(g, dict):
+            item["graphify"] = {
+                "exists": bool(g.get("exists")),
+                "nodes": g.get("nodes"),
+                "edges": g.get("edges"),
+                "updated_at": g.get("updated_at") or "",
+                "subrepos": [
+                    {
+                        "name": sr.get("name"),
+                        "exists": bool(sr.get("exists")),
+                        "nodes": sr.get("nodes"),
+                        "edges": sr.get("edges"),
+                        "updated_at": sr.get("updated_at") or "",
+                    }
+                    for sr in (g.get("subrepos") or []) if isinstance(sr, dict)
+                ],
+            }
+        item["actions"] = {
+            "sync_result": entry.get("sync_result"),
+            "freeze": entry.get("freeze_actions") or {},
+            "backport": entry.get("backport_actions") or {},
+            "confirm_test": entry.get("confirm_test_actions") or {},
+            "graphify": entry.get("graphify_action") or {},
+            "graphify_subrepos": entry.get("graphify_subrepo_actions") or {},
+            "repo_branches": entry.get("repo_branch_results") or {},
+            "spec_flows": entry.get("spec_flow_results") or {},
+        }
+        payload.append(item)
+    raw = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str)
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
+
+
 class Cache:
     """Una lettura per volta, al massimo una ogni `every` secondi: board fa un git fetch."""
 
-    def __init__(self, folders, every):
-        self.folders, self.every = folders, every
+    def __init__(self, folders, every, auto_graphify=True):
+        self.folders, self.every, self.auto_graphify = folders, every, auto_graphify
         self.lock, self.when, self.value = threading.Lock(), 0.0, None
         self.results = {}
         # Azioni avviate dalla postazione, per (cartella, SPEC-NNN) o (cartella, T-NNN-NN): running, done o error.
         self.action_lock, self.freeze_actions, self.backport_actions = threading.Lock(), {}, {}
         self.graphify_actions, self.confirm_test_actions = {}, {}
+        self._auto_graphify_seen = set()
         # Esiti delle modifiche sincrone ai rami, per (cartella, repo) e (cartella, SPEC-NNN): done o error.
         self.repo_branch_results, self.spec_flow_results = {}, {}
 
@@ -960,11 +1151,45 @@ class Cache:
                      spec_flow_results=of(spec_flows, self.folders[i]))
                 for i, entry in enumerate(value)]
 
+    def _maybe_auto_graphify(self, value):
+        if not self.auto_graphify:
+            return
+        for i, entry in enumerate(value):
+            if not isinstance(entry, dict) or "error" in entry:
+                continue
+            g = entry.get("graphify")
+            if not isinstance(g, dict) or not g.get("installed"):
+                continue
+            folder = self.folders[i]
+            latest_done = g.get("latest_done") or ""
+            mode = ""
+            if not g.get("exists"):
+                mode = "create"
+            else:
+                gt, dt = parse_utc(g.get("updated_at")), parse_utc(latest_done)
+                if gt and dt and gt < dt:
+                    mode = "update"
+            if not mode:
+                continue
+            dedup_key = (folder, latest_done or "init")
+            trigger = False
+            with self.action_lock:
+                running = self.graphify_actions.get((folder, "graphify"), {}).get("state") == "running"
+                if not running and dedup_key not in self._auto_graphify_seen:
+                    self._auto_graphify_seen.add(dedup_key)
+                    trigger = True
+            if trigger:
+                self.start_graphify(i, mode, auto=True)
+
     def _entries(self):
         if self.value is None or time.monotonic() - self.when >= self.every:
             self.value = [read_board(f) for f in self.folders]
             self.when = time.monotonic()
+            self._maybe_auto_graphify(self.value)
         return self._decorate(self.value)
+
+    def state_hash(self):
+        return compute_state_hash(self.get())
 
     def acting(self):
         with self.action_lock:
@@ -1002,19 +1227,19 @@ class Cache:
         self._start_action(self.confirm_test_actions, index, task, guard, "confirm-test",
                            lambda: self._run_confirm_test(index, task))
 
-    def start_graphify(self, index, mode, guard=None, subrepo=""):
+    def start_graphify(self, index, mode, guard=None, subrepo="", auto=False):
         """Come start_freeze, per graphify update . nella cartella dell'hub o di un sottorepository."""
         action_key = ("subrepo:" + subrepo) if subrepo else "graphify"
         self._start_action(self.graphify_actions, index, action_key, guard, "graphify",
-                           lambda: self._run_graphify(index, mode, subrepo), mode)
+                           lambda: self._run_graphify(index, mode, subrepo, auto=auto), mode, use_lock=False)
 
-    def _start_action(self, actions, index, name, guard, label, work, mode=""):
+    def _start_action(self, actions, index, name, guard, label, work, mode="", use_lock=True):
         key = (self.folders[index], name)
         with self.action_lock:
             if actions.get(key, {}).get("state") == "running":
                 return
             actions[key] = dict({"state": "running", "message": ""}, **({"mode": mode} if mode else {}))
-        thread = threading.Thread(target=self._action_in_background, args=(actions, key, label, work, guard),
+        thread = threading.Thread(target=self._action_in_background, args=(actions, key, label, work, guard, use_lock),
                                   daemon=True)
         try:
             thread.start()
@@ -1022,12 +1247,14 @@ class Cache:
             with self.action_lock:
                 actions[key] = {"state": "error", "message": "Impossibile avviare il {} in background.".format(label)}
 
-    def _action_in_background(self, actions, key, label, work, guard):
+    def _action_in_background(self, actions, key, label, work, guard, use_lock=True):
         # Il guard del riavvio evita di sostituire il worker a metà azione; un riavvio già in corso lo tiene.
         if guard is not None:
             guard.acquire()
         try:
-            with self.lock:
+            if use_lock:
+                self.lock.acquire()
+            try:
                 try:
                     outcome = work()
                 except Exception as exc:  # Lo stato non deve restare running per sempre.
@@ -1039,6 +1266,9 @@ class Cache:
                         actions[key] = outcome
                     else:
                         actions[key] = {"state": "error" if outcome else "done", "message": outcome}
+            finally:
+                if use_lock:
+                    self.lock.release()
         finally:
             if guard is not None:
                 guard.release()
@@ -1080,8 +1310,8 @@ class Cache:
             return "Backport non riuscito: " + (result.stderr or result.stdout).strip()[:4000]
         return ""
 
-    def _run_graphify(self, index, mode, subrepo=""):
-        """Assicura graphify-out/ in .gitignore e lancia graphify update . nell'hub o in un sottorepo."""
+    def _run_graphify(self, index, mode, subrepo="", auto=False):
+        """Assicura graphify-out/ ignorato da Git e lancia graphify update . nell'hub o in un sottorepo."""
         hub_folder = self.folders[index]
         if subrepo:
             settings = taskflow_settings(hub_folder)
@@ -1098,7 +1328,7 @@ class Cache:
         exe = shutil.which("graphify")
         if not exe:
             return "{} non riuscita: graphify non è nel PATH ({}).".format(label, GRAPHIFY_URL)
-        gitignore_warning = ensure_graphify_gitignore(folder)
+        gitignore_warning = ensure_graphify_local_exclude(folder) if auto else ensure_graphify_gitignore(folder)
         try:
             result = subprocess.run([exe, "update", "."], cwd=folder,
                                     stdin=subprocess.DEVNULL, env=dict(os.environ, GIT_TERMINAL_PROMPT="0"),
@@ -1110,7 +1340,7 @@ class Cache:
                                                 or "graphify è terminato con codice {}".format(result.returncode))
         if not os.path.isfile(os.path.join(folder, GRAPHIFY_OUT, "graph.json")):
             return "{} non riuscita: graphify non ha prodotto {}/graph.json.".format(label, GRAPHIFY_OUT)
-        if not gitignore_warning:
+        if not auto and not gitignore_warning:
             gitignore_warning = ensure_graphify_gitignore(folder)
         if gitignore_warning:
             return {"state": "done", "message": gitignore_warning, "warning": gitignore_warning}
@@ -1398,12 +1628,52 @@ def done_view_order(ids, by_id, view):
 
 ACTIVE_SECTIONS = ("in_corso", "in_revisione", "da_correggere")
 HUB_REPO = "hub"
+PORTAL_TABS = ("board", "specs", "repos", "done", "team", "all")
 REPO_COUNTS = [("in_corso", "in corso"), ("in_revisione", "in revisione"),
                ("lavorabili", "lavorabili"), ("bloccati", "bloccati")]
 
 
-def done_url(view, authors, repo=""):
-    params = [(k, v) for k, v in (("repo", repo), ("done_sort", view if view != "recent" else "")) if v]
+def parse_refresh(query, default_every):
+    """Restituisce (secondi_o_None, valore_query_normalizzato) dal parametro ?refresh=."""
+    raw = query_value(query, "refresh").strip().lower()
+    if raw in ("off", "pause") or re.fullmatch(r"0+", raw):
+        return None, "off"
+    if re.fullmatch(r"[0-9]{1,4}", raw):
+        seconds = int(raw)
+        if 1 <= seconds <= 3600:
+            return seconds, str(seconds)
+    return int(default_every), ""
+
+
+def build_query_url(query, refresh=None, known_repos=(), known_authors=(), has_done=False,
+                    tab=None, valid_tabs=PORTAL_TABS):
+    """URL relativo preservando solo i filtri validati (repo, done_sort, done_author, tab) e aggiornando refresh/tab."""
+    q = query or {}
+    params = []
+    repo = query_value(q, "repo")
+    if repo and (repo == HUB_REPO or repo in known_repos):
+        params.append(("repo", repo))
+    view = query_value(q, "done_sort")
+    if has_done and view in dict(DONE_VIEWS) and view != "recent":
+        params.append(("done_sort", view))
+    for author in selected_authors(q, known_authors):
+        params.append(("done_author", author))
+    eff_refresh = parse_refresh(q, 1)[1] if refresh is None else refresh
+    if eff_refresh:
+        params.append(("refresh", eff_refresh))
+    if tab is None:
+        raw_tab = query_value(q, "tab")
+        eff_tab = raw_tab if raw_tab in valid_tabs else ""
+    else:
+        eff_tab = tab if tab in valid_tabs else ""
+    if eff_tab:
+        params.append(("tab", eff_tab))
+    return ("?" + urlencode(params)) if params else "/"
+
+
+def done_url(view, authors, repo="", refresh="", tab=""):
+    params = [(k, v) for k, v in (("repo", repo), ("done_sort", view if view != "recent" else ""),
+                                  ("refresh", refresh), ("tab", tab)) if v]
     params.extend(("done_author", author) for author in authors)
     return "?" + urlencode(params) if params else "?"
 
@@ -1432,25 +1702,25 @@ def repo_matches(t, repo):
     return not t.get("repo") if repo == HUB_REPO else t.get("repo") == repo
 
 
-def repo_controls(repo, names, view, authors):
-    """Barra di filtro per repo (link GET, nessuno script): conserva done_sort e done_author nei link."""
+def repo_controls(repo, names, view, authors, refresh="", tab=""):
+    """Barra di filtro per repo (link GET, nessuno script): conserva done_sort, done_author, refresh e tab nei link."""
     def pill(label, value):
         if value == repo:
             return '<span class="pill on" aria-current="true">{}</span>'.format(e(label))
-        return '<a class="pill" href="{}">{}</a>'.format(e(done_url(view, authors, value)), e(label))
+        return '<a class="pill" href="{}">{}</a>'.format(e(done_url(view, authors, value, refresh, tab)), e(label))
     out = ['<div class="views small"><span class="muted">Repo</span>', pill("Tutti", ""), pill(HUB_REPO, HUB_REPO)]
     out.extend(pill(name, name) for name in names)
     out.append("</div>")
     return "".join(out)
 
 
-def done_controls(view, selected, authors, repo=""):
+def done_controls(view, selected, authors, repo="", refresh="", tab=""):
     """Le viste mantengono la selezione; i link degli autori aggiungono o tolgono un solo nome."""
     def active(label):
         return '<span class="pill on" aria-current="true">{}</span>'.format(e(label))
 
     def link(label, view_, authors_):
-        return '<a class="pill" href="{}">{}</a>'.format(e(done_url(view_, authors_, repo)), e(label))
+        return '<a class="pill" href="{}">{}</a>'.format(e(done_url(view_, authors_, repo, refresh, tab)), e(label))
 
     out = ['<div class="views small"><span class="muted">Vista</span>']
     out.extend(active(label) if key == view else link(label, key, selected) for key, label in DONE_VIEWS)
@@ -1460,20 +1730,140 @@ def done_controls(view, selected, authors, repo=""):
         if author in selected:
             remaining = tuple(a for a in selected if a != author)
             out.append('<a class="author-toggle" href="{}" aria-label="{}">{}</a>'.format(
-                e(done_url(view, remaining, repo)), e("Deseleziona " + author), active(author)))
+                e(done_url(view, remaining, repo, refresh, tab)), e("Deseleziona " + author), active(author)))
         else:
             out.append(link(author, view, selected + (author,)))
     out.append("</div>")
     return "".join(out)
 
 
+_PROVIDER_PREFIXES = (
+    "github-copilot-", "anthropic-", "openai-", "google-", "vertex-", "bedrock-",
+    "openrouter-", "azure-", "copilot-",
+)
+_GENERIC_AGENT_SLUGS = {"worker", "reviewer", "orchestrator", "agent", "human", "dev"}
+
+
+def task_tokens(t):
+    """Restituisce i token consumati come intero >= 0, oppure None se assenti o non validi."""
+    if not isinstance(t, dict):
+        return None
+    val = t.get("tokens")
+    if isinstance(val, bool) or val is None:
+        return None
+    if isinstance(val, int):
+        return val if val >= 0 else None
+    if isinstance(val, str) and re.fullmatch(r"[0-9]+", val.strip()):
+        return int(val.strip())
+    return None
+
+
+def format_tokens(n):
+    """Formatta un conteggio di token in forma compatta (es. 124500 -> 124.5k tok, 1420000 -> 1.42M tok)."""
+    if isinstance(n, bool) or n is None:
+        return ""
+    if isinstance(n, str) and re.fullmatch(r"[0-9]+", n.strip()):
+        n = int(n.strip())
+    if not isinstance(n, int) or n < 0:
+        return ""
+    if n >= 1_000_000:
+        txt = "{:.2f}".format(n / 1_000_000).rstrip("0").rstrip(".")
+        return "{}M tok".format(txt)
+    if n >= 1_000:
+        txt = "{:.1f}".format(n / 1_000).rstrip("0").rstrip(".")
+        return "{}k tok".format(txt)
+    return "{} tok".format(n)
+
+
+def task_model_info(t):
+    """Restituisce (nome_modello, stimato_da_owner). Esplicito da t['model'] o estratto da owner (<user>/<slug>@host)."""
+    if not isinstance(t, dict):
+        return "", False
+    explicit = t.get("model")
+    if isinstance(explicit, str) and explicit.strip():
+        return explicit.strip(), False
+    owner = t.get("owner")
+    if isinstance(owner, str) and "/" in owner:
+        slug = owner.split("/", 1)[1].split("@", 1)[0].strip()
+        if slug:
+            lower = slug.lower()
+            for pref in _PROVIDER_PREFIXES:
+                if lower.startswith(pref) and len(slug) > len(pref):
+                    slug = slug[len(pref):]
+                    break
+            if slug and slug.lower() not in _GENERIC_AGENT_SLUGS:
+                return slug, True
+    return "", False
+
+
+def task_model_name(t):
+    """Nome del modello usato per il task (esplicito o estratto dallo slug in owner)."""
+    return task_model_info(t)[0]
+
+
+def render_done_metrics(done_tasks):
+    """Barra riepilogativa compatta di token totali e modelli usati sui task completati visibili."""
+    total_tok = 0
+    has_any_tok = False
+    by_model = {}
+    for t in done_tasks:
+        tok = task_tokens(t)
+        if tok is not None:
+            total_tok += tok
+            has_any_tok = True
+        mname, inferred = task_model_info(t)
+        if mname:
+            info = by_model.setdefault(mname, {"count": 0, "tokens": 0, "has_tok": False, "all_inferred": True})
+            info["count"] += 1
+            if not inferred:
+                info["all_inferred"] = False
+            if tok is not None:
+                info["tokens"] += tok
+                info["has_tok"] = True
+    tok_text = format_tokens(total_tok) if has_any_tok else "n/d"
+    out = ['<div class="metrics-summary small" aria-label="Riepilogo modelli e token">'
+           '<div class="metrics-group"><span class="muted">Token totali</span>'
+           '<span class="pill mono tok-pill metrics-val">{}</span></div>'.format(e(tok_text))]
+    out.append('<div class="metrics-group"><span class="muted">Modelli usati</span>')
+    if by_model:
+        ordered = sorted(by_model.items(), key=lambda kv: (-kv[1]["count"], -kv[1]["tokens"], kv[0].lower(), kv[0]))
+        for mname, info in ordered:
+            label_parts = ["~{}".format(mname) if info["all_inferred"] else mname,
+                           "{} task".format(info["count"])]
+            if info["has_tok"]:
+                label_parts.append(format_tokens(info["tokens"]))
+            title = "Modello stimato da owner" if info["all_inferred"] else "Modello registrato"
+            out.append('<span class="pill mono model-pill" title="{}">{}</span>'.format(
+                e(title), e(" · ".join(label_parts))))
+    else:
+        out.append('<span class="muted">n/d</span>')
+    out.append('</div></div>')
+    return "".join(out)
+
+
 def done_task_line(t, view, external_id_url=""):
     line = task_line(t, external_id_url=external_id_url)
+    suffix = []
+    mname, inferred = task_model_info(t)
+    if mname:
+        mtitle = "Modello (stimato da owner)" if inferred else "Modello"
+        mlabel = ("~" + mname) if inferred else mname
+        suffix.append('<span class="pill mono model-pill" title="{}">{}</span>'.format(e(mtitle), e(mlabel)))
+    rev = t.get("review_model")
+    if isinstance(rev, str) and rev.strip() and rev.strip() != mname:
+        suffix.append('<span class="pill mono review-model-pill" title="Modello revisione">review: {}</span>'.format(
+            e(rev.strip())))
+    tok = task_tokens(t)
+    if tok is not None:
+        suffix.append('<span class="pill mono tok-pill" title="Token consumati">{}</span>'.format(
+            e(format_tokens(tok))))
     found = done_duration(t)
     if view == "duration" and found:
         minutes, actual = found
-        line = line[:-len("</div></div>")] + ' · <span class="eta mono">{} {}</span></div></div>'.format(
-            "durata" if actual else "stima", e(minutes_text(minutes)))
+        suffix.append('<span class="eta mono">{} {}</span>'.format(
+            "durata" if actual else "stima", e(minutes_text(minutes))))
+    if suffix:
+        line = line[:-len("</div></div>")] + ' · ' + ' '.join(suffix) + '</div></div>'
     return line
 
 
@@ -1796,7 +2186,7 @@ def render_dep_graph(tasks, specs, multi_repo, repo="", index=0):
     legend.append('<span><span style="display:inline-block;width:22px;border-top:2px dashed {};vertical-align:middle;'
                   'margin:0 6px"></span>cross-repo</span></div>'.format(GRAPH_CROSS_COLOR))
 
-    out = ['<details{} class="card" style="margin-top:12px"><summary><strong>Grafo dipendenze</strong> '
+    out = ['<details{} class="card"><summary><strong>Grafo dipendenze</strong> '
            '<span class="muted small">· {} task · {} collegamenti · {} cross-repo</span></summary>'.format(
                " open" if len(nodes) <= GRAPH_OPEN_MAX else "", len(nodes), len(edges), crossing)]
     out.extend(legend)
@@ -1888,26 +2278,42 @@ def config_result(result):
     return ""
 
 
-def render_repo_branches(r, entry, index, token):
-    """(link Configura rami con l'esito, dialog CSS :target con il form POST /action/repo-branches) di un repo."""
+def render_repo_branches(r, entry, index, token, refresh_pause_href=""):
+    """(link Configura rami, esito salvataggio, dialog CSS :target) di un repo. Visibile anche in sola lettura."""
     name = r.get("name")
     commit = entry["data"].get("source", {}).get("commit") or ""
-    if not token or not isinstance(name, str) or not re.fullmatch(REPO_NAME_RE, name) or name == HUB_REPO:
-        return "", ""
+    if not isinstance(name, str) or not re.fullmatch(REPO_NAME_RE, name) or name == HUB_REPO:
+        return "", "", ""
     dialog_id = "repo-dialog-{}-{}".format(index, name)
-    result = config_result((entry.get("repo_branch_results") or {}).get(name) or {})
-    link = '<div class="small" style="margin-top:6px"><a class="pill" href="#{}">Configura rami</a></div>{}'.format(
-        dialog_id, result)
+    result = config_result((entry.get("repo_branch_results") or {}).get(name) or {}) if token else ""
+    link = '<a class="pill" href="#{}">Configura rami</a>'.format(dialog_id)
     out = ['<div class="spec-dialog" id="{id}" role="dialog" aria-modal="true" aria-labelledby="{id}-title">'
            '<div class="spec-dialog-panel"><div class="spec-dialog-head"><h2 id="{id}-title">Configura rami · repo {name}</h2>'
-           '<a class="pill" href="#">Chiudi</a></div>'.format(id=dialog_id, name=e(name)), result,
-           '<p class="small muted">Chiavi di .taskflow per il repo {}. Vuoto = chiave rimossa (vale il default globale). '
-           'La postazione verifica con task.sh check e committa .taskflow; se il controllo fallisce .taskflow resta '
-           'com\'era.</p>'.format(e(name))]
+           '<a class="pill" href="#">Chiudi</a></div>'.format(id=dialog_id, name=e(name))]
+    if refresh_pause_href:
+        out.append('<p class="small refresh-pause-hint"><a class="pill" href="{}#{}">'
+                   '⏸ Metti in pausa il refresh per compilare</a></p>'.format(e(refresh_pause_href), dialog_id))
+    out.append(result)
+    keys = r.get("branch_keys") or {}
+    if not token:
+        out.append('<p class="small muted">Chiavi di .taskflow per il repo {} (valori correnti).</p>'.format(e(name)))
+        out.append('<dl class="readonly-branches">')
+        for key, _field, hint in REPO_BRANCH_FIELDS:
+            val = keys.get(key, "")
+            out.append('<dt><span class="mono">{key}_{name}</span> <span class="muted small">{hint}</span></dt>'
+                       '<dd class="mono{cls}">{value}</dd>'.format(
+                           key=key, name=e(name), hint=e(hint),
+                           cls="" if val else " muted", value=e(val) if val else "(default globale)"))
+        out.append('</dl>')
+        out.append('<p class="readonly-note">Modalità sola lettura: per modificare e salvare i rami avvia la '
+                   'dashboard con <code>tools/avvia.sh --allow-freeze</code>.</p></div></div>')
+        return link, result, "".join(out)
+    out.append('<p class="small muted">Chiavi di .taskflow per il repo {}. Vuoto = chiave rimossa (vale il default globale). '
+               'La postazione verifica con task.sh check e committa .taskflow; se il controllo fallisce .taskflow resta '
+               'com\'era.</p>'.format(e(name)))
     if entry["data"].get("offline") or not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", commit):
         out.append('<p>Stato remoto non verificabile: configurazione non disponibile.</p></div></div>')
-        return link, "".join(out)
-    keys = r.get("branch_keys") or {}
+        return link, result, "".join(out)
     out.append('<form method="POST" action="/action/repo-branches" class="config-form">'
                '<input type="hidden" name="csrf" value="{}"><input type="hidden" name="repo" value="{}">'
                '<input type="hidden" name="repo_name" value="{}"><input type="hidden" name="commit" value="{}">'.format(
@@ -1918,10 +2324,10 @@ def render_repo_branches(r, entry, index, token):
                        key=key, name=e(name), hint=e(hint), field=field, value=e(keys.get(key, "")),
                        size=600 if field == "hotfix_merge_into" else 200))
     out.append('<button type="submit">Salva rami {}</button></form></div></div>'.format(e(name)))
-    return link, "".join(out)
+    return link, result, "".join(out)
 
 
-def render_freeze(decision, entry, tasks, index, token):
+def render_freeze(decision, entry, tasks, index, token, refresh_pause_href=""):
     """(riga compatta per Decisioni tue, dialog CSS :target con spec, task in bozza e pulsante di freeze)."""
     spec = decision.get("spec", "")
     if not re.fullmatch(r"SPEC-[0-9]+", spec):
@@ -1941,6 +2347,9 @@ def render_freeze(decision, entry, tasks, index, token):
            '<div class="spec-dialog-panel"><div class="spec-dialog-head"><h2 id="{id}-title">{title}</h2>'
            '<a class="pill" href="#">Chiudi</a></div>'.format(
                id=dialog_id, title=e("{} — {}".format(spec, decision.get("title", ""))))]
+    if refresh_pause_href:
+        out.append('<p class="small refresh-pause-hint"><a class="pill" href="{}#{}">'
+                   '⏸ Metti in pausa il refresh per compilare</a></p>'.format(e(refresh_pause_href), dialog_id))
     if badge:
         out.append('<p>{}</p>'.format(badge))
     out.append(error)
@@ -2089,8 +2498,12 @@ def render_graphify(entry, index, token):
     running = action.get("state") == "running"
     can_run = bool(token) and bool(state.get("installed")) and not running
     out = [open_board_section("Knowledge Graph (Graphify)")]
-    out.append('<p class="small muted" style="margin:0 0 8px">Grafo locale (non versionato su Git): '
-               'ogni postazione lo genera con «Crea grafo»</p>')
+    if token:
+        out.append('<p class="small muted" style="margin:0 0 8px">Grafo locale (non versionato su Git): '
+                   'ogni postazione lo genera con «Crea grafo»</p>')
+    else:
+        out.append('<p class="small muted" style="margin:0 0 8px">Grafo locale (non versionato su Git): '
+                   'aggiornato automaticamente in background</p>')
     if state.get("exists"):
         bits = []
         for key, label in (("nodes", "nodi"), ("edges", "archi"), ("communities", "comunità")):
@@ -2120,8 +2533,10 @@ def render_graphify(entry, index, token):
             out.append('<p class="small muted">graphify non è nel PATH: installalo ({}) e poi esegui '
                        '<code>graphify</code> nella cartella del progetto.</p>'.format(e(GRAPHIFY_URL)))
     if running:
+        run_label = (GRAPHIFY_RUNNING.get(action.get("mode"), GRAPHIFY_RUNNING["create"])
+                     if token else "Aggiornamento automatico in corso…")
         out.append('<div style="margin-top:6px"><span class="pill freezing" role="status">{}</span></div>'.format(
-            e(GRAPHIFY_RUNNING.get(action.get("mode"), GRAPHIFY_RUNNING["create"]))))
+            e(run_label)))
     elif can_run:
         out.append('<div style="margin-top:6px">{}</div>'.format(graphify_form(index, mode, token, label)))
     if action.get("state") == "error":
@@ -2313,7 +2728,8 @@ def render_in_progress_specs(specs, tasks, external_id_url=""):
     return "".join(out)
 
 
-def render_project(entry, query=None, index=0, token=None, known_authors=None, freeze_token=None):
+def render_project(entry, query=None, index=0, token=None, known_authors=None, freeze_token=None,
+                   refresh_param="", refresh_pause_href=""):
     folder = entry["folder"]
     name = os.path.basename(os.path.abspath(folder)) or folder
     if "error" in entry:
@@ -2337,17 +2753,17 @@ def render_project(entry, query=None, index=0, token=None, known_authors=None, f
     def visible(ids):
         return [tid for tid in ids if repo_matches(by_id.get(tid) or {}, repo)] if repo else ids
 
-    out = ['<h3>{} <span class="small muted mono">{}</span></h3>'.format(e(name), e(folder))]
-    if repos:
-        out.append(repo_controls(repo, names, view, authors_selected))
+    sections = d.get("sections", {})
+    status_badge = ('<span class="status-badge offline">● offline, ultima ref nota</span>' if d.get("offline")
+                    else '<span class="status-badge online">● online</span>')
+    out = ['<h3><span>{}</span> <span class="small muted mono">{}</span> {}</h3>'.format(
+        e(name), e(folder), status_badge)]
     meta = ['ramo <b class="mono">{}</b> ({})'.format(e(src.get("ref")), e(src.get("kind"))),
             "aggiornato {}".format(e(d.get("fetched_at") or "mai"))]
     # Ramo di stato separato (STATE_BRANCH): lo stato viene da source.ref, il codice si integra in base_ref.
     if src.get("base_ref") and src.get("base_ref") != src.get("ref"):
         meta[0] = 'stato da <b class="mono">{}</b> ({}), codice su <b class="mono">{}</b>'.format(
             e(src.get("ref")), e(src.get("kind")), e(src.get("base_ref")))
-    meta.append('<span style="color:#F87171">● offline, ultima ref nota</span>' if d.get("offline")
-                else '<span style="color:#4ADE80">● online</span>')
     layers = d.get("layers") or {}
     for kind, label in (("prs", "PR/CI"), ("herdr", "Herdr locale")):
         if kind in layers:
@@ -2355,59 +2771,137 @@ def render_project(entry, query=None, index=0, token=None, known_authors=None, f
     if workers.get("agentic"):
         meta.append("worker {} su {}{}".format(e(workers.get("active")), e(workers.get("max")),
                                                " — nessuno slot libero" if workers.get("full") else ""))
-    out.append('<div class="meta small muted" style="margin-bottom:12px">{}</div>'.format(" · ".join(meta)))
-    out.append(render_develop(entry, index, token))
+    out.append('<div class="meta small muted">{}</div>'.format(" · ".join(meta)))
 
-    sections = d.get("sections", {})
-    out.append('<div class="kpis">')
+    develop_html = render_develop(entry, index, token)
+    has_repos_tab = bool(repos) or bool(develop_html)
+
+    active_count = sum(len(visible(sections.get(k, []))) for k, _label, _color in SECTIONS if k != "fatti")
+    done_ids_all = visible(sections.get("fatti", []))
+    specs_list = d.get("specs") or []
+    tabs = [
+        ("board", "Board", active_count),
+        ("specs", "Spec & Grafo", len(specs_list)),
+    ]
+    if has_repos_tab:
+        tabs.append(("repos", "Repo & Rami", len(repos) if repos else None))
+    tabs.extend([
+        ("done", "Completati", len(done_ids_all)),
+        ("team", "Team & Strumenti", None),
+        ("all", "Vista completa", None),
+    ])
+    valid_tabs = tuple(key for key, _label, _count in tabs)
+    raw_tab = query_value(query, "tab")
+    query_tab = raw_tab if raw_tab in valid_tabs else ""
+    if query_tab:
+        active_tab = query_tab
+    elif query_value(query, "done_sort") in dict(DONE_VIEWS) or authors_selected:
+        active_tab = "done"
+    else:
+        active_tab = "board"
+
+    if repos:
+        toolbar = ['<div class="proj-toolbar">']
+        toolbar.append(repo_controls(repo, names, view, authors_selected, refresh_param, query_tab))
+        cfg_links = [
+            '<a class="pill" href="#repo-dialog-{index}-{rname}">Configura rami · {rname}</a>'.format(
+                index=index, rname=e(rname))
+            for rname in names if re.fullmatch(REPO_NAME_RE, rname) and rname != HUB_REPO
+        ]
+        if cfg_links:
+            toolbar.append('<div class="views small"><span class="muted">Rami</span>{}</div>'.format(
+                "".join(cfg_links)))
+        toolbar.append('</div>')
+        out.append("".join(toolbar))
+
+    has_done_filter = (view != "recent") or bool(authors_selected)
+    out.append('<div class="portal portal-active-{}">'.format(e(active_tab)))
+    out.append('<nav class="portal-nav" aria-label="Viste del progetto">')
+    for key, label, count in tabs:
+        badge = ""
+        if count is not None:
+            badge = ' <span class="ptab-badge{}">{}</span>'.format(" zero" if count == 0 else "", count)
+        tab_param = "" if (key == "board" and not has_done_filter) else key
+        href = build_query_url(query, refresh=refresh_param, known_repos=names,
+                               known_authors=known_authors, has_done=bool(known_authors),
+                               tab=tab_param, valid_tabs=valid_tabs)
+        aria = ' aria-current="page"' if key == active_tab else ""
+        out.append('<a class="ptab-btn ptab-btn-{k}" href="{href}"{aria}>{label}{badge}</a>'.format(
+            k=key, href=e(href), aria=aria, label=e(label), badge=badge))
+    out.append('</nav><div class="portal-panels">')
+
+    # --- Panel Board: KPIs ---
+    out.append('<div class="portal-panel panel-board"><div class="kpis">')
     for key, label, color in SECTIONS[:6]:
         if key == "in_integrazione" and not sections.get(key):
             continue
-        out.append('<div class="card kpi"><span class="small muted">{}</span><b style="color:{}">{}</b></div>'.format(
-            e(label), color, len(visible(sections.get(key, [])))))
-    out.append('<div class="card kpi"><span class="small muted">Decisioni tue</span><b>{}</b></div></div>'.format(
-        len(d.get("decisions", []))))
+        cnt = len(visible(sections.get(key, [])))
+        out.append('<div class="card kpi{zero}" style="border-top-color:{color}"><span class="small muted">{label}</span>'
+                   '<b style="color:{color}">{count}</b></div>'.format(
+                       zero=" kpi-zero" if cnt == 0 else "", label=e(label), color=color, count=cnt))
+    dec_cnt = len(d.get("decisions", []))
+    out.append('<div class="card kpi{zero}" style="border-top-color:#FBBF24"><span class="small muted">Decisioni tue</span>'
+               '<b style="color:#FBBF24">{count}</b></div></div></div>'.format(
+                   zero=" kpi-zero" if dec_cnt == 0 else "", count=dec_cnt))
 
-    out.append('<div class="cols"><div class="main">')
+    # --- Main (active tasks in Board + Fatti in Done) & Side (Decisioni + Chi lavora in Board) ---
+    out.append('<div class="cols portal-cols"><div class="main">')
+    out.append('<div class="portal-panel panel-board board-stack">')
     for key, label, color in SECTIONS:
+        if key == "fatti":
+            continue
         ids = visible(sections.get(key, []))
-        if not ids and key in ("altro", "fatti", "in_integrazione"):
+        if not ids and key in ("altro", "in_integrazione"):
             continue
         out.append(open_board_section('<span class="dot" style="background:{}"></span>{} '
                                       '<span class="muted small">· {}</span>'.format(color, e(label), len(ids))))
         if not ids:
-            out.append('<div class="muted">Nessuno.</div>')
-        if key == "fatti":
-            authors = {done_author(by_id[tid]) for tid in ids if tid in by_id}
-            # Tieni visibili (e deselezionabili) anche gli autori senza risultati nel repo corrente.
-            authors.update(authors_selected)
-            out.append(done_controls(view, authors_selected, sorted(authors, key=lambda a: (a.lower(), a)), repo))
-            ids = [tid for tid in done_view_order(ids, by_id, view)
-                   if not authors_selected or done_author(by_id.get(tid) or {}) in authors_selected]
-            if not ids:
-                out.append('<div class="muted">Nessun task per gli autori selezionati.</div>')
-            group = None
-            for tid in ids:
-                if tid not in by_id:
-                    continue
-                if view == "author" and done_author(by_id[tid]) != group:
-                    group = done_author(by_id[tid])
-                    out.append('<div class="group mono small muted">{}</div>'.format(e(group)))
-                out.append(done_task_line(by_id[tid], view, external_id_url))
-            out.append("</details></section>")
-            continue
+            out.append('<div class="empty-note">Nessuno.</div>')
         for tid in ids:
             if tid in by_id:
                 out.append(task_line(by_id[tid], external_id_url=external_id_url))
         out.append("</details></section>")
-    out.append('</div><div class="side">')
+    out.append('</div>')
+
+    # --- Panel Done (Fatti a tutta larghezza) ---
+    out.append('<div class="portal-panel panel-done board-stack">')
+    fatti_meta = next((s for s in SECTIONS if s[0] == "fatti"), ("fatti", "Fatti", "#22C55E"))
+    if done_ids_all:
+        out.append(open_board_section('<span class="dot" style="background:{}"></span>{} '
+                                      '<span class="muted small">· {}</span>'.format(
+                                          fatti_meta[2], e(fatti_meta[1]), len(done_ids_all))))
+        authors = {done_author(by_id[tid]) for tid in done_ids_all if tid in by_id}
+        # Tieni visibili (e deselezionabili) anche gli autori senza risultati nel repo corrente.
+        authors.update(authors_selected)
+        out.append(done_controls(view, authors_selected, sorted(authors, key=lambda a: (a.lower(), a)), repo,
+                                 refresh_param, query_tab))
+        ids = [tid for tid in done_view_order(done_ids_all, by_id, view)
+               if not authors_selected or done_author(by_id.get(tid) or {}) in authors_selected]
+        if ids:
+            out.append(render_done_metrics([by_id[tid] for tid in ids if tid in by_id]))
+        if not ids:
+            out.append('<div class="muted">Nessun task per gli autori selezionati.</div>')
+        group = None
+        for tid in ids:
+            if tid not in by_id:
+                continue
+            if view == "author" and done_author(by_id[tid]) != group:
+                group = done_author(by_id[tid])
+                out.append('<div class="group mono small muted">{}</div>'.format(e(group)))
+            out.append(done_task_line(by_id[tid], view, external_id_url))
+        out.append("</details></section>")
+    else:
+        out.append('<div class="card"><div class="empty-note">Nessun task completato.</div></div>')
+    out.append('</div>')
+
+    out.append('</div><div class="side"><div class="portal-panel panel-board board-stack">')
 
     decisions = d.get("decisions", [])
     dialogs = []
     backports = {}
     out.append(open_board_section("Decisioni tue", " warn"))
     if not decisions:
-        out.append('<div class="muted">Nessuna in attesa.</div>')
+        out.append('<div class="empty-note">Nessuna in attesa.</div>')
     for dec in decisions:
         if dec.get("kind") == "backport":
             backports.setdefault((dec.get("task") or "", dec.get("spec") or ""), []).append(dec)
@@ -2416,7 +2910,7 @@ def render_project(entry, query=None, index=0, token=None, known_authors=None, f
             out.append(render_confirm_test(dec, entry, index, freeze_token))
             continue
         if dec.get("kind") == "freeze" and entry.get("freeze_documents") is not None:
-            row, dialog = render_freeze(dec, entry, tasks, index, freeze_token)
+            row, dialog = render_freeze(dec, entry, tasks, index, freeze_token, refresh_pause_href)
             out.append(row)
             dialogs.append(dialog)
             continue
@@ -2428,50 +2922,13 @@ def render_project(entry, query=None, index=0, token=None, known_authors=None, f
             out.append(render_backport(group, entry, by_id.get(task_id) if task_id else None, index, freeze_token))
     out.append("</details></section>")
 
-    if repos:
-        out.append(open_board_section("Repo fratelli"))
-        for r in repos:
-            prs = r.get("prs") or {}
-            own = [t for t in tasks if t.get("repo") and t.get("repo") == r.get("name")]
-            out.append('<div class="row" style="display:block"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px">'
-                       '<span class="mono">{}</span><span class="muted small">{} · {} · PR/CI {}</span></div>'.format(
-                           e(r.get("name")), e(r.get("base_branch")), e(r.get("finish_mode")),
-                           e(prs.get("provider")) if prs.get("available") else "non disponibile"))
-            permanent = [(label, r.get(key)) for key, label in (("branch_dev", "dev"), ("branch_release", "release"),
-                                                                ("branch_store", "store")) if r.get(key)]
-            if r.get("hotfix_merge_into"):
-                permanent.append(("hotfix →", ", ".join(r["hotfix_merge_into"])))
-            if permanent:
-                out.append('<div class="small muted mono" style="margin-top:4px">{}</div>'.format(
-                    " · ".join("{} {}".format(e(label), e(value)) for label, value in permanent)))
-            out.append('<div class="views small" style="margin:6px 0 0">{}</div>'.format("".join(
-                '<span class="pill mono">{} {}</span>'.format(
-                    e(label), sum(1 for t in own if t.get("section") == key)) for key, label in REPO_COUNTS)))
-            config_link, config_dialog = render_repo_branches(r, entry, index, freeze_token)
-            out.append(config_link)
-            if config_dialog:
-                dialogs.append(config_dialog)
-            active = [t for t in own if t.get("section") in ACTIVE_SECTIONS and t.get("branch")]
-            if not active:
-                out.append('<div class="small muted" style="margin-top:4px">Nessun branch attivo.</div>')
-            for t in active:
-                out.append('<div class="small" style="margin-top:4px"><span class="mono">{}</span> · {} · '
-                           '<span class="muted mono">{}</span> · {}</div>'.format(
-                               e(t["branch"]), e(t.get("owner") or "senza owner"), e(t.get("id")),
-                               e(t.get("section"))))
-            out.append("</div>")
-        out.append("</details></section>")
-
-    out.append(render_graphify(entry, index, freeze_token))
-    out.append(render_team(d.get("team")))
-
     out.append(open_board_section("Chi lavora"))
     owners = {}
     for t in tasks:
         if t.get("section") in ("in_corso", "in_revisione", "da_correggere") and t.get("owner"):
             owners.setdefault(t["owner"], []).append(t)
     if not owners:
-        out.append('<div class="muted">Nessuno al lavoro.</div>')
+        out.append('<div class="empty-note">Nessuno al lavoro.</div>')
     now = datetime.datetime.now(datetime.timezone.utc)
     for owner in sorted(owners):
         out.append('<div class="row" style="display:block"><div class="mono">{}</div>'.format(e(owner)))
@@ -2486,8 +2943,14 @@ def render_project(entry, query=None, index=0, token=None, known_authors=None, f
                 e(t.get("id")), " ".join(where + timing_bits(by_id.get(t.get("id")) or t, now, False))))
         out.append("</div>")
     out.append("</details></section>")
+    out.append('</div></div></div>')
 
-    in_progress_html = render_in_progress_specs(d.get("specs") or [], tasks, external_id_url)
+    # --- Panel Specs & Grafo (Grafo dipendenze subito in cima!) ---
+    out.append('<div class="portal-panel panel-specs board-stack">')
+    dep_graph_html = render_dep_graph(tasks, specs_list, bool(repos), repo, index)
+    if dep_graph_html:
+        out.append(dep_graph_html)
+    in_progress_html = render_in_progress_specs(specs_list, tasks, external_id_url)
     if in_progress_html:
         out.append(in_progress_html)
 
@@ -2498,10 +2961,12 @@ def render_project(entry, query=None, index=0, token=None, known_authors=None, f
     bases_by_repo = {r.get("name"): r.get("base_branch") for r in repos}
     bases_by_repo[HUB_REPO] = hub_base
     parked_specs = []
-    for s in d.get("specs", []):
+    active_spec_rows = 0
+    for s in specs_list:
         if s.get("status") == "parked":
             parked_specs.append(s)
             continue
+        active_spec_rows += 1
         total, done = s.get("tasks_total", 0) or 0, s.get("tasks_done", 0) or 0
         pct = int(100 * done / total) if total else 0
         spec_repos = sorted({t["repo"] for t in tasks if t.get("spec") == s.get("id") and t.get("repo")})
@@ -2523,11 +2988,13 @@ def render_project(entry, query=None, index=0, token=None, known_authors=None, f
                    '<i style="width:{}%"></i></div></div>'.format(
                        e(s.get("id")), e(s.get("title")), (" " + ext_pill) if ext_pill else "",
                        e(s.get("status")), e(s.get("lane")), done, total, impacted, pct))
-    out.append("</details></section></div></div>")
-    out.append(render_dep_graph(tasks, d.get("specs") or [], bool(repos), repo, index))
+    if not active_spec_rows:
+        out.append('<div class="empty-note">Nessuna specifica attiva.</div>')
+    out.append("</details></section>")
+
     parked_tasks = visible(sections.get("parcheggiati", []))
     if parked_specs or parked_tasks:
-        out.append('<details class="card" style="margin-top:12px">'
+        out.append('<details class="card">'
                    '<summary>Sviluppi futuri / Nice to have <span class="muted small">· {} task</span></summary>'.format(
                        len(parked_tasks)))
         for spec in parked_specs:
@@ -2538,43 +3005,117 @@ def render_project(entry, query=None, index=0, token=None, known_authors=None, f
             if tid in by_id:
                 out.append(task_line(by_id[tid], external_id_url=external_id_url))
         out.append('</details>')
-    # Fuori dalle colonne: il dialog resta visibile anche con Decisioni tue chiusa.
+    out.append('</div>')
+
+    # --- Panel Repos & Rami ---
+    if has_repos_tab:
+        out.append('<div class="portal-panel panel-repos board-stack">')
+        if develop_html:
+            out.append(develop_html)
+        if repos:
+            out.append(open_board_section("Repo fratelli"))
+            out.append('<div class="repo-grid">')
+            for r in repos:
+                prs = r.get("prs") or {}
+                own = [t for t in tasks if t.get("repo") and t.get("repo") == r.get("name")]
+                config_link, config_res, config_dialog = render_repo_branches(
+                    r, entry, index, freeze_token, refresh_pause_href)
+                out.append('<div class="repo-card"><div class="repo-head">'
+                           '<div class="repo-title"><span class="mono">{}</span>{}</div>'
+                           '<span class="muted small">{} · {} · PR/CI {}</span></div>'.format(
+                               e(r.get("name")), (" " + config_link) if config_link else "",
+                               e(r.get("base_branch")), e(r.get("finish_mode")),
+                               e(prs.get("provider")) if prs.get("available") else "non disponibile"))
+                if config_res:
+                    out.append(config_res)
+                if config_dialog:
+                    dialogs.append(config_dialog)
+                permanent = [(label, r.get(key)) for key, label in (("branch_dev", "dev"), ("branch_release", "release"),
+                                                                    ("branch_store", "store")) if r.get(key)]
+                if r.get("hotfix_merge_into"):
+                    permanent.append(("hotfix →", ", ".join(r["hotfix_merge_into"])))
+                if permanent:
+                    out.append('<div class="repo-branches small mono">{}</div>'.format(
+                        " · ".join("{} {}".format(e(label), e(value)) for label, value in permanent)))
+                out.append('<div class="views small" style="margin:0">{}</div>'.format("".join(
+                    '<span class="pill mono">{} {}</span>'.format(
+                        e(label), sum(1 for t in own if t.get("section") == key)) for key, label in REPO_COUNTS)))
+                active = [t for t in own if t.get("section") in ACTIVE_SECTIONS and t.get("branch")]
+                out.append('<div class="repo-active-list">')
+                if not active:
+                    out.append('<div class="small muted">Nessun branch attivo.</div>')
+                for t in active:
+                    out.append('<div class="small"><span class="mono">{}</span> · {} · '
+                               '<span class="muted mono">{}</span> · {}</div>'.format(
+                                   e(t["branch"]), e(t.get("owner") or "senza owner"), e(t.get("id")),
+                                   e(t.get("section"))))
+                out.append('</div></div>')
+            out.append('</div></details></section>')
+        out.append('</div>')
+
+    # --- Panel Team & Strumenti ---
+    out.append('<div class="portal-panel panel-team board-stack">')
+    out.append(render_team(d.get("team")))
+    out.append(render_graphify(entry, index, freeze_token))
+    out.append('</div>')
+
+    out.append('</div></div>')
+    # Fuori dalle colonne e dai tab: i dialog restano visibili da qualsiasi tab.
     out.extend(dialogs)
     return "".join(out)
 
 
 def render_restart(restart, token):
-    if restart is None:
+    if restart is None or not token:
         return ""
     commit = restart.commit or "non disponibile"
-    return ('<div class="card" aria-label="Versione della dashboard">'
+    return ('<div class="card restart-bar" aria-label="Versione della dashboard">'
+            '<div class="restart-info small">'
+            '<span role="status">{}Commit caricato: <code class="mono" data-loaded-commit="{}">{}</code></span>'
+            '<span class="muted">· Aggiorna solo il clone che esegue la dashboard.</span></div>'
             '<form method="post" action="/restart-dashboard">'
             '<input type="hidden" name="token" value="{}">'
-            '<button type="submit">Aggiorna e riavvia dashboard</button></form>'
-            '<p class="small muted">Aggiorna solo il clone che esegue la dashboard.</p>'
-            '<p role="status" class="small">{}Commit caricato: <code data-loaded-commit="{}">{}</code></p></div>').format(
-                e(token), "Dashboard aggiornata e riavviata. " if restart.restarted else "",
-                e(commit), e(commit[:12]) if restart.commit else e(commit))
+            '<button type="submit">Aggiorna e riavvia dashboard</button></form></div>').format(
+                "Dashboard aggiornata e riavviata. " if restart.restarted else "",
+                e(commit), e(commit[:12]) if restart.commit else e(commit), e(token))
 
 
 def render_page(entries, every, query=None, token=None, restart=None, freeze_token=None):
+    known_repos = {name for entry in entries for name in repo_names(entry.get("data", {}).get("repos") or [])}
     known_authors = {done_author(t) for entry in entries for t in entry.get("data", {}).get("tasks", [])
                      if t.get("section") == "fatti"}
-    body = "".join(render_project(x, query, i, token, known_authors, freeze_token) for i, x in enumerate(entries))
-    readonly_badge = ("" if freeze_token else
-                      '<div class="readonly-note" role="status">'
-                      'Modalità sola lettura — avvia con <code>--allow-freeze</code> per abilitare '
-                      'configurazione rami, grafo e freeze</div>')
+    has_done = bool(known_authors)
+    has_any_repos_tab = any(
+        bool(entry.get("data", {}).get("repos")) or bool(entry.get("develop"))
+        or bool(entry.get("sync_result")) or "error" in entry
+        for entry in entries
+    )
+    valid_tabs = tuple(k for k in PORTAL_TABS if k != "repos" or has_any_repos_tab)
+    reload_href = build_query_url(query, refresh="", known_repos=known_repos,
+                                  known_authors=known_authors, has_done=has_done,
+                                  valid_tabs=valid_tabs)
+    body = "".join(render_project(x, query, i, token, known_authors, freeze_token,
+                                  "", "") for i, x in enumerate(entries))
+    state_hash = compute_state_hash(entries)
+    poll_ms = max(3000, min(int(every) * 1000, 15000))
+    refresh_bar = ('<div class="refresh-bar small">'
+                   '<span class="muted"><span class="live-dot" aria-hidden="true"></span>'
+                   'Live (aggiorna su modifiche) · {now}</span>'
+                   '<a class="pill" href="{reload}">↻ Aggiorna</a>'
+                   '<a id="live-update-banner" class="pill live-banner" href="{reload}" hidden role="status">'
+                   'Nuovi dati disponibili · Aggiorna</a></div>').format(
+                       now=e(time.strftime("%d/%m %H:%M:%S")), reload=e(reload_href))
     return ('<!doctype html><html lang="it"><head><meta charset="utf-8">'
-            '<meta http-equiv="refresh" content="{every}"><meta name="viewport" content="width=device-width,initial-scale=1">'
-            '<title>Postazione</title><style>{css}</style></head><body><div class="wrap">'
+            '<meta name="viewport" content="width=device-width,initial-scale=1">'
+            '<title>Postazione</title><style>{css}</style>'
+            '<script src="/board.js" defer></script></head>'
+            '<body data-state-hash="{state_hash}" data-poll-ms="{poll_ms}"><div class="wrap">'
             '<header><div><div class="small muted" style="text-transform:uppercase;letter-spacing:.08em">Postazione</div>'
-            '<h1>Stato dei progetti</h1></div><div class="small muted">si aggiorna ogni {every} s · '
-            '{now}</div>{readonly_badge}</header>{restart}{body}'
+            '<h1>Stato dei progetti</h1></div>{refresh_bar}</header>{restart}{body}'
             '<p class="small muted" style="margin-top:28px">Prenotare, approvare e integrare si fa con '
             '<span class="mono">tools/task.sh</span>.</p></div></body></html>').format(
-                every=int(every), css=CSS, body=body, now=e(time.strftime("%d/%m %H:%M:%S")),
-                readonly_badge=readonly_badge, restart=render_restart(restart, token))
+                css=CSS, state_hash=e(state_hash), poll_ms=poll_ms, refresh_bar=refresh_bar,
+                body=body, restart=render_restart(restart, token))
 
 
 def make_handler(cache, every, restart=None, allow_freeze=False, readonly=False):
@@ -2599,8 +3140,9 @@ def make_handler(cache, every, restart=None, allow_freeze=False, readonly=False)
                 self.send_header("Content-Length", str(len(data)))
                 self.send_header("Cache-Control", "no-store")
                 self.send_header("X-Content-Type-Options", "nosniff")
-                self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; "
-                                 "form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+                self.send_header("Content-Security-Policy",
+                                 "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; "
+                                 "connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
                 if location is not None:
                     self.send_header("Location", location)
                 self.end_headers()
@@ -2619,6 +3161,10 @@ def make_handler(cache, every, restart=None, allow_freeze=False, readonly=False)
                     None if readonly else token, restart, token if allow_freeze and not readonly else None))
             if path == "/status.json":
                 return self._send(200, "application/json; charset=utf-8", json.dumps(cache.get(), ensure_ascii=False))
+            if path == "/state-hash":
+                return self._send(200, "application/json; charset=utf-8", json.dumps({"hash": cache.state_hash()}))
+            if path == "/board.js":
+                return self._send(200, "application/javascript; charset=utf-8", BOARD_JS)
             if path == "/graphify/html":
                 return self._serve_graphify_html(parse_qs(self.path.partition("?")[2]))
             return self._send(404, "text/plain; charset=utf-8", "Non trovato.\n")
@@ -2965,7 +3511,7 @@ def stop_worker(worker, grace=0):
         control.close()
 
 
-def start_worker(listener, folders, every, restarted=False, allow_freeze=False):
+def start_worker(listener, folders, every, restarted=False, allow_freeze=False, auto_graphify=True):
     # Il listener resta aperto nel supervisore e passa al nuovo worker senza bind.
     control, child = socket.socketpair()
     process = None
@@ -2978,6 +3524,8 @@ def start_worker(listener, folders, every, restarted=False, allow_freeze=False):
             cmd.append("--restarted")
         if allow_freeze:
             cmd.append("--allow-freeze")
+        if not auto_graphify:
+            cmd.append("--no-auto-graphify")
         process = subprocess.Popen(cmd + ["--", *folders], pass_fds=fds)
         child.close()
         control.settimeout(8)
@@ -2998,7 +3546,7 @@ def start_worker(listener, folders, every, restarted=False, allow_freeze=False):
                 control.close()
 
 
-def supervise_dashboard(port, folders, every, open_browser=False, allow_freeze=False):
+def supervise_dashboard(port, folders, every, open_browser=False, allow_freeze=False, auto_graphify=True):
     """Mantiene PID e listener di avvia.sh; sostituisce il worker solo dopo il suo handshake."""
     def terminate(_signal, _frame):
         raise SystemExit(0)
@@ -3007,14 +3555,15 @@ def supervise_dashboard(port, folders, every, open_browser=False, allow_freeze=F
     active = replacement = None
     with socket.create_server((HOST, port)) as listener:
         try:
-            active = start_worker(listener, folders, every, allow_freeze=allow_freeze)
+            active = start_worker(listener, folders, every, allow_freeze=allow_freeze, auto_graphify=auto_graphify)
             url = "http://{}:{}/".format(HOST, listener.getsockname()[1])
             print(url, flush=True)
             if open_browser:
                 webbrowser.open(url)
             while active[1].recv(1) == b"U":
                 try:
-                    replacement = start_worker(listener, folders, every, restarted=True, allow_freeze=allow_freeze)
+                    replacement = start_worker(listener, folders, every, restarted=True,
+                                               allow_freeze=allow_freeze, auto_graphify=auto_graphify)
                 except OSError as error:
                     print("Riavvio dashboard non riuscito: {}".format(error), file=sys.stderr, flush=True)
                     active[1].sendall(b"F")
@@ -3032,11 +3581,12 @@ def supervise_dashboard(port, folders, every, open_browser=False, allow_freeze=F
     return 0
 
 
-def run_worker(fds, folders, every, restarted, allow_freeze=False):
+def run_worker(fds, folders, every, restarted, allow_freeze=False, auto_graphify=True):
     listen_fd, control_fd = fds
     with socket.socket(fileno=control_fd) as control:
         restart = DashboardRestart(control, restarted)
-        handler = make_handler(Cache(folders, every), every, restart, allow_freeze=allow_freeze)
+        handler = make_handler(Cache(folders, every, auto_graphify=auto_graphify), every, restart,
+                               allow_freeze=allow_freeze)
         with ThreadingHTTPServer((HOST, 0), handler, bind_and_activate=False) as server:
             server.socket.close()
             server.socket = socket.socket(fileno=listen_fd)
@@ -3056,9 +3606,10 @@ def run_worker(fds, folders, every, restarted, allow_freeze=False):
 def main(argv=None):
     parser = argparse.ArgumentParser(description="La postazione in una pagina del browser locale.")
     parser.add_argument("--port", type=int, default=4790)
-    parser.add_argument("--every", type=int, default=20, help="secondi interi tra un aggiornamento e l'altro, da 1 a 3600 (20)")
+    parser.add_argument("--every", type=int, default=20, help="secondi interi tra un controllo cache e l'altro, da 1 a 3600 (20)")
     parser.add_argument("--open", action="store_true", help="apre il browser di questa macchina")
     parser.add_argument("--managed-restart", action="store_true", help="abilita aggiornamento e riavvio (macOS/Linux)")
+    parser.add_argument("--no-auto-graphify", action="store_true", help="disabilita l'auto-aggiornamento in background di Graphify")
     parser.add_argument("--restart-worker", nargs=2, type=int, help=argparse.SUPPRESS)
     parser.add_argument("--restarted", action="store_true", help=argparse.SUPPRESS)
     policy = parser.add_mutually_exclusive_group()
@@ -3070,13 +3621,15 @@ def main(argv=None):
         parser.error("--every deve essere un intero fra 1 e 3600 e --port fra 0 e 65535")
     folders = args.folders or [os.path.dirname(os.path.dirname(os.path.abspath(__file__)))]
     folders = [os.path.abspath(f) for f in folders]
+    auto_graphify = not args.no_auto_graphify
     try:
         if args.restart_worker:
-            return run_worker(args.restart_worker, folders, args.every, args.restarted, args.allow_freeze)
+            return run_worker(args.restart_worker, folders, args.every, args.restarted, args.allow_freeze, auto_graphify)
         if args.managed_restart and not args.readonly and os.name == "posix":
-            return supervise_dashboard(args.port, folders, args.every, args.open, args.allow_freeze)
+            return supervise_dashboard(args.port, folders, args.every, args.open, args.allow_freeze, auto_graphify)
         server = ThreadingHTTPServer((HOST, args.port), make_handler(
-            Cache(folders, args.every), args.every, allow_freeze=args.allow_freeze, readonly=args.readonly))
+            Cache(folders, args.every, auto_graphify=auto_graphify), args.every,
+            allow_freeze=args.allow_freeze, readonly=args.readonly))
     except OSError as exc:
         print("Non posso ascoltare su {}:{}: {}".format(HOST, args.port, exc), file=sys.stderr)
         return 1

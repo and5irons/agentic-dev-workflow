@@ -9,7 +9,7 @@ trap 'rm -rf "$TMP"' EXIT
 
 diff -u "$ROOT/tools/board-view.py" "$ROOT/scaffold/common/tools/board-view.py"
 PYTHONPYCACHEPREFIX="$TMP/pycache" python3 -m py_compile "$ROOT/tools/board-view.py"
-if grep -qi '<script' "$ROOT/tools/board-view.py"; then echo 'board-view.py contiene <script' >&2; exit 1; fi
+if grep -qiE '<script[^>]*>[^<]' "$ROOT/tools/board-view.py"; then echo 'board-view.py contiene script inline' >&2; exit 1; fi
 
 export TASKFLOW_ME=test/worker@local GIT_TERMINAL_PROMPT=0
 
@@ -170,7 +170,7 @@ for mode in ((), ('--readonly',)):
     try:
         origin, request = client(url)
         code, headers, page = request()
-        assert code == 200 and '<script' not in page.lower()
+        assert code == 200 and '<script' not in page.replace('<script src="/board.js" defer></script>', '').lower()
         assert "default-src 'none'" in headers['Content-Security-Policy']
         decisions = box(page, 'Decisioni tue')
         assert 'Backport e conferme su Hub' in decisions
@@ -247,7 +247,7 @@ try:
         raise AssertionError('backport di {} non arrivato a {}: {!r}'.format(task, state, action))
 
     page = request()[2]
-    assert '<script' not in page.lower()
+    assert '<script' not in page.replace('<script src="/board.js" defer></script>', '').lower()
     decisions = box(page, 'Decisioni tue')
     assert decisions.count('<form method="POST" action="/action/backport">') == 2
     assert '<input type="hidden" name="task_id" value="T-000-01"><button type="submit">Esegui backport T-000-01</button>' in decisions
@@ -313,7 +313,7 @@ try:
     assert not any(d['kind'] == 'backport' for d in data['decisions'])
     assert next(s for s in data['specs'] if s['id'] == 'SPEC-000')['status'] == 'done'
     page = request()[2]
-    assert 'Backport e conferme su Hub' not in page and '<script' not in page.lower()
+    assert 'Backport e conferme su Hub' not in page and '<script' not in page.replace('<script src="/board.js" defer></script>', '').lower()
     assert git(hub, 'status', '--porcelain').stdout == ''
 finally:
     process.terminate()

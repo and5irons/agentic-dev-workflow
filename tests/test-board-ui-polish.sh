@@ -9,7 +9,7 @@ fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
 
 python3 -m py_compile "$BV" || fail "py_compile board-view.py"
 cmp -s "$BV" "$HERE/scaffold/common/tools/board-view.py" || fail "board-view.py diverge dallo scaffold"
-if grep -q '<script' "$BV"; then fail "board-view.py contiene <script"; fi
+if grep -qE '<script[^>]*>[^<]' "$BV"; then fail "board-view.py contiene script inline"; fi
 
 TZ=UTC BV="$BV" python3 - <<'PY' || fail "rendering board-view.py"
 import datetime, importlib.util, os, re

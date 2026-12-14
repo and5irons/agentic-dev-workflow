@@ -22,7 +22,7 @@ root = Path(sys.argv[1])
 env = dict(os.environ, SSH_CONNECTION='fixture', GIT_TERMINAL_PROMPT='0', TASKFLOW_ME='test/person@local')
 source = (root / 'tools/board-view.py').read_text()
 compile(source, 'board-view.py', 'exec')  # py_compile senza lasciare __pycache__ nel repository
-assert '<script' not in source.lower()
+assert not re.search(r'<script[^>]*>[^<]', source, re.I)
 
 # _send: il browser che chiude il socket non produce traceback.
 sys.dont_write_bytecode = True
@@ -110,7 +110,7 @@ with tempfile.TemporaryDirectory() as tmp:
             _, headers, page = request()
             assert "form-action 'self'" in headers['Content-Security-Policy']
             # Dialog ampio CSS :target, senza script e con contenuto escapato.
-            assert '<details class="freeze-spec">' not in page and '<script' not in page
+            assert '<details class="freeze-spec">' not in page and '<script' not in page.replace('<script src="/board.js" defer></script>', '')
             assert '.spec-dialog:target{' in page
             assert 'position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:100' in page
             assert 'max-width:900px;max-height:85vh;overflow:auto' in page

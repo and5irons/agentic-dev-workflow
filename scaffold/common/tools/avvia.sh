@@ -4,12 +4,13 @@ set -euo pipefail
 
 die() { printf '✗ %s\n' "$*" >&2; exit 1; }
 usage() {
-  printf '%s\n' 'Uso: avvia.sh [--port N] [--allow-freeze | --readonly] [cartella ...] | avvia.sh [--port N] --stato|--stop'
-  printf '%s\n' '     avvia.sh [--port N] [cartella ...] --ruolo <nome> {--member <membro> | --agente <client> [--model <modello>]} [--brief <file>] [--direct] [--checkout <cartella>]'
+  printf '%s\n' 'Uso: avvia.sh [--port N] [--every N] [--allow-freeze | --readonly] [cartella ...] | avvia.sh [--port N] --stato|--stop'
+  printf '%s\n' '     avvia.sh [--port N] [--every N] [cartella ...] --ruolo <nome> {--member <membro> | --agente <client> [--model <modello>]} [--brief <file>] [--direct] [--checkout <cartella>]'
 }
 
 mode=start
 port=4790
+every=15
 policy=""
 folders=()
 role=""; agent=""; role_args=(); checkout=""
@@ -25,6 +26,9 @@ while [ "$#" -gt 0 ]; do
     --port)
       [ "$#" -ge 2 ] || die "Manca la porta."
       port="$2"; shift ;;
+    --every)
+      [ "$#" -ge 2 ] || die "Manca il valore di --every."
+      every="$2"; shift ;;
     --ruolo|--member|--agente|--model|--brief|--checkout)
       [ "$#" -ge 2 ] && [ -n "$2" ] && [[ "$2" != --* ]] || die "Manca il valore di $1."
       case "$1" in
@@ -44,6 +48,9 @@ done
 [[ "$port" =~ ^[0-9]{1,5}$ ]] || die "Porta non valida."
 port=$((10#$port))
 [ "$port" -le 65535 ] || die "Porta non valida."
+[[ "$every" =~ ^[0-9]{1,4}$ ]] || die "--every deve essere un intero tra 1 e 3600."
+every=$((10#$every))
+[ "$every" -ge 1 ] && [ "$every" -le 3600 ] || die "--every deve essere un intero tra 1 e 3600."
 if [ -n "$role" ]; then
   [ "$mode" = start ] || die "--ruolo non si usa con $mode."
   [ -n "$agent" ] || [[ " ${role_args[*]-} " == *" --member "* ]] || die "Con --ruolo indica --member oppure --agente."
@@ -61,6 +68,7 @@ pid_file="$state/pid"
 signature_file="$state/process"
 url_file="$state/url"
 policy_file="$state/policy"
+every_file="$state/every"
 
 # Abbina PID, data di avvio e comando. Un PID riciclato non identifica la postazione.
 process_signature() { LC_ALL=C ps -ww -p "$1" -o lstart= -o command=; }
@@ -105,7 +113,7 @@ pending_pid=""
 release_lock() {
   if [ -n "$pending_pid" ]; then
     kill "$pending_pid" 2>/dev/null || true
-    rm -f -- "$pid_file" "$signature_file" "$url_file" "$state/projects"
+    rm -f -- "$pid_file" "$signature_file" "$url_file" "$state/projects" "$policy_file" "$every_file"
   fi
   rmdir "$state/lock"
 }
@@ -120,7 +128,7 @@ if [ "$mode" = --stop ]; then
       sleep 0.1
     done
     if read_running; then die "La postazione risponde ancora al PID $pid."; fi
-    rm -f -- "$pid_file" "$signature_file" "$url_file" "$state/projects"
+    rm -f -- "$pid_file" "$signature_file" "$url_file" "$state/projects" "$policy_file" "$every_file"
     printf 'Postazione fermata.\n'
   else
     printf 'Postazione già ferma.\n'
@@ -158,12 +166,16 @@ if read_running; then
     [ -f "$policy_file" ] && grep -Fxq -- "$policy" "$policy_file" ||
       die "La postazione è già attiva con una modalità diversa. Usa --stop prima di cambiarla."
   fi
+  if [ -f "$every_file" ] && ! grep -Fxq -- "$every" "$every_file"; then
+    die "La postazione è già attiva sulla porta $port con --every diverso. Fermala con avvia.sh --stop e riavviala."
+  fi
 else
   board="$root/tools/board-view.py"
   [ -f "$board" ] || die "Aggiorna l'installazione: manca tools/board-view.py."
-  rm -f -- "$pid_file" "$signature_file" "$url_file" "$state/projects" "$policy_file"
+  effective_policy="${policy:---readonly}"
+  rm -f -- "$pid_file" "$signature_file" "$url_file" "$state/projects" "$policy_file" "$every_file"
   : > "$log"
-  nohup python3 "$board" --managed-restart ${policy:+"$policy"} --port "$port" "${projects[@]}" > "$log" 2>&1 < /dev/null &
+  nohup python3 "$board" --managed-restart "$effective_policy" --port "$port" --every "$every" "${projects[@]}" > "$log" 2>&1 < /dev/null &
   pid=$!
   pending_pid="$pid"
   url=""
@@ -198,7 +210,8 @@ else
   process_signature "$pid" > "$signature_file" || die "La postazione si è chiusa. Consulta $log."
   printf '%s\n' "$url" > "$url_file"
   printf '%s\0' "${projects[@]}" > "$state/projects"
-  printf '%s\n' "$policy" > "$policy_file"
+  printf '%s\n' "$effective_policy" > "$policy_file"
+  printf '%s\n' "$every" > "$every_file"
   printf '%s\n' "$pid" > "$pid_file"
   pending_pid=""
 fi

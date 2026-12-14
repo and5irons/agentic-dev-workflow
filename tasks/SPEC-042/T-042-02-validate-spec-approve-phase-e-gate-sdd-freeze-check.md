@@ -2,12 +2,12 @@
 id: T-042-02
 spec: SPEC-042
 title: validate-spec, approve-phase e gate SDD in freeze e check
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/worker-1@mac
+claimed_at: 2026-12-14T16:52Z
+branch: task/T-042-02-validate-spec-approve-phase-e-gate-sdd-freeze-check
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-042-01
@@ -47,3 +47,4 @@ Verificare che `bash`, `git` e `python3` siano eseguibili nell'ambiente corrente
 ## Note
 
 ## Log
+- 2026-12-14T16:52Z — andrea/worker-1@mac — claim (era todo)

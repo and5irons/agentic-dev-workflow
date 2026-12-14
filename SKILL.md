@@ -15,7 +15,8 @@ la documentazione per gli umani è nel `README.md` e, una volta installata, in `
 1. Ispeziona il repo: `git remote -v`, `git branch -a`. Ramo di integrazione = `develop` se esiste, altrimenti
    chiedi (o `main`). Hosting GitHub → `--ci github`, GitLab → `--ci gitlab`.
 2. Esegui l'installer **dalla cartella di questa skill**, sul progetto:
-   `bash <cartella-skill>/install.sh --agentic --stack godot|generic --base <ramo> --ci github|gitlab|none <progetto>`
+   `bash <cartella-skill>/install.sh --agentic --stack godot|generic --base <ramo> --ci github|gitlab|none [--spec-engine sdd|walden|legacy] <progetto>`
+   (`--spec-engine sdd` è il **default** per i nuovi progetti: Spec-Driven Development nativo in puro Markdown + Git, zero dipendenze esterne; `walden` attiva l'adapter opzionale se la CLI è già presente; `legacy` usa spec a file singolo)
    (`--local` se più agenti lavorano nella stessa cartella dello stesso PC: niente push automatici né rami)
    (`--agentic` per worktree separate e revisione del commit prima di integrare)
    (stack `godot`: `.gdignore`, `.godot/` in `.gitignore`, template e regole Godot; `generic` per il resto).
@@ -26,17 +27,30 @@ la documentazione per gli umani è nel `README.md` e, una volta installata, in `
    `new-spec` / `new-task`, poi compila i contenuti.
 5. Verifica: `bash tools/task.sh check` → `list`. Collauda, se puoi, con un remoto bare e due cloni.
 6. Non committare né pushare senza che l'utente lo chieda. Se `.github/workflows/` non è scrivibile, metti il
-   file in `tools/ci/` e di' all'utente di spostarlo. Aggiornare un progetto già installato: `install.sh --update`.
+   file in `tools/ci/` e di' all'utente di spostarlo. Aggiornare un progetto già installato: `install.sh --upgrade`
+   (o `--update`; su progetti privi di `SPEC_ENGINE` mantiene `legacy` e propone l'attivazione opt-in di `sdd` o `walden`).
 
 ## Modalità B — Lavorare nel flusso
 
 Per progetti con `AGENTIC=1` in `.taskflow`, usa la modalità C per prenotazione, consegna e chiusura.
 
-- **Spec**: `tools/task.sh new-spec "Titolo"` → compila Requisito funzionale (RF-n osservabili), Struttura,
-  Impatto sul codice (tabella file + rischi di conflitto), Fuori scopo. Prima del freeze committa e pusha.
-- **Task**: `new-task SPEC-NNN "Titolo" [--depends T-..,T-..]`. Atomici: 1 task = 1 ramo = 1 PR, ≤ 1 giorno,
-  "File toccati" precisi, criteri verificabili. Due task sullo stesso file → dipendenza esplicita o accorpali.
-- **Freeze**: `freeze SPEC-NNN`. Dopo, la spec non si tocca (hook + CI): cambio requisiti = nuova spec `amends:`.
+- **Spec (default `SPEC_ENGINE=sdd`)**: `tools/task.sh new-spec "Titolo"` crea il manifest `specs/SPEC-NNN-*.md`,
+  `specs/SPEC-NNN/requirements.md` (notazione EARS: `R1.AC1` + `Acceptance check:`, *Fuori scopo*) e
+  `specs/SPEC-NNN/design.md` (5 sezioni canoniche). Valida con `tools/task.sh validate-spec SPEC-NNN [--json]` e
+  sigilla ogni fase (operazione umana) con `tools/task.sh approve-phase SPEC-NNN requirements|design|tasks`.
+  In `SPEC_ENGINE=legacy` (o `new-spec --legacy`) la spec resta un singolo file `specs/SPEC-NNN-*.md`. Prima del
+  freeze committa e pusha.
+- **Task atomici autonomi**: `new-task SPEC-NNN "Titolo" [--depends T-..,T-..] [--covers "R1.AC1, R1.AC2"]`.
+  1 task = 1 file autonomo `tasks/SPEC-NNN/T-NNN-NN-*.md` = 1 ramo = 1 PR, ≤ 1 giorno, "File toccati" precisi,
+  criteri verificabili, claim/worktree/review/finish invariati. Due task sullo stesso file → dipendenza esplicita o accorpali.
+- **Freeze e tracciabilità**: `freeze SPEC-NNN` in SDD verifica `validate-spec`, le 3 fasi approvate e la copertura
+  di ogni `R*.AC*` (bypass registrato: `--skip-sdd-check "<motivo>"`). Dopo il freeze la spec non si tocca (hook + CI):
+  cambio requisiti = nuova spec `amends:`. La matrice `R*.AC* → Task → Stato & Referto` si consulta con
+  `tools/task.sh trace SPEC-NNN [--json|--markdown]`.
+- **Adapter opzionale Walden (`SPEC_ENGINE=walden` o `new-spec --walden-feature <slug>`)**: sonda
+  `tools/probes/walden.sh` (`walden >= v0.10.4`), import idempotente dei leaf task con `sync-walden-tasks SPEC-NNN`
+  (o `new-task --walden-task <leaf-id>`), `freeze` via CLI Walden (`--skip-walden-check "<motivo>"`) ed evidenze in
+  `finish`. Non installare o scaricare **mai** la CLI automaticamente e non modificare **mai** a mano i file in `.walden/`.
 - **Prenotare**: `available` → `claim T-NNN-NN` (solo su conferma dell'utente; da `develop`).
 - **Chiudere**: `finish` dal ramo del task — commit, push, merge su develop, push, task `done`. Un solo comando.
 - **Sospendere**: `pause "motivo"` — salva e pusha il ramo, libera il task; chi lo riprende con `claim` lo ritrova.
@@ -52,9 +66,14 @@ Per progetti con `AGENTIC=1` in `.taskflow`, usa la modalità C per prenotazione
 
 Riprendi il ruolo assegnato usando la guida [AGENTIC.md](scaffold/common/AGENTIC.md),
 installata anche nella radice del progetto. Contiene le fonti versionate per ricostruire
-il contesto e il brief portabile con criteri, checkout, SHA, prove del task, prove
-di blocco e scelta di client e modello. Per un’evolutiva lo specialista parte
-dall’indice delle retrospettive e collega le lezioni pertinenti al nuovo lavoro.
+il contesto e il brief portabile (`task.sh brief T-NNN-NN [worker|revisore]`, che in
+`SPEC_ENGINE=sdd` include automaticamente `requirements.md`, `design.md` e gli AC `covers:`)
+con criteri, checkout, SHA, prove del task, prove di blocco e scelta di client e modello.
+Per un’evolutiva lo specialista parte dall’indice delle retrospettive, struttura la spec
+nel flusso SDD a 3 fasi (`requirements → design → tasks`, validata con `validate-spec` e
+approvata per fase da una persona con `approve-phase`) e collega le lezioni pertinenti al
+nuovo lavoro; alla chiusura dell’ultimo task `finish` include il riepilogo `trace` nella
+bozza di retrospettiva.
 
 Il worker pubblica con `submit` dalla worktree. L’orchestratore registra con
 `deliver` lo SHA consegnato, prepara una sessione nuova per il revisore e importa

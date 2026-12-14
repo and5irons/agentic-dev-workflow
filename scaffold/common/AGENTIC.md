@@ -20,7 +20,7 @@ o tramite la separazione fra checkout di controllo e checkout di lavoro.
 
 | Ruolo | Da leggere all’avvio | Risultato da lasciare |
 |---|---|---|
-| Specialista | `AGENTS.md`, `.taskflow`, spec pertinenti in `specs/`, `docs/decisioni.md` e, per un’evolutiva, `docs/retrospettive/README.md` e le schede collegate | Spec e task versionati, criteri osservabili e ripartizione delle prove. Prima del freeze collega ogni lezione pertinente a un criterio, al piano di test o a una decisione, citando la scheda e la sua evidenza. |
+| Specialista | `AGENTS.md`, `.taskflow`, spec pertinenti in `specs/`, `docs/decisioni.md` e, per un’evolutiva, `docs/retrospettive/README.md` e le schede collegate | Con `SPEC_ENGINE=sdd` (default): `specs/SPEC-NNN/requirements.md` (notazione EARS `R1.AC1` + `Acceptance check:`), `specs/SPEC-NNN/design.md` (5 sezioni), task atomici autonomi in `tasks/SPEC-NNN/T-NNN-NN-*.md` con `covers:` e criteri osservabili; verifica con `task.sh validate-spec SPEC-NNN [--json]` e `task.sh trace SPEC-NNN`. Prima del freeze collega ogni lezione pertinente a un criterio, al piano di test o a una decisione, citando la scheda e la sua evidenza. |
 | Orchestratore | `bash tools/task.sh available`, `list` e `list in-review`, file dei task sotto `tasks/`, referti sotto `reviews/<task>/` e decisioni versionate | Ricostruisci dipendenze, prenotazioni, consegne e giri consumati. Prepara il brief, registra consegna e referto sul ramo base e integra lo SHA approvato. |
 | Worker | Brief, spec congelata, file del task e worktree assegnata; gate preliminare obbligatorio di fattibilità build/test nell’ambiente corrente | Commit sul ramo del task, SHA completo pubblicato, esito delle prove mirate e verifiche rinviate al blocco (oppure segnalazione immediata del blocco se build/test non sono eseguibili). |
 | Revisore | Brief, spec congelata, file del task, diff e worktree separata allo SHA consegnato | Referto JSON per criterio con evidenze indipendenti. Il profilo `agents/reviewer.md` nel sorgente della skill descrive la sequenza di verifica. |
@@ -30,7 +30,9 @@ se mancano, saltali, non crearli di tua iniziativa e registra l’assenza nel br
 dell’evolutiva. Li crea una persona, o `bash tools/task.sh retro SPEC-NNN`
 quando prepara la prima retrospettiva.
 Se un progetto nuovo è ancora privo di retrospettive, registralo nel brief
-dell’evolutiva. Il freeze, la decisione su un giro oltre il budget, la verifica
+dell’evolutiva. L’approvazione delle fasi SDD (`task.sh approve-phase SPEC-NNN requirements|design|tasks`,
+che richiede un’identità persona senza `/agente`), il freeze (con eventuale bypass
+`--skip-sdd-check "<motivo>"`), la decisione su un giro oltre il budget, la verifica
 manuale con autorizzazione a merge/push quando è attivo `REQUIRE_HUMAN_TEST=1`
 e il merge su `main` spettano a una persona abilitata. Un profilo di ruolo descrive
 responsabilità e contesto tecnico. L’autorità deriva dai permessi operativi.
@@ -66,6 +68,9 @@ Esito del passaggio e prossimo passo:
 
 L’orchestratore può compilare file, criteri, ramo e collegamento con
 `bash tools/task.sh brief T-NNN-NN [worker|revisore]`.
+In modalità `SPEC_ENGINE=sdd`, `brief` include automaticamente i percorsi
+`specs/SPEC-NNN/requirements.md` e `specs/SPEC-NNN/design.md`, gli AC dichiarati
+in `covers:` con testo EARS e `Acceptance check:` e i comandi di verifica.
 
 Per prove di blocco non assegnate scrivi «nessuna verifica di blocco assegnata».
 Se la spec indica una prova di blocco senza un task identificato, chiedi
@@ -86,7 +91,8 @@ del referto. Quando il dato manca, scrivi «modello effettivo non disponibile».
 
 Quando una spec si chiude (`finish` dell’ultimo task: stato `done`, oppure
 `ready` su una corsia futura), il flusso genera automaticamente la bozza
-in `docs/retrospettive/SPEC-NNN.md` e aggiorna l’indice
+in `docs/retrospettive/SPEC-NNN.md` (includendo il riepilogo di tracciabilità
+`task.sh trace SPEC-NNN` per le spec SDD) e aggiorna l’indice
 `docs/retrospettive/README.md`, senza comandi in più. L’operazione è
 idempotente e non sovrascrive una scheda già rivista a mano. Finché una
 persona non conferma o scarta le proposte registrandole in
@@ -333,6 +339,25 @@ bash tools/avvia.sh --ruolo revisore --agente aider --direct --brief brief.txt
 Il launcher passa il nome del client a Herdr con `--kind`: Herdr deve riconoscerlo. Prova prima con `--direct`.
 Il profilo di ruolo non viene generato dal launcher. Per Claude Code e Codex i profili stanno in `.claude/agents/` e
 `.codex/agents/`, se lo stack li installa; per un altro client va scritto nel formato di quel client.
+
+### Motore delle specifiche (`SPEC_ENGINE=sdd|walden|legacy`) e adapter Walden
+
+- **Default nuovi progetti (`SPEC_ENGINE=sdd`):** Spec-Driven Development nativo in puro Markdown + Git, senza
+  dipendenze esterne. `new-spec` crea il manifest `specs/SPEC-NNN-<slug>.md`, `specs/SPEC-NNN/requirements.md`
+  (notazione EARS con ID `R1.AC1` e `Acceptance check:`) e `specs/SPEC-NNN/design.md`. I task restano integralmente
+  **task atomici autonomi** (`tasks/SPEC-NNN/T-NNN-NN-*.md` con `--covers "R1.AC1, R1.AC2"`, claim Git, worktree,
+  revisione indipendente e `finish`). Prima del freeze si esegue `task.sh validate-spec SPEC-NNN [--json]` e una
+  persona approva le fasi con `task.sh approve-phase SPEC-NNN requirements|design|tasks`; `freeze` verifica
+  validazione, fasi approvate e copertura AC (bypass `--skip-sdd-check "<motivo>"`). La matrice completa è sempre
+  leggibile con `task.sh trace SPEC-NNN [--json|--markdown]`.
+- **Adapter opzionale Walden (`SPEC_ENGINE=walden` o `new-spec --walden-feature <slug>`):** per chi usa già la CLI
+  `walden` (`>= v0.10.4`), rilevata dalla sonda `tools/probes/walden.sh`. `new-spec` collega `.walden/specs/<slug>/`,
+  `task.sh sync-walden-tasks SPEC-NNN` importa in modo idempotente i leaf task di Walden in task autonomi Taskflow
+  (oppure `new-task --walden-task <leaf-id>`), `freeze` valida via `walden status --json` + `walden validate --all --json`
+  (`--skip-walden-check "<motivo>"`), e `finish` aggiorna/verifica le evidenze tramite CLI Walden. La CLI `walden`
+  **non viene mai installata o scaricata automaticamente** e i file sotto `.walden/` **non vanno mai modificati a mano**.
+- **Fallback `SPEC_ENGINE=legacy`:** progetti esistenti privi di `SPEC_ENGINE` restano in modalità `legacy` senza
+  migrazioni forzate; `install.sh --upgrade` mantiene `legacy` e propone l’attivazione opt-in di `sdd` (o `walden`).
 
 ### Spec esterne collegate
 

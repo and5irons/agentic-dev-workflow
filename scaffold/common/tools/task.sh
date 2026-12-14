@@ -1165,6 +1165,647 @@ cmd_promote() {
   _promote_publish "$spec" "$lane" "$lane_tip" "$base_tip" "$into" "$into_tip"
 }
 
+# ---------- SDD: validazione, approvazione fasi e gate (SPEC-042) ----------
+spec_is_sdd() {
+  local sf="$1" id eng
+  [ -f "$sf" ] || return 1
+  eng="$(fm_get "$sf" spec_engine)"
+  [ "$eng" = sdd ] && return 0
+  [ "$eng" != walden ] || return 1
+  id="$(fm_get "$sf" id)"
+  [ -n "$id" ] && [ -d "$SPECS_DIR/$id" ]
+}
+
+_spec_log_line() {
+  local sf="$1" msg="$2"
+  if ! grep -qE '^##[[:space:]]+Log[[:space:]]*$' "$sf"; then
+    printf '\n## Log\n' >> "$sf"
+  fi
+  log_line "$sf" "$msg"
+}
+
+_sdd_validate_py() {
+  local spec_id="$1" sf="$2" specs_dir="$3" tasks_dir="$4" mode="$5" fmt="$6"
+  command -v python3 >/dev/null 2>&1 || die "La validazione SDD richiede python3."
+  python3 - "$spec_id" "$sf" "$specs_dir" "$tasks_dir" "$mode" "$fmt" <<'PYSDD'
+import json
+import re
+import sys
+from pathlib import Path
+
+spec_id, manifest_str, specs_dir_str, tasks_dir_str, mode, fmt = sys.argv[1:]
+manifest_path = Path(manifest_str) if manifest_str else None
+specs_dir = Path(specs_dir_str)
+tasks_dir = Path(tasks_dir_str)
+
+CANONICAL_SECTIONS = [
+    "Architettura",
+    "Alternative considerate",
+    "Rischi e tradeoff",
+    "Piano di verifica",
+    "Copertura requisiti",
+]
+
+AC_LINE_RE = re.compile(
+    r"^(\s*)[-*+]\s+(?:\*\*|`)?(R\d+\.AC\d+)(?:(?:\*\*|`)?\s*[:—–-]|:\*\*)\s*(.*)$"
+)
+ACCEPTANCE_CHECK_RE = re.compile(
+    r"^\s*(?:[-*+]\s+)?(?:\*\*)?Acceptance\s+check(?:\*\*)?\s*:\s*(?:\*\*)?\s*(.*?)\s*$",
+    re.IGNORECASE,
+)
+EARS_PATTERNS = (
+    ("ubiquitous", re.compile(
+        r"^the\s+system\s+SHALL\s+(?=.*\w)\S.*$", re.IGNORECASE
+    )),
+    ("event-driven", re.compile(
+        r"^WHEN\s+[^\s,](?:.*?[^\s,])?,\s*the\s+system\s+SHALL\s+(?=.*\w)\S.*$", re.IGNORECASE
+    )),
+    ("state-driven", re.compile(
+        r"^WHILE\s+[^\s,](?:.*?[^\s,])?,\s*the\s+system\s+SHALL\s+(?=.*\w)\S.*$", re.IGNORECASE
+    )),
+    ("optional-feature", re.compile(
+        r"^WHERE\s+[^\s,](?:.*?[^\s,])?,\s*the\s+system\s+SHALL\s+(?=.*\w)\S.*$", re.IGNORECASE
+    )),
+    ("unwanted-behavior", re.compile(
+        r"^IF\s+[^\s,](?:.*?[^\s,])?,\s*THEN,?\s+the\s+system\s+SHALL\s+(?=.*\w)\S.*$", re.IGNORECASE
+    )),
+)
+HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$")
+TABLE_SEP_RE = re.compile(r"^\s*\|?(?:\s*:?-{3,}:?\s*\|)+\s*:?-{3,}:?\s*\|?\s*$")
+
+
+def parse_frontmatter(path):
+    fm = {}
+    covers = []
+    if not path or not path.is_file():
+        return fm, covers
+    lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    if not lines or lines[0].strip() != "---":
+        return fm, covers
+    i = 1
+    while i < len(lines):
+        line = lines[i]
+        if line.strip() == "---":
+            break
+        if ":" in line and not line[0].isspace():
+            key, val = line.split(":", 1)
+            key = key.strip()
+            val = val.strip()
+            if key not in fm:
+                fm[key] = val
+            if key == "covers":
+                if val:
+                    cleaned = val.strip()
+                    if cleaned.startswith("[") and cleaned.endswith("]"):
+                        cleaned = cleaned[1:-1]
+                    for part in re.split(r"[,\s]+", cleaned):
+                        tok = part.strip().strip("'\"")
+                        if tok:
+                            covers.append(tok)
+                else:
+                    j = i + 1
+                    while j < len(lines) and lines[j].strip() != "---":
+                        m = re.match(r"^\s+-\s+(.+?)\s*$", lines[j])
+                        if not m:
+                            break
+                        tok = m.group(1).strip().strip("'\"")
+                        if tok:
+                            covers.append(tok)
+                        j += 1
+                    i = j - 1
+        i += 1
+    return fm, covers
+
+
+def match_ears(text):
+    t = text.strip()
+    for name, pat in EARS_PATTERNS:
+        if pat.match(t):
+            return name
+    return None
+
+
+def validate_requirements(req_path):
+    errors = []
+    acs = []
+    duplicates = []
+    seen = set()
+    rel = f"specs/{spec_id}/requirements.md"
+    if not req_path.is_file():
+        errors.append(f"[requirements] file mancante: {rel}")
+        return {"ok": False, "file": rel, "acs": [], "duplicates": [], "errors": errors}
+    raw = req_path.read_text(encoding="utf-8", errors="replace")
+    if not raw.strip():
+        errors.append(f"[requirements] file vuoto: {rel}")
+        return {"ok": False, "file": rel, "acs": [], "duplicates": [], "errors": errors}
+
+    in_fence = False
+    fence_char = ""
+    current = None
+    records = []
+
+    def close_current():
+        nonlocal current
+        if current is not None:
+            records.append(current)
+            current = None
+
+    for lineno, line in enumerate(raw.splitlines(), 1):
+        stripped = line.strip()
+        fm_fence = re.match(r"^(`{3,}|~{3,})", stripped)
+        if fm_fence:
+            ch = fm_fence.group(1)[0]
+            if not in_fence:
+                in_fence = True
+                fence_char = ch
+            elif ch == fence_char:
+                in_fence = False
+                fence_char = ""
+            continue
+        if in_fence:
+            continue
+        if stripped.startswith(">"):
+            continue
+
+        m_ac = AC_LINE_RE.match(line)
+        if m_ac:
+            close_current()
+            indent = len(m_ac.group(1).expandtabs(2))
+            ac_id = m_ac.group(2)
+            text = m_ac.group(3).strip()
+            current = {
+                "id": ac_id,
+                "line": lineno,
+                "indent": indent,
+                "text": text,
+                "acceptance_check": "",
+            }
+            continue
+
+        if current is not None:
+            m_chk = ACCEPTANCE_CHECK_RE.match(line)
+            if m_chk:
+                val = m_chk.group(1).strip().strip("`").strip()
+                if val:
+                    current["acceptance_check"] = val
+                continue
+            if not stripped:
+                continue
+            if HEADING_RE.match(line):
+                close_current()
+                continue
+            m_bullet = re.match(r"^(\s*)[-*+]\s+", line)
+            if m_bullet:
+                b_indent = len(m_bullet.group(1).expandtabs(2))
+                if b_indent <= current["indent"]:
+                    close_current()
+                continue
+            # Continuation line for wrapped EARS sentence
+            l_indent = len(line) - len(line.lstrip(" \t"))
+            if l_indent > current["indent"] and not current["acceptance_check"]:
+                current["text"] = (current["text"] + " " + stripped).strip()
+                continue
+            close_current()
+
+    close_current()
+
+    if not records:
+        errors.append(f"[requirements] nessun criterio R*.AC* trovato in {rel}")
+    for rec in records:
+        ac_id = rec["id"]
+        if ac_id in seen:
+            if ac_id not in duplicates:
+                duplicates.append(ac_id)
+            errors.append(f"[requirements] ID AC duplicato: {ac_id} (riga {rec['line']})")
+        else:
+            seen.add(ac_id)
+            acs.append(ac_id)
+        if not match_ears(rec["text"]):
+            errors.append(
+                f"[requirements] {ac_id} (riga {rec['line']}): sintassi EARS non riconosciuta "
+                "(attese: 'The system SHALL ...', 'WHEN ..., the system SHALL ...', "
+                "'WHILE ..., the system SHALL ...', 'WHERE ..., the system SHALL ...', "
+                "'IF ..., THEN the system SHALL ...')"
+            )
+        if not rec["acceptance_check"]:
+            errors.append(
+                f"[requirements] {ac_id} (riga {rec['line']}): manca 'Acceptance check:' associato (o valore vuoto)"
+            )
+
+    return {
+        "ok": len(errors) == 0,
+        "file": rel,
+        "acs": acs,
+        "duplicates": duplicates,
+        "errors": errors,
+    }
+
+
+def normalize_heading(title):
+    t = re.sub(r"^\d+(?:\.\d+)*[.)]?\s+", "", title.strip())
+    t = re.sub(r"\s+", " ", t)
+    return t.lower()
+
+
+def validate_design(des_path, req_acs, strict_coverage=True):
+    errors = []
+    rel = f"specs/{spec_id}/design.md"
+    if not des_path.is_file():
+        errors.append(f"[design] file mancante: {rel}")
+        return {
+            "ok": False,
+            "file": rel,
+            "sections": [],
+            "missing_sections": list(CANONICAL_SECTIONS),
+            "covered_in_design": [],
+            "errors": errors,
+        }
+    raw = des_path.read_text(encoding="utf-8", errors="replace")
+    if not raw.strip():
+        errors.append(f"[design] file vuoto: {rel}")
+        return {
+            "ok": False,
+            "file": rel,
+            "sections": [],
+            "missing_sections": list(CANONICAL_SECTIONS),
+            "covered_in_design": [],
+            "errors": errors,
+        }
+
+    in_fence = False
+    fence_char = ""
+    canonical_map = {s.lower(): s for s in CANONICAL_SECTIONS}
+    section_lines = {}
+    found_order = []
+    active_key = None
+    active_level = 0
+
+    for line in raw.splitlines():
+        stripped = line.strip()
+        fm_fence = re.match(r"^(`{3,}|~{3,})", stripped)
+        if fm_fence:
+            ch = fm_fence.group(1)[0]
+            if not in_fence:
+                in_fence = True
+                fence_char = ch
+            elif ch == fence_char:
+                in_fence = False
+                fence_char = ""
+            if active_key is not None:
+                section_lines[active_key].append(line)
+            continue
+        if in_fence:
+            if active_key is not None:
+                section_lines[active_key].append(line)
+            continue
+        m_h = HEADING_RE.match(line)
+        if m_h:
+            level = len(m_h.group(1))
+            norm = normalize_heading(m_h.group(2))
+            if norm in canonical_map:
+                cname = canonical_map[norm]
+                if cname not in section_lines:
+                    section_lines[cname] = []
+                    found_order.append(cname)
+                active_key = cname
+                active_level = level
+                continue
+            elif active_key is not None and level <= active_level:
+                active_key = None
+                active_level = 0
+        if active_key is not None:
+            section_lines[active_key].append(line)
+
+    missing_sections = [s for s in CANONICAL_SECTIONS if s not in section_lines]
+    for ms in missing_sections:
+        errors.append(f"[design] sezione canonica mancante: '{ms}'")
+
+    covered_in_design = []
+    if "Copertura requisiti" in section_lines:
+        cov_lines = section_lines["Copertura requisiti"]
+        data_rows = []
+        i = 0
+        has_table = False
+        while i < len(cov_lines):
+            if "|" in cov_lines[i] and i + 1 < len(cov_lines) and TABLE_SEP_RE.match(cov_lines[i + 1]):
+                has_table = True
+                j = i + 2
+                while j < len(cov_lines) and "|" in cov_lines[j] and cov_lines[j].strip():
+                    data_rows.append(cov_lines[j])
+                    j += 1
+                i = j
+            else:
+                i += 1
+        if not has_table or not data_rows:
+            errors.append(
+                "[design] sezione 'Copertura requisiti' priva di tabella Markdown con righe di copertura"
+            )
+        else:
+            table_acs = set()
+            table_reqs = set()
+            table_nfrs = set()
+            for row in data_rows:
+                table_acs.update(re.findall(r"\bR\d+\.AC\d+\b", row))
+                table_reqs.update(re.findall(r"\bR\d+\b(?!\.AC\d+)", row))
+                table_nfrs.update(re.findall(r"\bNFR\d+\b", row))
+            if not table_acs and not table_reqs and not table_nfrs:
+                errors.append(
+                    "[design] tabella 'Copertura requisiti' non cita alcun requisito o AC (es. R1.AC1)"
+                )
+            else:
+                if req_acs:
+                    missing_ac = []
+                    for ac in req_acs:
+                        parent_r = ac.split(".", 1)[0]
+                        if ac in table_acs or parent_r in table_reqs:
+                            covered_in_design.append(ac)
+                        else:
+                            missing_ac.append(ac)
+                    if strict_coverage and missing_ac:
+                        errors.append(
+                            f"[design] tabella 'Copertura requisiti' non cita i seguenti AC: {', '.join(missing_ac)}"
+                        )
+                else:
+                    covered_in_design = sorted(table_acs | table_reqs | table_nfrs)
+
+    return {
+        "ok": len(errors) == 0,
+        "file": rel,
+        "sections": found_order,
+        "missing_sections": missing_sections,
+        "covered_in_design": covered_in_design,
+        "errors": errors,
+    }
+
+
+def validate_tasks(req_acs, require_tasks=False, require_full_coverage=False):
+    errors = []
+    tdir = tasks_dir / spec_id
+    tfiles = sorted(tdir.glob("T-*.md")) if tdir.is_dir() else []
+    req_set = set(req_acs)
+    covered_set = set()
+    unknown_covers = []
+    task_map = {}
+
+    for tf in tfiles:
+        tfm, covers = parse_frontmatter(tf)
+        tid = tfm.get("id") or tf.stem
+        task_map[tid] = covers
+        for c in covers:
+            if c in req_set:
+                covered_set.add(c)
+            else:
+                unknown_covers.append({"task": tid, "ac": c})
+                errors.append(
+                    f"[tasks] {tid}: covers '{c}' non corrisponde ad alcun AC in specs/{spec_id}/requirements.md"
+                )
+
+    if require_tasks and not tfiles:
+        errors.append(f"[tasks] nessun task T-*.md presente in tasks/{spec_id}/")
+
+    covered_acs = [ac for ac in req_acs if ac in covered_set]
+    uncovered_acs = [ac for ac in req_acs if ac not in covered_set]
+
+    if require_full_coverage and req_acs and uncovered_acs:
+        errors.append(
+            f"[tasks] AC non coperti dal campo covers: dei task: {', '.join(uncovered_acs)}"
+        )
+
+    return {
+        "ok": len(errors) == 0,
+        "task_count": len(tfiles),
+        "tasks": task_map,
+        "covered_acs": covered_acs,
+        "uncovered_acs": uncovered_acs,
+        "unknown_covers": unknown_covers,
+        "errors": errors,
+    }
+
+
+def validate_phase_metadata(fm):
+    errors = []
+    allowed = ("", "draft", "approved")
+    pr = fm.get("phase_requirements", "")
+    pd = fm.get("phase_design", "")
+    pt = fm.get("phase_tasks", "")
+    for key, val in (("phase_requirements", pr), ("phase_design", pd), ("phase_tasks", pt)):
+        if val not in allowed:
+            errors.append(f"[manifest] {key} '{val}' non valido (atteso: draft o approved)")
+    if pd == "approved" and pr != "approved":
+        errors.append("[manifest] phase_design è approved ma phase_requirements non è approved")
+    if pt == "approved" and (pd != "approved" or pr != "approved"):
+        errors.append("[manifest] phase_tasks è approved ma requirements/design non sono approved")
+    return errors, pr, pd, pt
+
+
+manifest_fm, _ = parse_frontmatter(manifest_path) if manifest_path else ({}, [])
+spec_status = manifest_fm.get("status", "")
+spec_engine = manifest_fm.get("spec_engine", "") or ("sdd" if (specs_dir / spec_id).is_dir() else "legacy")
+sdd_skipped = manifest_fm.get("sdd_check_skipped", "")
+meta_errors, pr, pd, pt = validate_phase_metadata(manifest_fm)
+
+req_path = specs_dir / spec_id / "requirements.md"
+des_path = specs_dir / spec_id / "design.md"
+
+all_errors = []
+phases_out = {}
+
+if mode == "check":
+    all_errors.extend(meta_errors)
+    active = spec_status not in ("done", "parked")
+    skip_frozen = spec_status in ("frozen", "ready") and bool(sdd_skipped)
+    if active and not skip_frozen:
+        req_res = validate_requirements(req_path)
+        req_res["status"] = pr or "draft"
+        strict_des = (pd == "approved") or (spec_status in ("frozen", "ready"))
+        des_res = validate_design(des_path, req_res["acs"], strict_coverage=strict_des)
+        des_res["status"] = pd or "draft"
+        req_tasks = (pt == "approved") or (spec_status in ("frozen", "ready"))
+        req_cov = spec_status in ("frozen", "ready")
+        tsk_res = validate_tasks(req_res["acs"], require_tasks=req_tasks, require_full_coverage=req_cov)
+        tsk_res["status"] = pt or "draft"
+        phases_out = {"requirements": req_res, "design": des_res, "tasks": tsk_res}
+        all_errors.extend(req_res["errors"])
+        all_errors.extend(des_res["errors"])
+        all_errors.extend(tsk_res["errors"])
+        if spec_status in ("frozen", "ready"):
+            for pname, pval in (("requirements", pr), ("design", pd), ("tasks", pt)):
+                if pval != "approved":
+                    all_errors.append(f"[manifest] spec {spec_status} ma phase_{pname} non è approved (valore: '{pval or 'mancante'}')")
+elif mode == "requirements":
+    req_res = validate_requirements(req_path)
+    req_res["status"] = pr or "draft"
+    phases_out = {"requirements": req_res}
+    all_errors.extend(req_res["errors"])
+elif mode == "design":
+    req_res = validate_requirements(req_path)
+    req_res["status"] = pr or "draft"
+    des_res = validate_design(des_path, req_res["acs"], strict_coverage=True)
+    des_res["status"] = pd or "draft"
+    phases_out = {"requirements": req_res, "design": des_res}
+    all_errors.extend(req_res["errors"])
+    all_errors.extend(des_res["errors"])
+elif mode == "tasks":
+    req_res = validate_requirements(req_path)
+    req_res["status"] = pr or "draft"
+    des_res = validate_design(des_path, req_res["acs"], strict_coverage=True)
+    des_res["status"] = pd or "draft"
+    tsk_res = validate_tasks(req_res["acs"], require_tasks=True, require_full_coverage=False)
+    tsk_res["status"] = pt or "draft"
+    phases_out = {"requirements": req_res, "design": des_res, "tasks": tsk_res}
+    all_errors.extend(req_res["errors"])
+    all_errors.extend(des_res["errors"])
+    all_errors.extend(tsk_res["errors"])
+elif mode == "freeze":
+    all_errors.extend(meta_errors)
+    for pname, pval in (("requirements", pr), ("design", pd), ("tasks", pt)):
+        if pval != "approved":
+            all_errors.append(
+                f"[phases] fase '{pname}' non approvata (phase_{pname}: {pval or 'mancante'}) — esegui: task.sh approve-phase {spec_id} {pname}"
+            )
+    req_res = validate_requirements(req_path)
+    req_res["status"] = pr or "draft"
+    des_res = validate_design(des_path, req_res["acs"], strict_coverage=True)
+    des_res["status"] = pd or "draft"
+    tsk_res = validate_tasks(req_res["acs"], require_tasks=True, require_full_coverage=True)
+    tsk_res["status"] = pt or "draft"
+    phases_out = {"requirements": req_res, "design": des_res, "tasks": tsk_res}
+    all_errors.extend(req_res["errors"])
+    all_errors.extend(des_res["errors"])
+    all_errors.extend(tsk_res["errors"])
+else:  # "all" (default validate-spec)
+    req_res = validate_requirements(req_path)
+    req_res["status"] = pr or "draft"
+    des_res = validate_design(des_path, req_res["acs"], strict_coverage=True)
+    des_res["status"] = pd or "draft"
+    tsk_res = validate_tasks(req_res["acs"], require_tasks=False, require_full_coverage=False)
+    tsk_res["status"] = pt or "draft"
+    phases_out = {"requirements": req_res, "design": des_res, "tasks": tsk_res}
+    all_errors.extend(req_res["errors"])
+    all_errors.extend(des_res["errors"])
+    all_errors.extend(tsk_res["errors"])
+
+result = {
+    "spec": spec_id,
+    "manifest": f"specs/{manifest_path.name}" if manifest_path else None,
+    "engine": spec_engine,
+    "phase": mode,
+    "ok": len(all_errors) == 0,
+    "phases": phases_out,
+    "errors": all_errors,
+}
+
+if fmt == "json":
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+else:
+    if result["ok"]:
+        parts = []
+        if "requirements" in phases_out:
+            parts.append(f"requirements: {len(phases_out['requirements']['acs'])} AC")
+        if "design" in phases_out:
+            parts.append(f"design: {len(phases_out['design']['sections'])}/{len(CANONICAL_SECTIONS)} sezioni")
+        if "tasks" in phases_out:
+            tr = phases_out["tasks"]
+            tot_ac = len(phases_out.get("requirements", {}).get("acs", []))
+            parts.append(f"tasks: {tr['task_count']} task, copertura AC: {len(tr['covered_acs'])}/{tot_ac}")
+        summary = f" ({', '.join(parts)})" if parts else ""
+        print(f"✓ {spec_id}: validazione SDD superata{summary}")
+    else:
+        print(f"✗ {spec_id}: validazione SDD fallita ({len(all_errors)} difetti)")
+        for err in all_errors:
+            print(f"  - {err}")
+
+sys.exit(0 if result["ok"] else 1)
+PYSDD
+}
+
+cmd_validate_spec() {
+  local usage="Uso: task.sh validate-spec SPEC-NNN [--json] [--phase requirements|design|tasks]"
+  local id="" fmt=text phase=all sf=""
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --json) fmt=json; shift ;;
+      --phase)
+        [ "$#" -ge 2 ] || die "$usage"
+        case "$2" in requirements|design|tasks) phase="$2" ;; *) die "$usage" ;; esac
+        shift 2 ;;
+      SPEC-[0-9]*)
+        [ -z "$id" ] || die "$usage"
+        id="$1"; shift ;;
+      *) die "$usage" ;;
+    esac
+  done
+  [[ "$id" =~ ^SPEC-[0-9]+$ ]] || die "$usage"
+  sf="$(find "$SPECS_DIR" -maxdepth 1 \( -name "$id-*.md" -o -name "$id.md" \) 2>/dev/null | head -1)"
+  if [ -z "$sf" ]; then
+    if [ "$fmt" = json ]; then
+      python3 - "$id" "$phase" <<'PYERR'
+import json, sys
+print(json.dumps({
+    "spec": sys.argv[1],
+    "manifest": None,
+    "engine": None,
+    "phase": sys.argv[2],
+    "ok": False,
+    "phases": {},
+    "errors": [f"Spec {sys.argv[1]} non trovata"],
+}, ensure_ascii=False, indent=2))
+PYERR
+      exit 1
+    fi
+    die "Spec $id non trovata"
+  fi
+  _sdd_validate_py "$id" "$sf" "$SPECS_DIR" "$TASKS_DIR" "$phase" "$fmt"
+}
+
+_approve_phase_apply() {
+  require_operator persona || return 1
+  local sf st pr pd val_out
+  sf="$(spec_file "$ID")" || return 1
+  spec_is_sdd "$sf" || { echo "✗ $ID non è una spec SDD (manca spec_engine: sdd e la directory $SPECS_DIR/$ID/)." >&2; return 1; }
+  st="$(fm_get "$sf" status)"
+  [ "$st" = "draft" ] || { echo "✗ $ID non è in draft (stato: $st)." >&2; return 1; }
+  pr="$(fm_get "$sf" phase_requirements)"
+  pd="$(fm_get "$sf" phase_design)"
+  case "$PHASE" in
+    requirements) ;;
+    design)
+      [ "$pr" = approved ] || { echo "✗ $ID: approva prima la fase requirements (stato attuale: ${pr:-draft})." >&2; return 1; }
+      ;;
+    tasks)
+      [ "$pr" = approved ] || { echo "✗ $ID: approva prima la fase requirements (stato attuale: ${pr:-draft})." >&2; return 1; }
+      [ "$pd" = approved ] || { echo "✗ $ID: approva prima la fase design (stato attuale: ${pd:-draft})." >&2; return 1; }
+      ;;
+    *) echo "✗ Fase sconosciuta: $PHASE" >&2; return 1 ;;
+  esac
+  if ! val_out="$(_sdd_validate_py "$ID" "$sf" "$SPECS_DIR" "$TASKS_DIR" "$PHASE" text 2>&1)"; then
+    printf '%s\n' "$val_out" >&2
+    return 1
+  fi
+  if [ "$(fm_get "$sf" "phase_$PHASE")" = approved ]; then
+    return 0
+  fi
+  fm_set "$sf" "phase_$PHASE" approved
+  echo "$sf"
+}
+
+cmd_approve_phase() {
+  local usage="Uso: task.sh approve-phase SPEC-NNN requirements|design|tasks"
+  ID="${1:-}"; PHASE="${2:-}"
+  [ "$#" = 2 ] && [[ "$ID" =~ ^SPEC-[0-9]+$ ]] || die "$usage"
+  case "$PHASE" in requirements|design|tasks) ;; *) die "$usage" ;; esac
+  local actor; actor="$(me)"
+  case "$actor" in ""|*/*|*[[:cntrl:]]*) die "approve-phase richiede un'identità persona senza /agente (identità corrente: '$actor')." ;; esac
+  require_operator persona
+  lock; require_base
+  transact "spec($ID): approve-phase $PHASE" _approve_phase_apply
+  if [ "${TRANSACTION_CHANGED:-0}" = 1 ]; then
+    ok "$ID: fase $PHASE approvata da $actor."
+  else
+    ok "$ID: fase $PHASE già approvata."
+  fi
+}
+
 _freeze_apply() {
   require_operator persona || return 1
   local sf tg; sf="$(spec_file "$ID")" || return 1
@@ -1176,16 +1817,48 @@ _freeze_apply() {
   if is_lane_target "$tg" && state_split; then
     echo "✗ Le corsie future non sono disponibili con STATE_BRANCH ($STATE_BRANCH): usa la corsia corrente." >&2; return 1
   fi
+  if spec_is_sdd "$sf" && [ "${FREEZE_SKIP_SDD:-0}" != 1 ]; then
+    local sdd_err
+    if ! sdd_err="$(_sdd_validate_py "$ID" "$sf" "$SPECS_DIR" "$TASKS_DIR" freeze text 2>&1)"; then
+      printf '%s\n' "$sdd_err" >&2
+      echo "✗ $ID: freeze SDD bloccato. Completa validazione, approvazione fasi e copertura AC, oppure usa --skip-sdd-check \"<motivo>\"." >&2
+      return 1
+    fi
+  fi
   [ -z "$FREEZE_TARGET" ] || fm_set "$sf" target "$FREEZE_TARGET"
   # Il target si decide al freeze: una spec non corrente ha un ramo di integrazione proprio.
   if is_lane_target "$tg"; then fm_set "$sf" lane_branch "lane/$(basename "$sf" .md)"; fi
+  if spec_is_sdd "$sf" && [ "${FREEZE_SKIP_SDD:-0}" = 1 ]; then
+    fm_set "$sf" sdd_check_skipped "$FREEZE_SKIP_SDD_REASON"
+    _spec_log_line "$sf" "skip-sdd-check: $FREEZE_SKIP_SDD_REASON"
+  fi
   fm_set "$sf" status frozen; fm_set "$sf" frozen_at "$(now)"
   echo "$sf"
 }
 cmd_freeze() {
-  ID="${1:-}"; FREEZE_TARGET=""
-  [ -n "$ID" ] || die "Uso: task.sh freeze SPEC-NNN [--target corrente|futura|<versione>]"
-  case "${2:-}" in --target) FREEZE_TARGET="${3:-}"; [ -n "$FREEZE_TARGET" ] || die "Indica il target dopo --target." ;; "") ;; *) die "Uso: task.sh freeze SPEC-NNN [--target …]" ;; esac
+  local usage='Uso: task.sh freeze SPEC-NNN [--target corrente|futura|<versione>] [--skip-sdd-check "<motivo>"]'
+  ID="${1:-}"; FREEZE_TARGET=""; FREEZE_SKIP_SDD=0; FREEZE_SKIP_SDD_REASON=""
+  [ -n "$ID" ] || die "$usage"
+  shift
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --target)
+        [ "$#" -ge 2 ] && [ -n "${2:-}" ] && [[ "$2" != --* ]] || die "Indica il target dopo --target."
+        FREEZE_TARGET="$2"; shift 2 ;;
+      --skip-sdd-check)
+        [ "$#" -ge 2 ] && [ -n "$(printf '%s' "${2:-}" | tr -d '[:space:]')" ] && [[ "$2" != --* ]] ||
+          die 'Uso: --skip-sdd-check "<motivo>" (richiede un motivo non vuoto).'
+        case "$2" in *$'\n'*|*$'\r'*) die "Il motivo di --skip-sdd-check deve stare su una riga." ;; esac
+        FREEZE_SKIP_SDD=1; FREEZE_SKIP_SDD_REASON="$2"; shift 2 ;;
+      --skip-sdd-check=*)
+        FREEZE_SKIP_SDD_REASON="${1#--skip-sdd-check=}"
+        [ -n "$(printf '%s' "$FREEZE_SKIP_SDD_REASON" | tr -d '[:space:]')" ] ||
+          die 'Uso: --skip-sdd-check "<motivo>" (richiede un motivo non vuoto).'
+        case "$FREEZE_SKIP_SDD_REASON" in *$'\n'*|*$'\r'*) die "Il motivo di --skip-sdd-check deve stare su una riga." ;; esac
+        FREEZE_SKIP_SDD=1; shift ;;
+      *) die "$usage" ;;
+    esac
+  done
   valid_target "$FREEZE_TARGET" || die "target '$FREEZE_TARGET' sconosciuto: corrente, futura o un nome di versione (es. 2.0)"
   require_base; transact "spec($ID): freeze" _freeze_apply
   local sf lb; sf="$(spec_file "$ID")"; lb="$(fm_get "$sf" lane_branch)"
@@ -1765,6 +2438,13 @@ DUP
     case "$lb" in ""|lane/*) ;; *) e "$f: lane_branch '$lb' deve iniziare con lane/";; esac
     case "$(fm_get "$f" repo)" in ""|"$REPO_HUB") ;; *) e "$f: repo '$(fm_get "$f" repo)' non valido nella spec (vuoto oppure $REPO_HUB)";; esac
     case "$(fm_get "$f" spec_engine)" in ""|sdd|walden|legacy) ;; *) e "$f: spec_engine '$(fm_get "$f" spec_engine)' non valido (sdd, walden o legacy)";; esac
+    if spec_is_sdd "$f"; then
+      local sdd_chk
+      if ! sdd_chk="$(_sdd_validate_py "$id" "$f" "$SPECS_DIR" "$TASKS_DIR" check text 2>&1)"; then
+        printf '%s\n' "$sdd_chk" >&2
+        err=1
+      fi
+    fi
   done
   for f in $(all_tasks); do
     local id st sp; id="$(fm_get "$f" id)"; st="$(fm_get "$f" status)"; sp="$(fm_get "$f" spec)"
@@ -5226,8 +5906,13 @@ Uso: tools/task.sh <comando>
   new-spec "Titolo" [--type <tipo>] [--base <ramo>] [--merge-into <rami|none>] [--legacy] [--wizard]
                                        crea una bozza (tipi: standard, hotfix, standalone, custom)
   new-task SPEC-NNN "Titolo" [--depends T-..,T-..]
-  freeze SPEC-NNN [--target T]          congela la spec (commit su $BASE_BRANCH; push se PUSH=1);
-                                        target futura o una versione: crea il ramo di corsia lane/SPEC-NNN-…
+  validate-spec SPEC-NNN [--json] [--phase requirements|design|tasks]
+                                       valida requirements.md (EARS), design.md (5 sezioni + copertura) e covers: dei task
+  approve-phase SPEC-NNN requirements|design|tasks
+                                       approva una fase SDD in ordine (solo persona senza /agente)
+  freeze SPEC-NNN [--target T] [--skip-sdd-check "<motivo>"]
+                                       congela la spec (commit su $BASE_BRANCH; push se PUSH=1);
+                                       target futura o una versione: crea il ramo di corsia lane/SPEC-NNN-…
   available [--lane L | --all]          task prenotabili adesso (di default solo la corsia corrente)
   claim T-NNN-NN [--no-branch] [--member <membro>] [--estimate <durata>]  prenota (--member: modello nell'owner; --estimate: max 2h)
   finish [T-NNN-NN] [--force]           CHIUDI TUTTO: commit+push, merge su $BASE_BRANCH, push, task done
@@ -5303,7 +5988,7 @@ if state_split && [ "$cmd" != check ]; then
   if msg="$(state_branch_error)"; then die "$msg"; fi
   [ "$BRANCHES" = 1 ] || die "STATE_BRANCH richiede BRANCHES=1: con un checkout condiviso stato e codice stanno sullo stesso ramo."
   # I comandi in lettura vedono lo stato del ramo di stato anche da worktree e rami di task.
-  case "$cmd" in list|available|mine|brief|who-can) state_view ;; esac
+  case "$cmd" in list|available|mine|brief|who-can|validate-spec) state_view ;; esac
 fi
 [ "$cmd" != submit ] || state_view submit
 case "$cmd" in
@@ -5311,7 +5996,7 @@ case "$cmd" in
     cmd_block_check "$@"
     # --status e --abandon non chiudono nulla: restano senza scritture.
     case " $* " in *" --status "*|*" --abandon "*) ;; *) retro_alla_chiusura "$@" ;; esac ;;
-  new-spec) cmd_new_spec "$@";; new-task) cmd_new_task "$@";; freeze) cmd_freeze "$@";;
+  new-spec) cmd_new_spec "$@";; new-task) cmd_new_task "$@";; validate-spec) cmd_validate_spec "$@";; approve-phase) cmd_approve_phase "$@";; freeze) cmd_freeze "$@";;
   claim) cmd_claim "$@";; finish) cmd_finish "$@"; retro_alla_chiusura "$@";; pause) cmd_pause "$@";; release) cmd_release "$@"; retro_alla_chiusura "$@";; list) cmd_list "$@";; available) cmd_available "$@";;
   lane-sync) cmd_lane_sync "$@";;
   promote) cmd_promote "$@";;

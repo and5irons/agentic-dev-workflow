@@ -61,7 +61,7 @@ INTEGRATION_PREFIX=integra/
 # Nome dei rami: senza BRANCH_TEMPLATE vale {prefix}{id}-{slug}, cioè il nome di sempre.
 [ -n "$BRANCH_TEMPLATE" ] || BRANCH_TEMPLATE="{prefix}{id}-{slug}"
 FINISH_AS_ORCHESTRATOR=0
-SPECS_DIR=specs; TASKS_DIR=tasks
+SPECS_DIR=specs; TASKS_DIR=tasks; REVIEWS_DIR=reviews
 SPEC_STATUSES="draft parked frozen ready done"
 TASK_STATUSES="todo in-progress in-review integrating changes-requested suspended done"
 
@@ -271,18 +271,18 @@ state_view() {
   [ -n "$ref" ] || return 0
   STATE_VIEW="$(mktemp -d "${TMPDIR:-/tmp}/taskflow-state.XXXXXXXX")" || die "Copia del ramo di stato non riuscita."
   trap _exit_cleanup EXIT
-  for dir in "$SPECS_DIR" "$TASKS_DIR"; do
+  for dir in "$SPECS_DIR" "$TASKS_DIR" "$REVIEWS_DIR"; do
     mkdir -p "$STATE_VIEW/$dir"
     if [ -n "$(git ls-tree --name-only "$ref" -- "$dir")" ]; then
       git archive --format=tar "$ref" -- "$dir" | tar -xf - -C "$STATE_VIEW" ||
         die "Lettura di $dir dal ramo di stato non riuscita."
     fi
   done
-  SPECS_DIR="$STATE_VIEW/$SPECS_DIR"; TASKS_DIR="$STATE_VIEW/$TASKS_DIR"
+  SPECS_DIR="$STATE_VIEW/$SPECS_DIR"; TASKS_DIR="$STATE_VIEW/$TASKS_DIR"; REVIEWS_DIR="$STATE_VIEW/$REVIEWS_DIR"
 }
 state_view_off() {
   [ -n "$STATE_VIEW" ] || return 0
-  rm -rf "$STATE_VIEW"; STATE_VIEW=""; SPECS_DIR=specs; TASKS_DIR=tasks
+  rm -rf "$STATE_VIEW"; STATE_VIEW=""; SPECS_DIR=specs; TASKS_DIR=tasks; REVIEWS_DIR=reviews
 }
 # Percorso di un file di stato nel repository (senza il prefisso della copia temporanea).
 state_path() { if [ -n "$STATE_VIEW" ]; then printf '%s\n' "${1#"$STATE_VIEW"/}"; else printf '%s\n' "$1"; fi; }
@@ -798,13 +798,30 @@ _new_task_apply() {
   n="$(printf '%02d' $((10#${last:-0} + 1)))"
   local id="T-$num-$n" f="$dir/T-$num-$n-$(slug "$NEW_TASK_TITLE").md"
   sed -e "s/{{ID}}/$id/g" -e "s/{{SPEC}}/$NEW_TASK_SPEC/g" -e "s/{{TITLE}}/$(esc "$NEW_TASK_TITLE")/g" -e "s/{{DEPS}}/$NEW_TASK_DEPS/g" -e "s/{{DATE}}/$(now)/g" "$TASKS_DIR/_TEMPLATE.md" > "$f"
+  [ -z "${NEW_TASK_COVERS:-}" ] || fm_set "$f" covers "$NEW_TASK_COVERS"
   echo "$f"
 }
 
 cmd_new_task() {
-  local spec="${1:-}" title="${2:-}" deps=""; shift 2 2>/dev/null || die "Uso: task.sh new-task SPEC-NNN \"Titolo\" [--depends T-..,T-..]"
-  [ "${1:-}" = "--depends" ] && deps="${2:-}"
-  NEW_TASK_SPEC="$spec"; NEW_TASK_TITLE="$title"; NEW_TASK_DEPS="$deps"
+  local usage='Uso: task.sh new-task SPEC-NNN "Titolo" [--depends T-..,T-..] [--covers "R1.AC1, R1.AC2"]'
+  local spec="${1:-}" title="${2:-}" deps="" covers=""
+  [ "$#" -ge 2 ] && [ -n "$spec" ] && [ -n "$title" ] || die "$usage"
+  shift 2
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --depends)
+        [ "$#" -ge 2 ] && [[ "${2:-}" != --* ]] || die "$usage"
+        deps="$2"; shift 2 ;;
+      --covers)
+        [ "$#" -ge 2 ] && [[ "${2:-}" != --* ]] || die "$usage"
+        case "$2" in *$'\n'*|*$'\r'*) die "Il valore di --covers deve stare su una riga." ;; esac
+        covers="$(printf '%s' "$2" | tr ',' '\n' | awk '{gsub(/^[ \t]+|[ \t]+$/,""); if(length($0)) { printf "%s%s", (n++ ? ", " : ""), $0 }}')"
+        [ -n "$covers" ] || die "Indica almeno un AC dopo --covers."
+        shift 2 ;;
+      *) die "$usage" ;;
+    esac
+  done
+  NEW_TASK_SPEC="$spec"; NEW_TASK_TITLE="$title"; NEW_TASK_DEPS="$deps"; NEW_TASK_COVERS="$covers"
   local f
   if [ "$PUSH_META" = 1 ]; then
     # Prenotazione atomica: pull → primo ID libero → stub → commit → push; se il push è rifiutato si ricalcola l'ID.
@@ -1756,6 +1773,665 @@ PYERR
     die "Spec $id non trovata"
   fi
   _sdd_validate_py "$id" "$sf" "$SPECS_DIR" "$TASKS_DIR" "$phase" "$fmt"
+}
+
+_sdd_trace_py() {
+  local spec_id="$1" sf="$2" specs_dir="$3" tasks_dir="$4" reviews_dir="$5" fmt="$6"
+  command -v python3 >/dev/null 2>&1 || die "La tracciabilità SDD richiede python3."
+  python3 - "$spec_id" "$sf" "$specs_dir" "$tasks_dir" "$reviews_dir" "$fmt" <<'PYTRACE'
+import json
+import re
+import sys
+from pathlib import Path
+
+spec_id, manifest_str, specs_dir_str, tasks_dir_str, reviews_dir_str, fmt = sys.argv[1:]
+manifest_path = Path(manifest_str) if manifest_str else None
+specs_dir = Path(specs_dir_str)
+tasks_dir = Path(tasks_dir_str)
+reviews_dir = Path(reviews_dir_str)
+
+AC_LINE_RE = re.compile(
+    r"^(\s*)[-*+]\s+(?:\*\*|`)?(R\d+\.AC\d+)(?:(?:\*\*|`)?\s*[:—–-]|:\*\*)\s*(.*)$"
+)
+ACCEPTANCE_CHECK_RE = re.compile(
+    r"^\s*(?:[-*+]\s+)?(?:\*\*)?Acceptance\s+check(?:\*\*)?\s*:\s*(?:\*\*)?\s*(.*?)\s*$",
+    re.IGNORECASE,
+)
+HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$")
+ROUND_FILE_RE = re.compile(r"^round-(\d+)\.json$")
+
+
+def parse_frontmatter(path):
+    fm = {}
+    covers = []
+    if not path or not path.is_file():
+        return fm, covers
+    lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    if not lines or lines[0].strip() != "---":
+        return fm, covers
+    i = 1
+    while i < len(lines):
+        line = lines[i]
+        if line.strip() == "---":
+            break
+        if ":" in line and not line[0].isspace():
+            key, val = line.split(":", 1)
+            key = key.strip()
+            val = val.strip()
+            if key not in fm:
+                fm[key] = val
+            if key == "covers":
+                if val:
+                    cleaned = val.strip()
+                    if cleaned.startswith("[") and cleaned.endswith("]"):
+                        cleaned = cleaned[1:-1]
+                    for part in re.split(r"[,\s]+", cleaned):
+                        tok = part.strip().strip("'\"")
+                        if tok and tok not in covers:
+                            covers.append(tok)
+                else:
+                    j = i + 1
+                    while j < len(lines) and lines[j].strip() != "---":
+                        m = re.match(r"^\s+-\s+(.+?)\s*$", lines[j])
+                        if not m:
+                            break
+                        tok = m.group(1).strip().strip("'\"")
+                        if tok and tok not in covers:
+                            covers.append(tok)
+                        j += 1
+                    i = j - 1
+        i += 1
+    return fm, covers
+
+
+def parse_requirements_acs(req_path):
+    raw = req_path.read_text(encoding="utf-8", errors="replace")
+    in_fence = False
+    fence_char = ""
+    current = None
+    records = []
+
+    def close_current():
+        nonlocal current
+        if current is not None:
+            records.append(current)
+            current = None
+
+    for lineno, line in enumerate(raw.splitlines(), 1):
+        stripped = line.strip()
+        fm_fence = re.match(r"^(`{3,}|~{3,})", stripped)
+        if fm_fence:
+            ch = fm_fence.group(1)[0]
+            if not in_fence:
+                in_fence = True
+                fence_char = ch
+            elif ch == fence_char:
+                in_fence = False
+                fence_char = ""
+            continue
+        if in_fence or stripped.startswith(">"):
+            continue
+        m_ac = AC_LINE_RE.match(line)
+        if m_ac:
+            close_current()
+            indent = len(m_ac.group(1).expandtabs(2))
+            current = {
+                "id": m_ac.group(2),
+                "line": lineno,
+                "indent": indent,
+                "text": m_ac.group(3).strip(),
+                "acceptance_check": "",
+            }
+            continue
+        if current is not None:
+            m_chk = ACCEPTANCE_CHECK_RE.match(line)
+            if m_chk:
+                raw_val = m_chk.group(1).strip()
+                if raw_val.strip("`").strip():
+                    current["acceptance_check"] = raw_val
+                continue
+            if not stripped:
+                continue
+            if HEADING_RE.match(line):
+                close_current()
+                continue
+            m_bullet = re.match(r"^(\s*)[-*+]\s+", line)
+            if m_bullet:
+                b_indent = len(m_bullet.group(1).expandtabs(2))
+                if b_indent <= current["indent"]:
+                    close_current()
+                continue
+            l_indent = len(line) - len(line.lstrip(" \t"))
+            if l_indent > current["indent"] and not current["acceptance_check"]:
+                current["text"] = (current["text"] + " " + stripped).strip()
+                continue
+            close_current()
+    close_current()
+
+    dedup = []
+    seen = set()
+    for rec in records:
+        if rec["id"] not in seen:
+            seen.add(rec["id"])
+            dedup.append(rec)
+    return dedup
+
+
+def resolve_latest_review(tid, tfm):
+    candidates = []
+    t_rev_dir = reviews_dir / tid
+    if t_rev_dir.is_dir():
+        for entry in sorted(t_rev_dir.iterdir()):
+            if not entry.is_file():
+                continue
+            m = ROUND_FILE_RE.match(entry.name)
+            if m:
+                candidates.append((int(m.group(1)), 0, entry, f"reviews/{tid}/{entry.name}"))
+
+    fm_report = (tfm.get("review_report") or "").strip()
+    fm_round_raw = (tfm.get("review_round") or "").strip()
+    fm_round = int(fm_round_raw) if fm_round_raw.isdigit() else 0
+    if fm_report:
+        resolved = None
+        if fm_report.startswith("reviews/"):
+            p = reviews_dir / fm_report[len("reviews/"):]
+            if p.is_file():
+                resolved = p
+        if resolved is None:
+            for base in (reviews_dir.parent, Path.cwd()):
+                p = base / fm_report
+                if p.is_file():
+                    resolved = p
+                    break
+        if resolved is not None:
+            m = ROUND_FILE_RE.match(resolved.name)
+            rnum = int(m.group(1)) if m else fm_round
+            candidates.append((rnum, 1, resolved, fm_report))
+
+    if candidates:
+        candidates.sort(key=lambda item: (item[0], item[1]))
+        rnum, _, rpath, display = candidates[-1]
+        try:
+            data = json.loads(rpath.read_text(encoding="utf-8", errors="replace"))
+            verdict = data.get("verdict")
+            if verdict not in ("approve", "changes"):
+                verdict = "invalid"
+            r_round = data.get("round") if isinstance(data.get("round"), int) else (rnum or None)
+            reviewer = data.get("reviewer") if isinstance(data.get("reviewer"), str) else None
+            return {
+                "verdict": verdict,
+                "round": r_round,
+                "report": display,
+                "reviewer": reviewer,
+            }
+        except (OSError, ValueError, TypeError):
+            return {
+                "verdict": "invalid",
+                "round": rnum or None,
+                "report": display,
+                "reviewer": None,
+            }
+
+    approved_commit = (tfm.get("approved_commit") or "").strip()
+    if approved_commit:
+        return {
+            "verdict": "approve",
+            "round": fm_round or None,
+            "report": None,
+            "reviewer": None,
+        }
+    return {"verdict": None, "round": None, "report": None, "reviewer": None}
+
+
+def md_esc(value):
+    return str(value).replace("|", r"\|").replace("\n", " ")
+
+
+def format_review(t, markdown=False):
+    v = t["review_verdict"]
+    if not v:
+        return "—"
+    parts = []
+    if t["review_round"] is not None:
+        parts.append(f"round {t['review_round']}")
+    if t["review_report"]:
+        parts.append(f"`{t['review_report']}`" if markdown else t["review_report"])
+    elif v == "approve":
+        parts.append("inline")
+    sep = " · " if markdown else ", "
+    return f"{v} ({sep.join(parts)})" if parts else v
+
+
+manifest_fm, _ = parse_frontmatter(manifest_path) if manifest_path else ({}, [])
+spec_title = manifest_fm.get("title", "")
+spec_status = manifest_fm.get("status", "")
+spec_engine = manifest_fm.get("spec_engine", "") or ("sdd" if (specs_dir / spec_id).is_dir() else "legacy")
+req_rel = f"specs/{spec_id}/requirements.md"
+req_path = specs_dir / spec_id / "requirements.md"
+
+if not req_path.is_file():
+    err = f"File requisiti SDD non trovato: {req_rel} (la spec {spec_id} non è una spec SDD o manca requirements.md)"
+    if fmt == "json":
+        print(json.dumps({
+            "spec": spec_id,
+            "manifest": f"specs/{manifest_path.name}" if manifest_path else None,
+            "requirements_file": req_rel,
+            "engine": spec_engine,
+            "status": spec_status,
+            "ok": False,
+            "complete": False,
+            "summary": {},
+            "acs": [],
+            "tasks": [],
+            "uncovered_acs": [],
+            "unknown_acs": [],
+            "unverified_acs": [],
+            "tasks_without_covers": [],
+            "errors": [err],
+        }, ensure_ascii=False, indent=2))
+    else:
+        print(f"✗ {err}", file=sys.stderr)
+    sys.exit(1)
+
+req_records = parse_requirements_acs(req_path)
+req_ids = [r["id"] for r in req_records]
+req_set = set(req_ids)
+
+tdir = tasks_dir / spec_id
+tfiles = sorted(tdir.glob("T-*.md")) if tdir.is_dir() else []
+
+tasks_out = []
+ac_tasks = {ac_id: [] for ac_id in req_ids}
+unknown_acs = []
+tasks_without_covers = []
+
+for tf in tfiles:
+    tfm, covers = parse_frontmatter(tf)
+    tid = tfm.get("id") or tf.stem
+    tstatus = tfm.get("status", "")
+    ttitle = tfm.get("title", "")
+    rev = resolve_latest_review(tid, tfm)
+    verified = (tstatus == "done" and rev["verdict"] == "approve")
+    unknown_for_task = []
+    if not covers:
+        tasks_without_covers.append(tid)
+    task_entry = {
+        "id": tid,
+        "title": ttitle,
+        "status": tstatus,
+        "covers": covers,
+        "unknown_covers": unknown_for_task,
+        "review_verdict": rev["verdict"],
+        "review_round": rev["round"],
+        "review_report": rev["report"],
+        "reviewer": rev["reviewer"],
+        "verified": verified,
+    }
+    for c in covers:
+        if c in req_set:
+            ac_tasks[c].append({
+                "id": tid,
+                "title": ttitle,
+                "status": tstatus,
+                "review_verdict": rev["verdict"],
+                "review_round": rev["round"],
+                "review_report": rev["report"],
+                "reviewer": rev["reviewer"],
+                "verified": verified,
+            })
+        else:
+            unknown_for_task.append(c)
+            unknown_acs.append({"task": tid, "ac": c})
+    tasks_out.append(task_entry)
+
+acs_out = []
+uncovered_acs = []
+unverified_acs = []
+
+for rec in req_records:
+    ac_id = rec["id"]
+    covering = ac_tasks[ac_id]
+    covered = len(covering) > 0
+    verified = covered and all(t["verified"] for t in covering)
+    ac_status = "verified" if verified else ("covered" if covered else "uncovered")
+    if not covered:
+        uncovered_acs.append(ac_id)
+    if not verified:
+        unverified_acs.append(ac_id)
+    acs_out.append({
+        "id": ac_id,
+        "text": rec["text"],
+        "acceptance_check": rec["acceptance_check"],
+        "covered": covered,
+        "verified": verified,
+        "status": ac_status,
+        "tasks": covering,
+    })
+
+covered_count = len(req_ids) - len(uncovered_acs)
+verified_count = len(req_ids) - len(unverified_acs)
+complete = (
+    len(req_ids) > 0
+    and len(uncovered_acs) == 0
+    and len(unknown_acs) == 0
+    and len(unverified_acs) == 0
+)
+
+result = {
+    "spec": spec_id,
+    "title": spec_title,
+    "manifest": f"specs/{manifest_path.name}" if manifest_path else None,
+    "requirements_file": req_rel,
+    "engine": spec_engine,
+    "status": spec_status,
+    "ok": True,
+    "complete": complete,
+    "summary": {
+        "total_acs": len(req_ids),
+        "covered_acs": covered_count,
+        "verified_acs": verified_count,
+        "uncovered_acs": len(uncovered_acs),
+        "unverified_acs": len(unverified_acs),
+        "unknown_acs": len(unknown_acs),
+        "tasks_total": len(tasks_out),
+        "tasks_without_covers": len(tasks_without_covers),
+    },
+    "acs": acs_out,
+    "tasks": tasks_out,
+    "uncovered_acs": uncovered_acs,
+    "unknown_acs": unknown_acs,
+    "unverified_acs": unverified_acs,
+    "tasks_without_covers": tasks_without_covers,
+    "errors": [],
+}
+
+STATUS_IT = {
+    "verified": "verificato",
+    "covered": "coperto",
+    "uncovered": "scoperto",
+}
+
+if fmt == "json":
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+elif fmt == "markdown":
+    print(f"### Tracciabilità AC (`{spec_id}`)")
+    print()
+    print(
+        f"Copertura: **{covered_count}/{len(req_ids)}** AC coperti · "
+        f"**{verified_count}/{len(req_ids)}** verificati · "
+        f"**{len(uncovered_acs)}** scoperti · "
+        f"**{len(unknown_acs)}** riferimenti sconosciuti."
+    )
+    print()
+    print("| AC | Stato AC | Task | Stato task | Referto revisione |")
+    print("| --- | --- | --- | --- | --- |")
+    if not acs_out:
+        print("| — | — | — | — | Nessun AC R*.AC* in requirements.md |")
+    for ac in acs_out:
+        st_it = STATUS_IT[ac["status"]]
+        if not ac["tasks"]:
+            print(f"| {md_esc(ac['id'])} | {st_it} | — | — | — |")
+        else:
+            for t in ac["tasks"]:
+                print(
+                    f"| {md_esc(ac['id'])} | {st_it} | {md_esc(t['id'])} | "
+                    f"{md_esc(t['status'] or '—')} | {md_esc(format_review(t, markdown=True))} |"
+                )
+    print()
+    has_gaps = bool(uncovered_acs or unknown_acs or unverified_acs or tasks_without_covers)
+    if not has_gaps and req_ids:
+        print("Copertura completa: tutti gli AC risultano coperti e verificati.")
+    else:
+        print("**Buchi rilevati:**")
+        if uncovered_acs:
+            print("- AC non coperti (`uncovered_acs`): " + ", ".join(f"`{x}`" for x in uncovered_acs))
+        if unknown_acs:
+            items = ", ".join(f"`{u['task']}` → `{u['ac']}`" for u in unknown_acs)
+            print(f"- AC inesistenti in `requirements.md` (`unknown_acs`): {items}")
+        if unverified_acs:
+            print("- AC non ancora verificati (`unverified_acs`): " + ", ".join(f"`{x}`" for x in unverified_acs))
+        if tasks_without_covers:
+            print("- Task senza `covers:`: " + ", ".join(f"`{x}`" for x in tasks_without_covers))
+        if not req_ids:
+            print("- Nessun criterio `R*.AC*` trovato in `requirements.md`.")
+else:
+    header = f"Tracciabilità {spec_id}" + (f" — {spec_title}" if spec_title else "") + (f" (stato: {spec_status})" if spec_status else "")
+    print(header)
+    print(f"Copertura: {covered_count}/{len(req_ids)} AC coperti, {verified_count}/{len(req_ids)} verificati")
+    print()
+    rows = [("AC", "Stato AC", "Task", "Stato task", "Referto revisione")]
+    for ac in acs_out:
+        st_it = STATUS_IT[ac["status"]]
+        if not ac["tasks"]:
+            rows.append((ac["id"], st_it, "—", "—", "—"))
+        else:
+            for t in ac["tasks"]:
+                rows.append((ac["id"], st_it, t["id"], t["status"] or "—", format_review(t, markdown=False)))
+    widths = [max(len(r[i]) for r in rows) for i in range(5)]
+    for idx, r in enumerate(rows):
+        print(" | ".join(r[i].ljust(widths[i]) for i in range(5)).rstrip())
+        if idx == 0:
+            print("-+-".join("-" * widths[i] for i in range(5)))
+    print()
+    has_gaps = bool(uncovered_acs or unknown_acs or unverified_acs or tasks_without_covers)
+    if not has_gaps and req_ids:
+        print("✓ Copertura completa: tutti gli AC sono coperti e verificati (0 buchi).")
+    else:
+        print("Buchi rilevati:")
+        if uncovered_acs:
+            print(f"  - AC non coperti (uncovered_acs): {', '.join(uncovered_acs)}")
+        if unknown_acs:
+            items = ", ".join(f"{u['task']} -> {u['ac']}" for u in unknown_acs)
+            print(f"  - AC inesistenti in requirements.md (unknown_acs): {items}")
+        if unverified_acs:
+            print(f"  - AC non ancora verificati (unverified_acs): {', '.join(unverified_acs)}")
+        if tasks_without_covers:
+            print(f"  - Task senza covers: {', '.join(tasks_without_covers)}")
+        if not req_ids:
+            print("  - Nessun criterio R*.AC* trovato in requirements.md")
+PYTRACE
+}
+
+cmd_trace() {
+  local usage="Uso: task.sh trace SPEC-NNN [--json|--markdown]"
+  local id="" fmt=text sf=""
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --json)
+        [ "$fmt" = text ] || die "$usage"
+        fmt=json; shift ;;
+      --markdown)
+        [ "$fmt" = text ] || die "$usage"
+        fmt=markdown; shift ;;
+      SPEC-[0-9]*)
+        [ -z "$id" ] || die "$usage"
+        id="$1"; shift ;;
+      *) die "$usage" ;;
+    esac
+  done
+  [[ "$id" =~ ^SPEC-[0-9]+$ ]] || die "$usage"
+  sf="$(find "$SPECS_DIR" -maxdepth 1 \( -name "$id-*.md" -o -name "$id.md" \) 2>/dev/null | head -1)"
+  if [ -z "$sf" ]; then
+    if [ "$fmt" = json ]; then
+      python3 - "$id" <<'PYTERR'
+import json, sys
+sid = sys.argv[1]
+print(json.dumps({
+    "spec": sid,
+    "manifest": None,
+    "requirements_file": f"specs/{sid}/requirements.md",
+    "engine": None,
+    "status": None,
+    "ok": False,
+    "complete": False,
+    "summary": {},
+    "acs": [],
+    "tasks": [],
+    "uncovered_acs": [],
+    "unknown_acs": [],
+    "unverified_acs": [],
+    "tasks_without_covers": [],
+    "errors": [f"Spec {sid} non trovata"],
+}, ensure_ascii=False, indent=2))
+PYTERR
+      exit 1
+    fi
+    die "Spec $id non trovata"
+  fi
+  _sdd_trace_py "$id" "$sf" "$SPECS_DIR" "$TASKS_DIR" "$REVIEWS_DIR" "$fmt"
+}
+
+_sdd_brief_covers_py() {
+  local tf="$1" req_file="$2" sid="$3"
+  command -v python3 >/dev/null 2>&1 || return 0
+  python3 - "$tf" "$req_file" "$sid" <<'PYBRIEF'
+import re
+import sys
+from pathlib import Path
+
+task_path = Path(sys.argv[1])
+req_path = Path(sys.argv[2])
+spec_id = sys.argv[3]
+
+AC_LINE_RE = re.compile(
+    r"^(\s*)[-*+]\s+(?:\*\*|`)?(R\d+\.AC\d+)(?:(?:\*\*|`)?\s*[:—–-]|:\*\*)\s*(.*)$"
+)
+ACCEPTANCE_CHECK_RE = re.compile(
+    r"^\s*(?:[-*+]\s+)?(?:\*\*)?Acceptance\s+check(?:\*\*)?\s*:\s*(?:\*\*)?\s*(.*?)\s*$",
+    re.IGNORECASE,
+)
+HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$")
+
+covers = []
+if task_path.is_file():
+    lines = task_path.read_text(encoding="utf-8", errors="replace").splitlines()
+    if lines and lines[0].strip() == "---":
+        i = 1
+        while i < len(lines) and lines[i].strip() != "---":
+            line = lines[i]
+            if ":" in line and not line[0].isspace():
+                key, val = line.split(":", 1)
+                if key.strip() == "covers":
+                    val = val.strip()
+                    if val:
+                        cleaned = val[1:-1] if val.startswith("[") and val.endswith("]") else val
+                        for part in re.split(r"[,\s]+", cleaned):
+                            tok = part.strip().strip("'\"")
+                            if tok and tok not in covers:
+                                covers.append(tok)
+                    else:
+                        j = i + 1
+                        while j < len(lines) and lines[j].strip() != "---":
+                            m = re.match(r"^\s+-\s+(.+?)\s*$", lines[j])
+                            if not m:
+                                break
+                            tok = m.group(1).strip().strip("'\"")
+                            if tok and tok not in covers:
+                                covers.append(tok)
+                            j += 1
+                        i = j - 1
+            i += 1
+
+if not covers:
+    print("AC coperti (covers): (nessuno)")
+    sys.exit(0)
+
+ac_map = {}
+if req_path.is_file():
+    def _parse_req():
+        in_fence = False
+        fence_char = ""
+        current = None
+
+        def close_current():
+            nonlocal current
+            if current is not None and current["id"] not in ac_map:
+                ac_map[current["id"]] = current
+            current = None
+
+        for line in req_path.read_text(encoding="utf-8", errors="replace").splitlines():
+            stripped = line.strip()
+            fm_fence = re.match(r"^(`{3,}|~{3,})", stripped)
+            if fm_fence:
+                ch = fm_fence.group(1)[0]
+                if not in_fence:
+                    in_fence = True
+                    fence_char = ch
+                elif ch == fence_char:
+                    in_fence = False
+                    fence_char = ""
+                continue
+            if in_fence or stripped.startswith(">"):
+                continue
+            m_ac = AC_LINE_RE.match(line)
+            if m_ac:
+                close_current()
+                current = {
+                    "id": m_ac.group(2),
+                    "indent": len(m_ac.group(1).expandtabs(2)),
+                    "text": m_ac.group(3).strip(),
+                    "acceptance_check": "",
+                }
+                continue
+            if current is not None:
+                m_chk = ACCEPTANCE_CHECK_RE.match(line)
+                if m_chk:
+                    raw_val = m_chk.group(1).strip()
+                    if raw_val.strip("`").strip():
+                        current["acceptance_check"] = raw_val
+                    continue
+                if not stripped:
+                    continue
+                if HEADING_RE.match(line):
+                    close_current()
+                    continue
+                m_bullet = re.match(r"^(\s*)[-*+]\s+", line)
+                if m_bullet:
+                    if len(m_bullet.group(1).expandtabs(2)) <= current["indent"]:
+                        close_current()
+                    continue
+                l_indent = len(line) - len(line.lstrip(" \t"))
+                if l_indent > current["indent"] and not current["acceptance_check"]:
+                    current["text"] = (current["text"] + " " + stripped).strip()
+                    continue
+                close_current()
+        close_current()
+
+    _parse_req()
+
+print("AC coperti (covers):")
+for ac_id in covers:
+    rec = ac_map.get(ac_id)
+    if rec is None:
+        print(f"  - {ac_id}: (non trovato in specs/{spec_id}/requirements.md)")
+    else:
+        print(f"  - {ac_id}: {rec['text']}")
+        chk = rec["acceptance_check"] or "(mancante)"
+        print(f"    Acceptance check: {chk}")
+PYBRIEF
+}
+
+_sdd_finish_trace_summary() {
+  local arg tid="" sid="" tf sf
+  for arg in "$@"; do
+    case "$arg" in
+      T-[0-9]*-[0-9]*) tid="$arg"; break ;;
+      SPEC-[0-9]*) sid="$arg"; break ;;
+    esac
+  done
+  [ -n "$tid" ] || [ -n "$sid" ] || tid="${ID:-}"
+  [ -n "$tid" ] || [ -n "$sid" ] || return 0
+  command -v python3 >/dev/null 2>&1 || return 0
+  if [ -n "$tid" ]; then
+    tf="$(task_file "$tid" 2>/dev/null)" || return 0
+    sid="$(fm_get "$tf" spec)"
+  fi
+  sf="$(spec_file "$sid" 2>/dev/null)" || return 0
+  case "$(fm_get "$sf" status)" in done|ready) ;; *) return 0 ;; esac
+  spec_is_sdd "$sf" || return 0
+  [ -f "$SPECS_DIR/$sid/requirements.md" ] || return 0
+  echo ""
+  _sdd_trace_py "$sid" "$sf" "$SPECS_DIR" "$TASKS_DIR" "$REVIEWS_DIR" text || true
 }
 
 _approve_phase_apply() {
@@ -5726,7 +6402,215 @@ def atomic_text(path, value):
         if temporary is not None and temporary.exists():
             temporary.unlink()
 
-def draft_report(content, tasks, comparisons):
+def parse_frontmatter_text(body):
+    fm = {}
+    covers = []
+    lines = body.splitlines()
+    if not lines or lines[0].strip() != "---":
+        return fm, covers
+    i = 1
+    while i < len(lines) and lines[i].strip() != "---":
+        line = lines[i]
+        if ":" in line and not line[0].isspace():
+            key, val = line.split(":", 1)
+            key = key.strip()
+            val = val.strip()
+            if key not in fm:
+                fm[key] = val
+            if key == "covers":
+                if val:
+                    cleaned = val[1:-1] if val.startswith("[") and val.endswith("]") else val
+                    for part in re.split(r"[,\s]+", cleaned):
+                        tok = part.strip().strip("'\"")
+                        if tok and tok not in covers:
+                            covers.append(tok)
+                else:
+                    j = i + 1
+                    while j < len(lines) and lines[j].strip() != "---":
+                        m = re.match(r"^\s+-\s+(.+?)\s*$", lines[j])
+                        if not m:
+                            break
+                        tok = m.group(1).strip().strip("'\"")
+                        if tok and tok not in covers:
+                            covers.append(tok)
+                        j += 1
+                    i = j - 1
+        i += 1
+    return fm, covers
+
+
+def sdd_trace_markdown_lines(files, tasks, front_matter):
+    req_path = f"{specs_dir}/{spec_id}/requirements.md"
+    eng_m = re.search(r"^spec_engine:\s*(\S+)", front_matter, re.MULTILINE)
+    if eng_m and eng_m.group(1).strip() == "walden":
+        return []
+    if req_path in files:
+        req_body = git("show", f"{snapshot}:{req_path}")
+    elif Path(req_path).is_file():
+        req_body = Path(req_path).read_text(encoding="utf-8", errors="replace")
+    else:
+        return []
+    ac_line_re = re.compile(
+        r"^(\s*)[-*+]\s+(?:\*\*|`)?(R\d+\.AC\d+)(?:(?:\*\*|`)?\s*[:—–-]|:\*\*)\s*(.*)$"
+    )
+    round_re = re.compile(r"^reviews/([^/]+)/round-(\d+)\.json$")
+    file_set = set(files)
+    rev_by_task = defaultdict(list)
+    for fpath in files:
+        m = round_re.match(fpath)
+        if m:
+            rev_by_task[m.group(1)].append((int(m.group(2)), 0, fpath))
+
+    req_ids = []
+    seen_ac = set()
+    in_fence = False
+    fence_char = ""
+    for line in req_body.splitlines():
+        stripped = line.strip()
+        fm_fence = re.match(r"^(`{3,}|~{3,})", stripped)
+        if fm_fence:
+            ch = fm_fence.group(1)[0]
+            if not in_fence:
+                in_fence = True
+                fence_char = ch
+            elif ch == fence_char:
+                in_fence = False
+                fence_char = ""
+            continue
+        if in_fence or stripped.startswith(">"):
+            continue
+        m_ac = ac_line_re.match(line)
+        if m_ac:
+            ac_id = m_ac.group(2)
+            if ac_id not in seen_ac:
+                seen_ac.add(ac_id)
+                req_ids.append(ac_id)
+
+    req_set = set(req_ids)
+    ac_tasks = {ac_id: [] for ac_id in req_ids}
+    unknown_acs = []
+    tasks_without_covers = []
+
+    for tid, (_, body) in sorted(tasks.items()):
+        tfm, covers = parse_frontmatter_text(body)
+        tstatus = tfm.get("status", "")
+        candidates = list(rev_by_task.get(tid, []))
+        fm_report = (tfm.get("review_report") or "").strip()
+        fm_round_raw = (tfm.get("review_round") or "").strip()
+        fm_round = int(fm_round_raw) if fm_round_raw.isdigit() else 0
+        if fm_report and fm_report in file_set:
+            rm = re.search(r"round-(\d+)\.json$", fm_report)
+            rnum = int(rm.group(1)) if rm else fm_round
+            candidates.append((rnum, 1, fm_report))
+        verdict = None
+        r_round = None
+        r_report = None
+        if candidates:
+            candidates.sort(key=lambda item: (item[0], item[1]))
+            rnum, _, rpath = candidates[-1]
+            r_report = rpath
+            r_round = rnum or None
+            try:
+                rdata = json.loads(git("show", f"{snapshot}:{rpath}", stderr=subprocess.DEVNULL))
+                v = rdata.get("verdict") if isinstance(rdata, dict) else None
+                verdict = v if v in ("approve", "changes") else "invalid"
+                if isinstance(rdata, dict) and isinstance(rdata.get("round"), int):
+                    r_round = rdata["round"]
+            except (ValueError, subprocess.CalledProcessError):
+                verdict = "invalid"
+        elif (tfm.get("approved_commit") or "").strip():
+            verdict = "approve"
+            r_round = fm_round or None
+
+        verified = (tstatus == "done" and verdict == "approve")
+        if not covers:
+            tasks_without_covers.append(tid)
+        for c in covers:
+            if c in req_set:
+                ac_tasks[c].append({
+                    "id": tid,
+                    "status": tstatus,
+                    "review_verdict": verdict,
+                    "review_round": r_round,
+                    "review_report": r_report,
+                    "verified": verified,
+                })
+            else:
+                unknown_acs.append((tid, c))
+
+    def fmt_rev(t):
+        v = t["review_verdict"]
+        if not v:
+            return "—"
+        parts = []
+        if t["review_round"] is not None:
+            parts.append(f"round {t['review_round']}")
+        if t["review_report"]:
+            parts.append(f"`{t['review_report']}`")
+        elif v == "approve":
+            parts.append("inline")
+        return f"{v} ({' · '.join(parts)})" if parts else v
+
+    def esc_cell(val):
+        return str(val).replace("|", r"\|").replace("\n", " ")
+
+    uncovered_acs = []
+    unverified_acs = []
+    table = [
+        "| AC | Stato AC | Task | Stato task | Referto revisione |",
+        "| --- | --- | --- | --- | --- |",
+    ]
+    if not req_ids:
+        table.append("| — | — | — | — | Nessun AC R*.AC* in requirements.md |")
+    for ac_id in req_ids:
+        covering = ac_tasks[ac_id]
+        covered = len(covering) > 0
+        verified = covered and all(t["verified"] for t in covering)
+        if not covered:
+            uncovered_acs.append(ac_id)
+        if not verified:
+            unverified_acs.append(ac_id)
+        st_it = "verificato" if verified else ("coperto" if covered else "scoperto")
+        if not covering:
+            table.append(f"| {esc_cell(ac_id)} | {st_it} | — | — | — |")
+        else:
+            for t in covering:
+                table.append(
+                    f"| {esc_cell(ac_id)} | {st_it} | {esc_cell(t['id'])} | "
+                    f"{esc_cell(t['status'] or '—')} | {esc_cell(fmt_rev(t))} |"
+                )
+
+    covered_count = len(req_ids) - len(uncovered_acs)
+    verified_count = len(req_ids) - len(unverified_acs)
+    lines = [
+        f"Copertura: **{covered_count}/{len(req_ids)}** AC coperti · "
+        f"**{verified_count}/{len(req_ids)}** verificati · "
+        f"**{len(uncovered_acs)}** scoperti · "
+        f"**{len(unknown_acs)}** riferimenti sconosciuti.",
+        "",
+        *table,
+        "",
+    ]
+    has_gaps = bool(uncovered_acs or unknown_acs or unverified_acs or tasks_without_covers)
+    if not has_gaps and req_ids:
+        lines.append("Copertura completa: tutti gli AC risultano coperti e verificati.")
+    else:
+        lines.append("**Buchi rilevati:**")
+        if uncovered_acs:
+            lines.append("- AC non coperti (`uncovered_acs`): " + ", ".join(f"`{x}`" for x in uncovered_acs))
+        if unknown_acs:
+            items = ", ".join(f"`{tid}` → `{ac}`" for tid, ac in unknown_acs)
+            lines.append(f"- AC inesistenti in `requirements.md` (`unknown_acs`): {items}")
+        if unverified_acs:
+            lines.append("- AC non ancora verificati (`unverified_acs`): " + ", ".join(f"`{x}`" for x in unverified_acs))
+        if tasks_without_covers:
+            lines.append("- Task senza `covers:`: " + ", ".join(f"`{x}`" for x in tasks_without_covers))
+        if not req_ids:
+            lines.append("- Nessun criterio `R*.AC*` trovato in `requirements.md`.")
+    return lines
+
+
+def draft_report(content, tasks, comparisons, trace_lines=None):
     root = Path("docs/retrospettive")
     draft = root / f"{spec_id}.md"
     if draft.exists() and not draft.read_text(encoding="utf-8").startswith(DRAFT_MARKER):
@@ -5735,8 +6619,10 @@ def draft_report(content, tasks, comparisons):
     metrics = ["| " + " | ".join(cell.replace("|", r"\|") for cell in row) + " |" for row in rows]
     metrics.insert(1, "| " + " | ".join("---" for _ in rows[0]) + " |")
     output = [DRAFT_MARKER, f"# Retrospettiva di {spec_id} (bozza)", "",
-              f"Misure dallo snapshot Git {snapshot}. Tempi in secondi.", "", *metrics, "",
-              "## Candidati di miglioramento", ""]
+              f"Misure dallo snapshot Git {snapshot}. Tempi in secondi.", "", *metrics, ""]
+    if trace_lines:
+        output.extend(["## Copertura requisiti (trace)", "", *trace_lines, ""])
+    output.extend(["## Candidati di miglioramento", ""])
     problems = recurring_problems(tasks)
     catalog = reuse_catalog() if problems else {}
     decisions = Path("docs/decisioni.md")
@@ -5775,8 +6661,8 @@ def draft_report(content, tasks, comparisons):
 
 
 def report():
-    files = git("ls-tree", "-r", "--name-only", snapshot, "--", specs_dir, tasks_dir).splitlines()
-    spec = next((path for path in files if path.startswith(f"{specs_dir}/{spec_id}-") and path.endswith(".md")), None)
+    files = git("ls-tree", "-r", "--name-only", snapshot, "--", specs_dir, tasks_dir, "reviews").splitlines()
+    spec = next((path for path in files if (path.startswith(f"{specs_dir}/{spec_id}-") or path == f"{specs_dir}/{spec_id}.md") and path.endswith(".md")), None)
     if spec is None:
         raise ValueError(f"spec non trovata: {spec_id}")
     tasks = {}
@@ -5829,7 +6715,8 @@ def report():
                 values[field].append(None)
         row(writer, "LIVELLO_MODELLO", values, level, model)
     if mode == "draft":
-        draft_report(buffer.getvalue(), tasks, comparisons)
+        trace_lines = sdd_trace_markdown_lines(files, tasks, front_matter)
+        draft_report(buffer.getvalue(), tasks, comparisons, trace_lines)
 
 
 try:
@@ -5890,12 +6777,23 @@ cmd_brief() {
   echo "Ruolo: $role"
   echo "Task: $id — $(fm_get "$tf" title) (stato: $(fm_get "$tf" status))"
   echo "Spec congelata: $sid — $(fm_get "$sf" title) ($(state_path "$sf")${STATE_VIEW:+ sul ramo $STATE_BRANCH})"
+  if spec_is_sdd "$sf"; then
+    if [ -f "$SPECS_DIR/$sid/requirements.md" ]; then
+      echo "Requisiti SDD: $(state_path "$SPECS_DIR/$sid/requirements.md")${STATE_VIEW:+ sul ramo $STATE_BRANCH}"
+    fi
+    if [ -f "$SPECS_DIR/$sid/design.md" ]; then
+      echo "Design SDD: $(state_path "$SPECS_DIR/$sid/design.md")${STATE_VIEW:+ sul ramo $STATE_BRANCH}"
+    fi
+  fi
   echo "Ramo: $(fm_get "$tf" branch)"
   echo "File autorizzati: $(awk '/^##[ \t]/{s=($0 ~ /^##[ \t]+File toccati/); next} s && /^- `/{x=$0; sub(/^- `/,"",x); sub(/`.*$/,"",x); printf "%s%s", (n++ ? ", " : ""), x}' "$tf")"
   xs="$(fm_get "$sf" external_spec)"; xi="$(fm_get "$sf" external_id)"
   if [ -n "$xs$xi" ]; then echo "Specifica esterna della spec: ${xi:+$xi }${xs}"; fi
   xs="$(fm_get "$tf" external_spec)"; xi="$(fm_get "$tf" external_id)"
   if [ -n "$xs$xi" ]; then echo "Specifica esterna del task: ${xi:+$xi }${xs}"; fi
+  if spec_is_sdd "$sf"; then
+    _sdd_brief_covers_py "$tf" "$SPECS_DIR/$sid/requirements.md" "$sid"
+  fi
   echo "Criteri:"
   awk '/^##[ \t]/{s=($0 ~ /^##[ \t]+Criteri di accettazione/); next} s && /^[ \t]*[-*+][ \t]+\[[ xX]\]/{print "  " $0}' "$tf"
 }
@@ -5905,9 +6803,10 @@ Uso: tools/task.sh <comando>
 
   new-spec "Titolo" [--type <tipo>] [--base <ramo>] [--merge-into <rami|none>] [--legacy] [--wizard]
                                        crea una bozza (tipi: standard, hotfix, standalone, custom)
-  new-task SPEC-NNN "Titolo" [--depends T-..,T-..]
+  new-task SPEC-NNN "Titolo" [--depends T-..,T-..] [--covers "R1.AC1, R1.AC2"]
   validate-spec SPEC-NNN [--json] [--phase requirements|design|tasks]
                                        valida requirements.md (EARS), design.md (5 sezioni + copertura) e covers: dei task
+  trace SPEC-NNN [--json|--markdown]   matrice di tracciabilità AC → Task → Stato & Referto di revisione (segnala i buchi)
   approve-phase SPEC-NNN requirements|design|tasks
                                        approva una fase SDD in ordine (solo persona senza /agente)
   freeze SPEC-NNN [--target T] [--skip-sdd-check "<motivo>"]
@@ -5988,7 +6887,7 @@ if state_split && [ "$cmd" != check ]; then
   if msg="$(state_branch_error)"; then die "$msg"; fi
   [ "$BRANCHES" = 1 ] || die "STATE_BRANCH richiede BRANCHES=1: con un checkout condiviso stato e codice stanno sullo stesso ramo."
   # I comandi in lettura vedono lo stato del ramo di stato anche da worktree e rami di task.
-  case "$cmd" in list|available|mine|brief|who-can|validate-spec) state_view ;; esac
+  case "$cmd" in list|available|mine|brief|who-can|validate-spec|trace) state_view ;; esac
 fi
 [ "$cmd" != submit ] || state_view submit
 case "$cmd" in
@@ -5996,8 +6895,8 @@ case "$cmd" in
     cmd_block_check "$@"
     # --status e --abandon non chiudono nulla: restano senza scritture.
     case " $* " in *" --status "*|*" --abandon "*) ;; *) retro_alla_chiusura "$@" ;; esac ;;
-  new-spec) cmd_new_spec "$@";; new-task) cmd_new_task "$@";; validate-spec) cmd_validate_spec "$@";; approve-phase) cmd_approve_phase "$@";; freeze) cmd_freeze "$@";;
-  claim) cmd_claim "$@";; finish) cmd_finish "$@"; retro_alla_chiusura "$@";; pause) cmd_pause "$@";; release) cmd_release "$@"; retro_alla_chiusura "$@";; list) cmd_list "$@";; available) cmd_available "$@";;
+  new-spec) cmd_new_spec "$@";; new-task) cmd_new_task "$@";; validate-spec) cmd_validate_spec "$@";; trace) cmd_trace "$@";; approve-phase) cmd_approve_phase "$@";; freeze) cmd_freeze "$@";;
+  claim) cmd_claim "$@";; finish) cmd_finish "$@"; _sdd_finish_trace_summary "$@"; retro_alla_chiusura "$@";; pause) cmd_pause "$@";; release) cmd_release "$@"; retro_alla_chiusura "$@";; list) cmd_list "$@";; available) cmd_available "$@";;
   lane-sync) cmd_lane_sync "$@";;
   promote) cmd_promote "$@";;
   sync) cmd_sync "$@";; backport) cmd_backport "$@" && retro_alla_chiusura "$@";;

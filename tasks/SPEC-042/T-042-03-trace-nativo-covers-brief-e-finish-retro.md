@@ -2,7 +2,7 @@
 id: T-042-03
 spec: SPEC-042
 title: Tracciabilita nativa task.sh trace, campo covers: nei task, brief e riepilogo in finish/retro
-status: in-review
+status: done
 owner: andrea/worker-1@mac
 claimed_at: 2026-12-14T20:58Z
 branch: task/T-042-03-trace-nativo-covers-brief-e-finish-retro
@@ -57,3 +57,4 @@ Verificare che `bash`, `git` e `python3` siano eseguibili nell'ambiente corrente
 - 2026-12-14T20:58Z — andrea/worker-1@mac — preflight ok
 - 2026-12-14T21:30Z — andrea/orchestratore@mac — deliver 8017c1efb197819246ea66a23ff52fc4560f45d9 — owner andrea/worker-1@mac — test-sdd-trace-brief-finish.sh 89/89, test-sdd-spec-phases.sh 143/143, test-retro-apply.sh e task.sh check ok — persona=andrea — membro=n/d — modello=n/d
 - 2026-12-14T21:35Z — andrea/orchestratore@mac — review approve 8017c1efb197819246ea66a23ff52fc4560f45d9 — giro 1 — revisore andrea/revisore@mac — reviews/T-042-03/round-1.json — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-14T21:35Z — andrea/worker-1@mac — done

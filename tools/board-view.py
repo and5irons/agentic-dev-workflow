@@ -208,6 +208,18 @@ a.ext-id:hover{background:#164E63;color:#CCFBF1;border-color:#2DD4BF}
 .model-pill{background:rgba(192,132,252,.14);color:#E9D5FF;border-color:rgba(192,132,252,.32)}
 .review-model-pill{background:rgba(59,130,246,.12);color:#BFDBFE;border-color:rgba(96,165,250,.28)}
 .tok-pill{background:rgba(45,212,191,.12);color:#99F6E4;border-color:rgba(45,212,191,.3)}
+.sdd-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-top:6px}
+.sdd-engine{background:rgba(59,130,246,.14);color:#93C5FD;border-color:rgba(96,165,250,.32)}
+.sdd-engine-walden{background:rgba(192,132,252,.14);color:#E9D5FF;border-color:rgba(192,132,252,.32)}
+.sdd-stepper{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:999px;background:var(--surface-2);border:1px solid var(--border);font-size:12px}
+.sdd-step{font-weight:500}.sdd-sep{color:var(--muted);opacity:.7}
+.sdd-approved{color:var(--ok)}.sdd-draft{color:#CBD5E1}.sdd-stale{color:var(--warn-text)}.sdd-missing{color:#F87171}
+.sdd-trace-ok{background:rgba(74,222,128,.12);color:var(--ok);border-color:rgba(74,222,128,.28)}
+.sdd-trace-holes{background:var(--warn-bg);color:var(--warn-text);border-color:var(--warn-border);font-weight:600}
+.sdd-ready{background:rgba(74,222,128,.12);color:#86EFAC;border-color:rgba(74,222,128,.28)}
+.sdd-doc-details{margin-top:12px;border:1px solid var(--border);border-radius:8px;padding:10px 14px;background:rgba(11,14,20,.45)}
+.sdd-doc-details>summary{cursor:pointer;font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.sdd-doc-details .spec-text{margin-top:10px}
 @media (max-width:720px){.wrap{padding:0 16px 40px}header{margin:0 -16px 18px;padding:12px 16px}.repo-grid{grid-template-columns:1fr}.ptab-btn{padding:6px 10px;font-size:12px}}
 """
 
@@ -220,7 +232,7 @@ BOARD_JS = """(function () {
   var banner = document.getElementById("live-update-banner");
   function isBusy() {
     var h = window.location.hash || "";
-    if (h.indexOf("#repo-dialog-") === 0 || h.indexOf("#spec-dialog-") === 0) return true;
+    if (h.indexOf("#repo-dialog-") === 0 || h.indexOf("#spec-dialog-") === 0 || h.indexOf("#spec-detail-") === 0) return true;
     var el = document.activeElement;
     return !!(el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA"));
   }
@@ -490,6 +502,122 @@ def freeze_documents(folder, data):
             if content is not None and content.returncode == 0:
                 documents[spec] = content.stdout
     return documents
+
+
+SDD_DOC_NAMES = {
+    "sdd": ("requirements.md", "design.md"),
+    "walden": ("requirements.md", "design.md", "tasks.md"),
+}
+SDD_SPEC_ID_RE = re.compile(r"^SPEC-[0-9]{1,8}$")
+WALDEN_FEATURE_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
+SDD_DOC_MAX_BYTES = 524288
+
+
+def safe_resolve_spec_doc(folder, engine, spec_id, doc_name, feature=None):
+    """Risolve in modo sicuro il percorso di un documento canonico SDD/Walden.
+
+    Restituisce (path_risolto, codice_errore) con codice_errore in (None, 'invalid', 'unsafe', 'missing').
+    Rifiuta qualsiasi path traversal ('..', separatori, nomi fuori allowlist) e symlink esterni alla root
+    o alla cartella della spec.
+    """
+    if not isinstance(folder, str) or not folder:
+        return None, "invalid"
+    if engine not in SDD_DOC_NAMES:
+        return None, "invalid"
+    if not isinstance(doc_name, str) or doc_name not in SDD_DOC_NAMES[engine]:
+        return None, "invalid"
+    if not isinstance(spec_id, str) or not SDD_SPEC_ID_RE.fullmatch(spec_id):
+        return None, "invalid"
+    if engine == "walden":
+        if not isinstance(feature, str) or not WALDEN_FEATURE_RE.fullmatch(feature):
+            return None, "invalid"
+        rel_parts = (".walden", "specs", feature, doc_name)
+    else:
+        rel_parts = ("specs", spec_id, doc_name)
+    root_real = os.path.realpath(folder)
+    if not os.path.isdir(root_real):
+        return None, "missing"
+    cur = root_real
+    for part in rel_parts[:-1]:
+        cur = os.path.join(cur, part)
+        if os.path.lexists(cur):
+            cur_real = os.path.realpath(cur)
+            try:
+                if os.path.commonpath([root_real, cur_real]) != root_real:
+                    return None, "unsafe"
+            except ValueError:
+                return None, "unsafe"
+    expected_dir = os.path.join(root_real, *rel_parts[:-1])
+    candidate = os.path.join(expected_dir, doc_name)
+    if not os.path.lexists(candidate):
+        return None, "missing"
+    expected_dir_real = os.path.realpath(expected_dir)
+    resolved = os.path.realpath(candidate)
+    try:
+        if (os.path.commonpath([root_real, expected_dir_real]) != root_real
+                or os.path.commonpath([root_real, resolved]) != root_real
+                or os.path.commonpath([expected_dir_real, resolved]) != expected_dir_real
+                or resolved == root_real):
+            return None, "unsafe"
+    except ValueError:
+        return None, "unsafe"
+    try:
+        st = os.stat(resolved)
+    except OSError:
+        return None, "missing"
+    if not stat.S_ISREG(st.st_mode):
+        return None, "unsafe"
+    return resolved, None
+
+
+def safe_read_spec_doc(folder, engine, spec_id, doc_name, feature=None, commit=""):
+    """Legge in sola lettura un documento canonico SDD/Walden con validazione rigorosa del percorso."""
+    resolved, err = safe_resolve_spec_doc(folder, engine, spec_id, doc_name, feature)
+    if err is None:
+        try:
+            with open(resolved, "r", encoding="utf-8", errors="replace") as fh:
+                return fh.read(SDD_DOC_MAX_BYTES), None
+        except OSError:
+            return None, "missing"
+    if err in ("invalid", "unsafe"):
+        return None, err
+    if commit and re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", commit):
+        rel = ("/".join((".walden", "specs", feature, doc_name))
+               if engine == "walden" else "/".join(("specs", spec_id, doc_name)))
+        entry = git_develop(folder, "ls-tree", commit, "--", rel)
+        if entry is not None and entry.returncode == 0 and entry.stdout.strip():
+            mode = entry.stdout.strip().split()[0]
+            if mode == "120000":
+                return None, "unsafe"
+            if mode in ("100644", "100755"):
+                content = git_develop(folder, "show", commit + ":" + rel)
+                if content is not None and content.returncode == 0:
+                    return content.stdout[:SDD_DOC_MAX_BYTES], None
+    return None, "missing"
+
+
+def sdd_documents(folder, data):
+    """Carica in sola lettura i documenti canonici SDD/Walden per le spec del progetto."""
+    commit = (data.get("source") or {}).get("commit", "")
+    docs_by_spec = {}
+    for spec in (data.get("specs") or []):
+        if not isinstance(spec, dict):
+            continue
+        sdd = spec.get("sdd")
+        if not isinstance(sdd, dict):
+            continue
+        engine = sdd.get("engine")
+        if engine not in SDD_DOC_NAMES:
+            continue
+        sid = spec.get("id", "")
+        feature = sdd.get("feature")
+        spec_docs = {}
+        for doc_name in SDD_DOC_NAMES[engine]:
+            text, err = safe_read_spec_doc(folder, engine, sid, doc_name, feature, commit)
+            if err is None and text is not None:
+                spec_docs[doc_name] = text
+        docs_by_spec[sid] = spec_docs
+    return docs_by_spec
 
 
 BRANCH_CONFIG_SCRIPT = (
@@ -1055,7 +1183,9 @@ def read_board(folder):
         return {"folder": folder, "error": "task.sh board non ha restituito JSON (versione del flusso senza board?)"}
     add_branches(folder, data)
     return {"folder": folder, "data": data, "develop": develop_state(folder, data),
-            "freeze_documents": freeze_documents(folder, data), "graphify": graphify_state(folder, data)}
+            "freeze_documents": freeze_documents(folder, data),
+            "sdd_documents": sdd_documents(folder, data),
+            "graphify": graphify_state(folder, data)}
 
 
 def compute_state_hash(entries):
@@ -1070,8 +1200,15 @@ def compute_state_hash(entries):
             src = data.get("source") or {}
             item["commit"] = src.get("commit")
             item["offline"] = bool(data.get("offline"))
+            item["spec_engine"] = data.get("spec_engine")
             item["sections"] = data.get("sections") or {}
             item["decisions"] = data.get("decisions") or []
+            sdd_specs = [
+                {"id": s.get("id"), "status": s.get("status"), "sdd": s.get("sdd")}
+                for s in (data.get("specs") or []) if isinstance(s, dict) and isinstance(s.get("sdd"), dict)
+            ]
+            if sdd_specs:
+                item["sdd_specs"] = sdd_specs
             item["tasks"] = [
                 {
                     "id": t.get("id"),
@@ -2358,6 +2495,11 @@ def render_freeze(decision, entry, tasks, index, token, refresh_pause_href=""):
         out.append('<p>Contenuto della spec non disponibile nello snapshot.</p>')
     else:
         out.append('<pre class="spec-text">{}</pre>'.format(e(document)))
+    spec_obj = next((s for s in (entry.get("data", {}).get("specs") or [])
+                     if isinstance(s, dict) and s.get("id") == spec), None)
+    if isinstance(spec_obj, dict) and isinstance(spec_obj.get("sdd"), dict):
+        out.append(render_sdd_summary(spec_obj, index, include_doc_link=False))
+        out.append(render_sdd_doc_sections(spec_obj, entry, index, open_first=False))
     out.append('<h3>Task in bozza</h3><ul>')
     for task in tasks:
         if task.get("spec") == spec:
@@ -2677,7 +2819,150 @@ def _format_repo_progress(row):
     return "{}: {}".format(name, ", ".join(bits) if bits else "0 task")
 
 
-def render_in_progress_specs(specs, tasks, external_id_url=""):
+SDD_PHASE_UI = {
+    "approved": ("✓", "sdd-approved", "approvato"),
+    "draft": ("○", "sdd-draft", "bozza"),
+    "stale": ("⚠", "sdd-stale", "stale"),
+    "missing": ("✕", "sdd-missing", "mancante"),
+}
+
+
+def render_sdd_stepper(phases):
+    """Stepper compatto Req · Des · Tasks con stato visivo approvato/bozza/stale/mancante."""
+    if not isinstance(phases, dict):
+        return ""
+    steps = []
+    for key, label in (("requirements", "Req"), ("design", "Des"), ("tasks", "Tasks")):
+        state = str(phases.get(key) or "missing").strip().lower()
+        icon, cls, it_label = SDD_PHASE_UI.get(state, SDD_PHASE_UI["missing"])
+        steps.append('<span class="sdd-step {cls}" title="{key}: {st} ({it})">{icon} {label}</span>'.format(
+            cls=cls, key=e(key), st=e(state), it=e(it_label), icon=icon, label=label))
+    return '<span class="sdd-stepper" aria-label="Fasi SDD">{}</span>'.format(
+        '<span class="sdd-sep" aria-hidden="true">·</span>'.join(steps))
+
+
+def render_sdd_trace_badge(trace):
+    """Badge compatto di copertura AC (covered/total) con evidenza buchi se holes > 0."""
+    if not isinstance(trace, dict):
+        return ""
+    total = int(trace.get("total_ac") or 0)
+    covered = int(trace.get("covered_ac") or 0)
+    verified = int(trace.get("verified_ac") or 0)
+    holes = int(trace.get("holes") or 0)
+    title = "Copertura AC: {}/{}, verificati: {}/{}, buchi: {}".format(covered, total, verified, total, holes)
+    if holes > 0:
+        cls = "sdd-trace-holes"
+        hole_txt = "1 buco" if holes == 1 else "{} buchi".format(holes)
+        text = "AC {}/{} · {}".format(covered, total, hole_txt)
+    elif total > 0 and verified >= total:
+        cls = "sdd-trace-ok"
+        text = "AC {}/{} · ✓ {}/{} ver.".format(covered, total, verified, total)
+    else:
+        cls = "sdd-trace-ok" if (total > 0 and covered >= total) else ""
+        text = "AC {}/{}".format(covered, total) + (" · {} ver.".format(verified) if verified > 0 else "")
+    return '<span class="pill mono sdd-trace{cls}" title="{title}">{text}</span>'.format(
+        cls=(" " + cls) if cls else "", title=e(title), text=e(text))
+
+
+def render_sdd_summary(spec, index=0, include_doc_link=True):
+    """Riga compatta per spec SDD/Walden: motore, stepper fasi, copertura AC e link documenti."""
+    sdd = spec.get("sdd") if isinstance(spec, dict) else None
+    if not isinstance(sdd, dict):
+        return ""
+    engine = sdd.get("engine") or ""
+    if engine not in SDD_DOC_NAMES:
+        return ""
+    feature = sdd.get("feature") or ""
+    eng_cls = "sdd-engine-walden" if engine == "walden" else "sdd-engine"
+    eng_label = "Walden · {}".format(feature) if (engine == "walden" and feature) else ("Walden" if engine == "walden" else "SDD")
+    bits = ['<span class="pill mono {}">{}</span>'.format(eng_cls, e(eng_label))]
+    stepper = render_sdd_stepper(sdd.get("phases"))
+    if stepper:
+        bits.append(stepper)
+    badge = render_sdd_trace_badge(sdd.get("trace"))
+    if badge:
+        bits.append(badge)
+    if spec.get("status") == "draft" and sdd.get("ready_to_freeze"):
+        bits.append('<span class="pill sdd-ready">Pronta al freeze</span>')
+    sid = spec.get("id") or ""
+    if include_doc_link and SDD_SPEC_ID_RE.fullmatch(sid):
+        bits.append('<a class="pill" href="#spec-detail-{}-{}">Documenti</a>'.format(index, e(sid)))
+    return '<div class="sdd-bar small">{}</div>'.format("".join(bits))
+
+
+def render_sdd_doc_sections(spec, entry, index=0, open_first=True):
+    """Sezioni <details> in sola lettura per requirements.md, design.md (e tasks.md per Walden)."""
+    sdd = spec.get("sdd") if isinstance(spec, dict) else None
+    if not isinstance(sdd, dict):
+        return ""
+    engine = sdd.get("engine") or ""
+    if engine not in SDD_DOC_NAMES:
+        return ""
+    sid = spec.get("id") or ""
+    feature = sdd.get("feature") or ""
+    preloaded = (entry.get("sdd_documents") or {}).get(sid)
+    folder = entry.get("folder") or ""
+    commit = (entry.get("data", {}).get("source") or {}).get("commit", "")
+    out = []
+    for pos, doc_name in enumerate(SDD_DOC_NAMES[engine]):
+        if isinstance(preloaded, dict) and doc_name in preloaded:
+            content, err = preloaded[doc_name], None
+        elif isinstance(preloaded, dict) and not folder:
+            content, err = None, "missing"
+        elif folder:
+            content, err = safe_read_spec_doc(folder, engine, sid, doc_name, feature, commit)
+        else:
+            content, err = None, "missing"
+        rel_display = (".walden/specs/{}/{}".format(feature, doc_name)
+                       if engine == "walden" and feature else "specs/{}/{}".format(sid, doc_name))
+        open_attr = " open" if (open_first and pos == 0 and content is not None) else ""
+        raw_href = "/spec-doc?{}".format(urlencode({"project": str(index), "spec": sid, "doc": doc_name}))
+        out.append('<details class="sdd-doc-details"{}><summary><span class="mono">{}</span>'
+                   '<span class="small muted">{}</span></summary>'.format(open_attr, e(doc_name), e(rel_display)))
+        if content is not None:
+            out.append('<p class="small muted" style="margin:8px 0 0"><a class="pill" href="{}">Apri testo grezzo</a></p>'
+                       '<pre class="spec-text">{}</pre>'.format(e(raw_href), e(content)))
+        elif err == "unsafe":
+            out.append('<p class="small muted" style="margin:8px 0 0">Documento bloccato dalla validazione di sicurezza del percorso.</p>')
+        else:
+            out.append('<p class="small muted" style="margin:8px 0 0">Documento non disponibile.</p>')
+        out.append('</details>')
+    return "".join(out)
+
+
+def render_spec_detail_dialog(spec, entry, tasks, index=0):
+    """Dialog CSS :target di dettaglio in sola lettura per una spec SDD o Walden."""
+    sdd = spec.get("sdd") if isinstance(spec, dict) else None
+    sid = spec.get("id") or ""
+    if not isinstance(sdd, dict) or sdd.get("engine") not in SDD_DOC_NAMES or not SDD_SPEC_ID_RE.fullmatch(sid):
+        return ""
+    dialog_id = "spec-detail-{}-{}".format(index, sid)
+    trace = sdd.get("trace") or {}
+    out = ['<div class="spec-dialog" id="{id}" role="dialog" aria-modal="true" aria-labelledby="{id}-title">'
+           '<div class="spec-dialog-panel"><div class="spec-dialog-head"><h2 id="{id}-title">{title}</h2>'
+           '<a class="pill" href="#">Chiudi</a></div>'.format(
+               id=dialog_id, title=e("{} — {}".format(sid, spec.get("title", ""))))]
+    out.append(render_sdd_summary(spec, index, include_doc_link=False))
+    out.append('<p class="small muted" style="margin:10px 0 0">Copertura AC: <b class="mono">{}/{}</b> · '
+               'verificati: <b class="mono">{}/{}</b> · buchi: <b class="mono">{}</b> · '
+               'ready_to_freeze: <b class="mono">{}</b></p>'.format(
+                   int(trace.get("covered_ac") or 0), int(trace.get("total_ac") or 0),
+                   int(trace.get("verified_ac") or 0), int(trace.get("total_ac") or 0),
+                   int(trace.get("holes") or 0), "sì" if sdd.get("ready_to_freeze") else "no"))
+    out.append('<h3>Documenti canonici (sola lettura)</h3>')
+    out.append(render_sdd_doc_sections(spec, entry, index, open_first=True))
+    spec_tasks = [t for t in tasks if isinstance(t, dict) and t.get("spec") == sid]
+    if spec_tasks:
+        out.append('<h3>Task ({})</h3><ul>'.format(len(spec_tasks)))
+        for t in spec_tasks:
+            out.append('<li><span class="mono">{}</span> — {} <span class="small muted">({})</span></li>'.format(
+                e(t.get("id")), e(t.get("title")), e(t.get("status") or t.get("section") or "")))
+        out.append('</ul>')
+    out.append('</div></div>')
+    return "".join(out)
+
+
+def render_in_progress_specs(specs, tasks, external_id_url="", index=0):
     """Card dedicata alle specifiche in corso (frozen/attive o con backport/task residui)."""
     active = []
     for s in specs:
@@ -2702,13 +2987,14 @@ def render_in_progress_specs(specs, tasks, external_id_url=""):
         ext_pill = external_id_pill(s.get("external_id"), external_id_url)
         flow = spec_branch_label(s, "")
         flow_pill = ' <span class="pill mono">{}</span>'.format(e(flow)) if flow else ""
+        sdd_html = render_sdd_summary(s, index)
         out.append(
             '<div class="row" style="display:block"><div style="display:flex;justify-content:space-between;gap:12px">'
             '<span><span class="mono muted">{}</span> {}{}{}</span>'
-            '<span class="mono muted" style="white-space:nowrap">{} / {}</span></div>'
+            '<span class="mono muted" style="white-space:nowrap">{} / {}</span></div>{}'
             '<div class="bar" style="margin-top:6px"><i style="width:{}%"></i></div>'.format(
                 e(s.get("id")), e(s.get("title")), (" " + ext_pill) if ext_pill else "", flow_pill,
-                done, total, pct))
+                done, total, sdd_html, pct))
         if by_repo:
             pills = "".join('<span class="pill mono">{}</span>'.format(e(_format_repo_progress(r))) for r in by_repo)
             out.append('<div class="views small" style="margin-top:6px">{}</div>'.format(pills))
@@ -2950,7 +3236,7 @@ def render_project(entry, query=None, index=0, token=None, known_authors=None, f
     dep_graph_html = render_dep_graph(tasks, specs_list, bool(repos), repo, index)
     if dep_graph_html:
         out.append(dep_graph_html)
-    in_progress_html = render_in_progress_specs(specs_list, tasks, external_id_url)
+    in_progress_html = render_in_progress_specs(specs_list, tasks, external_id_url, index)
     if in_progress_html:
         out.append(in_progress_html)
 
@@ -2981,6 +3267,12 @@ def render_project(entry, query=None, index=0, token=None, known_authors=None, f
         impacted = ('<div class="views small" style="margin:6px 0 0">{}</div>'.format("".join(pills))) if pills else ""
         if repos and s.get("status") != "done":
             impacted += spec_repo_lines(s.get("repo_branches") or [], by_id)
+        sdd_html = render_sdd_summary(s, index)
+        if sdd_html:
+            impacted = sdd_html + impacted
+            detail_dialog = render_spec_detail_dialog(s, entry, tasks, index)
+            if detail_dialog:
+                dialogs.append(detail_dialog)
         ext_pill = external_id_pill(s.get("external_id"), external_id_url)
         out.append('<div class="row" style="display:block"><div style="display:flex;justify-content:space-between;gap:12px">'
                    '<span><span class="mono muted">{}</span> {}{} <span class="small muted">({}, {})</span></span>'
@@ -3167,7 +3459,47 @@ def make_handler(cache, every, restart=None, allow_freeze=False, readonly=False)
                 return self._send(200, "application/javascript; charset=utf-8", BOARD_JS)
             if path == "/graphify/html":
                 return self._serve_graphify_html(parse_qs(self.path.partition("?")[2]))
+            if path == "/spec-doc":
+                return self._serve_spec_doc(parse_qs(self.path.partition("?")[2]))
             return self._send(404, "text/plain; charset=utf-8", "Non trovato.\n")
+
+        def _serve_spec_doc(self, q):
+            plain = "text/plain; charset=utf-8"
+            proj = (q.get("project") or ["0"])[0]
+            spec_id = (q.get("spec") or [""])[0]
+            doc_name = (q.get("doc") or [""])[0]
+            if not re.fullmatch(r"[0-9]{1,8}", proj):
+                return self._send(400, plain, "Progetto non valido.\n")
+            if not SDD_SPEC_ID_RE.fullmatch(spec_id):
+                return self._send(400, plain, "Spec non valida.\n")
+            index = int(proj)
+            if not 0 <= index < len(cache.folders):
+                return self._send(404, plain, "Progetto non configurato.\n")
+            entries = cache.get()
+            if not 0 <= index < len(entries):
+                return self._send(404, plain, "Progetto non disponibile.\n")
+            entry = entries[index]
+            data = entry.get("data") if isinstance(entry, dict) else None
+            if not isinstance(data, dict):
+                return self._send(404, plain, "Stato progetto non disponibile.\n")
+            spec_obj = next((s for s in (data.get("specs") or [])
+                             if isinstance(s, dict) and s.get("id") == spec_id), None)
+            if not isinstance(spec_obj, dict) or not isinstance(spec_obj.get("sdd"), dict):
+                return self._send(404, plain, "Spec SDD/Walden non trovata.\n")
+            sdd = spec_obj["sdd"]
+            engine = sdd.get("engine")
+            feature = sdd.get("feature")
+            if engine not in SDD_DOC_NAMES or doc_name not in SDD_DOC_NAMES[engine]:
+                return self._send(400, plain, "Documento non valido.\n")
+            commit = (data.get("source") or {}).get("commit", "")
+            text, err = safe_read_spec_doc(cache.folders[index], engine, spec_id, doc_name, feature, commit)
+            if err == "invalid":
+                return self._send(400, plain, "Percorso non valido.\n")
+            if err == "unsafe":
+                return self._send(403, plain, "Percorso non consentito.\n")
+            if err is not None or text is None:
+                return self._send(404, plain, "Documento non trovato.\n")
+            return self._send(200, plain, text)
 
         def _serve_graphify_html(self, q):
             plain = "text/plain; charset=utf-8"

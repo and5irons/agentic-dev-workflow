@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.6.4
+
+- **Restyling UI a portale della dashboard (`board-view.py`)**:
+  - Architettura a portale con 6 tab navigabili via URL (`Board`, `Spec & Grafo` con il *Grafo dipendenze* in cima, `Repo & Rami` in griglia a 2 colonne, `Completati`, `Team & Strumenti`, `Vista completa`), persistenza via `?tab=<chiave>`, toolbar di progetto con filtri repo e badge online/offline.
+  - **`Configura rami` sempre visibile** in sola lettura (dalla toolbar di progetto e da *Repo fratelli*) con riepilogo delle chiavi configurate.
+- **Aggiornamento solo su cambio dati (`/state-hash` + `/board.js`)**:
+  - Rimosso `<meta http-equiv="refresh">`: la dashboard interroga `GET /state-hash` tramite script statico same-origin `GET /board.js` (zero script inline, CSP `script-src 'self'; connect-src 'self'`) e ricarica la pagina **solo quando cambia davvero lo stato**; se un dialog è aperto o un input ha il focus mostra un banner discreto senza interrompere.
+- **Modalità sola lettura di default e aggiornamento automatico di Graphify**:
+  - `tools/avvia.sh` avvia la dashboard in sola lettura (`--readonly`) di default (con `--every 15` per l'intervallo cache lato server), senza banner di avviso né form manuali in UI.
+  - Il Knowledge Graph (`graphify`) viene generato e aggiornato **automaticamente in background** quando installato e indietro rispetto all'ultimo task chiuso (`--no-auto-graphify` per disabilitarlo).
+- **Modelli usati e token consumati sui task chiusi (`task.sh` + `board-view.py`)**:
+  - `task.sh deliver`, `review` e `release --done` salvano `model`, `review_model` e `tokens` (opzione `--tokens <N>`, cumulati) nel frontmatter YAML e nel `## Log` del task; `task.sh board --json` li espone (con fallback dai log storici).
+  - Il tab **`Completati`** della dashboard mostra una barra riepilogativa con **token totali** e **ripartizione per modello**, più pillole dedicate per modello, modello di revisione e token su ogni task completato.
+
 ## 0.6.3
 
 - **Default `MAX_WORKERS=100` per nuovi progetti e installazioni**:

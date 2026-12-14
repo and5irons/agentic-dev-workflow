@@ -38,7 +38,7 @@ if [ ! -f "$ROOT/.taskflow" ] && [ -f "$SELF_DIR/../.taskflow" ] &&
 fi
 cd "$ROOT"
 
-BASE_BRANCH=develop; REMOTE=origin; BRANCH_PREFIX=task/; PUSH=1; PUSH_META=""; PUSH_CODE=""; BRANCHES=1; AGENTIC=0; MAX_WORKERS=2
+BASE_BRANCH=develop; REMOTE=origin; BRANCH_PREFIX=task/; PUSH=1; PUSH_META=""; PUSH_CODE=""; BRANCHES=1; AGENTIC=0; MAX_WORKERS=100
 ORCHESTRATOR_ID=""; HUMAN_ID=""
 BRANCH_TEMPLATE=""; STATE_BRANCH=""; FINISH_MODE=""; REPOS=""
 BRANCH_DEV=""; BRANCH_RELEASE=""; BRANCH_STORE=""; HOTFIX_MERGE_INTO=""
@@ -1097,7 +1097,7 @@ validate_worker_cap() {
 require_worker_slot() (
   local f active=0
   # In remoto sync_base può aver aggiornato il cap prima di questo tentativo.
-  MAX_WORKERS=2
+  MAX_WORKERS=100
   if [ -f .taskflow ]; then . ./.taskflow; fi
   validate_worker_cap
   for f in $(all_tasks); do
@@ -2350,7 +2350,7 @@ cmd_board() {
   local cfg agentic maxw require_human_test ignore_branches show_merge_main external_id_url cfg_repos has_repos=0 main ahead=0
   cfg="$(git show "$sref:.taskflow" 2>/dev/null || true)"
   agentic="$(printf '%s\n' "$cfg" | awk -F= '/^AGENTIC=/{v=$2} END{print v+0}')"
-  maxw="$(printf '%s\n' "$cfg" | awk -F= '/^MAX_WORKERS=/{v=$2} END{print (v=="" ? 2 : v+0)}')"
+  maxw="$(printf '%s\n' "$cfg" | awk -F= '/^MAX_WORKERS=/{v=$2} END{print (v=="" ? 100 : v+0)}')"
   # Leggi le chiavi come dati dal ramo di stato, senza eseguire la configurazione remota.
   require_human_test="$(_board_cfg_get "$cfg" REQUIRE_HUMAN_TEST)"
   [ "$require_human_test" = 1 ] || require_human_test=0

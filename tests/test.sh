@@ -494,6 +494,8 @@ t "update mantiene modalità agentica" bash "$HERE/install.sh" --update "$AB"
 t "AGENTIC=1 dopo update" grep -qx AGENTIC=1 .taskflow
 
 echo "Corsa agentica remota per l'ultimo slot"
+sed -i.bak 's/^MAX_WORKERS=.*/MAX_WORKERS=2/' .taskflow && rm -f .taskflow.bak
+git add .taskflow; git commit -qm "cap a due per test corsa remota"; git push -q
 ( cd "$AA" && bash tools/task.sh claim T-000-03 >"$T/cap-remote-a" 2>&1; echo $? >"$T/cap-remote-a.rc" ) &
 ( cd "$AB" && bash tools/task.sh claim T-000-04 >"$T/cap-remote-b" 2>&1; echo $? >"$T/cap-remote-b.rc" ) &
 wait
@@ -603,12 +605,17 @@ g "$LC" switch -q -c develop
 g "$LC" config user.name operatore; g "$LC" config user.email operatore@x.it
 t "install --local --agentic" bash "$HERE/install.sh" --local --agentic --ci none "$LC"
 cd "$LC"
-t "modalità locale agentica con cap 2" bash -c '
-  . ./.taskflow && [ "$PUSH:$BRANCHES:$AGENTIC:$MAX_WORKERS" = 0:1:1:2 ]
+t "modalità locale agentica con cap default 100" bash -c '
+  . ./.taskflow && [ "$PUSH:$BRANCHES:$AGENTIC:$MAX_WORKERS" = 0:1:1:100 ]
 '
-# Il default vale anche quando si aggiorna un'installazione priva della nuova opzione.
+# Il default (100) vale anche quando si aggiorna un'installazione priva della nuova opzione.
 sed -i.bak '/^MAX_WORKERS=/d' .taskflow && rm -f .taskflow.bak
 g "$LC" add -A; g "$LC" commit -qm setup
+t "default MAX_WORKERS=100 anche senza chiave in .taskflow" bash -c '
+  bash tools/task.sh board --json | python3 -c "import json,sys; d=json.load(sys.stdin); assert d[\"workers\"][\"max\"]==100, d[\"workers\"]"
+'
+printf '\nMAX_WORKERS=2\n' >> .taskflow
+g "$LC" add .taskflow; g "$LC" commit -qm "cap a due per test corsa locale"
 
 LOCAL_GIT_BIN="$T/no-network"; mkdir "$LOCAL_GIT_BIN"
 export TASKFLOW_TEST_GIT="$(command -v git)" TASKFLOW_TEST_NETWORK="$T/network-attempt"
@@ -2560,7 +2567,7 @@ t "stato: installazione con --state-branch e progetto di prova" bash -c '
   git switch -q -c develop
   bash "$2/install.sh" --agentic --ci none --state-branch "$ST" "$C1" >/dev/null
   grep -qx "STATE_BRANCH=$ST" .taskflow
-  printf "\nORCHESTRATOR_ID=org@fixture\nHUMAN_ID=andrea@fixture\n" >> .taskflow
+  printf "\nORCHESTRATOR_ID=org@fixture\nHUMAN_ID=andrea@fixture\nMAX_WORKERS=2\n" >> .taskflow
   printf "base\n" > app.txt
   git add -A; git commit -qm init; git push -qu origin develop
   worker new-spec "Stato separato" >/dev/null

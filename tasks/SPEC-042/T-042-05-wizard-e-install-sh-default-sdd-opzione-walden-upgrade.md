@@ -49,3 +49,4 @@ Verificare che `bash`, `git` e `python3` siano eseguibili nell'ambiente corrente
 
 ## Log
 - 2026-12-14T21:43Z — andrea/worker-1@mac — claim (era todo)
+- 2026-12-14T21:43Z — andrea/worker-1@mac — preflight ok

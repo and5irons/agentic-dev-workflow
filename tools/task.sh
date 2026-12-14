@@ -45,8 +45,10 @@ BRANCH_DEV=""; BRANCH_RELEASE=""; BRANCH_STORE=""; HOTFIX_MERGE_INTO=""
 WORKTREE_SYMLINKS=""
 SHOW_MERGE_MAIN=""; EXTERNAL_ID_URL=""
 REQUIRE_HUMAN_TEST=0
+SPEC_ENGINE=""
 [ -f .taskflow ] && . ./.taskflow
 [ -n "$REQUIRE_HUMAN_TEST" ] || REQUIRE_HUMAN_TEST=0
+[ -n "$SPEC_ENGINE" ] || SPEC_ENGINE=legacy
 # Politica push separata (SPEC-017 RF-6): se omessi o vuoti, ereditano PUSH (retrocompatibilità 100%).
 [ -n "$PUSH_META" ] || PUSH_META="$PUSH"
 [ -n "$PUSH_CODE" ] || PUSH_CODE="$PUSH"
@@ -618,27 +620,134 @@ spec_wizard_answer() {
   printf '%s\n' "${answer:-$default}"
 }
 
-# Primo ID SPEC-NNN libero sullo stato corrente: crea lo stub e stampa il file creato.
+_render_spec_template() {
+  sed -e "s/{{ID}}/$2/g" -e "s/{{TITLE}}/$(esc "$3")/g" -e "s/{{AUTHOR}}/$(esc "$4")/g" -e "s/{{DATE}}/$5/g" "$1" > "$6"
+}
+
+_render_spec_template_stdin() {
+  sed -e "s/{{ID}}/$1/g" -e "s/{{TITLE}}/$(esc "$2")/g" -e "s/{{AUTHOR}}/$(esc "$3")/g" -e "s/{{DATE}}/$4/g" > "$5"
+}
+
+_write_default_requirements_md() {
+  _render_spec_template_stdin "$1" "$2" "$3" "$4" "$5" <<'EOF'
+# {{ID}} — {{TITLE}} · Requisiti
+
+> Documento dei requisiti in notazione **EARS** (*Easy Approach to Requirements Syntax*, `SPEC_ENGINE=sdd`).
+> Compila i requisiti prima di approvare la fase con `tools/task.sh approve-phase {{ID}} requirements`.
+>
+> Forme EARS ammesse per ogni criterio `R*.AC*`:
+> - **Ubiquitous**: `The system SHALL <azione osservabile>.`
+> - **Event-driven**: `WHEN <evento>, the system SHALL <azione osservabile>.`
+> - **State-driven**: `WHILE <stato>, the system SHALL <azione osservabile>.`
+> - **Optional feature**: `WHERE <condizione/feature>, the system SHALL <azione osservabile>.`
+> - **Unwanted behavior**: `IF <condizione anomala>, THEN the system SHALL <azione osservabile>.`
+
+## Contesto e obiettivo
+Descrivi brevemente il problema da risolvere, il valore atteso e i destinatari.
+
+## Requisiti funzionali
+
+### R1 — Titolo del requisito funzionale
+Breve descrizione dell'intento del requisito `R1`.
+
+- **R1.AC1**: WHEN <evento o input>, the system SHALL <comportamento osservabile>.
+  - Acceptance check: `<comando di verifica o prova osservabile>`
+- **R1.AC2**: IF <condizione di errore o caso limite>, THEN the system SHALL <comportamento atteso>.
+  - Acceptance check: `<comando di verifica o prova osservabile>`
+
+## Requisiti non funzionali
+
+- **NFR1**: The system SHALL <vincolo di performance, sicurezza, compatibilità o affidabilità>.
+  - Acceptance check: `<metrica o comando di verifica>`
+
+## Vincoli
+
+- **C1**: <vincolo tecnico, organizzativo, di piattaforma o di retrocompatibilità>.
+
+## Fuori scopo
+
+- <elemento esplicitamente escluso da {{ID}}>
+EOF
+}
+
+_write_default_design_md() {
+  _render_spec_template_stdin "$1" "$2" "$3" "$4" "$5" <<'EOF'
+# {{ID}} — {{TITLE}} · Design
+
+> Documento di design tecnico (`SPEC_ENGINE=sdd`).
+> Compila le 5 sezioni canoniche prima di approvare la fase con `tools/task.sh approve-phase {{ID}} design`.
+
+## Architettura
+Componenti, moduli, file coinvolti, interfacce, flussi di dati e dipendenze.
+
+## Alternative considerate
+| Alternativa | Pro | Contro | Esito |
+|---|---|---|---|
+| Opzione scelta | | | Adottata |
+| Alternativa scartata | | | Scartata — motivo |
+
+## Rischi e tradeoff
+- **Rischio 1**: impatto e mitigazione prevista.
+- **Retrocompatibilità**: comportamento sui progetti e dati esistenti.
+
+## Piano di verifica
+- Test automatici previsti (unitari, integrazione, regressione) e comandi esatti di esecuzione.
+- Eventuali verifiche manuali o ambienti richiesti.
+
+## Copertura requisiti
+| Requisito / AC | Scelta di design / componente | Verifica prevista |
+|---|---|---|
+| R1.AC1 | | |
+| R1.AC2 | | |
+| NFR1 | | |
+EOF
+}
+
+# Primo ID SPEC-NNN libero sullo stato corrente: crea lo stub (e in SDD i documenti di fase) e stampa i file creati.
 _new_spec_apply() {
-  local n last f
+  local n last f author ts spec_dir req_f des_f
   last="$(all_specs | sed -n 's/.*SPEC-\([0-9]*\).*/\1/p' | sort -n | tail -1)"
   if [ -z "$last" ]; then n=000; else n="$(printf '%03d' $((10#$last + 1)))"; fi
+  author="$(me)"; ts="$(now)"
   f="$SPECS_DIR/SPEC-$n-$(slug "$NEW_SPEC_TITLE").md"
-  sed -e "s/{{ID}}/SPEC-$n/g" -e "s/{{TITLE}}/$(esc "$NEW_SPEC_TITLE")/g" -e "s/{{AUTHOR}}/$(esc "$(me)")/g" -e "s/{{DATE}}/$(now)/g" "$SPECS_DIR/_TEMPLATE.md" > "$f"
+  _render_spec_template "$SPECS_DIR/_TEMPLATE.md" "SPEC-$n" "$NEW_SPEC_TITLE" "$author" "$ts" "$f"
   [ -z "$NEW_SPEC_KIND" ] || fm_set "$f" spec_type "$NEW_SPEC_KIND"
   [ -z "$NEW_SPEC_BASE" ] || fm_set "$f" base_branch "$NEW_SPEC_BASE"
   [ -z "$NEW_SPEC_DESTINATIONS" ] || fm_set "$f" merge_into "$NEW_SPEC_DESTINATIONS"
-  echo "$f"
+  if [ "$NEW_SPEC_ENGINE" = sdd ]; then
+    fm_set "$f" spec_engine sdd
+    fm_set "$f" phase_requirements draft
+    fm_set "$f" phase_design draft
+    fm_set "$f" phase_tasks draft
+    spec_dir="$SPECS_DIR/SPEC-$n"
+    req_f="$spec_dir/requirements.md"
+    des_f="$spec_dir/design.md"
+    mkdir -p "$spec_dir"
+    if [ -f "$SPECS_DIR/_TEMPLATE_REQUIREMENTS.md" ]; then
+      _render_spec_template "$SPECS_DIR/_TEMPLATE_REQUIREMENTS.md" "SPEC-$n" "$NEW_SPEC_TITLE" "$author" "$ts" "$req_f"
+    else
+      _write_default_requirements_md "SPEC-$n" "$NEW_SPEC_TITLE" "$author" "$ts" "$req_f"
+    fi
+    if [ -f "$SPECS_DIR/_TEMPLATE_DESIGN.md" ]; then
+      _render_spec_template "$SPECS_DIR/_TEMPLATE_DESIGN.md" "SPEC-$n" "$NEW_SPEC_TITLE" "$author" "$ts" "$des_f"
+    else
+      _write_default_design_md "SPEC-$n" "$NEW_SPEC_TITLE" "$author" "$ts" "$des_f"
+    fi
+    printf '%s\n%s\n%s\n' "$f" "$req_f" "$des_f"
+  else
+    printf '%s\n' "$f"
+  fi
 }
 
 cmd_new_spec() {
-  local usage='Uso: task.sh new-spec "Titolo" [--type standard|hotfix|standalone|custom] [--base <ramo>] [--merge-into <rami|none>] [--wizard]'
-  local title="${1:-}" kind="" base="" destinations="" wizard=0 msg
+  local usage='Uso: task.sh new-spec "Titolo" [--type standard|hotfix|standalone|custom] [--base <ramo>] [--merge-into <rami|none>] [--legacy] [--wizard]'
+  local title="${1:-}" kind="" base="" destinations="" wizard=0 legacy=0 msg
   [ -n "$title" ] || die "$usage"
   shift
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --wizard) wizard=1; shift ;;
+      --legacy) legacy=1; shift ;;
       --type|--base|--merge-into)
         [ "$#" -ge 2 ] && [[ "$2" != --* ]] || die "$usage"
         case "$1" in --type) kind="$2" ;; --base) base="$2" ;; --merge-into) destinations="$2" ;; esac
@@ -654,18 +763,26 @@ cmd_new_spec() {
   fi
   if msg="$(spec_branch_policy_error "$kind" "$base" "$destinations")"; then die "$msg"; fi
   NEW_SPEC_TITLE="$title"; NEW_SPEC_KIND="$kind"; NEW_SPEC_BASE="$base"; NEW_SPEC_DESTINATIONS="$destinations"
-  local f
+  NEW_SPEC_ENGINE="$SPEC_ENGINE"
+  [ "$legacy" = 1 ] && NEW_SPEC_ENGINE=legacy
+  local created f
   if [ "$PUSH_META" = 1 ]; then
     # Prenotazione atomica: pull → primo ID libero → stub → commit → push; se il push è rifiutato si ricalcola l'ID.
     lock; require_base
     transact "spec: nuova bozza \"$title\"" _new_spec_apply
-    f="$(git diff-tree --no-commit-id --name-only -r HEAD | head -1)"
+    created="$(git diff-tree --no-commit-id --name-only -r HEAD)"
   else
-    f="$(_new_spec_apply)" || exit 1
+    created="$(_new_spec_apply)" || exit 1
   fi
+  f="$(printf '%s\n' "$created" | awk -v p="$SPECS_DIR/" '!found && index($0, p)==1 { rest=substr($0, length(p)+1); if (rest !~ /\// && rest ~ /^SPEC-[0-9]+(-.*)?\.md$/) { print; found=1 } }')"
+  [ -n "$f" ] || die "Manifest della spec non trovato dopo new-spec."
   local n; n="$(basename "$f" | sed -n 's/^SPEC-\([0-9]*\).*/\1/p')"
   mkdir -p "$TASKS_DIR/SPEC-$n"
-  ok "Creata $f — compilala, poi aggiungi i task con: task.sh new-task SPEC-$n \"Titolo\""
+  if [ "$NEW_SPEC_ENGINE" = sdd ]; then
+    ok "Creata $f (+ $SPECS_DIR/SPEC-$n/requirements.md e $SPECS_DIR/SPEC-$n/design.md) — compila requisiti e design, poi aggiungi i task con: task.sh new-task SPEC-$n \"Titolo\""
+  else
+    ok "Creata $f — compilala, poi aggiungi i task con: task.sh new-task SPEC-$n \"Titolo\""
+  fi
 }
 
 # Primo ID T-NNN-NN libero della spec sullo stato corrente: crea lo stub e stampa il file creato.
@@ -1609,6 +1726,7 @@ cmd_check() {
   local err=0 f mode="${1:-}" ref="${2:-}"
   e() { echo "✗ $*" >&2; err=1; }
   case "$REQUIRE_HUMAN_TEST" in 0|1) ;; *) e "REQUIRE_HUMAN_TEST deve essere 0 o 1 (valore: '$REQUIRE_HUMAN_TEST')." ;; esac
+  case "$SPEC_ENGINE" in sdd|walden|legacy) ;; *) e "SPEC_ENGINE deve essere sdd, walden o legacy (valore: '$SPEC_ENGINE')." ;; esac
   local tplmsg
   # Nome dei rami (SPEC-014 RF-2): il template deve essere valido prima che qualcuno prenoti un task.
   if tplmsg="$(branch_template_error)"; then e "$tplmsg"; fi
@@ -1646,6 +1764,7 @@ DUP
     if ! spec_is_editable "$st" && is_lane_target "$tg" && [ -z "$lb" ]; then e "$f: target '$tg' senza lane_branch"; fi
     case "$lb" in ""|lane/*) ;; *) e "$f: lane_branch '$lb' deve iniziare con lane/";; esac
     case "$(fm_get "$f" repo)" in ""|"$REPO_HUB") ;; *) e "$f: repo '$(fm_get "$f" repo)' non valido nella spec (vuoto oppure $REPO_HUB)";; esac
+    case "$(fm_get "$f" spec_engine)" in ""|sdd|walden|legacy) ;; *) e "$f: spec_engine '$(fm_get "$f" spec_engine)' non valido (sdd, walden o legacy)";; esac
   done
   for f in $(all_tasks); do
     local id st sp; id="$(fm_get "$f" id)"; st="$(fm_get "$f" status)"; sp="$(fm_get "$f" spec)"
@@ -1708,6 +1827,20 @@ DUP
     if [ "$mode" = --staged ]; then files="$(git diff --cached --name-only --diff-filter=M -- "$SPECS_DIR")"
     else files="$(git diff --name-only --diff-filter=M "$base"...HEAD -- "$SPECS_DIR")"; fi
     for f in $files; do
+      case "$f" in
+        "$SPECS_DIR"/_TEMPLATE*.md) continue ;;
+        "$SPECS_DIR"/SPEC-*/*)
+          local sub_spec sub_manifest sub_old sub_st
+          sub_spec="${f#"$SPECS_DIR/"}"
+          sub_spec="${sub_spec%%/*}"
+          sub_manifest="$(find "$SPECS_DIR" -maxdepth 1 \( -name "$sub_spec-*.md" -o -name "$sub_spec.md" \) 2>/dev/null | awk 'NR==1{print}')"
+          [ -n "$sub_manifest" ] || continue
+          sub_old="$(git show "$base:$sub_manifest" 2>/dev/null)" || continue
+          sub_st="$(printf '%s\n' "$sub_old" | awk '/^---/{n++;next} n==1&&/^status:/{print $2;exit}')"
+          spec_is_editable "$sub_st" && continue
+          e "$f appartiene a $sub_spec che è congelata ($sub_st): non si modifica. Crea una nuova spec con 'amends: $sub_spec'."
+          continue ;;
+      esac
       local old new oldst
       old="$(git show "$base:$f" 2>/dev/null)" || continue
       oldst="$(printf '%s\n' "$old" | awk '/^---/{n++;next} n==1&&/^status:/{print $2;exit}')"
@@ -1816,6 +1949,7 @@ _board_rows() {
   local ref="$1" sref="${2:-$1}" path row br head pub own lref level xspec xid pr ic merged trepo gd cref name est completed pending skills mtc mtby mtat tmodel rmodel tok
   git ls-tree -r --name-only "$sref" -- "$SPECS_DIR" "$TASKS_DIR" 2>/dev/null | while IFS= read -r path; do
     case "$path" in
+      "$SPECS_DIR"/SPEC-*/*) ;;
       "$SPECS_DIR"/SPEC-*.md) git show "$sref:$path" | awk -v kind=S "$_BOARD_FM_AWK"; printf '\t\t\t\t\n' ;;
       "$TASKS_DIR"/SPEC-*/T-*.md)
         row="$(git show "$sref:$path" | awk -v kind=T "$_BOARD_FM_AWK")"
@@ -5089,7 +5223,7 @@ cmd_brief() {
 usage() { cat <<EOF
 Uso: tools/task.sh <comando>
 
-  new-spec "Titolo" [--type <tipo>] [--base <ramo>] [--merge-into <rami|none>] [--wizard]
+  new-spec "Titolo" [--type <tipo>] [--base <ramo>] [--merge-into <rami|none>] [--legacy] [--wizard]
                                        crea una bozza (tipi: standard, hotfix, standalone, custom)
   new-task SPEC-NNN "Titolo" [--depends T-..,T-..]
   freeze SPEC-NNN [--target T]          congela la spec (commit su $BASE_BRANCH; push se PUSH=1);
@@ -5134,7 +5268,7 @@ Modalità agentica (AGENTIC=1):
   sync                                  PR unita → task done; PR chiusa senza merge → in-review (decisione in postazione)
   backport <SPEC-NNN|T-NNN-NN> [--into <ramo> | --all]  applica le consegne approvate ai rami secondari pendenti
 
-Modalità (.taskflow): PUSH=$PUSH (PUSH_META=$PUSH_META PUSH_CODE=$PUSH_CODE) BRANCHES=$BRANCHES AGENTIC=$AGENTIC MAX_WORKERS=$MAX_WORKERS REQUIRE_HUMAN_TEST=$REQUIRE_HUMAN_TEST
+Modalità (.taskflow): PUSH=$PUSH (PUSH_META=$PUSH_META PUSH_CODE=$PUSH_CODE) BRANCHES=$BRANCHES AGENTIC=$AGENTIC MAX_WORKERS=$MAX_WORKERS REQUIRE_HUMAN_TEST=$REQUIRE_HUMAN_TEST SPEC_ENGINE=$SPEC_ENGINE
 Rami: stato su STATE_BRANCH=$STATE_BRANCH, codice integrato in BASE_BRANCH=$BASE_BRANCH (STATE_BRANCH vuoto = BASE_BRANCH)
 Finish: FINISH_MODE=$FINISH_MODE (merge: push sul ramo base; pr: pull request verso il ramo base)
 Hub: REPOS="nome=percorso-o-URL ..." (repo: <nome> nel task; BASE_BRANCH_<nome>, FINISH_MODE_<nome>; repo: hub nella spec)
@@ -5158,6 +5292,7 @@ fi
 # REPOS e impostazioni per repo (SPEC-015 RF-3): check le elenca tutte, gli altri comandi si fermano.
 if [ "$cmd" != check ]; then
   case "$REQUIRE_HUMAN_TEST" in 0|1) ;; *) die "REQUIRE_HUMAN_TEST deve essere 0 o 1 (valore: '$REQUIRE_HUMAN_TEST')." ;; esac
+  case "$SPEC_ENGINE" in sdd|walden|legacy) ;; *) die "SPEC_ENGINE deve essere sdd, walden o legacy (valore: '$SPEC_ENGINE')." ;; esac
   msg="$(repos_errors)"; [ -z "$msg" ] || die "${msg%%$'\n'*}"
 fi
 if [ "$AGENTIC" = 1 ]; then

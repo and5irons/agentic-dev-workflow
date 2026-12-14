@@ -14,6 +14,9 @@ external_id:
 
 # {{ID}} — {{TITLE}}
 
+> In modalità Spec-Driven (`SPEC_ENGINE=sdd`), questo file è il manifest operativo della spec:
+> requisiti in notazione EARS e design tecnico vivono in `specs/{{ID}}/requirements.md` e `specs/{{ID}}/design.md`.
+
 ## 1. Requisito funzionale
 Cosa deve poter fare l'utente / il sistema. Comportamenti osservabili, casi limite.
 

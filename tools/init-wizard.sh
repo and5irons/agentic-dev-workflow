@@ -221,7 +221,7 @@ def settings_for(questions, target):
     settings.update(permanent_branches_for(ask, target, base))
     for key, label in [('PUSH_META', 'Push dei metadati'), ('PUSH_CODE', 'Push del codice')]:
         settings[key] = ask(key, label + ' (vuoto = eredita PUSH)', '', ('', '0', '1'))
-    maximum = ask('MAX_WORKERS', 'Numero massimo di worker', '2')
+    maximum = ask('MAX_WORKERS', 'Numero massimo di worker', '100')
     if not re.fullmatch(r'[0-9]{1,3}', maximum) or not 1 <= int(maximum) <= 100:
         raise ValueError('MAX_WORKERS deve essere un intero da 1 a 100')
     settings['MAX_WORKERS'] = str(int(maximum))

@@ -9,6 +9,7 @@
 #   --ci    github|gitlab|none   workflow di controllo (default: github)
 #   --local                  commit locali (PUSH=0); senza --agentic usa un checkout condiviso
 #   --agentic                abilita worktree e revisione indipendente (BRANCHES=1)
+#   --spec-engine sdd|walden|legacy  motore delle specifiche (default nuovi progetti: sdd; in --upgrade: opt-in)
 #   --team  kmp|ios|godot|web|generic  squadra proposta per la tecnologia in team.tsv, da confermare (senza: nessuna squadra)
 #   --client claude          con --team: tutti i membri su un solo client (specialista e revisore opus, worker sonnet,
 #                            un worker haiku solo base); senza --client la squadra resta quella del preset
@@ -35,6 +36,7 @@ fi
 SRC="$INSTALL_ROOT/scaffold"
 TEAM=""; CLIENT=""; STACK=generic; BASE=develop; CI=github; UPDATE=0; FORCE=0; LOCAL=0; AGENTIC=0; TARGET=""
 HOOKS_PATH=""; RELEASE_BRANCH=""; NO_CLAUDE_MD=0; STATE_BRANCH=""; FINISH_MODE=""; WITH_GRAPHIFY=0; WITH_SUBREPO_GRAPHS=0
+SPEC_ENGINE_ARG=""; SPEC_ENGINE_EFF=""
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -43,6 +45,8 @@ while [ $# -gt 0 ]; do
     --client) CLIENT="${2:-}"; [ -n "$CLIENT" ] || { echo "✗ --client: claude" >&2; exit 1; }; shift ;;
     --base)  BASE="${2:-}"; shift ;;
     --ci)    CI="${2:-}"; shift ;;
+    --spec-engine) SPEC_ENGINE_ARG="${2:-}"; [ -n "$SPEC_ENGINE_ARG" ] || { echo "✗ --spec-engine: sdd, walden oppure legacy" >&2; exit 1; }; shift ;;
+    --spec-engine=*) SPEC_ENGINE_ARG="${1#--spec-engine=}"; [ -n "$SPEC_ENGINE_ARG" ] || { echo "✗ --spec-engine: sdd, walden oppure legacy" >&2; exit 1; } ;;
     --update|--upgrade) UPDATE=1 ;;
     --with-graphify) WITH_GRAPHIFY=1 ;;
     --with-subrepo-graphs) WITH_SUBREPO_GRAPHS=1 ;;
@@ -55,7 +59,7 @@ while [ $# -gt 0 ]; do
     --claude-md) ;; # compatibilità: CLAUDE.md è già creato di default
     --state-branch) STATE_BRANCH="${2:-}"; [ -n "$STATE_BRANCH" ] || { echo "✗ --state-branch: nome richiesto" >&2; exit 1; }; shift ;;
     --finish-mode) FINISH_MODE="${2:-}"; [ -n "$FINISH_MODE" ] || { echo "✗ --finish-mode: merge oppure pr" >&2; exit 1; }; shift ;;
-    -h|--help) sed -n '2,25p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,26p' "$0"; exit 0 ;;
     -*) echo "✗ Opzione sconosciuta: $1" >&2; exit 1 ;;
     *) TARGET="$1" ;;
   esac
@@ -68,6 +72,7 @@ info(){ echo "→ $*"; }
 
 case "$STACK" in godot|generic) ;; *) die "--stack: godot oppure generic" ;; esac
 case "$CI" in github|gitlab|none) ;; *) die "--ci: github, gitlab oppure none" ;; esac
+case "$SPEC_ENGINE_ARG" in ""|sdd|walden|legacy) ;; *) die "--spec-engine: sdd, walden oppure legacy" ;; esac
 case "$TEAM" in ""|kmp|ios|godot|web|generic) ;; *) die "--team: kmp, ios, godot, web oppure generic" ;; esac
 case "$CLIENT" in ""|claude) ;; *) die "--client: client sconosciuto '$CLIENT' (supportato: claude)" ;; esac
 [ -z "$CLIENT" ] || [ -n "$TEAM" ] || die "--client richiede --team kmp|ios|godot|web|generic"
@@ -396,12 +401,111 @@ EOF
   return 0
 }
 
+# Motore delle specifiche (SPEC-042 RF-5): default sdd sui nuovi progetti;
+# walden opzionale (mai installato/scaricato automaticamente); legacy retrocompatibile in --upgrade.
+walden_install_hint() {
+  if command -v go >/dev/null 2>&1; then
+    printf '%s\n' 'go install github.com/andrearaponi/walden/cmd/walden@v0.10.4'
+  else
+    printf '%s\n' 'https://github.com/andrearaponi/walden'
+  fi
+}
+WALDEN_PROBE_OUT=""
+check_walden_probe() {
+  local probe="$SRC/common/tools/probes/walden.sh"
+  [ -f "$probe" ] || probe="tools/probes/walden.sh"
+  WALDEN_PROBE_OUT="$(bash "$probe" 2>&1)" && return 0
+  return 1
+}
+read_taskflow_spec_engine() {
+  [ -f .taskflow ] || return 0
+  bash -c 'SPEC_ENGINE=""; . ./.taskflow >/dev/null 2>&1 || exit 0; printf "%s\n" "$SPEC_ENGINE"'
+}
+resolve_walden_engine() {
+  [ "$SPEC_ENGINE_EFF" = walden ] || return 0
+  if check_walden_probe; then
+    ok "Walden rilevato: ${WALDEN_PROBE_OUT#ok: }"
+    if [ ! -d .walden ]; then
+      info "Directory .walden/ assente nel progetto: inizializzala con 'walden repo init'."
+    fi
+    return 0
+  fi
+  echo "⚠ CLI walden non disponibile o non compatibile (${WALDEN_PROBE_OUT})." >&2
+  echo "  Nessuna installazione automatica eseguita. Installa manualmente:" >&2
+  echo "    $(walden_install_hint)" >&2
+  if [ -t 0 ] && [ "${TASKFLOW_NONINTERACTIVE:-0}" != 1 ]; then
+    printf 'Scegli un motore di fallback (sdd/legacy) [sdd]: ' >&2
+    local reply=""
+    if IFS= read -r reply; then
+      case "$reply" in
+        ""|sdd) SPEC_ENGINE_EFF=sdd; info "Fallback selezionato: SPEC_ENGINE=sdd" ;;
+        legacy) SPEC_ENGINE_EFF=legacy; info "Fallback selezionato: SPEC_ENGINE=legacy" ;;
+        walden) SPEC_ENGINE_EFF=walden; info "Mantengo SPEC_ENGINE=walden (installa manualmente la CLI prima di usare le spec Walden)." ;;
+        *) die "Fallback non valido '$reply': scegli sdd oppure legacy" ;;
+      esac
+    else
+      SPEC_ENGINE_EFF=sdd; info "Fallback selezionato: SPEC_ENGINE=sdd"
+    fi
+  else
+    echo "  In alternativa rilancia con --spec-engine sdd (default nativo) oppure --spec-engine legacy." >&2
+  fi
+}
+configure_spec_engine_upgrade() {
+  local cur=""
+  cur="$(read_taskflow_spec_engine)"
+  if [ -n "$SPEC_ENGINE_ARG" ]; then
+    SPEC_ENGINE_EFF="$SPEC_ENGINE_ARG"
+    resolve_walden_engine
+    if [ -f .taskflow ]; then
+      set_taskflow_option SPEC_ENGINE "$SPEC_ENGINE_EFF"
+      ok ".taskflow: SPEC_ENGINE=$SPEC_ENGINE_EFF"
+    fi
+    return 0
+  fi
+  if [ -n "$cur" ]; then
+    return 0
+  fi
+  if [ -f .taskflow ] && [ -t 0 ] && [ "${TASKFLOW_NONINTERACTIVE:-0}" != 1 ]; then
+    printf 'SPEC_ENGINE non è configurato in .taskflow (modalità legacy attuale). Attivare Spec-Driven nativo (sdd), walden o restare in legacy? [legacy/sdd/walden] (default: legacy): ' >&2
+    local reply=""
+    if IFS= read -r reply; then
+      case "$reply" in
+        ""|legacy|n|N|no|NO|No)
+          info "SPEC_ENGINE non impostato: il progetto resta in modalità legacy."
+          ;;
+        sdd|y|Y|yes|YES|Yes|s|S|si|SI|Si|sì|SÌ|Sì)
+          SPEC_ENGINE_EFF=sdd
+          set_taskflow_option SPEC_ENGINE sdd
+          ok ".taskflow: SPEC_ENGINE=sdd (attivato su conferma opt-in)"
+          ;;
+        walden)
+          SPEC_ENGINE_EFF=walden
+          resolve_walden_engine
+          set_taskflow_option SPEC_ENGINE "$SPEC_ENGINE_EFF"
+          ok ".taskflow: SPEC_ENGINE=$SPEC_ENGINE_EFF (attivato su conferma opt-in)"
+          ;;
+        *)
+          info "Scelta '$reply' non riconosciuta: il progetto resta in modalità legacy."
+          ;;
+      esac
+    else
+      info "SPEC_ENGINE non impostato: il progetto resta in modalità legacy."
+    fi
+  else
+    info "SPEC_ENGINE non configurato in .taskflow: il progetto resta in modalità legacy (compatibilità retroattiva). Per attivare Spec-Driven nativo rilancia con --upgrade --spec-engine sdd (o --spec-engine walden)."
+  fi
+}
+
 if [ "$UPDATE" = 1 ]; then
+  # Aggiorna sempre i template SDD (non distruttivo sui documenti delle spec esistenti).
+  put "$SRC/common/specs/_TEMPLATE_REQUIREMENTS.md" specs/_TEMPLATE_REQUIREMENTS.md always
+  put "$SRC/common/specs/_TEMPLATE_DESIGN.md" specs/_TEMPLATE_DESIGN.md always
   # In aggiornamento la squadra si aggiunge solo se la chiedi con --team.
   install_team
   enable_agentic
   enable_state_branch
   enable_finish_mode
+  configure_spec_engine_upgrade
   ensure_graphify_gitignore
   bash tools/task.sh check || true
   graphify_state
@@ -411,13 +515,19 @@ if [ "$UPDATE" = 1 ]; then
 fi
 
 # --- 2. configurazione
+SPEC_ENGINE_EFF="${SPEC_ENGINE_ARG:-sdd}"
+resolve_walden_engine
 if [ ! -e .taskflow ] || [ "$FORCE" = 1 ]; then
   P=1; B=1
   if [ "$LOCAL" = 1 ]; then P=0; B="$AGENTIC"; fi
-  sed -e "s/^BASE_BRANCH=.*/BASE_BRANCH=$BASE/" -e "s/^PUSH=.*/PUSH=$P/" -e "s/^BRANCHES=.*/BRANCHES=$B/" "$SRC/common/.taskflow" > .taskflow
-  ok ".taskflow (base: $BASE$([ "$LOCAL" = 1 ] && echo ', modalità locale'))"
+  sed -e "s/^BASE_BRANCH=.*/BASE_BRANCH=$BASE/" -e "s/^PUSH=.*/PUSH=$P/" -e "s/^BRANCHES=.*/BRANCHES=$B/" -e "s/^SPEC_ENGINE=.*/SPEC_ENGINE=$SPEC_ENGINE_EFF/" "$SRC/common/.taskflow" > .taskflow
+  ok ".taskflow (base: $BASE, spec-engine: $SPEC_ENGINE_EFF$([ "$LOCAL" = 1 ] && echo ', modalità locale'))"
 else
   info "Esiste già, lo lascio: .taskflow"
+  if [ -n "$SPEC_ENGINE_ARG" ]; then
+    set_taskflow_option SPEC_ENGINE "$SPEC_ENGINE_EFF"
+    ok ".taskflow: SPEC_ENGINE=$SPEC_ENGINE_EFF"
+  fi
 fi
 enable_agentic
 enable_state_branch
@@ -433,6 +543,8 @@ else
   put "$SRC/stacks/$STACK/specs/_TEMPLATE.md" specs/_TEMPLATE.md
   put "$SRC/stacks/$STACK/tasks/_TEMPLATE.md" tasks/_TEMPLATE.md
 fi
+put "$SRC/common/specs/_TEMPLATE_REQUIREMENTS.md" specs/_TEMPLATE_REQUIREMENTS.md
+put "$SRC/common/specs/_TEMPLATE_DESIGN.md" specs/_TEMPLATE_DESIGN.md
 
 # --- 4. CI
 case "$CI" in

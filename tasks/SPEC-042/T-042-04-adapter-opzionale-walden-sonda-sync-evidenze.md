@@ -2,12 +2,12 @@
 id: T-042-04
 spec: SPEC-042
 title: Adapter opzionale Walden: sonda walden.sh, new-spec/freeze Walden, sync-walden-tasks ed evidenze in finish
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/worker-2@mac
+claimed_at: 2026-12-14T20:58Z
+branch: task/T-042-04-adapter-opzionale-walden-sonda-sync-evidenze
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-042-02
@@ -53,3 +53,4 @@ Verificare che `bash`, `git` e `python3` siano eseguibili nell'ambiente corrente
 ## Note
 
 ## Log
+- 2026-12-14T20:58Z — andrea/worker-2@mac — claim (era todo)

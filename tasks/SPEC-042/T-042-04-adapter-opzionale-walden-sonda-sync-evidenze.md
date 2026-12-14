@@ -7,8 +7,8 @@ owner: andrea/worker-2@mac
 claimed_at: 2026-12-14T20:58Z
 branch: task/T-042-04-adapter-opzionale-walden-sonda-sync-evidenze
 delivered_commit: 628eb272b3fc5bebc54b042a8091591b97450dd0
-approved_commit: 
-review_round:
+approved_commit: 628eb272b3fc5bebc54b042a8091591b97450dd0
+review_round: 1
 criteria_format: ids
 depends_on: T-042-02
 level: forte
@@ -19,6 +19,7 @@ external_id:
 created_at: 2026-12-14T16:19Z
 review_mode: report
 delivery_base: e077844c759656de9b4e0348c6c674d4cac5019d
+review_report: reviews/T-042-04/round-1.json
 ---
 
 # T-042-04 — Adapter opzionale Walden: sonda walden.sh, new-spec/freeze Walden, sync-walden-tasks ed evidenze in finish
@@ -59,3 +60,4 @@ Verificare che `bash`, `git` e `python3` siano eseguibili nell'ambiente corrente
 - 2026-12-14T20:58Z — andrea/worker-2@mac — preflight ok
 - 2026-12-14T20:59Z — andrea/worker-2@mac — preflight ok
 - 2026-12-14T21:38Z — andrea/orchestratore@mac — deliver 628eb272b3fc5bebc54b042a8091591b97450dd0 — owner andrea/worker-2@mac — merge pulito su develop, test-walden-adapter.sh 126/126 e test-sdd-trace-brief-finish.sh 89/89 ok — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-14T21:43Z — andrea/orchestratore@mac — review approve 628eb272b3fc5bebc54b042a8091591b97450dd0 — giro 1 — revisore andrea/revisore@mac — reviews/T-042-04/round-1.json — persona=andrea — membro=n/d — modello=n/d

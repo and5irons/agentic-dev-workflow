@@ -27,6 +27,99 @@ def output(*command, cwd=None):
 
 
 GRAPHIFY_URL = 'https://github.com/Graphify-Labs/graphify'
+WALDEN_GO_INSTALL = 'go install github.com/andrearaponi/walden/cmd/walden@v0.10.4'
+WALDEN_RELEASE_URL = 'https://github.com/andrearaponi/walden'
+
+
+def walden_install_hint():
+    # Unica istruzione coerente con la piattaforma: mai installazione o download automatici.
+    if shutil.which('go') is not None:
+        return WALDEN_GO_INSTALL
+    return WALDEN_RELEASE_URL
+
+
+def find_walden_bin():
+    found = shutil.which('walden')
+    if found:
+        return found
+    local_bin = Path.home() / '.local' / 'bin' / 'walden'
+    if local_bin.is_file() and os.access(str(local_bin), os.X_OK):
+        return str(local_bin)
+    return None
+
+
+def walden_probe_status(scaffold):
+    probe = scaffold / 'common' / 'tools' / 'probes' / 'walden.sh'
+    result = subprocess.run(['bash', str(probe)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            universal_newlines=True)
+    detail = result.stdout.strip()
+    if result.returncode == 0:
+        return True, detail, find_walden_bin()
+    return False, detail, None
+
+
+def resolve_spec_engine(args, questions, scaffold):
+    if args.spec_engine is not None:
+        engine = args.spec_engine
+        if not questions.interactive:
+            questions.answers.pop('SPEC_ENGINE', None)
+    elif not questions.interactive:
+        engine = questions.ask('SPEC_ENGINE', 'Motore delle specifiche (SPEC_ENGINE)', 'sdd', ('sdd', 'walden', 'legacy'))
+    elif os.isatty(3):
+        engine = questions.ask('SPEC_ENGINE', 'Motore delle specifiche (SPEC_ENGINE)', 'sdd', ('sdd', 'walden', 'legacy'))
+    else:
+        engine = 'sdd'
+
+    walden_ok, walden_detail, walden_bin = False, '', None
+    if engine == 'walden':
+        walden_ok, walden_detail, walden_bin = walden_probe_status(scaffold)
+        if not walden_ok:
+            hint = walden_install_hint()
+            print('⚠ CLI walden non disponibile o non compatibile ({}).'.format(walden_detail), file=sys.stderr)
+            print('  Nessuna installazione automatica eseguita. Installa manualmente:', file=sys.stderr)
+            print('    {}'.format(hint), file=sys.stderr)
+            if questions.interactive:
+                engine = questions.ask(
+                    'SPEC_ENGINE_FALLBACK',
+                    'CLI walden non disponibile/compatibile. Scegli fallback',
+                    'sdd',
+                    ('sdd', 'legacy'),
+                )
+    return engine, walden_ok, walden_detail, walden_bin
+
+
+def walden_preview(target, spec_engine, walden_ok, walden_detail, init_walden):
+    if spec_engine != 'walden':
+        return 'Motore specifiche: {}'.format(spec_engine)
+    if walden_ok:
+        if (target / '.walden').is_dir():
+            return 'Motore specifiche: walden ({}; directory .walden/ già presente).'.format(walden_detail)
+        if init_walden:
+            return ("Motore specifiche: walden ({}; directory .walden/ assente — verrà inizializzata "
+                    "con 'walden repo init' via --init-walden).".format(walden_detail))
+        return ("Motore specifiche: walden ({}; directory .walden/ assente — esegui 'walden repo init' "
+                "nel progetto o usa --init-walden).".format(walden_detail))
+    return ('Avviso: CLI walden non disponibile o non compatibile ({}). '
+            'Nessuna installazione automatica eseguita. Installa manualmente: {}'.format(
+                walden_detail, walden_install_hint()))
+
+
+def walden_init_requested(args, questions, target, spec_engine, walden_ok):
+    if spec_engine != 'walden':
+        return False
+    if (target / '.walden').is_dir():
+        return False
+    if not walden_ok:
+        if args.init_walden:
+            print('⚠ --init-walden ignorato: CLI walden non disponibile o non compatibile.', file=sys.stderr)
+        return False
+    if args.init_walden:
+        return True
+    if not questions.interactive:
+        return False
+    print("Directory .walden/ assente: eseguire ora 'walden repo init' nel progetto? [y/N]: ",
+          end='', file=sys.stderr, flush=True)
+    return questions.input.readline().strip().lower() in ('y', 'yes', 's', 'si', 'sì')
 
 
 def graphify_status(target):
@@ -288,8 +381,8 @@ def main():
         prog='init-wizard.sh', description='Configura il flusso in un repository Git esistente.',
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog='''--answers legge righe CHIAVE=valore senza eseguirle; # introduce un commento a inizio riga.
-Chiavi: STRUCTURE, BASE_BRANCH, STATE_BRANCH, BRANCH_TEMPLATE, IGNORE_BRANCHES,
-BRANCH_DEV (default BASE_BRANCH), BRANCH_RELEASE, BRANCH_STORE (opzionali),
+Chiavi: SPEC_ENGINE (sdd|walden|legacy, default sdd), STRUCTURE, BASE_BRANCH, STATE_BRANCH,
+BRANCH_TEMPLATE, IGNORE_BRANCHES, BRANCH_DEV (default BASE_BRANCH), BRANCH_RELEASE, BRANCH_STORE (opzionali),
 HOTFIX_MERGE_INTO (rami dei fix separati da virgola; default 'release, dev' se c'è BRANCH_RELEASE),
 PUSH, PUSH_META, PUSH_CODE, MAX_WORKERS, CI, TEAM, PERSON, CONFIRMED_BY, CONFIRM.
 Per ciascun livello BASE, FORTE, REVIEWER: CLIENT_<livello> e MODEL_<livello>.
@@ -300,6 +393,10 @@ Le chiavi omesse usano i default. Per applicare serve CONFIRM=yes.''')
     parser.add_argument('target', type=Path)
     parser.add_argument('--answers', type=Path)
     parser.add_argument('--dry-run', action='store_true')
+    parser.add_argument('--spec-engine', choices=('sdd', 'walden', 'legacy'), default=None,
+                        help='motore delle specifiche: sdd (default), walden oppure legacy')
+    parser.add_argument('--init-walden', action='store_true',
+                        help='con SPEC_ENGINE=walden, esegue walden repo init se .walden/ manca e la CLI è disponibile')
     parser.add_argument('--with-graphify', action='store_true',
                         help='dopo l\'installazione crea il Knowledge Graph dell\'hub eseguendo graphify (se disponibile; mai bloccante)')
     parser.add_argument('--with-subrepo-graphs', action='store_true',
@@ -315,7 +412,9 @@ Le chiavi omesse usano i default. Per applicare serve CONFIRM=yes.''')
         raise ValueError('target non è un repository Git; esegui prima git init')
     target = Path(top)
     q = Questions(args.answers)
+    spec_engine, walden_ok, walden_detail, walden_bin = resolve_spec_engine(args, q, scaffold)
     structure, settings = settings_for(q, target)
+    settings['SPEC_ENGINE'] = spec_engine
     origin = output('git', 'remote', 'get-url', 'origin', cwd=target)
     default_ci = 'gitlab' if 'gitlab' in origin else 'github' if 'github' in origin else 'none'
     ci = q.ask('CI', 'Piattaforma CI', default_ci, ('github', 'gitlab', 'none'))
@@ -338,7 +437,7 @@ Le chiavi omesse usano i default. Per applicare serve CONFIRM=yes.''')
         raise ValueError('catalogo client non disponibile')
     team = team_for(q, scaffold, preset, clients)
     config = shell_file((scaffold / 'common/.taskflow').read_text(encoding='utf-8'), settings)
-    command = ['bash', str(root / 'install.sh'), '--agentic', '--team', preset,
+    command = ['bash', str(root / 'install.sh'), '--agentic', '--spec-engine', spec_engine, '--team', preset,
                '--stack', 'godot' if preset == 'godot' else 'generic', '--base', settings['BASE_BRANCH'], '--ci', ci]
     if settings['PUSH'] == '0':
         command.append('--local')
@@ -359,6 +458,7 @@ Le chiavi omesse usano i default. Per applicare serve CONFIRM=yes.''')
             raise ValueError('serve un commit sul ramo base prima di poter creare STATE_BRANCH')
     print('Anteprima: {} ({})'.format(target, structure))
     print('Installazione: ' + ' '.join(shlex.quote(value) for value in command))
+    print(walden_preview(target, spec_engine, walden_ok, walden_detail, args.init_walden))
     if state_ref:
         print('Ramo locale da creare: {} (da {})'.format(state, settings['BASE_BRANCH']))
     permanent = [(key, value) for key, value in settings.items()
@@ -398,6 +498,14 @@ Le chiavi omesse usano i default. Per applicare serve CONFIRM=yes.''')
         command.insert(2, '--with-subrepo-graphs')
     subprocess.run(command, check=True, stdin=subprocess.DEVNULL,
                    env=dict(os.environ, TASKFLOW_NONINTERACTIVE='1'))
+    if walden_init_requested(args, q, target, spec_engine, walden_ok) and walden_bin:
+        print("→ Eseguo 'walden repo init' in {}".format(target), flush=True)
+        res = subprocess.run([walden_bin, 'repo', 'init'], cwd=target)
+        if res.returncode == 0:
+            print('✓ Walden inizializzato (.walden/).', flush=True)
+        else:
+            print("⚠ 'walden repo init' è terminato con errore (exit {}): riprova manualmente nel progetto.".format(res.returncode),
+                  file=sys.stderr)
     if state:
         print('Prima di gestire spec e task, porta la configurazione sul ramo di stato {}.'.format(state))
     return 0

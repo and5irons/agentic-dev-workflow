@@ -1,0 +1,56 @@
+---
+id: T-042-01
+spec: SPEC-042
+title: SPEC_ENGINE=sdd in .taskflow, template SDD (requirements.md EARS + design.md) e new-spec
+status: todo
+owner:
+claimed_at:
+branch:
+delivered_commit:
+approved_commit:
+review_round:
+criteria_format: ids
+depends_on:
+level: base
+requires:
+estimate: 35m
+external_spec:
+external_id:
+created_at: 2026-12-14T16:19Z
+---
+
+# T-042-01 — SPEC_ENGINE=sdd in .taskflow, template SDD (requirements.md EARS + design.md) e new-spec
+
+## Obiettivo
+Introdurre `SPEC_ENGINE=sdd|walden|legacy` (default `sdd` nei nuovi progetti, fallback `legacy` se assente nei progetti esistenti), i template SDD nativi (`requirements.md` in notazione EARS + `design.md` canonico) e il supporto in `task.sh new-spec`.
+
+## File toccati
+- `scaffold/common/.taskflow`
+- `specs/_TEMPLATE.md`
+- `scaffold/common/specs/_TEMPLATE.md`
+- `specs/_TEMPLATE_REQUIREMENTS.md` (nuovo)
+- `scaffold/common/specs/_TEMPLATE_REQUIREMENTS.md` (nuovo)
+- `specs/_TEMPLATE_DESIGN.md` (nuovo)
+- `scaffold/common/specs/_TEMPLATE_DESIGN.md` (nuovo)
+- `tools/task.sh`
+- `scaffold/common/tools/task.sh`
+- `tests/test-sdd-spec-phases.sh` (nuovo, parte 1)
+
+## Ambiente richiesto
+Solo git, bash e python3 (zero dipendenze esterne).
+
+## Verifica preliminare fattibilità
+Verificare che `bash` (compatibile bash 3.2 macOS), `git` e `python3` siano eseguibili nell'ambiente corrente prima di modificare file.
+
+## Livello del modello
+- `base`: configurazione, template Markdown SDD e aggiornamento mirato di `cmd_new_spec`.
+
+## Criteri di accettazione
+- [ ] AC-1: `scaffold/common/.taskflow` imposta `SPEC_ENGINE=sdd` come default per i nuovi progetti; in `task.sh`, se `SPEC_ENGINE` manca in un `.taskflow` esistente, il runtime assume `legacy` senza rompere i progetti esistenti; valori diversi da `sdd|walden|legacy` sono rifiutati da `task.sh check`.
+- [ ] AC-2: Esistono i template `specs/_TEMPLATE_REQUIREMENTS.md` (con esempio di ID `R1`, `R1.AC1`, notazione EARS, `Acceptance check:`, `NFR1`, `C1`, *Fuori scopo*) e `specs/_TEMPLATE_DESIGN.md` (con le 5 sezioni canoniche: *Architettura*, *Alternative considerate*, *Rischi e tradeoff*, *Piano di verifica*, *Copertura requisiti*), replicati in `scaffold/common/specs/`.
+- [ ] AC-3: Con `SPEC_ENGINE=sdd`, `task.sh new-spec "Titolo"` crea sia il manifest `specs/SPEC-NNN-<slug>.md` (con campi `spec_engine: sdd`, `phase_requirements: draft`, `phase_design: draft`, `phase_tasks: draft`) sia `specs/SPEC-NNN/requirements.md` e `specs/SPEC-NNN/design.md`; con `--legacy` o `SPEC_ENGINE=legacy` mantiene il comportamento classico a file singolo.
+- [ ] AC-4: `tools/task.sh` e `scaffold/common/tools/task.sh` (e i template) sono identici; i test dedicati e `bash tools/task.sh check` passano.
+
+## Note
+
+## Log

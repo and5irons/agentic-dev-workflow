@@ -55,10 +55,10 @@ bash install.sh --wizard /percorso/del/progetto
 bash tools/init-wizard.sh /percorso/del/progetto
 ```
 
-Il questionario distingue fra `mono-repo`, `protected-pr` (ramo base protetto, stato separato e integrazione via PR) e `hub-multi-repo` (hub con repo fratelli). Ti chiede rami, CI, squadra, client e modelli per lavorazioni `base`, `forte` e revisione. Mostra il comando d’installazione, `.taskflow` e `team.tsv` prima di chiedere conferma. Non esegue commit o push e non modifica le protezioni configurate sul remoto.
+Il questionario imposta come default lo **Spec-Driven Development nativo** (`SPEC_ENGINE=sdd`, puro Markdown + Git, zero dipendenze esterne; opzionali `--spec-engine walden` o `--spec-engine legacy`), distingue fra `mono-repo`, `protected-pr` (ramo base protetto, stato separato e integrazione via PR) e `hub-multi-repo` (hub con repo fratelli). Ti chiede rami, CI, squadra, client e modelli per lavorazioni `base`, `forte` e revisione. Mostra il comando d’installazione, `.taskflow` e `team.tsv` prima di chiedere conferma. Non esegue commit o push e non modifica le protezioni configurate sul remoto.
 
 - **`--dry-run`** mostra l’anteprima senza scrivere file o creare rami. Funziona con il questionario interattivo o con un file di risposte.
-- **`--answers <file>`** usa risposte non interattive in formato `CHIAVE=valore`, con commenti su righe che iniziano con `#`. Il file viene letto come dati, non eseguito; alle chiavi omesse si applicano i default. Consulta `bash tools/init-wizard.sh --help` per le chiavi, comprese `REPOS`, `BASE_BRANCH_<repo>` e `FINISH_MODE_<repo>` per l’hub.
+- **`--answers <file>`** usa risposte non interattive in formato `CHIAVE=valore`, con commenti su righe che iniziano con `#`. Il file viene letto come dati, non eseguito; alle chiavi omesse si applicano i default (`SPEC_ENGINE=sdd`). Consulta `bash tools/init-wizard.sh --help` per le chiavi, comprese `SPEC_ENGINE`, `REPOS`, `BASE_BRANCH_<repo>` e `FINISH_MODE_<repo>` per l’hub (con `SPEC_ENGINE=walden` esiste anche `--init-walden`, attivo solo se la CLI `walden` è già installata).
 
 Esempio `risposte.env` per un progetto locale:
 
@@ -145,7 +145,7 @@ Quello che è segnato *in arrivo* è già specificato e congelato, ma non ancora
 ### 6. Un task che richiede un ambiente particolare, la squadra e il modello — in parte *in arrivo* (SPEC-003, SPEC-006)
 
 - **Quando:** il task ha bisogno di un emulatore Android, di Xcode, di Godot… e non vuoi che un agente consumi token su un lavoro che non può finire.
-- **Già disponibile:** lo specialista scrive nel task `requires: android-emulator, jdk17` e, nella sezione *Ambiente richiesto*, il perché; `check` rifiuta capacità che non hanno una sonda. Il catalogo in `tools/probes/` copre `git`, `network:<host>`, `python3`, `node`, `jdk<N>`, `android-sdk`, `android-emulator`, `adb-device`, `xcode`, `ios-simulator`, `godot4`, `gh`, `glab`, `herdr`; il progetto aggiunge o sostituisce le sue in `tools/probes.local/`. `task.sh preflight T-000-01` esegue le sonde e dice cosa manca e come procurarlo; in modalità agentica `worktree` lo esegue da solo e non apre il checkout se manca qualcosa (`--skip-preflight "motivo"` per saltarlo, con il motivo nel log). L'esito finisce nel log del task con chi e dove.
+- **Già disponibile:** lo specialista scrive nel task `requires: android-emulator, jdk17` e, nella sezione *Ambiente richiesto*, il perché; `check` rifiuta capacità che non hanno una sonda. Il catalogo in `tools/probes/` copre `git`, `network:<host>`, `python3`, `node`, `jdk<N>`, `android-sdk`, `android-emulator`, `adb-device`, `xcode`, `ios-simulator`, `godot4`, `gh`, `glab`, `herdr`, `walden` (opzionale); il progetto aggiunge o sostituisce le sue in `tools/probes.local/`. `task.sh preflight T-000-01` esegue le sonde e dice cosa manca e come procurarlo; in modalità agentica `worktree` lo esegue da solo e non apre il checkout se manca qualcosa (`--skip-preflight "motivo"` per saltarlo, con il motivo nel log). L'esito finisce nel log del task con chi e dove.
 - **Squadra per tecnologia:** all'installazione `--team kmp|godot|web|generic` (anche dopo, con `--update --team …`) scrive in `team.tsv` una squadra proposta: per ogni membro `persona@macchina`, ruolo, profilo, client, modello, effort, skill, capacità dichiarate e livelli (`base`, `forte` o entrambi). Senza `--team` non c'è squadra e nessun vincolo. È una proposta: finché una persona non compila la riga `# confermato:` (es. `# confermato: andrea 2026-12-06`), `check` fallisce e la modalità agentica non assegna task. `check` controlla anche colonne, capacità con sonda, livelli, e che specialista e revisore siano `forte`. Con lo stack kmp arriva il profilo `mobile-dev` per Claude Code (`.claude/agents/`) e Codex (`.codex/agents/`). Se un preflight fallisce, elenca chi nella squadra dichiara la capacità mancante.
 - **Livello del modello:** ogni task dichiara `level: base` (lavoro meccanico, criteri chiari: costa meno token) o `level: forte` (analisi, scelte di progetto; è il default). `list` ha la colonna *livello* e la postazione il campo `level`. `task.sh who-can T-000-01` elenca i membri che coprono `requires:` e il livello del task (un task `forte` esclude chi è solo `base`); `--mine` mostra solo la tua squadra.
 - **Modello e avvio:** un task `base` respinto passa a `forte`. Il launcher dello scaffold legge client e modello da `team.tsv` con `--member` e avvia lo stesso brief da Herdr o con `--direct` (T-006-03, T-006-04).
@@ -157,6 +157,20 @@ Quello che è segnato *in arrivo* è già specificato e congelato, ma non ancora
 - **Quando:** `develop` accetta solo pull request approvate, oppure il codice sta in repository diversi da quello dei task.
 - **Configurazioni:** mono-repo (default), ramo protetto (`STATE_BRANCH` + `FINISH_MODE=pr`), hub con fratelli (`REPOS` e `repo:` nel task), ciascuna con il suo `.taskflow` d'esempio nella [guida](scaffold/common/WORKFLOW.md#tre-configurazioni-dove-vive-lo-stato-e-dove-si-integra-il-codice).
 - **Installazione:** `bash install.sh --agentic --state-branch taskflow/state --finish-mode pr --base develop /percorso/progetto`.
+
+## Spec-Driven Development nativo (`SPEC_ENGINE=sdd`, default) e adapter Walden
+
+Nei nuovi progetti la factory adotta come **default lo Spec-Driven Development nativo (`SPEC_ENGINE=sdd`)** in puro Markdown + Git, con **zero dipendenze esterne**, preservando integralmente i **task atomici autonomi** di Taskflow:
+
+- **Spec a 3 fasi (`requirements → design → tasks`):** `task.sh new-spec "Titolo"` crea il manifest `specs/SPEC-NNN-<slug>.md` (stato e fasi `phase_requirements`, `phase_design`, `phase_tasks`), `specs/SPEC-NNN/requirements.md` in **notazione EARS** (ID `R1`, `R1.AC1`, `NFR1`, `C1`, enunciati `The system SHALL` / `WHEN ...` / `WHILE ...` / `WHERE ...` / `IF ..., THEN ...`, una riga `Acceptance check:` per ogni AC e *Fuori scopo*) e `specs/SPEC-NNN/design.md` (5 sezioni canoniche: *Architettura*, *Alternative considerate*, *Rischi e tradeoff*, *Piano di verifica*, *Copertura requisiti*).
+- **Validazione, approvazione fasi e gate di `freeze`:**
+  - `bash tools/task.sh validate-spec SPEC-NNN [--json]` valida `requirements.md`, `design.md` e la mappatura `covers:` dei task;
+  - `bash tools/task.sh approve-phase SPEC-NNN requirements|design|tasks` (operazione umana, identità persona senza `/agente`) sigilla progressivamente le fasi nel manifest;
+  - `bash tools/task.sh freeze SPEC-NNN` verifica validazione SDD, tutte le fasi approvate e copertura completa degli AC (bypass registrato nel log: `--skip-sdd-check "<motivo>"`).
+- **Tracciabilità nativa:** `bash tools/task.sh trace SPEC-NNN [--json|--markdown]` ricostruisce la matrice `R*.AC* → Task (T-NNN-NN) → Stato & Referto di revisione`, evidenziando eventuali buchi. `task.sh brief` include automaticamente `requirements.md`, `design.md` e gli AC `covers:` del task; alla chiusura dell'ultimo task, `finish` inserisce il riepilogo `trace` in `docs/retrospettive/SPEC-NNN.md`.
+- **Continuità integrale dei task atomici autonomi:** ogni task resta un file autonomo `tasks/SPEC-NNN/T-NNN-NN-*.md` (creato con `new-task SPEC-NNN "Titolo" --covers "R1.AC1, R1.AC2"`), con claim Git, worktree, `repo:`, `depends_on:`, `level:`, `requires:`, `skills:`, `estimate:`, revisione indipendente e `finish`.
+- **Adapter opzionale Walden (`SPEC_ENGINE=walden` o `new-spec --walden-feature <slug>`):** per progetti che già usano la CLI `walden` (`>= v0.10.4`), verificata dalla sonda `tools/probes/walden.sh`. Supporta `task.sh sync-walden-tasks SPEC-NNN` (import idempotente dei leaf task in task autonomi Taskflow), `new-task --walden-task <leaf-id>`, validazione in `freeze` (`walden status --json` + `walden validate --all --json`, bypass `--skip-walden-check "<motivo>"`) ed evidenze in `finish` via CLI Walden. **La CLI `walden` non viene mai installata o scaricata automaticamente e i file sotto `.walden/` non vengono mai modificati a mano.**
+- **Fallback `SPEC_ENGINE=legacy`:** spec a file singolo `specs/SPEC-NNN-*.md` (o `new-spec --legacy`). I progetti esistenti privi di `SPEC_ENGINE` restano in modalità `legacy` senza migrazioni forzate; `install.sh --upgrade` mantiene `legacy` e propone l'attivazione opt-in di `sdd` (o `walden`).
 
 ## Knowledge Graph multi-repo opt-in e documentazione as-is compatta
 
@@ -212,7 +226,10 @@ bloccati
 ![Pagina della postazione: in alto ramo, stato della rete e worker attivi sul limite; sei contatori (in corso, lavorabili adesso, in revisione, da correggere, bloccati, decisioni tue); sotto le colonne con i task e i loro owner, e a destra le decisioni che aspettano una persona, chi lavora e l'avanzamento di ogni spec.](docs/img/postazione.png)
 
 La stessa postazione, in una pagina del browser che si aggiorna da sola. È in sola lettura e usa solo Python 3 con la
-libreria standard: niente da installare.
+libreria standard: niente da installare. `board --json` espone `spec_engine` e, per ogni spec SDD o Walden, l'oggetto
+`sdd` (stato fasi `requirements`/`design`/`tasks`, `ready_to_freeze` e conteggi `trace`); nella pagina web ogni spec
+mostra lo stepper compatto (`Req · Des · Tasks`), il riepilogo copertura AC e il visualizzatore in sola lettura di
+`requirements.md` e `design.md`.
 
 #### Come raggiungerla
 
@@ -258,13 +275,15 @@ Variante con un solo client (`--client claude`, tutti i membri su Claude con mod
 bash install.sh --agentic --team kmp --client claude --base develop --ci github /percorso/del/progetto
 ```
 
-Per aggiornare un progetto con il flusso spec/task già installato (aggiungi `--team …` per proporre la squadra):
+Per aggiornare un progetto con il flusso spec/task già installato (aggiungi `--team …` per proporre la squadra; sui
+progetti privi di `SPEC_ENGINE` mantiene `legacy` con scelta opt-in per `--spec-engine sdd` o `walden`):
 
 ```bash
-bash install.sh --update --agentic /percorso/del/progetto
+bash install.sh --upgrade --agentic /percorso/del/progetto
 ```
 
-L'installer copia gli strumenti nel progetto e abilita la modalità agentica in `.taskflow`.
+Nei nuovi progetti `install.sh` imposta `SPEC_ENGINE=sdd` di default (puoi passare `--spec-engine walden` o
+`--spec-engine legacy`). L'installer copia gli strumenti nel progetto e abilita la modalità agentica in `.taskflow`.
 Crea `CLAUDE.md` con la sezione del flusso anche senza squadra; per chi non usa Claude Code c'è `--no-claude-md`, che non crea né tocca `CLAUDE.md` mentre `AGENTS.md` riceve comunque la sezione.
 `task.sh install-hooks` non sovrascrive un `core.hooksPath` già impostato altrove: stampa la riga da aggiungere al pre-commit esistente, e `--force` forza il cambio.
 L'aggiornamento diventa disponibile agli altri cloni quando viene pubblicato sul ramo di integrazione.
@@ -276,11 +295,16 @@ La modalità richiede che gli operatori possano scrivere sul ramo di integrazion
 ### Ciclo completo: avvio, task, chiusura e retrospettiva
 
 1. **Avvio:** `bash tools/avvia.sh` apre la postazione in sola lettura su `http://127.0.0.1:4790/` (per fermarla: `bash tools/avvia.sh --stop`).
-2. **Spec e task:** lo **specialista** prepara la spec e i task con criteri verificabili, poi congela:
+2. **Spec e task (default `SPEC_ENGINE=sdd`):** lo **specialista** prepara `requirements.md` (notazione EARS `R1.AC1` + `Acceptance check:`), `design.md` e i task atomici autonomi con `--covers`, verifica con `validate-spec` e `trace`, mentre una persona approva le fasi e congela:
    ```bash
    bash tools/task.sh new-spec "Titolo"
-   bash tools/task.sh new-task SPEC-NNN "Titolo"
+   bash tools/task.sh new-task SPEC-NNN "Titolo" --covers "R1.AC1, R1.AC2"
+   bash tools/task.sh validate-spec SPEC-NNN
+   bash tools/task.sh approve-phase SPEC-NNN requirements
+   bash tools/task.sh approve-phase SPEC-NNN design
+   bash tools/task.sh approve-phase SPEC-NNN tasks
    bash tools/task.sh freeze SPEC-NNN
+   bash tools/task.sh trace SPEC-NNN
    ```
 3. **Giro dei task:** l'**orchestratore** prenota i task pronti (`bash tools/task.sh available`) e apre una worktree per ciascuno; ogni **worker** lavora in una sessione nuova, committa e pubblica; il **revisore** (identità diversa e sessione nuova) verifica lo SHA consegnato e registra il referto; l'owner integra:
    ```bash

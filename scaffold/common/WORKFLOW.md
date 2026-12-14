@@ -9,9 +9,12 @@ Con `AGENTIC=1`, segui [il flusso agentico](AGENTIC.md) per prenotazione, worktr
 
 Per una nuova installazione agentica, dal clone che distribuisce il flusso lancia
 `bash install.sh --wizard /percorso/del/progetto` (oppure `bash tools/init-wizard.sh /percorso/del/progetto`).
-Il questionario configura repository singolo, ramo base protetto o hub con repository fratelli,
-e concorda rami, CI, squadra, client e modelli per livello. Usa `--dry-run` per vedere `.taskflow`
-e `team.tsv` senza scriverli; con `--answers <file>` puoi ripetere una configurazione già discussa.
+Il questionario imposta come default lo **Spec-Driven Development nativo** (`SPEC_ENGINE=sdd`, zero dipendenze
+esterne; opzionali `--spec-engine walden` o `--spec-engine legacy`), configura repository singolo, ramo base
+protetto o hub con repository fratelli, e concorda rami, CI, squadra, client e modelli per livello. Usa `--dry-run`
+per vedere `.taskflow` e `team.tsv` senza scriverli; con `--answers <file>` puoi ripetere una configurazione già
+discussa. Su progetti esistenti privi di `SPEC_ENGINE`, `install.sh --upgrade` mantiene `legacy` e propone
+l’attivazione opt-in di `sdd` (o `walden`).
 Una persona approva l’installazione e la squadra prima della scrittura; il wizard non fa commit né push.
 Poi esegui `bash tools/task.sh check` nella radice del progetto prima di aprire la prima spec.
 
@@ -36,25 +39,73 @@ Se `.taskflow` ha `PUSH=0` e `BRANCHES=0` (installazione con `--local`):
 ## Ciclo
 
 ```
- 1. SPEC (draft)        task.sh new-spec "Titolo"           → specs/SPEC-NNN-*.md
-    compila: requisito funzionale · struttura · impatto sul codice · fuori scopo
- 2. TASK                task.sh new-task SPEC-NNN "Titolo" [--depends T-..]
-    atomici: 1 task = 1 ramo = 1 PR, criteri di accettazione verificabili (vedi «Task atomici e parallelizzabili»)
+ 1. SPEC (draft, SDD)   task.sh new-spec "Titolo"
+    con SPEC_ENGINE=sdd (default): crea manifest specs/SPEC-NNN-*.md +
+    specs/SPEC-NNN/requirements.md (EARS: R1.AC1 + Acceptance check:) + design.md (5 sezioni)
+    approvazione umana per fase: task.sh approve-phase SPEC-NNN requirements|design
+ 2. TASK                task.sh new-task SPEC-NNN "Titolo" [--depends T-..] [--covers "R1.AC1, R1.AC2"]
+    atomici e autonomi: 1 task = 1 ramo = 1 PR, criteri verificabili (vedi «Task atomici e parallelizzabili»)
+    validazione + approvazione: task.sh validate-spec SPEC-NNN [--json] ; task.sh approve-phase SPEC-NNN tasks
     → commit + push della spec in draft, revisione dei colleghi
  3. FREEZE              task.sh freeze SPEC-NNN             (push su develop)
+    in SDD verifica validate-spec, fasi approvate e copertura AC (bypass: --skip-sdd-check "<motivo>")
     da qui la spec NON si modifica: hook e CI lo bloccano.
     Cambiano i requisiti? → nuova spec con `amends: SPEC-NNN`.
  4. PRENOTA             task.sh available ; task.sh claim T-NNN-NN
     push immediato su develop = lock. Se un collega l'ha preso un attimo prima,
     il push viene rifiutato e lo script si ferma: scegline un altro.
     Crea e ti sposta sul ramo task/…
- 5. SVILUPPA            commit sul ramo quando vuoi
+ 5. SVILUPPA            commit sul ramo quando vuoi (tracciabilità: task.sh trace SPEC-NNN)
  6. RILASCIA            un solo comando, da qualunque punto del ramo task:
     a) finito:   task.sh finish            (commit + push + merge su develop + push + task done)
     b) ti fermi: task.sh pause "motivo"    (salva+pusha il ramo, libera il task)
        il task torna prenotabile; chi lo riprende con `claim` ritrova il tuo ramo.
-    Quando tutti i task sono done la spec passa da sola a `done`.
+    Quando tutti i task sono done la spec passa da sola a `done` e la bozza di retrospettiva
+    include il riepilogo `trace` (copertura AC → Task → Referto).
 ```
+
+## Spec-Driven Development nativo (`SPEC_ENGINE=sdd`, default) e adapter Walden
+
+In `.taskflow`, `SPEC_ENGINE` seleziona il motore delle specifiche:
+
+- **`SPEC_ENGINE=sdd` (default per i nuovi progetti):** Spec-Driven Development nativo in puro Markdown + Git,
+  senza dipendenze esterne.
+  - `task.sh new-spec "Titolo"` genera il manifest `specs/SPEC-NNN-<slug>.md` (stato, politica rami, target,
+    stato fasi `phase_requirements`, `phase_design`, `phase_tasks`), `specs/SPEC-NNN/requirements.md` e
+    `specs/SPEC-NNN/design.md`.
+  - **`requirements.md` in notazione EARS:** usa ID stabili (`R1`, `R1.AC1`, `NFR1`, `C1`), enunciati EARS
+    (`The system SHALL`, `WHEN ..., the system SHALL`, `WHILE ..., the system SHALL`, `WHERE ..., the system SHALL`,
+    `IF ..., THEN the system SHALL`), una riga `Acceptance check:` per ogni `R*.AC*` e la sezione *Fuori scopo*.
+  - **`design.md` canonico:** 5 sezioni (*Architettura*, *Alternative considerate*, *Rischi e tradeoff*,
+    *Piano di verifica*, *Copertura requisiti*).
+  - **Validazione, approvazione fasi e gate di `freeze`:**
+    - `task.sh validate-spec SPEC-NNN [--json] [--phase requirements|design|tasks]` verifica presenza, notazione EARS,
+      `Acceptance check:`, unicità degli ID, sezioni di `design.md` e mappatura `covers:` dei task.
+    - `task.sh approve-phase SPEC-NNN requirements|design|tasks` è un'operazione umana (identità persona senza `/agente`)
+      che sigilla progressivamente le fasi nel manifest della spec.
+    - `task.sh freeze SPEC-NNN` esegue la validazione SDD, verifica le 3 fasi approvate e che ogni `R*.AC*` sia coperto
+      da almeno un task (bypass esplicito registrato nel log: `--skip-sdd-check "<motivo>"`).
+  - **Tracciabilità nativa:** `task.sh trace SPEC-NNN [--json|--markdown]` produce la matrice
+    `R*.AC* → Task (T-NNN-NN) → Stato & Referto di revisione`, segnalando eventuali buchi (AC scoperti, task senza
+    `covers:`, AC non verificati). `task.sh brief` include automaticamente `requirements.md`, `design.md` e gli AC
+    coperti dal task; `finish` sull'ultimo task include il riepilogo `trace` in `docs/retrospettive/SPEC-NNN.md`.
+- **Continuità integrale dei task atomici autonomi:** in tutti i motori i task restano file autonomi
+  `tasks/SPEC-NNN/T-NNN-NN-*.md` con claim Git, worktree, `repo:`, `depends_on:`, `level:`, `requires:`, `skills:`,
+  `estimate:`, `covers:` (lista ID `R*.AC*` passata via `new-task --covers "R1.AC1, R1.AC2"`), revisione indipendente
+  e `finish`.
+- **Adapter opzionale Walden (`SPEC_ENGINE=walden` o `new-spec --walden-feature <slug>`):** per progetti che usano già
+  la CLI `walden` (`>= v0.10.4`), rilevata dalla sonda `tools/probes/walden.sh` (in `PATH` o `$HOME/.local/bin/walden`).
+  - `new-spec` collega/inizializza `.walden/specs/<slug>/` (`walden_feature:` + `external_spec:`);
+  - `task.sh sync-walden-tasks SPEC-NNN` importa in modo idempotente i leaf task di Walden in task autonomi
+    `tasks/SPEC-NNN/T-NNN-NN-*.md` preservando i campi operativi (`repo:`, `depends_on:`, `level:`, ecc.), e
+    `task.sh new-task SPEC-NNN "Titolo" --walden-task <leaf-id>` permette di collegare un singolo task;
+  - `freeze` valida via `walden status --json` + `walden validate --all --json` (bypass `--skip-walden-check "<motivo>"`);
+  - `finish` integra evidenze e verifica via CLI Walden (`walden task complete`/`verify`/`trace`/`release check`).
+  - **Vincoli di sicurezza:** la factory **non installa né scarica mai** automaticamente la CLI `walden`, e **non modifica
+    mai a mano** i file sotto `.walden/` (tutto passa dalla CLI `walden`).
+- **Fallback `SPEC_ENGINE=legacy`:** spec a file singolo `specs/SPEC-NNN-*.md` (usabile anche su singola spec con
+  `new-spec --legacy`). Sui progetti esistenti privi di `SPEC_ENGINE` in `.taskflow` vale `legacy` per piena
+  retrocompatibilità; `install.sh --upgrade` mantiene `legacy` e propone l'attivazione opt-in di `sdd` o `walden`.
 
 ## Evolutive per una versione futura
 
@@ -160,10 +211,14 @@ Nei progetti hub multi-repo (`REPOS` configurato), eseguire Graphify solo sui `.
 
 ## Comandi utili
 ```bash
-tools/task.sh install-hooks     # una volta per clone: attiva il pre-commit
-tools/task.sh list [stato]      # panoramica
-tools/task.sh mine              # i miei task in corso
-tools/task.sh check             # validazioni (le fa anche la CI)
+tools/task.sh install-hooks                              # una volta per clone: attiva il pre-commit
+tools/task.sh validate-spec SPEC-NNN [--json]            # valida requirements.md (EARS), design.md e covers:
+tools/task.sh approve-phase SPEC-NNN requirements|design|tasks  # approvazione umana fase SDD
+tools/task.sh trace SPEC-NNN [--json|--markdown]         # matrice AC → Task → Stato & Referto
+tools/task.sh sync-walden-tasks SPEC-NNN                 # (opzionale) sincronizza leaf task da Walden
+tools/task.sh list [stato]                               # panoramica
+tools/task.sh mine                                       # i miei task in corso
+tools/task.sh check                                      # validazioni (le fa anche la CI)
 ```
 
 ## Regole

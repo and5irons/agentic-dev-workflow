@@ -2,7 +2,7 @@
 id: T-042-07
 spec: SPEC-042
 title: Documentazione, profili agente e rigenerazione dist/SKILL.single.md
-status: in-review
+status: done
 owner: andrea/worker-1@mac
 claimed_at: 2026-12-14T23:11Z
 branch: task/T-042-07-documentazione-profili-agente-e-skill-single
@@ -61,3 +61,4 @@ Verificare che `python3 tools/build-single.py` e `bash tools/task.sh check` sian
 - 2026-12-14T23:11Z — andrea/worker-1@mac — preflight ok
 - 2026-12-14T23:17Z — andrea/orchestratore@mac — deliver f30e63e423067b86e5e7dce3c12ed03cbd7e2814 — owner andrea/worker-1@mac — docs, parita' scaffold/common, dist/SKILL.single.md (86 blocchi) e task.sh check ok — persona=andrea — membro=n/d — modello=n/d
 - 2026-12-14T23:18Z — andrea/orchestratore@mac — review approve f30e63e423067b86e5e7dce3c12ed03cbd7e2814 — giro 1 — revisore andrea/revisore@mac — reviews/T-042-07/round-1.json — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-14T23:18Z — andrea/worker-1@mac — done

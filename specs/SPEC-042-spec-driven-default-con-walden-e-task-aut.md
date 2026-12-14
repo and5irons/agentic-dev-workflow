@@ -1,7 +1,7 @@
 ---
 id: SPEC-042
 title: Spec-Driven Development nativo di default con task autonomi e adapter opzionale Walden
-status: frozen
+status: done
 author: and5irons@andferriw2
 created_at: 2026-12-14T16:19Z
 frozen_at: 2026-12-14T16:27Z

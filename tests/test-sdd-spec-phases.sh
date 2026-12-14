@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Suite isolata per SPEC-042 (T-042-01):
-# SPEC_ENGINE=sdd|walden|legacy, template SDD (requirements.md EARS + design.md) e task.sh new-spec.
+# Suite isolata per SPEC-042 (T-042-01 + T-042-02):
+# SPEC_ENGINE=sdd|walden|legacy, template SDD, new-spec, validate-spec, approve-phase e gate SDD in freeze/check.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd -P)"
@@ -227,12 +227,459 @@ git -C "$TMP/b" add specs/SPEC-000/requirements.md
 assert_eq "check --staged: modifica requirements.md consentita mentre SPEC-000 è draft" "$(cd "$TMP/b" && as_exit bash tools/task.sh check --staged)" 0
 git -C "$TMP/b" commit -qm "spec: aggiorna bozza requirements" && git -C "$TMP/b" push -q origin develop
 
-(cd "$TMP/b" && bash tools/task.sh freeze SPEC-000 >/dev/null)
+(cd "$TMP/b" && bash tools/task.sh freeze SPEC-000 --skip-sdd-check "test check staged" >/dev/null)
 printf '\n- modifica post-freeze\n' >> "$TMP/b/specs/SPEC-000/requirements.md"
 git -C "$TMP/b" add specs/SPEC-000/requirements.md
 assert_eq "check --staged: modifica requirements.md bloccata dopo freeze" "$(cd "$TMP/b" && as_exit bash tools/task.sh check --staged)" 1
 git -C "$TMP/b" restore --source=HEAD --staged --worktree -- specs/SPEC-000/requirements.md
 assert_eq "check finale pulito su repo SDD remoto" "$(cd "$TMP/b" && as_exit bash tools/task.sh check)" 0
+
+echo "=== 6. T-042-02 AC-1: validate-spec [--json] (EARS, Acceptance check, duplicati, design, covers) ==="
+repo_val="$TMP/repo-sdd-val"
+init_repo_base "$repo_val"
+cat > "$repo_val/.taskflow" <<'EOF'
+BASE_BRANCH=develop
+REMOTE=origin
+BRANCH_PREFIX=task/
+PUSH=0
+BRANCHES=0
+AGENTIC=0
+SPEC_ENGINE=sdd
+EOF
+git -C "$repo_val" add -A && git -C "$repo_val" commit -qm init
+
+(cd "$repo_val" && bash tools/task.sh new-spec "Validazione SDD" >/dev/null)
+# Scrive requirements.md con tutte e 5 le forme EARS e varianti case-insensitive
+cat > "$repo_val/specs/SPEC-000/requirements.md" <<'EOF'
+# SPEC-000 — Validazione SDD · Requisiti
+
+## Requisiti funzionali
+
+### R1 — Forme EARS
+- **R1.AC1**: The system SHALL persist every record atomically.
+  - Acceptance check: `bash tests/r1-ac1.sh`
+- **R1.AC2**: WHEN a client sends a valid request, the system shall return HTTP 200.
+  - Acceptance check: `bash tests/r1-ac2.sh`
+- **R1.AC3**: WHILE maintenance mode is active, The System SHALL reject write operations.
+  - Acceptance check: `bash tests/r1-ac3.sh`
+- **R1.AC4**: WHERE --json is specified, the system SHALL emit valid JSON on stdout.
+  - Acceptance check: `bash tests/r1-ac4.sh`
+- **R1.AC5**: IF input is malformed, then the system shall exit with a non-zero code.
+  - Acceptance check: `bash tests/r1-ac5.sh`
+EOF
+cat > "$repo_val/specs/SPEC-000/design.md" <<'EOF'
+# SPEC-000 — Validazione SDD · Design
+
+## Architettura
+Modulo validatore Python invocato da task.sh.
+
+## Alternative considerate
+| Alternativa | Pro | Contro | Esito |
+|---|---|---|---|
+| Python3 inline | Zero dipendenze | Serve python3 | Adottata |
+
+## Rischi e tradeoff
+- Retrocompatibilità garantita per spec legacy.
+
+## Piano di verifica
+- Eseguire `bash tests/test-sdd-spec-phases.sh`.
+
+## Copertura requisiti
+| Requisito / AC | Scelta di design / componente | Verifica prevista |
+|---|---|---|
+| R1.AC1 | Parser EARS | test-sdd-spec-phases.sh |
+| R1.AC2 | Parser EARS | test-sdd-spec-phases.sh |
+| R1.AC3 | Parser EARS | test-sdd-spec-phases.sh |
+| R1.AC4 | Output JSON | test-sdd-spec-phases.sh |
+| R1.AC5 | Gestione errori | test-sdd-spec-phases.sh |
+EOF
+
+val_txt="$(cd "$repo_val" && bash tools/task.sh validate-spec SPEC-000)"
+assert_eq "validate-spec valida (5 forme EARS + case-insensitive): exit 0" "$?" 0
+assert_contains "validate-spec testo: esito positivo" "$val_txt" "validazione SDD superata"
+
+val_json="$(cd "$repo_val" && bash tools/task.sh validate-spec SPEC-000 --json)"
+assert_eq "validate-spec --json valido: exit 0" "$?" 0
+val_json_check="$(VAL_JSON="$val_json" python3 - <<'PY'
+import json, os
+d = json.loads(os.environ["VAL_JSON"])
+assert d["ok"] is True
+assert d["spec"] == "SPEC-000"
+assert d["phases"]["requirements"]["acs"] == ["R1.AC1", "R1.AC2", "R1.AC3", "R1.AC4", "R1.AC5"]
+assert len(d["phases"]["design"]["sections"]) == 5
+assert d["errors"] == []
+print("VALID_JSON_OK")
+PY
+)"
+assert_eq "validate-spec --json: struttura completa e 5 AC" "$val_json_check" "VALID_JSON_OK"
+
+# Copertura in design tramite requisito padre R1
+cp "$repo_val/specs/SPEC-000/design.md" "$TMP/design-valid.bak"
+cat > "$repo_val/specs/SPEC-000/design.md" <<'EOF'
+# SPEC-000 — Design
+## Architettura
+A
+## Alternative considerate
+B
+## Rischi e tradeoff
+C
+## Piano di verifica
+D
+## Copertura requisiti
+| Requisito | Componente | Test |
+|---|---|---|
+| R1 | Core | suite |
+EOF
+assert_eq "validate-spec: tabella design che cita requisito padre R1 passa" "$(cd "$repo_val" && as_exit bash tools/task.sh validate-spec SPEC-000)" 0
+cp "$TMP/design-valid.bak" "$repo_val/specs/SPEC-000/design.md"
+
+# Difetto: EARS invalida (IF senza THEN, SHOULD, prosa italiana, trigger vuoto)
+cp "$repo_val/specs/SPEC-000/requirements.md" "$TMP/req-valid.bak"
+cat > "$repo_val/specs/SPEC-000/requirements.md" <<'EOF'
+# SPEC-000
+- **R1.AC1**: IF error occurs, the system SHALL log it.
+  - Acceptance check: `test 1`
+- **R1.AC2**: The system SHOULD handle requests.
+  - Acceptance check: `test 2`
+- **R1.AC3**: Il sistema deve fare qualcosa.
+  - Acceptance check: `test 3`
+- **R1.AC4**: WHEN , the system SHALL fail.
+  - Acceptance check: `test 4`
+- **R1.AC5**: The system SHALL
+  - Acceptance check: `test 5`
+EOF
+rc_ears=0
+bad_ears_json="$(cd "$repo_val" && bash tools/task.sh validate-spec SPEC-000 --json)" || rc_ears=$?
+assert_eq "validate-spec EARS invalida: exit non-zero" "$([ "$rc_ears" -ne 0 ] && echo 1 || echo 0)" 1
+ears_err_count="$(VAL_JSON="$bad_ears_json" python3 - <<'PY'
+import json, os
+d = json.loads(os.environ["VAL_JSON"])
+assert d["ok"] is False
+print(sum(1 for e in d["errors"] if "sintassi EARS" in e))
+PY
+)"
+assert_eq "validate-spec EARS invalida: segnala tutti e 5 gli AC errati" "$ears_err_count" 5
+
+# Difetto: Acceptance check mancante o vuoto
+cat > "$repo_val/specs/SPEC-000/requirements.md" <<'EOF'
+# SPEC-000
+- **R1.AC1**: The system SHALL do X.
+- **R1.AC2**: The system SHALL do Y.
+  - Acceptance check:
+EOF
+rc_chk=0
+bad_chk_out="$(cd "$repo_val" && bash tools/task.sh validate-spec SPEC-000)" || rc_chk=$?
+assert_eq "validate-spec Acceptance check mancante/vuoto: exit non-zero" "$([ "$rc_chk" -ne 0 ] && echo 1 || echo 0)" 1
+assert_contains "validate-spec segnala Acceptance check per R1.AC1" "$bad_chk_out" "R1.AC1"
+assert_contains "validate-spec segnala Acceptance check per R1.AC2" "$bad_chk_out" "R1.AC2"
+
+# Difetto: ID AC duplicati
+cat > "$repo_val/specs/SPEC-000/requirements.md" <<'EOF'
+# SPEC-000
+- **R1.AC1**: The system SHALL do X.
+  - Acceptance check: `test 1`
+- **R1.AC1**: The system SHALL do Y.
+  - Acceptance check: `test 2`
+EOF
+rc_dup=0
+bad_dup_out="$(cd "$repo_val" && bash tools/task.sh validate-spec SPEC-000)" || rc_dup=$?
+assert_eq "validate-spec AC duplicato: exit non-zero" "$([ "$rc_dup" -ne 0 ] && echo 1 || echo 0)" 1
+assert_contains "validate-spec segnala ID AC duplicato" "$bad_dup_out" "duplicato: R1.AC1"
+
+# Difetto: nessun R*.AC* (solo blockquote)
+cat > "$repo_val/specs/SPEC-000/requirements.md" <<'EOF'
+# SPEC-000
+> - **R1.AC1**: The system SHALL ignore blockquotes.
+EOF
+assert_eq "validate-spec senza R*.AC* reali: exit non-zero" "$(cd "$repo_val" && as_exit bash tools/task.sh validate-spec SPEC-000)" 1
+
+# Ripristina requirements valido e testa difetti design.md
+cp "$TMP/req-valid.bak" "$repo_val/specs/SPEC-000/requirements.md"
+cat > "$repo_val/specs/SPEC-000/design.md" <<'EOF'
+# SPEC-000
+## Architettura
+Solo architettura.
+## Copertura requisiti
+Nessuna tabella qui.
+EOF
+rc_des=0
+bad_des_json="$(cd "$repo_val" && bash tools/task.sh validate-spec SPEC-000 --json)" || rc_des=$?
+assert_eq "validate-spec design incompleto: exit non-zero" "$([ "$rc_des" -ne 0 ] && echo 1 || echo 0)" 1
+des_check="$(VAL_JSON="$bad_des_json" python3 - <<'PY'
+import json, os
+d = json.loads(os.environ["VAL_JSON"])
+assert d["ok"] is False
+missing = d["phases"]["design"]["missing_sections"]
+assert "Alternative considerate" in missing
+assert "Rischi e tradeoff" in missing
+assert "Piano di verifica" in missing
+assert any("tabella Markdown" in e for e in d["errors"])
+print("DESIGN_ERR_OK")
+PY
+)"
+assert_eq "validate-spec --json segnala sezioni mancanti e tabella assente" "$des_check" "DESIGN_ERR_OK"
+
+# Difetto: tabella di copertura che omette R1.AC5
+cat > "$repo_val/specs/SPEC-000/design.md" <<'EOF'
+# SPEC-000
+## Architettura
+A
+## Alternative considerate
+B
+## Rischi e tradeoff
+C
+## Piano di verifica
+D
+## Copertura requisiti
+| AC | Design | Verifica |
+|---|---|---|
+| R1.AC1 | x | y |
+| R1.AC2 | x | y |
+| R1.AC3 | x | y |
+| R1.AC4 | x | y |
+EOF
+rc_cov=0
+bad_cov_out="$(cd "$repo_val" && bash tools/task.sh validate-spec SPEC-000)" || rc_cov=$?
+assert_eq "validate-spec design tabella incompleta: exit non-zero" "$([ "$rc_cov" -ne 0 ] && echo 1 || echo 0)" 1
+assert_contains "validate-spec segnala R1.AC5 assente in tabella design" "$bad_cov_out" "R1.AC5"
+
+# Ripristina design valido e testa covers: non esistente in un task
+cp "$TMP/design-valid.bak" "$repo_val/specs/SPEC-000/design.md"
+(cd "$repo_val" && bash tools/task.sh new-task SPEC-000 "Task con covers invalido" >/dev/null)
+tf_val="$(find "$repo_val/tasks/SPEC-000" -name 'T-000-01-*.md' | head -1)"
+python3 - "$tf_val" <<'PY'
+from pathlib import Path
+import sys
+p = Path(sys.argv[1])
+p.write_text(p.read_text().replace("depends_on:", "covers: R1.AC1, R9.AC9\ndepends_on:"))
+PY
+rc_badcov=0
+bad_task_cov="$(cd "$repo_val" && bash tools/task.sh validate-spec SPEC-000)" || rc_badcov=$?
+assert_eq "validate-spec covers: inesistente: exit non-zero" "$([ "$rc_badcov" -ne 0 ] && echo 1 || echo 0)" 1
+assert_contains "validate-spec segnala R9.AC9 inesistente" "$bad_task_cov" "R9.AC9"
+
+# Spec inesistente con --json restituisce JSON valido ed exit non-zero
+rc_nospec=0
+nospec_json="$(cd "$repo_val" && bash tools/task.sh validate-spec SPEC-999 --json)" || rc_nospec=$?
+assert_eq "validate-spec SPEC-999 --json: exit non-zero" "$([ "$rc_nospec" -ne 0 ] && echo 1 || echo 0)" 1
+nospec_ok="$(VAL_JSON="$nospec_json" python3 - <<'PY'
+import json, os
+d = json.loads(os.environ["VAL_JSON"])
+print("OK" if d["ok"] is False and d["spec"] == "SPEC-999" else "BAD")
+PY
+)"
+assert_eq "validate-spec SPEC-999 --json: JSON valido con ok=false" "$nospec_ok" "OK"
+
+echo "=== 7. T-042-02 AC-2: approve-phase (identità persona, ordine, validazione, transact) ==="
+BARE2="$TMP/remote-sdd2.git"
+git init -q --bare -b develop "$BARE2"
+clone_remote2() {
+  git clone -q "$BARE2" "$1" 2>/dev/null
+  git -C "$1" config user.name Test
+  git -C "$1" config user.email test@example.invalid
+  git -C "$1" config commit.gpgsign false
+}
+clone_remote2 "$TMP/sdd2-seed"
+(
+  cd "$TMP/sdd2-seed"
+  mkdir -p tools specs tasks
+  cp "$ROOT/tools/task.sh" tools/task.sh
+  chmod +x tools/task.sh
+  cp "$ROOT/scaffold/common/.taskflow" .taskflow
+  cp "$ROOT/specs/_TEMPLATE.md" specs/_TEMPLATE.md
+  cp "$ROOT/specs/_TEMPLATE_REQUIREMENTS.md" specs/_TEMPLATE_REQUIREMENTS.md
+  cp "$ROOT/specs/_TEMPLATE_DESIGN.md" specs/_TEMPLATE_DESIGN.md
+  cp "$ROOT/tasks/_TEMPLATE.md" tasks/_TEMPLATE.md
+  touch tasks/.gitkeep
+  git add -A && git commit -qm "chore: init sdd2"
+  git push -q -u origin develop
+)
+clone_remote2 "$TMP/sdd2"
+
+(cd "$TMP/sdd2" && TASKFLOW_ME="andrea@mac" bash tools/task.sh new-spec "Flusso Approvazione Fasi" >/dev/null)
+mf_ap="$TMP/sdd2/specs/SPEC-000-flusso-approvazione-fasi.md"
+
+# Identità agente rifiutata (contiene /agente)
+assert_eq "approve-phase rifiuta identità agente (con /agente)" "$(cd "$TMP/sdd2" && TASKFLOW_ME="andrea/worker-1@mac" as_exit bash tools/task.sh approve-phase SPEC-000 requirements)" 1
+assert_contains "approve-phase fallito non modifica phase_requirements" "$(cat "$mf_ap")" "phase_requirements: draft"
+
+# Ordine forzato: design prima di requirements fallisce, tasks prima di design fallisce
+assert_eq "approve-phase design prima di requirements fallisce" "$(cd "$TMP/sdd2" && TASKFLOW_ME="andrea@mac" as_exit bash tools/task.sh approve-phase SPEC-000 design)" 1
+assert_eq "approve-phase tasks prima di design fallisce" "$(cd "$TMP/sdd2" && TASKFLOW_ME="andrea@mac" as_exit bash tools/task.sh approve-phase SPEC-000 tasks)" 1
+
+# Validazione su requirements: rompe EARS -> approve-phase requirements fallisce
+cp "$TMP/sdd2/specs/SPEC-000/requirements.md" "$TMP/sdd2-req.bak"
+printf '# SPEC-000\n- **R1.AC1**: testo non EARS.\n' > "$TMP/sdd2/specs/SPEC-000/requirements.md"
+git -C "$TMP/sdd2" add specs/SPEC-000/requirements.md && git -C "$TMP/sdd2" commit -qm "test: req rotto" && git -C "$TMP/sdd2" push -q origin develop
+assert_eq "approve-phase requirements fallisce con requirements.md invalido" "$(cd "$TMP/sdd2" && TASKFLOW_ME="andrea@mac" as_exit bash tools/task.sh approve-phase SPEC-000 requirements)" 1
+cp "$TMP/sdd2-req.bak" "$TMP/sdd2/specs/SPEC-000/requirements.md"
+git -C "$TMP/sdd2" add specs/SPEC-000/requirements.md && git -C "$TMP/sdd2" commit -qm "test: req valido" && git -C "$TMP/sdd2" push -q origin develop
+
+# Approva requirements con persona (PUSH_META=1 transact)
+assert_eq "approve-phase requirements riesce con persona" "$(cd "$TMP/sdd2" && TASKFLOW_ME="andrea@mac" as_exit bash tools/task.sh approve-phase SPEC-000 requirements)" 0
+assert_contains "manifest aggiornato: phase_requirements: approved" "$(cat "$mf_ap")" "phase_requirements: approved"
+assert_eq "approve-phase transact: remoto allineato dopo requirements" "$(git -C "$TMP/sdd2" rev-parse HEAD)" "$(git --git-dir="$BARE2" rev-parse develop)"
+assert_eq "approve-phase transact: working tree pulito" "$(git -C "$TMP/sdd2" status --porcelain)" ""
+# Idempotenza
+assert_eq "approve-phase requirements idempotente" "$(cd "$TMP/sdd2" && TASKFLOW_ME="andrea@mac" as_exit bash tools/task.sh approve-phase SPEC-000 requirements)" 0
+
+# Ancora impossibile approvare tasks senza design approved
+assert_eq "approve-phase tasks prima di design fallisce anche con requirements approved" "$(cd "$TMP/sdd2" && TASKFLOW_ME="andrea@mac" as_exit bash tools/task.sh approve-phase SPEC-000 tasks)" 1
+
+# Approva design
+assert_eq "approve-phase design riesce dopo requirements" "$(cd "$TMP/sdd2" && TASKFLOW_ME="andrea@mac" as_exit bash tools/task.sh approve-phase SPEC-000 design)" 0
+assert_contains "manifest aggiornato: phase_design: approved" "$(cat "$mf_ap")" "phase_design: approved"
+
+# Approva tasks: fallisce senza alcun task
+assert_eq "approve-phase tasks fallisce con 0 task" "$(cd "$TMP/sdd2" && TASKFLOW_ME="andrea@mac" as_exit bash tools/task.sh approve-phase SPEC-000 tasks)" 1
+
+# Crea task con covers invalido -> approve-phase tasks fallisce
+(cd "$TMP/sdd2" && TASKFLOW_ME="andrea@mac" bash tools/task.sh new-task SPEC-000 "Task uno" >/dev/null)
+tf_sdd2_1="$(find "$TMP/sdd2/tasks/SPEC-000" -name 'T-000-01-*.md' | head -1)"
+python3 - "$tf_sdd2_1" <<'PY'
+from pathlib import Path
+import sys
+p = Path(sys.argv[1])
+p.write_text(p.read_text().replace("depends_on:", "covers: R1.AC99\ndepends_on:"))
+PY
+git -C "$TMP/sdd2" add "$tf_sdd2_1" && git -C "$TMP/sdd2" commit -qm "test: covers invalido" && git -C "$TMP/sdd2" push -q origin develop
+assert_eq "approve-phase tasks fallisce se covers: punta ad AC inesistente" "$(cd "$TMP/sdd2" && TASKFLOW_ME="andrea@mac" as_exit bash tools/task.sh approve-phase SPEC-000 tasks)" 1
+
+# Corregge covers su R1.AC1 (copertura parziale: AC2 ancora scoperto) -> approve-phase tasks riesce
+python3 - "$tf_sdd2_1" <<'PY'
+from pathlib import Path
+import sys
+p = Path(sys.argv[1])
+p.write_text(p.read_text().replace("covers: R1.AC99", "covers: R1.AC1"))
+PY
+git -C "$TMP/sdd2" add "$tf_sdd2_1" && git -C "$TMP/sdd2" commit -qm "test: covers parziale R1.AC1" && git -C "$TMP/sdd2" push -q origin develop
+assert_eq "approve-phase tasks riesce con task esistente e covers valido" "$(cd "$TMP/sdd2" && TASKFLOW_ME="andrea@mac" as_exit bash tools/task.sh approve-phase SPEC-000 tasks)" 0
+assert_contains "manifest aggiornato: phase_tasks: approved" "$(cat "$mf_ap")" "phase_tasks: approved"
+assert_eq "approve-phase transact: remoto allineato dopo tasks" "$(git -C "$TMP/sdd2" rev-parse HEAD)" "$(git --git-dir="$BARE2" rev-parse develop)"
+
+echo "=== 8. T-042-02 AC-3: freeze SDD (blocco fasi/copertura, successo, --skip-sdd-check, --target, legacy) ==="
+# Tutte e 3 le fasi approvate, ma R1.AC2 non coperto -> freeze bloccato!
+rc_frz_cov=0
+frz_cov_out="$(cd "$TMP/sdd2" && TASKFLOW_ME="andrea@mac" bash tools/task.sh freeze SPEC-000 2>&1)" || rc_frz_cov=$?
+assert_eq "freeze SDD bloccato se manca copertura AC (R1.AC2)" "$([ "$rc_frz_cov" -ne 0 ] && echo 1 || echo 0)" 1
+assert_contains "freeze SDD segnala R1.AC2 scoperto" "$frz_cov_out" "R1.AC2"
+assert_contains "freeze bloccato mantiene status: draft" "$(cat "$mf_ap")" "status: draft"
+
+# Aggiunge secondo task che copre R1.AC2 -> freeze riesce!
+(cd "$TMP/sdd2" && TASKFLOW_ME="andrea@mac" bash tools/task.sh new-task SPEC-000 "Task due" >/dev/null)
+tf_sdd2_2="$(find "$TMP/sdd2/tasks/SPEC-000" -name 'T-000-02-*.md' | head -1)"
+python3 - "$tf_sdd2_2" <<'PY'
+from pathlib import Path
+import sys
+p = Path(sys.argv[1])
+p.write_text(p.read_text().replace("depends_on:", "covers: R1.AC2\ndepends_on:"))
+PY
+git -C "$TMP/sdd2" add "$tf_sdd2_2" && git -C "$TMP/sdd2" commit -qm "test: copre R1.AC2" && git -C "$TMP/sdd2" push -q origin develop
+assert_eq "freeze SDD riesce con fasi approved e copertura 100% AC" "$(cd "$TMP/sdd2" && TASKFLOW_ME="andrea@mac" as_exit bash tools/task.sh freeze SPEC-000)" 0
+assert_contains "freeze SDD: status: frozen" "$(cat "$mf_ap")" "status: frozen"
+assert_eq "check passa dopo freeze SDD completo" "$(cd "$TMP/sdd2" && as_exit bash tools/task.sh check)" 0
+
+# Seconda spec SDD senza fasi approvate: freeze bloccato; bypass con --skip-sdd-check vuoto rifiutato; bypass con motivo + --target riesce
+(cd "$TMP/sdd2" && TASKFLOW_ME="andrea@mac" bash tools/task.sh new-spec "Spec Bypass Corsia" >/dev/null)
+(cd "$TMP/sdd2" && TASKFLOW_ME="andrea@mac" bash tools/task.sh new-task SPEC-001 "Task bypass" >/dev/null)
+mf_bp="$TMP/sdd2/specs/SPEC-001-spec-bypass-corsia.md"
+
+rc_frz_ph=0
+frz_ph_out="$(cd "$TMP/sdd2" && TASKFLOW_ME="andrea@mac" bash tools/task.sh freeze SPEC-001 2>&1)" || rc_frz_ph=$?
+assert_eq "freeze SDD bloccato senza fasi approved" "$([ "$rc_frz_ph" -ne 0 ] && echo 1 || echo 0)" 1
+assert_contains "freeze SDD segnala fase requirements non approvata" "$frz_ph_out" "requirements"
+assert_eq "freeze --skip-sdd-check con motivo vuoto rifiutato" "$(cd "$TMP/sdd2" && TASKFLOW_ME="andrea@mac" as_exit bash tools/task.sh freeze SPEC-001 --skip-sdd-check '   ')" 1
+
+assert_eq "freeze SDD con --skip-sdd-check + --target futura riesce" "$(cd "$TMP/sdd2" && TASKFLOW_ME="andrea@mac" as_exit bash tools/task.sh freeze SPEC-001 --target futura --skip-sdd-check 'urgenza rilascio')" 0
+mf_bp_body="$(cat "$mf_bp")"
+assert_contains "bypass freeze: status: frozen" "$mf_bp_body" "status: frozen"
+assert_contains "bypass freeze: target: futura" "$mf_bp_body" "target: futura"
+assert_contains "bypass freeze: lane_branch impostato" "$mf_bp_body" "lane_branch: lane/SPEC-001-spec-bypass-corsia"
+assert_contains "bypass freeze: motivo nel frontmatter sdd_check_skipped" "$mf_bp_body" "sdd_check_skipped: urgenza rilascio"
+assert_contains "bypass freeze: motivo nel log del manifest" "$mf_bp_body" "skip-sdd-check: urgenza rilascio"
+assert_eq "check passa su spec SDD congelata con --skip-sdd-check" "$(cd "$TMP/sdd2" && as_exit bash tools/task.sh check)" 0
+
+# Ordine inverso: --skip-sdd-check prima di --target
+(cd "$TMP/sdd2" && TASKFLOW_ME="andrea@mac" bash tools/task.sh new-spec "Spec Bypass Ordine Inverso" >/dev/null)
+(cd "$TMP/sdd2" && TASKFLOW_ME="andrea@mac" bash tools/task.sh new-task SPEC-002 "Task inv" >/dev/null)
+assert_eq "freeze SDD con --skip-sdd-check prima di --target 2.0 riesce" "$(cd "$TMP/sdd2" && TASKFLOW_ME="andrea@mac" as_exit bash tools/task.sh freeze SPEC-002 --skip-sdd-check 'hotfix v2' --target 2.0)" 0
+assert_contains "bypass ordine inverso: target 2.0" "$(cat "$TMP/sdd2/specs/SPEC-002-spec-bypass-ordine-inverso.md")" "target: 2.0"
+
+# Spec --legacy in repo SDD si congela senza fasi né covers:
+(cd "$TMP/sdd2" && TASKFLOW_ME="andrea@mac" bash tools/task.sh new-spec "Spec Legacy Nel Repo SDD" --legacy >/dev/null)
+(cd "$TMP/sdd2" && TASKFLOW_ME="andrea@mac" bash tools/task.sh new-task SPEC-003 "Task legacy" >/dev/null)
+assert_eq "approve-phase rifiuta spec legacy" "$(cd "$TMP/sdd2" && TASKFLOW_ME="andrea@mac" as_exit bash tools/task.sh approve-phase SPEC-003 requirements)" 1
+assert_eq "freeze su spec --legacy riesce senza gate SDD" "$(cd "$TMP/sdd2" && TASKFLOW_ME="andrea@mac" as_exit bash tools/task.sh freeze SPEC-003)" 0
+assert_eq "check passa su repo con SDD + bypass + legacy" "$(cd "$TMP/sdd2" && as_exit bash tools/task.sh check)" 0
+
+echo "=== 9. T-042-02 AC-4: check su repo misto SDD + legacy e sul repository reale ==="
+repo_mix="$TMP/repo-sdd-mix"
+init_repo_base "$repo_mix"
+cat > "$repo_mix/.taskflow" <<'EOF'
+BASE_BRANCH=develop
+REMOTE=origin
+BRANCH_PREFIX=task/
+PUSH=0
+BRANCHES=0
+AGENTIC=0
+SPEC_ENGINE=sdd
+EOF
+git -C "$repo_mix" add -A && git -C "$repo_mix" commit -qm init
+
+# SPEC-000 storica legacy congelata (senza spec_engine né specs/SPEC-000/)
+(cd "$repo_mix" && TASKFLOW_ME="andrea@mac" bash tools/task.sh new-spec "Storica Legacy" --legacy >/dev/null)
+(cd "$repo_mix" && TASKFLOW_ME="andrea@mac" bash tools/task.sh new-task SPEC-000 "Task storico" >/dev/null)
+(cd "$repo_mix" && TASKFLOW_ME="andrea@mac" bash tools/task.sh freeze SPEC-000 >/dev/null)
+
+# SPEC-001 SDD attiva valida in draft
+(cd "$repo_mix" && TASKFLOW_ME="andrea@mac" bash tools/task.sh new-spec "SDD Attiva" >/dev/null)
+assert_eq "check su repo misto (legacy frozen + SDD draft valida) passa" "$(cd "$repo_mix" && as_exit bash tools/task.sh check)" 0
+
+# Corrompe EARS nella spec SDD attiva -> check fallisce
+cp "$repo_mix/specs/SPEC-001/requirements.md" "$TMP/mix-req.bak"
+printf '# SPEC-001\n- **R1.AC1**: nessuna sintassi EARS.\n' > "$repo_mix/specs/SPEC-001/requirements.md"
+assert_eq "check rileva EARS invalida in spec SDD attiva" "$(cd "$repo_mix" && as_exit bash tools/task.sh check)" 1
+cp "$TMP/mix-req.bak" "$repo_mix/specs/SPEC-001/requirements.md"
+
+# Ordine fasi corrotto nel manifest (phase_design: approved senza phase_requirements: approved) -> check fallisce
+mf_mix="$repo_mix/specs/SPEC-001-sdd-attiva.md"
+cp "$mf_mix" "$TMP/mix-mf.bak"
+python3 - "$mf_mix" <<'PY'
+from pathlib import Path
+import sys
+p = Path(sys.argv[1])
+p.write_text(p.read_text().replace("phase_design: draft", "phase_design: approved"))
+PY
+assert_eq "check rileva ordine fasi invalido nel manifest SDD" "$(cd "$repo_mix" && as_exit bash tools/task.sh check)" 1
+cp "$TMP/mix-mf.bak" "$mf_mix"
+
+# Spec SDD forzata a status: frozen senza fasi approved / senza copertura -> check fallisce
+python3 - "$mf_mix" <<'PY'
+from pathlib import Path
+import sys
+p = Path(sys.argv[1])
+t = p.read_text().replace("status: draft", "status: frozen").replace("frozen_at:", "frozen_at: 2026-12-14T17:00Z")
+p.write_text(t)
+PY
+assert_eq "check rileva spec SDD frozen senza fasi/copertura (e senza bypass)" "$(cd "$repo_mix" && as_exit bash tools/task.sh check)" 1
+cp "$TMP/mix-mf.bak" "$mf_mix"
+
+# approve-phase in modalità locale PUSH=0
+assert_eq "approve-phase requirements in modalità locale PUSH=0 riesce" "$(cd "$repo_mix" && TASKFLOW_ME="andrea@mac" as_exit bash tools/task.sh approve-phase SPEC-001 requirements)" 0
+assert_contains "PUSH=0 approve-phase aggiorna manifest" "$(cat "$mf_mix")" "phase_requirements: approved"
+assert_eq "check su repo misto torna verde dopo ripristino" "$(cd "$repo_mix" && as_exit bash tools/task.sh check)" 0
+
+# Spec con directory specs/SPEC-NNN/ presente anche senza spec_engine: sdd nel manifest è trattata come SDD
+(cd "$repo_mix" && TASKFLOW_ME="andrea@mac" bash tools/task.sh new-spec "SDD Da Directory" --legacy >/dev/null)
+(cd "$repo_mix" && TASKFLOW_ME="andrea@mac" bash tools/task.sh new-task SPEC-002 "Task dir" >/dev/null)
+mkdir -p "$repo_mix/specs/SPEC-002"
+cp "$repo_mix/specs/SPEC-001/requirements.md" "$repo_mix/specs/SPEC-002/requirements.md"
+cp "$repo_mix/specs/SPEC-001/design.md" "$repo_mix/specs/SPEC-002/design.md"
+assert_eq "freeze rileva spec SDD anche solo dalla presenza di specs/SPEC-002/" "$(cd "$repo_mix" && TASKFLOW_ME="andrea@mac" as_exit bash tools/task.sh freeze SPEC-002)" 1
+rm -rf "$repo_mix/specs/SPEC-002"
+
+# Repository reale con SPEC-000..SPEC-042 legacy
+assert_eq "check sul repository reale (spec storiche legacy) passa" "$(cd "$ROOT" && as_exit bash tools/task.sh check)" 0
 
 echo
 fails="$(grep -c '^FAIL$' "$RESULTS" || true)"

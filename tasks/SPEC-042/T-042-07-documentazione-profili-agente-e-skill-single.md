@@ -1,0 +1,55 @@
+---
+id: T-042-07
+spec: SPEC-042
+title: Documentazione, profili agente e rigenerazione dist/SKILL.single.md
+status: todo
+owner:
+claimed_at:
+branch:
+delivered_commit:
+approved_commit:
+review_round:
+criteria_format: ids
+depends_on: T-042-05, T-042-06
+level: base
+requires:
+estimate: 30m
+external_spec:
+external_id:
+created_at: 2026-12-14T16:19Z
+---
+
+# T-042-07 — Documentazione, profili agente e rigenerazione dist/SKILL.single.md
+
+## Obiettivo
+Aggiornare tutta la documentazione della factory e le copie in `scaffold/common/` per riflettere lo **Spec-Driven Development nativo (`SPEC_ENGINE=sdd`) come default** (notazione EARS, 3 fasi `requirements → design → tasks`, `validate-spec`, `approve-phase`, `trace`), la continuità dei task atomici autonomi e l'opzione **adapter Walden (`SPEC_ENGINE=walden`)**, rigenerando `dist/SKILL.single.md`.
+
+## File toccati
+- `AGENTIC.md`
+- `scaffold/common/AGENTIC.md`
+- `WORKFLOW.md`
+- `scaffold/common/WORKFLOW.md`
+- `AGENTS.md`
+- `scaffold/common/AGENTS.md`
+- `SKILL.md`
+- `README.md`
+- `dist/SKILL.single.md`
+
+## Ambiente richiesto
+Solo git, bash e python3 (`python3 tools/build-single.py`).
+
+## Verifica preliminare fattibilità
+Verificare che `python3 tools/build-single.py` e `bash tools/task.sh check` siano eseguibili nell'ambiente corrente prima di modificare file.
+
+## Livello del modello
+- `base`: aggiornamento documentale coerente e rigenerazione del file singolo.
+
+## Criteri di accettazione
+- [ ] AC-1: `AGENTIC.md`, `WORKFLOW.md`, `AGENTS.md`, `SKILL.md` e `README.md` documentano `SPEC_ENGINE=sdd` come default (EARS + `requirements.md` + `design.md` + `validate-spec` + `approve-phase` + `trace`), la continuità dei task atomici autonomi (`covers:`) e le opzioni `SPEC_ENGINE=walden` (adapter opzionale) e `SPEC_ENGINE=legacy`.
+- [ ] AC-2: Le copie in `scaffold/common/{AGENTIC.md,WORKFLOW.md,AGENTS.md}` sono allineate ai rispettivi file in radice.
+- [ ] AC-3: `dist/SKILL.single.md` è rigenerato con `python3 tools/build-single.py` senza differenze residue rispetto ai sorgenti.
+- [ ] AC-4: `bash tools/task.sh check` passa senza errori o avvisi.
+
+## Note
+
+## Log

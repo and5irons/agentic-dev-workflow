@@ -7,8 +7,8 @@ owner: andrea/worker-1@mac
 claimed_at: 2026-12-14T21:43Z
 branch: task/T-042-05-wizard-e-install-sh-default-sdd-opzione-walden-upgrade
 delivered_commit: 2bbef5f122b023120631362ca4da05b3a7ef0f15
-approved_commit: 
-review_round:
+approved_commit: 2bbef5f122b023120631362ca4da05b3a7ef0f15
+review_round: 1
 criteria_format: ids
 depends_on: T-042-01, T-042-04
 level: base
@@ -19,6 +19,7 @@ external_id:
 created_at: 2026-12-14T16:19Z
 review_mode: report
 delivery_base: 6d954f3bde7b695a3d01763575effaf0c163036b
+review_report: reviews/T-042-05/round-1.json
 ---
 
 # T-042-05 — Wizard e install.sh: default SPEC_ENGINE=sdd, opzione walden/legacy e --upgrade opt-in
@@ -54,3 +55,4 @@ Verificare che `bash`, `git` e `python3` siano eseguibili nell'ambiente corrente
 - 2026-12-14T21:43Z — andrea/worker-1@mac — preflight ok
 - 2026-12-14T21:44Z — andrea/worker-1@mac — preflight ok
 - 2026-12-14T22:37Z — andrea/orchestratore@mac — deliver 2bbef5f122b023120631362ca4da05b3a7ef0f15 — owner andrea/worker-1@mac — test-sdd-wizard-install.sh 91/91 e task.sh check ok — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-14T23:10Z — andrea/orchestratore@mac — review approve 2bbef5f122b023120631362ca4da05b3a7ef0f15 — giro 1 — revisore andrea/revisore@mac — reviews/T-042-05/round-1.json — persona=andrea — membro=n/d — modello=n/d

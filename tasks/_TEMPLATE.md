@@ -11,10 +11,13 @@ approved_commit:
 review_round:
 criteria_format: ids
 depends_on: {{DEPS}}
+covers:
 level: forte
 requires:
 external_spec:
 external_id:
+walden_feature:
+walden_task:
 created_at: {{DATE}}
 ---
 

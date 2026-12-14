@@ -2,11 +2,11 @@
 id: T-042-01
 spec: SPEC-042
 title: SPEC_ENGINE=sdd in .taskflow, template SDD (requirements.md EARS + design.md) e new-spec
-status: in-progress
+status: in-review
 owner: andrea/worker-1@mac
 claimed_at: 2026-12-14T16:28Z
 branch: task/T-042-01-spec-engine-sdd-template-ears-design-e-new-spec
-delivered_commit:
+delivered_commit: 503269dfe107942123202980b23cc0d0e4710c48
 approved_commit: 
 review_round:
 criteria_format: ids
@@ -17,6 +17,8 @@ estimate: 35m
 external_spec:
 external_id:
 created_at: 2026-12-14T16:19Z
+review_mode: report
+delivery_base: 10c488c93056762b9e47ce6fd4e7834e22d3ce67
 ---
 
 # T-042-01 — SPEC_ENGINE=sdd in .taskflow, template SDD (requirements.md EARS + design.md) e new-spec
@@ -57,3 +59,4 @@ Verificare che `bash` (compatibile bash 3.2 macOS), `git` e `python3` siano eseg
 - 2026-12-14T16:28Z — andrea/worker-1@mac — claim (era todo)
 - 2026-12-14T16:28Z — andrea/worker-1@mac — preflight ok
 - 2026-12-14T16:28Z — andrea/worker-1@mac — preflight ok
+- 2026-12-14T16:40Z — andrea/orchestratore@mac — deliver 503269dfe107942123202980b23cc0d0e4710c48 — owner andrea/worker-1@mac — test-sdd-spec-phases.sh (74/74), regressioni e task.sh check ok — persona=andrea — membro=n/d — modello=n/d

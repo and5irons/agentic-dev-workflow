@@ -1,0 +1,29 @@
+{
+  "task": "T-042-06",
+  "round": 1,
+  "sha": "26aa50289539b7f5e0dc772dcd07e467bee9fe26",
+  "reviewer": "andrea/revisore@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "tools/task.sh espone spec_engine al root di board --json e oggetto normalizzato sdd per spec sdd/walden con phases, ready_to_freeze e trace, degradando pulitamente in assenza/errore di walden; tests/test-board-sdd.sh 13/13 OK."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "tools/board-view.py renderizza stepper Req · Des · Tasks e badge copertura AC con evidenza buchi (holes > 0) senza regressioni sulla UI v0.6.4 (tests/test-board-v064-ui.sh OK)."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "tools/board-view.py espone dialog sola lettura e GET /spec-doc per requirements.md, design.md (+ tasks.md per walden) con validazione rigorosa safe_resolve_spec_doc (allowlist, regex, realpath+commonpath, blocco traversal/symlink)."
+    },
+    {
+      "id": "AC-4",
+      "outcome": "passato",
+      "evidence": "5 file autorizzati esatti, diff -q root <-> scaffold/common OK per task.sh e board-view.py, bash -n e py_compile OK, tests/test-board-sdd.sh 13/13, test-board-v064-ui.sh e task.sh check OK."
+    }
+  ],
+  "verdict": "approve"
+}

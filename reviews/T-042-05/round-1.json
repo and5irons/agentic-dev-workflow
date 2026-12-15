@@ -1,0 +1,29 @@
+{
+  "task": "T-042-05",
+  "round": 1,
+  "sha": "2bbef5f122b023120631362ca4da05b3a7ef0f15",
+  "reviewer": "andrea/revisore@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "install.sh e tools/init-wizard.sh accettano --spec-engine sdd|walden|legacy con default sdd sui nuovi progetti, scrivono SPEC_ENGINE in .taskflow e copiano specs/_TEMPLATE_REQUIREMENTS.md e specs/_TEMPLATE_DESIGN.md; coperto da tests/test-sdd-wizard-install.sh (91/91 OK)."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "install.sh e tools/init-wizard.sh non installano mai automaticamente la CLI walden, stampano l'istruzione unica per piattaforma (go install@v0.10.4 se go presente, altrimenti link GitHub), offrono fallback sdd/legacy e propongono walden repo init (o --init-walden)."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "install.sh --upgrade/--update aggiorna sempre specs/_TEMPLATE_REQUIREMENTS.md e specs/_TEMPLATE_DESIGN.md e lascia i progetti senza SPEC_ENGINE in legacy salvo --spec-engine esplicito o conferma interattiva opt-in."
+    },
+    {
+      "id": "AC-4",
+      "outcome": "passato",
+      "evidence": "4 file autorizzati esatti, diff -q tools/init-wizard.sh scaffold/common/tools/init-wizard.sh OK, bash -n OK, tests/test-sdd-wizard-install.sh 91/91 OK incluso task.sh check."
+    }
+  ],
+  "verdict": "approve"
+}

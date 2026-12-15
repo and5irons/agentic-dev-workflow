@@ -63,7 +63,7 @@ with tempfile.TemporaryDirectory() as directory:
     def avvia(*args):
         return run('bash', 'tools/avvia.sh', '--port', '0', *args, cwd=source)
 
-    launcher = avvia(*projects)
+    launcher = avvia('--allow-freeze', *projects)
     url = re.search(r'http://127\.0\.0\.1:\d+/', launcher).group()
     address = urlsplit(url)
     origin = 'http://' + address.netloc
@@ -111,7 +111,8 @@ with tempfile.TemporaryDirectory() as directory:
         assert running(body) == base and 'Aggiorna e riavvia dashboard' in body
         token = token_of(body)
         healthy()
-        assert 'http-equiv="refresh" content="20"' in body
+        assert 'http-equiv="refresh"' not in body
+        assert '<script src="/board.js" defer></script>' in body and 'data-poll-ms="15000"' in body
         v1 = publish('Versione aggiornata', original.replace('Stato dei progetti', 'Stato aggiornato V1'))
         assert running(page()) == base and git(source, 'rev-parse', 'HEAD') == base
         assert request(path='/restart-dashboard')[0] == 404

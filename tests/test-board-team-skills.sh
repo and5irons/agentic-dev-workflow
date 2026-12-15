@@ -96,7 +96,7 @@ check_json "team in bozza" 'd["team"]["present"] is True and d["team"]["confirme
 BV="$HERE/tools/board-view.py"
 python3 -m py_compile "$BV" || fail "py_compile board-view.py"
 diff -u "$BV" "$HERE/scaffold/common/tools/board-view.py" >/dev/null || fail "board-view.py diverge dallo scaffold"
-if grep -qi '<script' "$BV"; then fail "board-view.py contiene <script"; fi
+if grep -qiE '<script[^>]*>[^<]' "$BV"; then fail "board-view.py contiene script inline"; fi
 render_board() { # JSON del board su stdin, pagina HTML su stdout
   BV="$BV" python3 -c '
 import importlib.util, json, os, sys
@@ -120,7 +120,7 @@ check_html "stato in bozza" "$T/draft.html" 'preset kmp · in bozza'
 check_html "pill skill sul task" "$T/draft.html" 'T-000-01.*skill walden'
 check_html "pill skill del membro" "$T/draft.html" 'skill graphify'
 check_html "client/modello del membro" "$T/draft.html" 'codex/default'
-check_no_html "nessun <script>" "$T/draft.html" '<script'
+check_no_html "nessun script inline" "$T/draft.html" '<script[^>]*>[^<]'
 # confermato, membri kmp
 write_team " andrea 2026-12-10"
 bash tools/task.sh board --json | render_board > "$T/confirmed.html"
@@ -132,7 +132,7 @@ check_html "livelli" "$T/confirmed.html" 'livello base'
 check_html "capacità" "$T/confirmed.html" 'cap jdk17'
 check_html "skill del membro" "$T/confirmed.html" 'skill skill-esempio'
 check_no_html "profilo '-' non mostrato" "$T/confirmed.html" 'profilo -<'
-check_no_html "nessun <script>" "$T/confirmed.html" '<script'
+check_no_html "nessun script inline" "$T/confirmed.html" '<script[^>]*>[^<]'
 # team.tsv assente
 git rm -q team.tsv; git commit -q --no-verify -m "senza team"
 bash tools/task.sh board --json | render_board > "$T/absent.html"
@@ -161,7 +161,7 @@ check("skill ok" in p, "skill del task")
 member = {"member": X, "person_machine": X, "role": X, "profile": X, "client": X, "model": X,
           "skills": [X], "capabilities": [X], "levels": [X]}
 p = page({"present": True, "confirmed": False, "confirmed_by": X, "preset": X, "members": [member]}, [X])
-check("<script" not in p.lower(), "XSS: script non escapato")
+check("<script" not in p.replace('<script src="/board.js" defer></script>', "").lower(), "XSS: script non escapato")
 check(p.count("&lt;script&gt;alert(1)&lt;/script&gt;") >= 8, "XSS: valori escapati")
 PY
 

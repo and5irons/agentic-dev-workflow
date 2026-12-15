@@ -113,8 +113,9 @@ try:
     for _ in range(2):
         with urlopen(url, timeout=5) as response:
             body = response.read().decode()
-        assert 'http-equiv="refresh" content="20"' in body
-        assert '<script' not in body
+        assert 'http-equiv="refresh"' not in body
+        assert '<script src="/board.js" defer></script>' in body
+        assert '<script' not in body.replace('<script src="/board.js" defer></script>', '')
         assert done_ids(body) == ['T-001-01', 'T-001-02']
 finally:
     server.shutdown()

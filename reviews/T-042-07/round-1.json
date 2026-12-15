@@ -1,0 +1,29 @@
+{
+  "task": "T-042-07",
+  "round": 1,
+  "sha": "f30e63e423067b86e5e7dce3c12ed03cbd7e2814",
+  "reviewer": "andrea/revisore@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "AGENTIC.md, WORKFLOW.md, AGENTS.md, SKILL.md e README.md documentano coerentemente SPEC_ENGINE=sdd come default (EARS, requirements.md, design.md, validate-spec, approve-phase, trace), task atomici autonomi (covers:) e opzioni walden (adapter opzionale) e legacy."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "diff -q OK su AGENTIC.md, WORKFLOW.md e AGENTS.md tra radice e scaffold/common/; esattamente i 9 file autorizzati modificati."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "python3 tools/build-single.py idempotente (86 blocchi, nessun diff residuo su dist/SKILL.single.md)."
+    },
+    {
+      "id": "AC-4",
+      "outcome": "passato",
+      "evidence": "bash tools/task.sh check superato senza errori o avvisi."
+    }
+  ],
+  "verdict": "approve"
+}

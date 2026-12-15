@@ -12,7 +12,7 @@ fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
 python3 -m py_compile "$BV" || fail "py_compile board-view.py"
 rm -rf "$HERE/tools/__pycache__" 2>/dev/null || true
 diff -u "$BV" "$HERE/scaffold/common/tools/board-view.py" >/dev/null || fail "board-view.py diverge dallo scaffold"
-if grep -qi '<script' "$BV"; then fail "board-view.py contiene <script"; fi
+if grep -qiE '<script[^>]*>[^<]' "$BV"; then fail "board-view.py contiene script inline"; fi
 
 TZ=UTC BV="$BV" python3 - <<'PY' || fail "grafo dipendenze board-view.py"
 import importlib.util, os, re, signal, sys
@@ -36,7 +36,7 @@ def project(tasks, repos=(), specs=None):
                                            "repos": [{"name": n} for n in repos], "specs": specs}}]
 def render(ents, query=None):
     page = bv.render_page(ents, 20, query)
-    check("<script" not in page.lower(), "script presente")
+    check("<script" not in page.replace('<script src="/board.js" defer></script>', "").lower(), "script inline presente")
     return page
 def graph(page):
     m = re.search(r'<details( open)? class="card"[^>]*><summary><strong>Grafo dipendenze</strong>(.*?)</details>', page, re.S)
@@ -200,9 +200,10 @@ try:
     csp = r.headers["Content-Security-Policy"]
 finally:
     srv.shutdown(); srv.server_close()
-assert csp.startswith("default-src 'none'; style-src 'unsafe-inline'") and "script-src" not in csp, csp
+assert "script-src 'self'" in csp and "connect-src 'self'" in csp and "unsafe-inline" not in csp.split("script-src")[1].split(";")[0], csp
 assert "Grafo dipendenze" in body and '<path class="edge cross" data-from="T-1" data-to="T-2"' in body, "grafo via HTTP"
-assert "<script" not in body.lower()
+assert '<script src="/board.js" defer></script>' in body
+assert "<script" not in body.replace('<script src="/board.js" defer></script>', "").lower()
 PY
 
 printf 'OK: board-view grafo dipendenze (SVG inline, stati, frecce cross-repo, casi limite)\n'

@@ -12,8 +12,8 @@ cmp -s "$ROOT/tools/board-view.py" "$ROOT/scaffold/common/tools/board-view.py" |
   exit 1
 }
 PYTHONPYCACHEPREFIX="$TMP/pycache" python3 -m py_compile "$ROOT/tools/board-view.py"
-if grep -qi '<script' "$ROOT/tools/board-view.py"; then
-  echo "ERRORE: board-view.py contiene <script" >&2
+if grep -qiE '<script[^>]*>[^<]' "$ROOT/tools/board-view.py"; then
+  echo "ERRORE: board-view.py contiene script inline" >&2
   exit 1
 fi
 
@@ -30,7 +30,8 @@ bv = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(bv)
 
 READONLY_TEXT = "Modalità sola lettura"
-GRAPHIFY_NOTE = "Grafo locale (non versionato su Git): ogni postazione lo genera con «Crea grafo»"
+GRAPHIFY_NOTE_RO = "Grafo locale (non versionato su Git): aggiornato automaticamente in background"
+GRAPHIFY_NOTE_RW = "Grafo locale (non versionato su Git): ogni postazione lo genera con «Crea grafo»"
 
 def make_entry(ext_url="", spec_ext="TKT-1234", task_ext="TKT-1234", graph_exists=False):
     return {
@@ -57,20 +58,22 @@ def make_entry(ext_url="", spec_ext="TKT-1234", task_ext="TKT-1234", graph_exist
         },
     }
 
-# Badge sola lettura presente senza freeze_token, assente con freeze_token
+# Modalità sola lettura pulita: nessun banner giallo nell'header né in sola lettura né con --allow-freeze
 ro_page = bv.render_page([make_entry()], 20)
 rw_page = bv.render_page([make_entry()], 20, token="tok", freeze_token="tok")
 header_ro = re.search(r"<header>(.*?)</header>", ro_page, re.S).group(1)
 header_rw = re.search(r"<header>(.*?)</header>", rw_page, re.S).group(1)
-assert READONLY_TEXT in header_ro and "--allow-freeze" in header_ro, header_ro
-assert "configurazione rami, grafo e freeze" in header_ro, header_ro
+assert READONLY_TEXT not in header_ro, header_ro
 assert READONLY_TEXT not in header_rw, header_rw
 
 # Nota Graphify presente sia senza grafo sia con grafo esistente
 for exists in (False, True):
     p = bv.render_page([make_entry(graph_exists=exists)], 20)
     card = re.search(r"<h2>Knowledge Graph \(Graphify\)</h2>(.*?)</section>", p, re.S).group(1)
-    assert GRAPHIFY_NOTE in card, card
+    assert GRAPHIFY_NOTE_RO in card, card
+    p_rw = bv.render_page([make_entry(graph_exists=exists)], 20, token="tok", freeze_token="tok")
+    card_rw = re.search(r"<h2>Knowledge Graph \(Graphify\)</h2>(.*?)</section>", p_rw, re.S).group(1)
+    assert GRAPHIFY_NOTE_RW in card_rw, card_rw
 
 # Pillola external_id senza URL -> <span> su Spec e Task, nessun <a> per TKT-1234
 assert '<span class="pill ext-id mono" title="Ticket esterno TKT-1234">TKT-1234</span>' in ro_page
@@ -98,7 +101,7 @@ for bad_url in (
     "https://example.com/a b/{id}",
 ):
     bad_page = bv.render_page([make_entry(ext_url=bad_url)], 20)
-    assert "<script" not in bad_page.lower(), bad_url
+    assert "<script" not in bad_page.replace('<script src="/board.js" defer></script>', "").lower(), bad_url
     assert 'href="javascript:' not in bad_page.lower(), bad_url
     assert 'href="data:' not in bad_page.lower(), bad_url
     assert 'href="vbscript:' not in bad_page.lower(), bad_url
@@ -108,7 +111,7 @@ for bad_url in (
 # Caratteri pericolosi in external_id vengono quotati nell'URL ed HTML-escapati nel testo
 xss_id = 'TKT-1234"<script>alert(1)</script>'
 safe_page = bv.render_page([make_entry(ext_url="https://tickets.example.com/browse/{id}", spec_ext=xss_id, task_ext=xss_id)], 20)
-assert "<script" not in safe_page.lower()
+assert "<script" not in safe_page.replace('<script src="/board.js" defer></script>', "").lower()
 assert 'href="https://tickets.example.com/browse/TKT-1234%22%3Cscript%3Ealert%281%29%3C%2Fscript%3E"' in safe_page
 assert "&lt;script&gt;alert(1)&lt;/script&gt;" in safe_page
 PY
@@ -177,16 +180,16 @@ def fetch(*flags):
         _, err = proc.communicate(timeout=10)
         assert "Traceback" not in err, err
 
-# Senza --allow-freeze: badge sola lettura presente, nota Graphify presente, link external_id presente
-ro_html = fetch()
-assert "<script" not in ro_html.lower()
-assert "Modalità sola lettura" in ro_html and "--allow-freeze" in ro_html
-assert "Grafo locale (non versionato su Git): ogni postazione lo genera con «Crea grafo»" in ro_html
+# Senza --allow-freeze: modalità lettura pulita (niente banner giallo), nota Graphify auto, link external_id presente
+ro_html = fetch("--readonly", "--no-auto-graphify")
+assert "<script" not in ro_html.replace('<script src="/board.js" defer></script>', "").lower()
+assert "Modalità sola lettura" not in ro_html and "<form" not in ro_html
+assert "Grafo locale (non versionato su Git): aggiornato automaticamente in background" in ro_html
 expected = '<a href="https://tickets.example.com/browse/TKT-1234" target="_blank" rel="noopener'
 assert ro_html.count(expected) >= 2, ro_html  # Spec + Task
 
-# Con --allow-freeze: badge sola lettura assente, nota Graphify e link external_id ancora presenti
-rw_html = fetch("--allow-freeze")
+# Con --allow-freeze: nota Graphify manuale e link external_id presenti
+rw_html = fetch("--allow-freeze", "--no-auto-graphify")
 assert "Modalità sola lettura" not in rw_html
 assert "Grafo locale (non versionato su Git): ogni postazione lo genera con «Crea grafo»" in rw_html
 assert rw_html.count(expected) >= 2, rw_html

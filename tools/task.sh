@@ -45,8 +45,10 @@ BRANCH_DEV=""; BRANCH_RELEASE=""; BRANCH_STORE=""; HOTFIX_MERGE_INTO=""
 WORKTREE_SYMLINKS=""
 SHOW_MERGE_MAIN=""; EXTERNAL_ID_URL=""
 REQUIRE_HUMAN_TEST=0
+SPEC_ENGINE=""
 [ -f .taskflow ] && . ./.taskflow
 [ -n "$REQUIRE_HUMAN_TEST" ] || REQUIRE_HUMAN_TEST=0
+[ -n "$SPEC_ENGINE" ] || SPEC_ENGINE=legacy
 # Politica push separata (SPEC-017 RF-6): se omessi o vuoti, ereditano PUSH (retrocompatibilità 100%).
 [ -n "$PUSH_META" ] || PUSH_META="$PUSH"
 [ -n "$PUSH_CODE" ] || PUSH_CODE="$PUSH"
@@ -59,7 +61,7 @@ INTEGRATION_PREFIX=integra/
 # Nome dei rami: senza BRANCH_TEMPLATE vale {prefix}{id}-{slug}, cioè il nome di sempre.
 [ -n "$BRANCH_TEMPLATE" ] || BRANCH_TEMPLATE="{prefix}{id}-{slug}"
 FINISH_AS_ORCHESTRATOR=0
-SPECS_DIR=specs; TASKS_DIR=tasks
+SPECS_DIR=specs; TASKS_DIR=tasks; REVIEWS_DIR=reviews
 SPEC_STATUSES="draft parked frozen ready done"
 TASK_STATUSES="todo in-progress in-review integrating changes-requested suspended done"
 
@@ -269,18 +271,18 @@ state_view() {
   [ -n "$ref" ] || return 0
   STATE_VIEW="$(mktemp -d "${TMPDIR:-/tmp}/taskflow-state.XXXXXXXX")" || die "Copia del ramo di stato non riuscita."
   trap _exit_cleanup EXIT
-  for dir in "$SPECS_DIR" "$TASKS_DIR"; do
+  for dir in "$SPECS_DIR" "$TASKS_DIR" "$REVIEWS_DIR"; do
     mkdir -p "$STATE_VIEW/$dir"
     if [ -n "$(git ls-tree --name-only "$ref" -- "$dir")" ]; then
       git archive --format=tar "$ref" -- "$dir" | tar -xf - -C "$STATE_VIEW" ||
         die "Lettura di $dir dal ramo di stato non riuscita."
     fi
   done
-  SPECS_DIR="$STATE_VIEW/$SPECS_DIR"; TASKS_DIR="$STATE_VIEW/$TASKS_DIR"
+  SPECS_DIR="$STATE_VIEW/$SPECS_DIR"; TASKS_DIR="$STATE_VIEW/$TASKS_DIR"; REVIEWS_DIR="$STATE_VIEW/$REVIEWS_DIR"
 }
 state_view_off() {
   [ -n "$STATE_VIEW" ] || return 0
-  rm -rf "$STATE_VIEW"; STATE_VIEW=""; SPECS_DIR=specs; TASKS_DIR=tasks
+  rm -rf "$STATE_VIEW"; STATE_VIEW=""; SPECS_DIR=specs; TASKS_DIR=tasks; REVIEWS_DIR=reviews
 }
 # Percorso di un file di stato nel repository (senza il prefisso della copia temporanea).
 state_path() { if [ -n "$STATE_VIEW" ]; then printf '%s\n' "${1#"$STATE_VIEW"/}"; else printf '%s\n' "$1"; fi; }
@@ -618,27 +620,146 @@ spec_wizard_answer() {
   printf '%s\n' "${answer:-$default}"
 }
 
-# Primo ID SPEC-NNN libero sullo stato corrente: crea lo stub e stampa il file creato.
+_render_spec_template() {
+  sed -e "s/{{ID}}/$2/g" -e "s/{{TITLE}}/$(esc "$3")/g" -e "s/{{AUTHOR}}/$(esc "$4")/g" -e "s/{{DATE}}/$5/g" "$1" > "$6"
+}
+
+_render_spec_template_stdin() {
+  sed -e "s/{{ID}}/$1/g" -e "s/{{TITLE}}/$(esc "$2")/g" -e "s/{{AUTHOR}}/$(esc "$3")/g" -e "s/{{DATE}}/$4/g" > "$5"
+}
+
+_write_default_requirements_md() {
+  _render_spec_template_stdin "$1" "$2" "$3" "$4" "$5" <<'EOF'
+# {{ID}} — {{TITLE}} · Requisiti
+
+> Documento dei requisiti in notazione **EARS** (*Easy Approach to Requirements Syntax*, `SPEC_ENGINE=sdd`).
+> Compila i requisiti prima di approvare la fase con `tools/task.sh approve-phase {{ID}} requirements`.
+>
+> Forme EARS ammesse per ogni criterio `R*.AC*`:
+> - **Ubiquitous**: `The system SHALL <azione osservabile>.`
+> - **Event-driven**: `WHEN <evento>, the system SHALL <azione osservabile>.`
+> - **State-driven**: `WHILE <stato>, the system SHALL <azione osservabile>.`
+> - **Optional feature**: `WHERE <condizione/feature>, the system SHALL <azione osservabile>.`
+> - **Unwanted behavior**: `IF <condizione anomala>, THEN the system SHALL <azione osservabile>.`
+
+## Contesto e obiettivo
+Descrivi brevemente il problema da risolvere, il valore atteso e i destinatari.
+
+## Requisiti funzionali
+
+### R1 — Titolo del requisito funzionale
+Breve descrizione dell'intento del requisito `R1`.
+
+- **R1.AC1**: WHEN <evento o input>, the system SHALL <comportamento osservabile>.
+  - Acceptance check: `<comando di verifica o prova osservabile>`
+- **R1.AC2**: IF <condizione di errore o caso limite>, THEN the system SHALL <comportamento atteso>.
+  - Acceptance check: `<comando di verifica o prova osservabile>`
+
+## Requisiti non funzionali
+
+- **NFR1**: The system SHALL <vincolo di performance, sicurezza, compatibilità o affidabilità>.
+  - Acceptance check: `<metrica o comando di verifica>`
+
+## Vincoli
+
+- **C1**: <vincolo tecnico, organizzativo, di piattaforma o di retrocompatibilità>.
+
+## Fuori scopo
+
+- <elemento esplicitamente escluso da {{ID}}>
+EOF
+}
+
+_write_default_design_md() {
+  _render_spec_template_stdin "$1" "$2" "$3" "$4" "$5" <<'EOF'
+# {{ID}} — {{TITLE}} · Design
+
+> Documento di design tecnico (`SPEC_ENGINE=sdd`).
+> Compila le 5 sezioni canoniche prima di approvare la fase con `tools/task.sh approve-phase {{ID}} design`.
+
+## Architettura
+Componenti, moduli, file coinvolti, interfacce, flussi di dati e dipendenze.
+
+## Alternative considerate
+| Alternativa | Pro | Contro | Esito |
+|---|---|---|---|
+| Opzione scelta | | | Adottata |
+| Alternativa scartata | | | Scartata — motivo |
+
+## Rischi e tradeoff
+- **Rischio 1**: impatto e mitigazione prevista.
+- **Retrocompatibilità**: comportamento sui progetti e dati esistenti.
+
+## Piano di verifica
+- Test automatici previsti (unitari, integrazione, regressione) e comandi esatti di esecuzione.
+- Eventuali verifiche manuali o ambienti richiesti.
+
+## Copertura requisiti
+| Requisito / AC | Scelta di design / componente | Verifica prevista |
+|---|---|---|
+| R1.AC1 | | |
+| R1.AC2 | | |
+| NFR1 | | |
+EOF
+}
+
+# Primo ID SPEC-NNN libero sullo stato corrente: crea lo stub (e in SDD i documenti di fase) e stampa i file creati.
 _new_spec_apply() {
-  local n last f
+  local n last f author ts spec_dir req_f des_f
   last="$(all_specs | sed -n 's/.*SPEC-\([0-9]*\).*/\1/p' | sort -n | tail -1)"
   if [ -z "$last" ]; then n=000; else n="$(printf '%03d' $((10#$last + 1)))"; fi
+  author="$(me)"; ts="$(now)"
   f="$SPECS_DIR/SPEC-$n-$(slug "$NEW_SPEC_TITLE").md"
-  sed -e "s/{{ID}}/SPEC-$n/g" -e "s/{{TITLE}}/$(esc "$NEW_SPEC_TITLE")/g" -e "s/{{AUTHOR}}/$(esc "$(me)")/g" -e "s/{{DATE}}/$(now)/g" "$SPECS_DIR/_TEMPLATE.md" > "$f"
+  _render_spec_template "$SPECS_DIR/_TEMPLATE.md" "SPEC-$n" "$NEW_SPEC_TITLE" "$author" "$ts" "$f"
   [ -z "$NEW_SPEC_KIND" ] || fm_set "$f" spec_type "$NEW_SPEC_KIND"
   [ -z "$NEW_SPEC_BASE" ] || fm_set "$f" base_branch "$NEW_SPEC_BASE"
   [ -z "$NEW_SPEC_DESTINATIONS" ] || fm_set "$f" merge_into "$NEW_SPEC_DESTINATIONS"
-  echo "$f"
+  if [ "$NEW_SPEC_ENGINE" = sdd ]; then
+    fm_set "$f" spec_engine sdd
+    fm_set "$f" phase_requirements draft
+    fm_set "$f" phase_design draft
+    fm_set "$f" phase_tasks draft
+    spec_dir="$SPECS_DIR/SPEC-$n"
+    req_f="$spec_dir/requirements.md"
+    des_f="$spec_dir/design.md"
+    mkdir -p "$spec_dir"
+    if [ -f "$SPECS_DIR/_TEMPLATE_REQUIREMENTS.md" ]; then
+      _render_spec_template "$SPECS_DIR/_TEMPLATE_REQUIREMENTS.md" "SPEC-$n" "$NEW_SPEC_TITLE" "$author" "$ts" "$req_f"
+    else
+      _write_default_requirements_md "SPEC-$n" "$NEW_SPEC_TITLE" "$author" "$ts" "$req_f"
+    fi
+    if [ -f "$SPECS_DIR/_TEMPLATE_DESIGN.md" ]; then
+      _render_spec_template "$SPECS_DIR/_TEMPLATE_DESIGN.md" "SPEC-$n" "$NEW_SPEC_TITLE" "$author" "$ts" "$des_f"
+    else
+      _write_default_design_md "SPEC-$n" "$NEW_SPEC_TITLE" "$author" "$ts" "$des_f"
+    fi
+    printf '%s\n%s\n%s\n' "$f" "$req_f" "$des_f"
+  elif [ "$NEW_SPEC_ENGINE" = walden ]; then
+    fm_set "$f" spec_engine walden
+    fm_set "$f" walden_feature "$NEW_SPEC_WALDEN_FEATURE"
+    fm_set "$f" external_spec ".walden/specs/$NEW_SPEC_WALDEN_FEATURE"
+    printf '%s\n' "$f"
+  else
+    printf '%s\n' "$f"
+  fi
 }
 
 cmd_new_spec() {
-  local usage='Uso: task.sh new-spec "Titolo" [--type standard|hotfix|standalone|custom] [--base <ramo>] [--merge-into <rami|none>] [--wizard]'
-  local title="${1:-}" kind="" base="" destinations="" wizard=0 msg
+  local usage='Uso: task.sh new-spec "Titolo" [--type standard|hotfix|standalone|custom] [--base <ramo>] [--merge-into <rami|none>] [--legacy] [--walden-feature <slug>] [--wizard]'
+  local title="${1:-}" kind="" base="" destinations="" wizard=0 legacy=0 walden_feature="" msg
   [ -n "$title" ] || die "$usage"
   shift
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --wizard) wizard=1; shift ;;
+      --legacy) legacy=1; shift ;;
+      --walden-feature)
+        [ "$#" -ge 2 ] && [ -n "${2:-}" ] && [[ "$2" != --* ]] || die "$usage"
+        walden_feature="$2"; shift 2 ;;
+      --walden-feature=*)
+        walden_feature="${1#--walden-feature=}"
+        [ -n "$walden_feature" ] || die "$usage"
+        shift ;;
       --type|--base|--merge-into)
         [ "$#" -ge 2 ] && [[ "$2" != --* ]] || die "$usage"
         case "$1" in --type) kind="$2" ;; --base) base="$2" ;; --merge-into) destinations="$2" ;; esac
@@ -646,6 +767,9 @@ cmd_new_spec() {
       *) die "$usage" ;;
     esac
   done
+  if [ "$legacy" = 1 ] && [ -n "$walden_feature" ]; then
+    die "Non puoi combinare --legacy e --walden-feature."
+  fi
   if [ "$wizard" = 1 ]; then
     kind="$(spec_wizard_answer 'Tipo di spec (standard/hotfix/standalone/custom)' "${kind:-standard}")" || exit 1
     base="$(spec_wizard_answer 'Ramo di partenza' "${base:-$BASE_BRANCH}")" || exit 1
@@ -654,18 +778,52 @@ cmd_new_spec() {
   fi
   if msg="$(spec_branch_policy_error "$kind" "$base" "$destinations")"; then die "$msg"; fi
   NEW_SPEC_TITLE="$title"; NEW_SPEC_KIND="$kind"; NEW_SPEC_BASE="$base"; NEW_SPEC_DESTINATIONS="$destinations"
-  local f
+  NEW_SPEC_ENGINE="$SPEC_ENGINE"
+  NEW_SPEC_WALDEN_FEATURE=""
+  if [ "$legacy" = 1 ]; then
+    NEW_SPEC_ENGINE=legacy
+  elif [ -n "$walden_feature" ]; then
+    NEW_SPEC_ENGINE=walden
+    NEW_SPEC_WALDEN_FEATURE="$walden_feature"
+  elif [ "$NEW_SPEC_ENGINE" = walden ]; then
+    NEW_SPEC_WALDEN_FEATURE="$(slug "$title")"
+  fi
+  if [ "$NEW_SPEC_ENGINE" = walden ]; then
+    _walden_valid_feature_slug "$NEW_SPEC_WALDEN_FEATURE" ||
+      die "Slug feature Walden non valido: '${NEW_SPEC_WALDEN_FEATURE}' (usa lettere, cifre, '.', '_' o '-'; es. --walden-feature mio-slug)."
+    if [ -d ".walden/specs/$NEW_SPEC_WALDEN_FEATURE" ]; then
+      info "Feature Walden già presente: collego .walden/specs/$NEW_SPEC_WALDEN_FEATURE"
+    else
+      _walden_require_cli || exit 1
+      local w_out
+      if ! w_out="$("$WALDEN_BIN" feature init "$NEW_SPEC_WALDEN_FEATURE" 2>&1)"; then
+        [ -z "$w_out" ] || printf '%s\n' "$w_out" >&2
+        die "walden feature init $NEW_SPEC_WALDEN_FEATURE fallito."
+      fi
+      [ -d ".walden/specs/$NEW_SPEC_WALDEN_FEATURE" ] ||
+        die "walden feature init $NEW_SPEC_WALDEN_FEATURE non ha creato .walden/specs/$NEW_SPEC_WALDEN_FEATURE/."
+    fi
+  fi
+  local created f
   if [ "$PUSH_META" = 1 ]; then
     # Prenotazione atomica: pull → primo ID libero → stub → commit → push; se il push è rifiutato si ricalcola l'ID.
     lock; require_base
     transact "spec: nuova bozza \"$title\"" _new_spec_apply
-    f="$(git diff-tree --no-commit-id --name-only -r HEAD | head -1)"
+    created="$(git diff-tree --no-commit-id --name-only -r HEAD)"
   else
-    f="$(_new_spec_apply)" || exit 1
+    created="$(_new_spec_apply)" || exit 1
   fi
+  f="$(printf '%s\n' "$created" | awk -v p="$SPECS_DIR/" '!found && index($0, p)==1 { rest=substr($0, length(p)+1); if (rest !~ /\// && rest ~ /^SPEC-[0-9]+(-.*)?\.md$/) { print; found=1 } }')"
+  [ -n "$f" ] || die "Manifest della spec non trovato dopo new-spec."
   local n; n="$(basename "$f" | sed -n 's/^SPEC-\([0-9]*\).*/\1/p')"
   mkdir -p "$TASKS_DIR/SPEC-$n"
-  ok "Creata $f — compilala, poi aggiungi i task con: task.sh new-task SPEC-$n \"Titolo\""
+  if [ "$NEW_SPEC_ENGINE" = sdd ]; then
+    ok "Creata $f (+ $SPECS_DIR/SPEC-$n/requirements.md e $SPECS_DIR/SPEC-$n/design.md) — compila requisiti e design, poi aggiungi i task con: task.sh new-task SPEC-$n \"Titolo\""
+  elif [ "$NEW_SPEC_ENGINE" = walden ]; then
+    ok "Creata $f (Walden feature: $NEW_SPEC_WALDEN_FEATURE → .walden/specs/$NEW_SPEC_WALDEN_FEATURE) — importa i task con: task.sh sync-walden-tasks SPEC-$n"
+  else
+    ok "Creata $f — compilala, poi aggiungi i task con: task.sh new-task SPEC-$n \"Titolo\""
+  fi
 }
 
 # Primo ID T-NNN-NN libero della spec sullo stato corrente: crea lo stub e stampa il file creato.
@@ -675,34 +833,74 @@ _new_task_apply() {
   local st; st="$(fm_get "$sf" status)"
   [ "$st" = "done" ] && { echo "✗ $NEW_TASK_SPEC è chiusa: apri una nuova spec (amends: $NEW_TASK_SPEC)." >&2; return 1; }
   [ "$st" = "frozen" ] && echo "→ Attenzione: $NEW_TASK_SPEC è congelata. Aggiungi solo task che non cambiano i requisiti." >&2
+  if [ -n "${NEW_TASK_WALDEN_TASK:-}" ]; then
+    local wf; wf="$(fm_get "$sf" walden_feature)"
+    [ -n "$wf" ] || { echo "✗ $NEW_TASK_SPEC non ha walden_feature: configurato: impossibile usare --walden-task." >&2; return 1; }
+    _walden_valid_feature_slug "$wf" || { echo "✗ $NEW_TASK_SPEC: walden_feature '$wf' non valido." >&2; return 1; }
+    [ -f ".walden/specs/$wf/tasks.md" ] || { echo "✗ File .walden/specs/$wf/tasks.md non trovato." >&2; return 1; }
+    _walden_sync_tasks_py "$NEW_TASK_SPEC" "$wf" "$TASKS_DIR" "$NEW_TASK_WALDEN_TASK" "$NEW_TASK_TITLE" "$NEW_TASK_DEPS" "$(now)"
+    return $?
+  fi
   local num="${NEW_TASK_SPEC#SPEC-}" dir="$TASKS_DIR/$NEW_TASK_SPEC" last n
   mkdir -p "$dir"
   last="$(find "$dir" -name "T-$num-*.md" | sed -n "s/.*T-$num-\([0-9][0-9]*\).*/\1/p" | sort -n | tail -1)"
   n="$(printf '%02d' $((10#${last:-0} + 1)))"
   local id="T-$num-$n" f="$dir/T-$num-$n-$(slug "$NEW_TASK_TITLE").md"
   sed -e "s/{{ID}}/$id/g" -e "s/{{SPEC}}/$NEW_TASK_SPEC/g" -e "s/{{TITLE}}/$(esc "$NEW_TASK_TITLE")/g" -e "s/{{DEPS}}/$NEW_TASK_DEPS/g" -e "s/{{DATE}}/$(now)/g" "$TASKS_DIR/_TEMPLATE.md" > "$f"
+  [ -z "${NEW_TASK_COVERS:-}" ] || fm_set "$f" covers "$NEW_TASK_COVERS"
   echo "$f"
 }
 
 cmd_new_task() {
-  local spec="${1:-}" title="${2:-}" deps=""; shift 2 2>/dev/null || die "Uso: task.sh new-task SPEC-NNN \"Titolo\" [--depends T-..,T-..]"
-  [ "${1:-}" = "--depends" ] && deps="${2:-}"
-  NEW_TASK_SPEC="$spec"; NEW_TASK_TITLE="$title"; NEW_TASK_DEPS="$deps"
-  local f
+  local usage='Uso: task.sh new-task SPEC-NNN "Titolo" [--depends T-..,T-..] [--covers "R1.AC1, R1.AC2"] [--walden-task <leaf-id>]'
+  local spec="${1:-}" title="${2:-}" deps="" covers="" walden_task=""
+  [ "$#" -ge 2 ] && [ -n "$spec" ] && [ -n "$title" ] || die "$usage"
+  shift 2
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --depends)
+        [ "$#" -ge 2 ] && [[ "${2:-}" != --* ]] || die "$usage"
+        deps="$2"; shift 2 ;;
+      --depends=*)
+        deps="${1#--depends=}"; shift ;;
+      --covers)
+        [ "$#" -ge 2 ] && [[ "${2:-}" != --* ]] || die "$usage"
+        case "$2" in *$'\n'*|*$'\r'*) die "Il valore di --covers deve stare su una riga." ;; esac
+        covers="$(printf '%s' "$2" | tr ',' '\n' | awk '{gsub(/^[ \t]+|[ \t]+$/,""); if(length($0)) { printf "%s%s", (n++ ? ", " : ""), $0 }}')"
+        [ -n "$covers" ] || die "Indica almeno un AC dopo --covers."
+        shift 2 ;;
+      --walden-task)
+        [ "$#" -ge 2 ] && [ -n "${2:-}" ] && [[ "$2" != --* ]] || die "$usage"
+        walden_task="$2"; shift 2 ;;
+      --walden-task=*)
+        walden_task="${1#--walden-task=}"
+        [ -n "$walden_task" ] || die "$usage"
+        shift ;;
+      *) die "$usage" ;;
+    esac
+  done
+  NEW_TASK_SPEC="$spec"; NEW_TASK_TITLE="$title"; NEW_TASK_DEPS="$deps"; NEW_TASK_COVERS="$covers"; NEW_TASK_WALDEN_TASK="$walden_task"
+  local f=""
   if [ "$PUSH_META" = 1 ]; then
     # Prenotazione atomica: pull → primo ID libero → stub → commit → push; se il push è rifiutato si ricalcola l'ID.
     lock; require_base
     transact "task($spec): nuovo task \"$title\"" _new_task_apply
-    f="$(git diff-tree --no-commit-id --name-only -r HEAD | head -1)"
+    if [ "${TRANSACTION_CHANGED:-0}" = 1 ]; then
+      f="$(git diff-tree --no-commit-id --name-only -r HEAD | head -1)"
+    fi
   else
     f="$(_new_task_apply)" || exit 1
   fi
-  ok "Creato $f"
+  if [ -n "$f" ]; then
+    ok "Creato $f"
+  else
+    ok "$spec: task Walden $walden_task già sincronizzato (nessuna modifica)."
+  fi
 }
 
 # Ambiente richiesto (SPEC-003): capacità che un task può dichiarare in requires:.
 # Catalogo di base, più le sonde del progetto in tools/probes/ e tools/probes.local/ (<nome>.sh).
-CAPABILITIES="git python3 node android-sdk android-emulator adb-device xcode ios-simulator godot4 gh glab herdr"
+CAPABILITIES="git python3 node android-sdk android-emulator adb-device xcode ios-simulator godot4 gh glab herdr walden"
 known_capability() {
   local c="$1" base
   in_list "$c" "$CAPABILITIES" && return 0
@@ -1048,9 +1246,2376 @@ cmd_promote() {
   _promote_publish "$spec" "$lane" "$lane_tip" "$base_tip" "$into" "$into_tip"
 }
 
+# ---------- SDD: validazione, approvazione fasi e gate (SPEC-042) ----------
+spec_is_sdd() {
+  local sf="$1" id eng
+  [ -f "$sf" ] || return 1
+  eng="$(fm_get "$sf" spec_engine)"
+  [ "$eng" = sdd ] && return 0
+  [ "$eng" != walden ] || return 1
+  [ -z "$(fm_get "$sf" walden_feature)" ] || return 1
+  id="$(fm_get "$sf" id)"
+  [ -n "$id" ] && [ -d "$SPECS_DIR/$id" ]
+}
+
+_spec_log_line() {
+  local sf="$1" msg="$2"
+  if ! grep -qE '^##[[:space:]]+Log[[:space:]]*$' "$sf"; then
+    printf '\n## Log\n' >> "$sf"
+  fi
+  log_line "$sf" "$msg"
+}
+
+_sdd_validate_py() {
+  local spec_id="$1" sf="$2" specs_dir="$3" tasks_dir="$4" mode="$5" fmt="$6"
+  command -v python3 >/dev/null 2>&1 || die "La validazione SDD richiede python3."
+  python3 - "$spec_id" "$sf" "$specs_dir" "$tasks_dir" "$mode" "$fmt" <<'PYSDD'
+import json
+import re
+import sys
+from pathlib import Path
+
+spec_id, manifest_str, specs_dir_str, tasks_dir_str, mode, fmt = sys.argv[1:]
+manifest_path = Path(manifest_str) if manifest_str else None
+specs_dir = Path(specs_dir_str)
+tasks_dir = Path(tasks_dir_str)
+
+CANONICAL_SECTIONS = [
+    "Architettura",
+    "Alternative considerate",
+    "Rischi e tradeoff",
+    "Piano di verifica",
+    "Copertura requisiti",
+]
+
+AC_LINE_RE = re.compile(
+    r"^(\s*)[-*+]\s+(?:\*\*|`)?(R\d+\.AC\d+)(?:(?:\*\*|`)?\s*[:—–-]|:\*\*)\s*(.*)$"
+)
+ACCEPTANCE_CHECK_RE = re.compile(
+    r"^\s*(?:[-*+]\s+)?(?:\*\*)?Acceptance\s+check(?:\*\*)?\s*:\s*(?:\*\*)?\s*(.*?)\s*$",
+    re.IGNORECASE,
+)
+EARS_PATTERNS = (
+    ("ubiquitous", re.compile(
+        r"^the\s+system\s+SHALL\s+(?=.*\w)\S.*$", re.IGNORECASE
+    )),
+    ("event-driven", re.compile(
+        r"^WHEN\s+[^\s,](?:.*?[^\s,])?,\s*the\s+system\s+SHALL\s+(?=.*\w)\S.*$", re.IGNORECASE
+    )),
+    ("state-driven", re.compile(
+        r"^WHILE\s+[^\s,](?:.*?[^\s,])?,\s*the\s+system\s+SHALL\s+(?=.*\w)\S.*$", re.IGNORECASE
+    )),
+    ("optional-feature", re.compile(
+        r"^WHERE\s+[^\s,](?:.*?[^\s,])?,\s*the\s+system\s+SHALL\s+(?=.*\w)\S.*$", re.IGNORECASE
+    )),
+    ("unwanted-behavior", re.compile(
+        r"^IF\s+[^\s,](?:.*?[^\s,])?,\s*THEN,?\s+the\s+system\s+SHALL\s+(?=.*\w)\S.*$", re.IGNORECASE
+    )),
+)
+HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$")
+TABLE_SEP_RE = re.compile(r"^\s*\|?(?:\s*:?-{3,}:?\s*\|)+\s*:?-{3,}:?\s*\|?\s*$")
+
+
+def parse_frontmatter(path):
+    fm = {}
+    covers = []
+    if not path or not path.is_file():
+        return fm, covers
+    lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    if not lines or lines[0].strip() != "---":
+        return fm, covers
+    i = 1
+    while i < len(lines):
+        line = lines[i]
+        if line.strip() == "---":
+            break
+        if ":" in line and not line[0].isspace():
+            key, val = line.split(":", 1)
+            key = key.strip()
+            val = val.strip()
+            if key not in fm:
+                fm[key] = val
+            if key == "covers":
+                if val:
+                    cleaned = val.strip()
+                    if cleaned.startswith("[") and cleaned.endswith("]"):
+                        cleaned = cleaned[1:-1]
+                    for part in re.split(r"[,\s]+", cleaned):
+                        tok = part.strip().strip("'\"")
+                        if tok:
+                            covers.append(tok)
+                else:
+                    j = i + 1
+                    while j < len(lines) and lines[j].strip() != "---":
+                        m = re.match(r"^\s+-\s+(.+?)\s*$", lines[j])
+                        if not m:
+                            break
+                        tok = m.group(1).strip().strip("'\"")
+                        if tok:
+                            covers.append(tok)
+                        j += 1
+                    i = j - 1
+        i += 1
+    return fm, covers
+
+
+def match_ears(text):
+    t = text.strip()
+    for name, pat in EARS_PATTERNS:
+        if pat.match(t):
+            return name
+    return None
+
+
+def validate_requirements(req_path):
+    errors = []
+    acs = []
+    duplicates = []
+    seen = set()
+    rel = f"specs/{spec_id}/requirements.md"
+    if not req_path.is_file():
+        errors.append(f"[requirements] file mancante: {rel}")
+        return {"ok": False, "file": rel, "acs": [], "duplicates": [], "errors": errors}
+    raw = req_path.read_text(encoding="utf-8", errors="replace")
+    if not raw.strip():
+        errors.append(f"[requirements] file vuoto: {rel}")
+        return {"ok": False, "file": rel, "acs": [], "duplicates": [], "errors": errors}
+
+    in_fence = False
+    fence_char = ""
+    current = None
+    records = []
+
+    def close_current():
+        nonlocal current
+        if current is not None:
+            records.append(current)
+            current = None
+
+    for lineno, line in enumerate(raw.splitlines(), 1):
+        stripped = line.strip()
+        fm_fence = re.match(r"^(`{3,}|~{3,})", stripped)
+        if fm_fence:
+            ch = fm_fence.group(1)[0]
+            if not in_fence:
+                in_fence = True
+                fence_char = ch
+            elif ch == fence_char:
+                in_fence = False
+                fence_char = ""
+            continue
+        if in_fence:
+            continue
+        if stripped.startswith(">"):
+            continue
+
+        m_ac = AC_LINE_RE.match(line)
+        if m_ac:
+            close_current()
+            indent = len(m_ac.group(1).expandtabs(2))
+            ac_id = m_ac.group(2)
+            text = m_ac.group(3).strip()
+            current = {
+                "id": ac_id,
+                "line": lineno,
+                "indent": indent,
+                "text": text,
+                "acceptance_check": "",
+            }
+            continue
+
+        if current is not None:
+            m_chk = ACCEPTANCE_CHECK_RE.match(line)
+            if m_chk:
+                val = m_chk.group(1).strip().strip("`").strip()
+                if val:
+                    current["acceptance_check"] = val
+                continue
+            if not stripped:
+                continue
+            if HEADING_RE.match(line):
+                close_current()
+                continue
+            m_bullet = re.match(r"^(\s*)[-*+]\s+", line)
+            if m_bullet:
+                b_indent = len(m_bullet.group(1).expandtabs(2))
+                if b_indent <= current["indent"]:
+                    close_current()
+                continue
+            # Continuation line for wrapped EARS sentence
+            l_indent = len(line) - len(line.lstrip(" \t"))
+            if l_indent > current["indent"] and not current["acceptance_check"]:
+                current["text"] = (current["text"] + " " + stripped).strip()
+                continue
+            close_current()
+
+    close_current()
+
+    if not records:
+        errors.append(f"[requirements] nessun criterio R*.AC* trovato in {rel}")
+    for rec in records:
+        ac_id = rec["id"]
+        if ac_id in seen:
+            if ac_id not in duplicates:
+                duplicates.append(ac_id)
+            errors.append(f"[requirements] ID AC duplicato: {ac_id} (riga {rec['line']})")
+        else:
+            seen.add(ac_id)
+            acs.append(ac_id)
+        if not match_ears(rec["text"]):
+            errors.append(
+                f"[requirements] {ac_id} (riga {rec['line']}): sintassi EARS non riconosciuta "
+                "(attese: 'The system SHALL ...', 'WHEN ..., the system SHALL ...', "
+                "'WHILE ..., the system SHALL ...', 'WHERE ..., the system SHALL ...', "
+                "'IF ..., THEN the system SHALL ...')"
+            )
+        if not rec["acceptance_check"]:
+            errors.append(
+                f"[requirements] {ac_id} (riga {rec['line']}): manca 'Acceptance check:' associato (o valore vuoto)"
+            )
+
+    return {
+        "ok": len(errors) == 0,
+        "file": rel,
+        "acs": acs,
+        "duplicates": duplicates,
+        "errors": errors,
+    }
+
+
+def normalize_heading(title):
+    t = re.sub(r"^\d+(?:\.\d+)*[.)]?\s+", "", title.strip())
+    t = re.sub(r"\s+", " ", t)
+    return t.lower()
+
+
+def validate_design(des_path, req_acs, strict_coverage=True):
+    errors = []
+    rel = f"specs/{spec_id}/design.md"
+    if not des_path.is_file():
+        errors.append(f"[design] file mancante: {rel}")
+        return {
+            "ok": False,
+            "file": rel,
+            "sections": [],
+            "missing_sections": list(CANONICAL_SECTIONS),
+            "covered_in_design": [],
+            "errors": errors,
+        }
+    raw = des_path.read_text(encoding="utf-8", errors="replace")
+    if not raw.strip():
+        errors.append(f"[design] file vuoto: {rel}")
+        return {
+            "ok": False,
+            "file": rel,
+            "sections": [],
+            "missing_sections": list(CANONICAL_SECTIONS),
+            "covered_in_design": [],
+            "errors": errors,
+        }
+
+    in_fence = False
+    fence_char = ""
+    canonical_map = {s.lower(): s for s in CANONICAL_SECTIONS}
+    section_lines = {}
+    found_order = []
+    active_key = None
+    active_level = 0
+
+    for line in raw.splitlines():
+        stripped = line.strip()
+        fm_fence = re.match(r"^(`{3,}|~{3,})", stripped)
+        if fm_fence:
+            ch = fm_fence.group(1)[0]
+            if not in_fence:
+                in_fence = True
+                fence_char = ch
+            elif ch == fence_char:
+                in_fence = False
+                fence_char = ""
+            if active_key is not None:
+                section_lines[active_key].append(line)
+            continue
+        if in_fence:
+            if active_key is not None:
+                section_lines[active_key].append(line)
+            continue
+        m_h = HEADING_RE.match(line)
+        if m_h:
+            level = len(m_h.group(1))
+            norm = normalize_heading(m_h.group(2))
+            if norm in canonical_map:
+                cname = canonical_map[norm]
+                if cname not in section_lines:
+                    section_lines[cname] = []
+                    found_order.append(cname)
+                active_key = cname
+                active_level = level
+                continue
+            elif active_key is not None and level <= active_level:
+                active_key = None
+                active_level = 0
+        if active_key is not None:
+            section_lines[active_key].append(line)
+
+    missing_sections = [s for s in CANONICAL_SECTIONS if s not in section_lines]
+    for ms in missing_sections:
+        errors.append(f"[design] sezione canonica mancante: '{ms}'")
+
+    covered_in_design = []
+    if "Copertura requisiti" in section_lines:
+        cov_lines = section_lines["Copertura requisiti"]
+        data_rows = []
+        i = 0
+        has_table = False
+        while i < len(cov_lines):
+            if "|" in cov_lines[i] and i + 1 < len(cov_lines) and TABLE_SEP_RE.match(cov_lines[i + 1]):
+                has_table = True
+                j = i + 2
+                while j < len(cov_lines) and "|" in cov_lines[j] and cov_lines[j].strip():
+                    data_rows.append(cov_lines[j])
+                    j += 1
+                i = j
+            else:
+                i += 1
+        if not has_table or not data_rows:
+            errors.append(
+                "[design] sezione 'Copertura requisiti' priva di tabella Markdown con righe di copertura"
+            )
+        else:
+            table_acs = set()
+            table_reqs = set()
+            table_nfrs = set()
+            for row in data_rows:
+                table_acs.update(re.findall(r"\bR\d+\.AC\d+\b", row))
+                table_reqs.update(re.findall(r"\bR\d+\b(?!\.AC\d+)", row))
+                table_nfrs.update(re.findall(r"\bNFR\d+\b", row))
+            if not table_acs and not table_reqs and not table_nfrs:
+                errors.append(
+                    "[design] tabella 'Copertura requisiti' non cita alcun requisito o AC (es. R1.AC1)"
+                )
+            else:
+                if req_acs:
+                    missing_ac = []
+                    for ac in req_acs:
+                        parent_r = ac.split(".", 1)[0]
+                        if ac in table_acs or parent_r in table_reqs:
+                            covered_in_design.append(ac)
+                        else:
+                            missing_ac.append(ac)
+                    if strict_coverage and missing_ac:
+                        errors.append(
+                            f"[design] tabella 'Copertura requisiti' non cita i seguenti AC: {', '.join(missing_ac)}"
+                        )
+                else:
+                    covered_in_design = sorted(table_acs | table_reqs | table_nfrs)
+
+    return {
+        "ok": len(errors) == 0,
+        "file": rel,
+        "sections": found_order,
+        "missing_sections": missing_sections,
+        "covered_in_design": covered_in_design,
+        "errors": errors,
+    }
+
+
+def validate_tasks(req_acs, require_tasks=False, require_full_coverage=False):
+    errors = []
+    tdir = tasks_dir / spec_id
+    tfiles = sorted(tdir.glob("T-*.md")) if tdir.is_dir() else []
+    req_set = set(req_acs)
+    covered_set = set()
+    unknown_covers = []
+    task_map = {}
+
+    for tf in tfiles:
+        tfm, covers = parse_frontmatter(tf)
+        tid = tfm.get("id") or tf.stem
+        task_map[tid] = covers
+        for c in covers:
+            if c in req_set:
+                covered_set.add(c)
+            else:
+                unknown_covers.append({"task": tid, "ac": c})
+                errors.append(
+                    f"[tasks] {tid}: covers '{c}' non corrisponde ad alcun AC in specs/{spec_id}/requirements.md"
+                )
+
+    if require_tasks and not tfiles:
+        errors.append(f"[tasks] nessun task T-*.md presente in tasks/{spec_id}/")
+
+    covered_acs = [ac for ac in req_acs if ac in covered_set]
+    uncovered_acs = [ac for ac in req_acs if ac not in covered_set]
+
+    if require_full_coverage and req_acs and uncovered_acs:
+        errors.append(
+            f"[tasks] AC non coperti dal campo covers: dei task: {', '.join(uncovered_acs)}"
+        )
+
+    return {
+        "ok": len(errors) == 0,
+        "task_count": len(tfiles),
+        "tasks": task_map,
+        "covered_acs": covered_acs,
+        "uncovered_acs": uncovered_acs,
+        "unknown_covers": unknown_covers,
+        "errors": errors,
+    }
+
+
+def validate_phase_metadata(fm):
+    errors = []
+    allowed = ("", "draft", "approved")
+    pr = fm.get("phase_requirements", "")
+    pd = fm.get("phase_design", "")
+    pt = fm.get("phase_tasks", "")
+    for key, val in (("phase_requirements", pr), ("phase_design", pd), ("phase_tasks", pt)):
+        if val not in allowed:
+            errors.append(f"[manifest] {key} '{val}' non valido (atteso: draft o approved)")
+    if pd == "approved" and pr != "approved":
+        errors.append("[manifest] phase_design è approved ma phase_requirements non è approved")
+    if pt == "approved" and (pd != "approved" or pr != "approved"):
+        errors.append("[manifest] phase_tasks è approved ma requirements/design non sono approved")
+    return errors, pr, pd, pt
+
+
+manifest_fm, _ = parse_frontmatter(manifest_path) if manifest_path else ({}, [])
+spec_status = manifest_fm.get("status", "")
+spec_engine = manifest_fm.get("spec_engine", "") or ("sdd" if (specs_dir / spec_id).is_dir() else "legacy")
+sdd_skipped = manifest_fm.get("sdd_check_skipped", "")
+meta_errors, pr, pd, pt = validate_phase_metadata(manifest_fm)
+
+req_path = specs_dir / spec_id / "requirements.md"
+des_path = specs_dir / spec_id / "design.md"
+
+all_errors = []
+phases_out = {}
+
+if mode == "check":
+    all_errors.extend(meta_errors)
+    active = spec_status not in ("done", "parked")
+    skip_frozen = spec_status in ("frozen", "ready") and bool(sdd_skipped)
+    if active and not skip_frozen:
+        req_res = validate_requirements(req_path)
+        req_res["status"] = pr or "draft"
+        strict_des = (pd == "approved") or (spec_status in ("frozen", "ready"))
+        des_res = validate_design(des_path, req_res["acs"], strict_coverage=strict_des)
+        des_res["status"] = pd or "draft"
+        req_tasks = (pt == "approved") or (spec_status in ("frozen", "ready"))
+        req_cov = spec_status in ("frozen", "ready")
+        tsk_res = validate_tasks(req_res["acs"], require_tasks=req_tasks, require_full_coverage=req_cov)
+        tsk_res["status"] = pt or "draft"
+        phases_out = {"requirements": req_res, "design": des_res, "tasks": tsk_res}
+        all_errors.extend(req_res["errors"])
+        all_errors.extend(des_res["errors"])
+        all_errors.extend(tsk_res["errors"])
+        if spec_status in ("frozen", "ready"):
+            for pname, pval in (("requirements", pr), ("design", pd), ("tasks", pt)):
+                if pval != "approved":
+                    all_errors.append(f"[manifest] spec {spec_status} ma phase_{pname} non è approved (valore: '{pval or 'mancante'}')")
+elif mode == "requirements":
+    req_res = validate_requirements(req_path)
+    req_res["status"] = pr or "draft"
+    phases_out = {"requirements": req_res}
+    all_errors.extend(req_res["errors"])
+elif mode == "design":
+    req_res = validate_requirements(req_path)
+    req_res["status"] = pr or "draft"
+    des_res = validate_design(des_path, req_res["acs"], strict_coverage=True)
+    des_res["status"] = pd or "draft"
+    phases_out = {"requirements": req_res, "design": des_res}
+    all_errors.extend(req_res["errors"])
+    all_errors.extend(des_res["errors"])
+elif mode == "tasks":
+    req_res = validate_requirements(req_path)
+    req_res["status"] = pr or "draft"
+    des_res = validate_design(des_path, req_res["acs"], strict_coverage=True)
+    des_res["status"] = pd or "draft"
+    tsk_res = validate_tasks(req_res["acs"], require_tasks=True, require_full_coverage=False)
+    tsk_res["status"] = pt or "draft"
+    phases_out = {"requirements": req_res, "design": des_res, "tasks": tsk_res}
+    all_errors.extend(req_res["errors"])
+    all_errors.extend(des_res["errors"])
+    all_errors.extend(tsk_res["errors"])
+elif mode == "freeze":
+    all_errors.extend(meta_errors)
+    for pname, pval in (("requirements", pr), ("design", pd), ("tasks", pt)):
+        if pval != "approved":
+            all_errors.append(
+                f"[phases] fase '{pname}' non approvata (phase_{pname}: {pval or 'mancante'}) — esegui: task.sh approve-phase {spec_id} {pname}"
+            )
+    req_res = validate_requirements(req_path)
+    req_res["status"] = pr or "draft"
+    des_res = validate_design(des_path, req_res["acs"], strict_coverage=True)
+    des_res["status"] = pd or "draft"
+    tsk_res = validate_tasks(req_res["acs"], require_tasks=True, require_full_coverage=True)
+    tsk_res["status"] = pt or "draft"
+    phases_out = {"requirements": req_res, "design": des_res, "tasks": tsk_res}
+    all_errors.extend(req_res["errors"])
+    all_errors.extend(des_res["errors"])
+    all_errors.extend(tsk_res["errors"])
+else:  # "all" (default validate-spec)
+    req_res = validate_requirements(req_path)
+    req_res["status"] = pr or "draft"
+    des_res = validate_design(des_path, req_res["acs"], strict_coverage=True)
+    des_res["status"] = pd or "draft"
+    tsk_res = validate_tasks(req_res["acs"], require_tasks=False, require_full_coverage=False)
+    tsk_res["status"] = pt or "draft"
+    phases_out = {"requirements": req_res, "design": des_res, "tasks": tsk_res}
+    all_errors.extend(req_res["errors"])
+    all_errors.extend(des_res["errors"])
+    all_errors.extend(tsk_res["errors"])
+
+result = {
+    "spec": spec_id,
+    "manifest": f"specs/{manifest_path.name}" if manifest_path else None,
+    "engine": spec_engine,
+    "phase": mode,
+    "ok": len(all_errors) == 0,
+    "phases": phases_out,
+    "errors": all_errors,
+}
+
+if fmt == "json":
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+else:
+    if result["ok"]:
+        parts = []
+        if "requirements" in phases_out:
+            parts.append(f"requirements: {len(phases_out['requirements']['acs'])} AC")
+        if "design" in phases_out:
+            parts.append(f"design: {len(phases_out['design']['sections'])}/{len(CANONICAL_SECTIONS)} sezioni")
+        if "tasks" in phases_out:
+            tr = phases_out["tasks"]
+            tot_ac = len(phases_out.get("requirements", {}).get("acs", []))
+            parts.append(f"tasks: {tr['task_count']} task, copertura AC: {len(tr['covered_acs'])}/{tot_ac}")
+        summary = f" ({', '.join(parts)})" if parts else ""
+        print(f"✓ {spec_id}: validazione SDD superata{summary}")
+    else:
+        print(f"✗ {spec_id}: validazione SDD fallita ({len(all_errors)} difetti)")
+        for err in all_errors:
+            print(f"  - {err}")
+
+sys.exit(0 if result["ok"] else 1)
+PYSDD
+}
+
+cmd_validate_spec() {
+  local usage="Uso: task.sh validate-spec SPEC-NNN [--json] [--phase requirements|design|tasks]"
+  local id="" fmt=text phase=all sf=""
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --json) fmt=json; shift ;;
+      --phase)
+        [ "$#" -ge 2 ] || die "$usage"
+        case "$2" in requirements|design|tasks) phase="$2" ;; *) die "$usage" ;; esac
+        shift 2 ;;
+      SPEC-[0-9]*)
+        [ -z "$id" ] || die "$usage"
+        id="$1"; shift ;;
+      *) die "$usage" ;;
+    esac
+  done
+  [[ "$id" =~ ^SPEC-[0-9]+$ ]] || die "$usage"
+  sf="$(find "$SPECS_DIR" -maxdepth 1 \( -name "$id-*.md" -o -name "$id.md" \) 2>/dev/null | head -1)"
+  if [ -z "$sf" ]; then
+    if [ "$fmt" = json ]; then
+      python3 - "$id" "$phase" <<'PYERR'
+import json, sys
+print(json.dumps({
+    "spec": sys.argv[1],
+    "manifest": None,
+    "engine": None,
+    "phase": sys.argv[2],
+    "ok": False,
+    "phases": {},
+    "errors": [f"Spec {sys.argv[1]} non trovata"],
+}, ensure_ascii=False, indent=2))
+PYERR
+      exit 1
+    fi
+    die "Spec $id non trovata"
+  fi
+  _sdd_validate_py "$id" "$sf" "$SPECS_DIR" "$TASKS_DIR" "$phase" "$fmt"
+}
+
+_sdd_trace_py() {
+  local spec_id="$1" sf="$2" specs_dir="$3" tasks_dir="$4" reviews_dir="$5" fmt="$6"
+  command -v python3 >/dev/null 2>&1 || die "La tracciabilità SDD richiede python3."
+  python3 - "$spec_id" "$sf" "$specs_dir" "$tasks_dir" "$reviews_dir" "$fmt" <<'PYTRACE'
+import json
+import re
+import sys
+from pathlib import Path
+
+spec_id, manifest_str, specs_dir_str, tasks_dir_str, reviews_dir_str, fmt = sys.argv[1:]
+manifest_path = Path(manifest_str) if manifest_str else None
+specs_dir = Path(specs_dir_str)
+tasks_dir = Path(tasks_dir_str)
+reviews_dir = Path(reviews_dir_str)
+
+AC_LINE_RE = re.compile(
+    r"^(\s*)[-*+]\s+(?:\*\*|`)?(R\d+\.AC\d+)(?:(?:\*\*|`)?\s*[:—–-]|:\*\*)\s*(.*)$"
+)
+ACCEPTANCE_CHECK_RE = re.compile(
+    r"^\s*(?:[-*+]\s+)?(?:\*\*)?Acceptance\s+check(?:\*\*)?\s*:\s*(?:\*\*)?\s*(.*?)\s*$",
+    re.IGNORECASE,
+)
+HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$")
+ROUND_FILE_RE = re.compile(r"^round-(\d+)\.json$")
+
+
+def parse_frontmatter(path):
+    fm = {}
+    covers = []
+    if not path or not path.is_file():
+        return fm, covers
+    lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    if not lines or lines[0].strip() != "---":
+        return fm, covers
+    i = 1
+    while i < len(lines):
+        line = lines[i]
+        if line.strip() == "---":
+            break
+        if ":" in line and not line[0].isspace():
+            key, val = line.split(":", 1)
+            key = key.strip()
+            val = val.strip()
+            if key not in fm:
+                fm[key] = val
+            if key == "covers":
+                if val:
+                    cleaned = val.strip()
+                    if cleaned.startswith("[") and cleaned.endswith("]"):
+                        cleaned = cleaned[1:-1]
+                    for part in re.split(r"[,\s]+", cleaned):
+                        tok = part.strip().strip("'\"")
+                        if tok and tok not in covers:
+                            covers.append(tok)
+                else:
+                    j = i + 1
+                    while j < len(lines) and lines[j].strip() != "---":
+                        m = re.match(r"^\s+-\s+(.+?)\s*$", lines[j])
+                        if not m:
+                            break
+                        tok = m.group(1).strip().strip("'\"")
+                        if tok and tok not in covers:
+                            covers.append(tok)
+                        j += 1
+                    i = j - 1
+        i += 1
+    return fm, covers
+
+
+def parse_requirements_acs(req_path):
+    raw = req_path.read_text(encoding="utf-8", errors="replace")
+    in_fence = False
+    fence_char = ""
+    current = None
+    records = []
+
+    def close_current():
+        nonlocal current
+        if current is not None:
+            records.append(current)
+            current = None
+
+    for lineno, line in enumerate(raw.splitlines(), 1):
+        stripped = line.strip()
+        fm_fence = re.match(r"^(`{3,}|~{3,})", stripped)
+        if fm_fence:
+            ch = fm_fence.group(1)[0]
+            if not in_fence:
+                in_fence = True
+                fence_char = ch
+            elif ch == fence_char:
+                in_fence = False
+                fence_char = ""
+            continue
+        if in_fence or stripped.startswith(">"):
+            continue
+        m_ac = AC_LINE_RE.match(line)
+        if m_ac:
+            close_current()
+            indent = len(m_ac.group(1).expandtabs(2))
+            current = {
+                "id": m_ac.group(2),
+                "line": lineno,
+                "indent": indent,
+                "text": m_ac.group(3).strip(),
+                "acceptance_check": "",
+            }
+            continue
+        if current is not None:
+            m_chk = ACCEPTANCE_CHECK_RE.match(line)
+            if m_chk:
+                raw_val = m_chk.group(1).strip()
+                if raw_val.strip("`").strip():
+                    current["acceptance_check"] = raw_val
+                continue
+            if not stripped:
+                continue
+            if HEADING_RE.match(line):
+                close_current()
+                continue
+            m_bullet = re.match(r"^(\s*)[-*+]\s+", line)
+            if m_bullet:
+                b_indent = len(m_bullet.group(1).expandtabs(2))
+                if b_indent <= current["indent"]:
+                    close_current()
+                continue
+            l_indent = len(line) - len(line.lstrip(" \t"))
+            if l_indent > current["indent"] and not current["acceptance_check"]:
+                current["text"] = (current["text"] + " " + stripped).strip()
+                continue
+            close_current()
+    close_current()
+
+    dedup = []
+    seen = set()
+    for rec in records:
+        if rec["id"] not in seen:
+            seen.add(rec["id"])
+            dedup.append(rec)
+    return dedup
+
+
+def resolve_latest_review(tid, tfm):
+    candidates = []
+    t_rev_dir = reviews_dir / tid
+    if t_rev_dir.is_dir():
+        for entry in sorted(t_rev_dir.iterdir()):
+            if not entry.is_file():
+                continue
+            m = ROUND_FILE_RE.match(entry.name)
+            if m:
+                candidates.append((int(m.group(1)), 0, entry, f"reviews/{tid}/{entry.name}"))
+
+    fm_report = (tfm.get("review_report") or "").strip()
+    fm_round_raw = (tfm.get("review_round") or "").strip()
+    fm_round = int(fm_round_raw) if fm_round_raw.isdigit() else 0
+    if fm_report:
+        resolved = None
+        if fm_report.startswith("reviews/"):
+            p = reviews_dir / fm_report[len("reviews/"):]
+            if p.is_file():
+                resolved = p
+        if resolved is None:
+            for base in (reviews_dir.parent, Path.cwd()):
+                p = base / fm_report
+                if p.is_file():
+                    resolved = p
+                    break
+        if resolved is not None:
+            m = ROUND_FILE_RE.match(resolved.name)
+            rnum = int(m.group(1)) if m else fm_round
+            candidates.append((rnum, 1, resolved, fm_report))
+
+    if candidates:
+        candidates.sort(key=lambda item: (item[0], item[1]))
+        rnum, _, rpath, display = candidates[-1]
+        try:
+            data = json.loads(rpath.read_text(encoding="utf-8", errors="replace"))
+            verdict = data.get("verdict")
+            if verdict not in ("approve", "changes"):
+                verdict = "invalid"
+            r_round = data.get("round") if isinstance(data.get("round"), int) else (rnum or None)
+            reviewer = data.get("reviewer") if isinstance(data.get("reviewer"), str) else None
+            return {
+                "verdict": verdict,
+                "round": r_round,
+                "report": display,
+                "reviewer": reviewer,
+            }
+        except (OSError, ValueError, TypeError):
+            return {
+                "verdict": "invalid",
+                "round": rnum or None,
+                "report": display,
+                "reviewer": None,
+            }
+
+    approved_commit = (tfm.get("approved_commit") or "").strip()
+    if approved_commit:
+        return {
+            "verdict": "approve",
+            "round": fm_round or None,
+            "report": None,
+            "reviewer": None,
+        }
+    return {"verdict": None, "round": None, "report": None, "reviewer": None}
+
+
+def md_esc(value):
+    return str(value).replace("|", r"\|").replace("\n", " ")
+
+
+def format_review(t, markdown=False):
+    v = t["review_verdict"]
+    if not v:
+        return "—"
+    parts = []
+    if t["review_round"] is not None:
+        parts.append(f"round {t['review_round']}")
+    if t["review_report"]:
+        parts.append(f"`{t['review_report']}`" if markdown else t["review_report"])
+    elif v == "approve":
+        parts.append("inline")
+    sep = " · " if markdown else ", "
+    return f"{v} ({sep.join(parts)})" if parts else v
+
+
+manifest_fm, _ = parse_frontmatter(manifest_path) if manifest_path else ({}, [])
+spec_title = manifest_fm.get("title", "")
+spec_status = manifest_fm.get("status", "")
+spec_engine = manifest_fm.get("spec_engine", "") or ("sdd" if (specs_dir / spec_id).is_dir() else "legacy")
+req_rel = f"specs/{spec_id}/requirements.md"
+req_path = specs_dir / spec_id / "requirements.md"
+
+if not req_path.is_file():
+    err = f"File requisiti SDD non trovato: {req_rel} (la spec {spec_id} non è una spec SDD o manca requirements.md)"
+    if fmt == "json":
+        print(json.dumps({
+            "spec": spec_id,
+            "manifest": f"specs/{manifest_path.name}" if manifest_path else None,
+            "requirements_file": req_rel,
+            "engine": spec_engine,
+            "status": spec_status,
+            "ok": False,
+            "complete": False,
+            "summary": {},
+            "acs": [],
+            "tasks": [],
+            "uncovered_acs": [],
+            "unknown_acs": [],
+            "unverified_acs": [],
+            "tasks_without_covers": [],
+            "errors": [err],
+        }, ensure_ascii=False, indent=2))
+    else:
+        print(f"✗ {err}", file=sys.stderr)
+    sys.exit(1)
+
+req_records = parse_requirements_acs(req_path)
+req_ids = [r["id"] for r in req_records]
+req_set = set(req_ids)
+
+tdir = tasks_dir / spec_id
+tfiles = sorted(tdir.glob("T-*.md")) if tdir.is_dir() else []
+
+tasks_out = []
+ac_tasks = {ac_id: [] for ac_id in req_ids}
+unknown_acs = []
+tasks_without_covers = []
+
+for tf in tfiles:
+    tfm, covers = parse_frontmatter(tf)
+    tid = tfm.get("id") or tf.stem
+    tstatus = tfm.get("status", "")
+    ttitle = tfm.get("title", "")
+    rev = resolve_latest_review(tid, tfm)
+    verified = (tstatus == "done" and rev["verdict"] == "approve")
+    unknown_for_task = []
+    if not covers:
+        tasks_without_covers.append(tid)
+    task_entry = {
+        "id": tid,
+        "title": ttitle,
+        "status": tstatus,
+        "covers": covers,
+        "unknown_covers": unknown_for_task,
+        "review_verdict": rev["verdict"],
+        "review_round": rev["round"],
+        "review_report": rev["report"],
+        "reviewer": rev["reviewer"],
+        "verified": verified,
+    }
+    for c in covers:
+        if c in req_set:
+            ac_tasks[c].append({
+                "id": tid,
+                "title": ttitle,
+                "status": tstatus,
+                "review_verdict": rev["verdict"],
+                "review_round": rev["round"],
+                "review_report": rev["report"],
+                "reviewer": rev["reviewer"],
+                "verified": verified,
+            })
+        else:
+            unknown_for_task.append(c)
+            unknown_acs.append({"task": tid, "ac": c})
+    tasks_out.append(task_entry)
+
+acs_out = []
+uncovered_acs = []
+unverified_acs = []
+
+for rec in req_records:
+    ac_id = rec["id"]
+    covering = ac_tasks[ac_id]
+    covered = len(covering) > 0
+    verified = covered and all(t["verified"] for t in covering)
+    ac_status = "verified" if verified else ("covered" if covered else "uncovered")
+    if not covered:
+        uncovered_acs.append(ac_id)
+    if not verified:
+        unverified_acs.append(ac_id)
+    acs_out.append({
+        "id": ac_id,
+        "text": rec["text"],
+        "acceptance_check": rec["acceptance_check"],
+        "covered": covered,
+        "verified": verified,
+        "status": ac_status,
+        "tasks": covering,
+    })
+
+covered_count = len(req_ids) - len(uncovered_acs)
+verified_count = len(req_ids) - len(unverified_acs)
+complete = (
+    len(req_ids) > 0
+    and len(uncovered_acs) == 0
+    and len(unknown_acs) == 0
+    and len(unverified_acs) == 0
+)
+
+result = {
+    "spec": spec_id,
+    "title": spec_title,
+    "manifest": f"specs/{manifest_path.name}" if manifest_path else None,
+    "requirements_file": req_rel,
+    "engine": spec_engine,
+    "status": spec_status,
+    "ok": True,
+    "complete": complete,
+    "summary": {
+        "total_acs": len(req_ids),
+        "covered_acs": covered_count,
+        "verified_acs": verified_count,
+        "uncovered_acs": len(uncovered_acs),
+        "unverified_acs": len(unverified_acs),
+        "unknown_acs": len(unknown_acs),
+        "tasks_total": len(tasks_out),
+        "tasks_without_covers": len(tasks_without_covers),
+    },
+    "acs": acs_out,
+    "tasks": tasks_out,
+    "uncovered_acs": uncovered_acs,
+    "unknown_acs": unknown_acs,
+    "unverified_acs": unverified_acs,
+    "tasks_without_covers": tasks_without_covers,
+    "errors": [],
+}
+
+STATUS_IT = {
+    "verified": "verificato",
+    "covered": "coperto",
+    "uncovered": "scoperto",
+}
+
+if fmt == "json":
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+elif fmt == "markdown":
+    print(f"### Tracciabilità AC (`{spec_id}`)")
+    print()
+    print(
+        f"Copertura: **{covered_count}/{len(req_ids)}** AC coperti · "
+        f"**{verified_count}/{len(req_ids)}** verificati · "
+        f"**{len(uncovered_acs)}** scoperti · "
+        f"**{len(unknown_acs)}** riferimenti sconosciuti."
+    )
+    print()
+    print("| AC | Stato AC | Task | Stato task | Referto revisione |")
+    print("| --- | --- | --- | --- | --- |")
+    if not acs_out:
+        print("| — | — | — | — | Nessun AC R*.AC* in requirements.md |")
+    for ac in acs_out:
+        st_it = STATUS_IT[ac["status"]]
+        if not ac["tasks"]:
+            print(f"| {md_esc(ac['id'])} | {st_it} | — | — | — |")
+        else:
+            for t in ac["tasks"]:
+                print(
+                    f"| {md_esc(ac['id'])} | {st_it} | {md_esc(t['id'])} | "
+                    f"{md_esc(t['status'] or '—')} | {md_esc(format_review(t, markdown=True))} |"
+                )
+    print()
+    has_gaps = bool(uncovered_acs or unknown_acs or unverified_acs or tasks_without_covers)
+    if not has_gaps and req_ids:
+        print("Copertura completa: tutti gli AC risultano coperti e verificati.")
+    else:
+        print("**Buchi rilevati:**")
+        if uncovered_acs:
+            print("- AC non coperti (`uncovered_acs`): " + ", ".join(f"`{x}`" for x in uncovered_acs))
+        if unknown_acs:
+            items = ", ".join(f"`{u['task']}` → `{u['ac']}`" for u in unknown_acs)
+            print(f"- AC inesistenti in `requirements.md` (`unknown_acs`): {items}")
+        if unverified_acs:
+            print("- AC non ancora verificati (`unverified_acs`): " + ", ".join(f"`{x}`" for x in unverified_acs))
+        if tasks_without_covers:
+            print("- Task senza `covers:`: " + ", ".join(f"`{x}`" for x in tasks_without_covers))
+        if not req_ids:
+            print("- Nessun criterio `R*.AC*` trovato in `requirements.md`.")
+else:
+    header = f"Tracciabilità {spec_id}" + (f" — {spec_title}" if spec_title else "") + (f" (stato: {spec_status})" if spec_status else "")
+    print(header)
+    print(f"Copertura: {covered_count}/{len(req_ids)} AC coperti, {verified_count}/{len(req_ids)} verificati")
+    print()
+    rows = [("AC", "Stato AC", "Task", "Stato task", "Referto revisione")]
+    for ac in acs_out:
+        st_it = STATUS_IT[ac["status"]]
+        if not ac["tasks"]:
+            rows.append((ac["id"], st_it, "—", "—", "—"))
+        else:
+            for t in ac["tasks"]:
+                rows.append((ac["id"], st_it, t["id"], t["status"] or "—", format_review(t, markdown=False)))
+    widths = [max(len(r[i]) for r in rows) for i in range(5)]
+    for idx, r in enumerate(rows):
+        print(" | ".join(r[i].ljust(widths[i]) for i in range(5)).rstrip())
+        if idx == 0:
+            print("-+-".join("-" * widths[i] for i in range(5)))
+    print()
+    has_gaps = bool(uncovered_acs or unknown_acs or unverified_acs or tasks_without_covers)
+    if not has_gaps and req_ids:
+        print("✓ Copertura completa: tutti gli AC sono coperti e verificati (0 buchi).")
+    else:
+        print("Buchi rilevati:")
+        if uncovered_acs:
+            print(f"  - AC non coperti (uncovered_acs): {', '.join(uncovered_acs)}")
+        if unknown_acs:
+            items = ", ".join(f"{u['task']} -> {u['ac']}" for u in unknown_acs)
+            print(f"  - AC inesistenti in requirements.md (unknown_acs): {items}")
+        if unverified_acs:
+            print(f"  - AC non ancora verificati (unverified_acs): {', '.join(unverified_acs)}")
+        if tasks_without_covers:
+            print(f"  - Task senza covers: {', '.join(tasks_without_covers)}")
+        if not req_ids:
+            print("  - Nessun criterio R*.AC* trovato in requirements.md")
+PYTRACE
+}
+
+cmd_trace() {
+  local usage="Uso: task.sh trace SPEC-NNN [--json|--markdown]"
+  local id="" fmt=text sf=""
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --json)
+        [ "$fmt" = text ] || die "$usage"
+        fmt=json; shift ;;
+      --markdown)
+        [ "$fmt" = text ] || die "$usage"
+        fmt=markdown; shift ;;
+      SPEC-[0-9]*)
+        [ -z "$id" ] || die "$usage"
+        id="$1"; shift ;;
+      *) die "$usage" ;;
+    esac
+  done
+  [[ "$id" =~ ^SPEC-[0-9]+$ ]] || die "$usage"
+  sf="$(find "$SPECS_DIR" -maxdepth 1 \( -name "$id-*.md" -o -name "$id.md" \) 2>/dev/null | head -1)"
+  if [ -z "$sf" ]; then
+    if [ "$fmt" = json ]; then
+      python3 - "$id" <<'PYTERR'
+import json, sys
+sid = sys.argv[1]
+print(json.dumps({
+    "spec": sid,
+    "manifest": None,
+    "requirements_file": f"specs/{sid}/requirements.md",
+    "engine": None,
+    "status": None,
+    "ok": False,
+    "complete": False,
+    "summary": {},
+    "acs": [],
+    "tasks": [],
+    "uncovered_acs": [],
+    "unknown_acs": [],
+    "unverified_acs": [],
+    "tasks_without_covers": [],
+    "errors": [f"Spec {sid} non trovata"],
+}, ensure_ascii=False, indent=2))
+PYTERR
+      exit 1
+    fi
+    die "Spec $id non trovata"
+  fi
+  _sdd_trace_py "$id" "$sf" "$SPECS_DIR" "$TASKS_DIR" "$REVIEWS_DIR" "$fmt"
+}
+
+_sdd_brief_covers_py() {
+  local tf="$1" req_file="$2" sid="$3"
+  command -v python3 >/dev/null 2>&1 || return 0
+  python3 - "$tf" "$req_file" "$sid" <<'PYBRIEF'
+import re
+import sys
+from pathlib import Path
+
+task_path = Path(sys.argv[1])
+req_path = Path(sys.argv[2])
+spec_id = sys.argv[3]
+
+AC_LINE_RE = re.compile(
+    r"^(\s*)[-*+]\s+(?:\*\*|`)?(R\d+\.AC\d+)(?:(?:\*\*|`)?\s*[:—–-]|:\*\*)\s*(.*)$"
+)
+ACCEPTANCE_CHECK_RE = re.compile(
+    r"^\s*(?:[-*+]\s+)?(?:\*\*)?Acceptance\s+check(?:\*\*)?\s*:\s*(?:\*\*)?\s*(.*?)\s*$",
+    re.IGNORECASE,
+)
+HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$")
+
+covers = []
+if task_path.is_file():
+    lines = task_path.read_text(encoding="utf-8", errors="replace").splitlines()
+    if lines and lines[0].strip() == "---":
+        i = 1
+        while i < len(lines) and lines[i].strip() != "---":
+            line = lines[i]
+            if ":" in line and not line[0].isspace():
+                key, val = line.split(":", 1)
+                if key.strip() == "covers":
+                    val = val.strip()
+                    if val:
+                        cleaned = val[1:-1] if val.startswith("[") and val.endswith("]") else val
+                        for part in re.split(r"[,\s]+", cleaned):
+                            tok = part.strip().strip("'\"")
+                            if tok and tok not in covers:
+                                covers.append(tok)
+                    else:
+                        j = i + 1
+                        while j < len(lines) and lines[j].strip() != "---":
+                            m = re.match(r"^\s+-\s+(.+?)\s*$", lines[j])
+                            if not m:
+                                break
+                            tok = m.group(1).strip().strip("'\"")
+                            if tok and tok not in covers:
+                                covers.append(tok)
+                            j += 1
+                        i = j - 1
+            i += 1
+
+if not covers:
+    print("AC coperti (covers): (nessuno)")
+    sys.exit(0)
+
+ac_map = {}
+if req_path.is_file():
+    def _parse_req():
+        in_fence = False
+        fence_char = ""
+        current = None
+
+        def close_current():
+            nonlocal current
+            if current is not None and current["id"] not in ac_map:
+                ac_map[current["id"]] = current
+            current = None
+
+        for line in req_path.read_text(encoding="utf-8", errors="replace").splitlines():
+            stripped = line.strip()
+            fm_fence = re.match(r"^(`{3,}|~{3,})", stripped)
+            if fm_fence:
+                ch = fm_fence.group(1)[0]
+                if not in_fence:
+                    in_fence = True
+                    fence_char = ch
+                elif ch == fence_char:
+                    in_fence = False
+                    fence_char = ""
+                continue
+            if in_fence or stripped.startswith(">"):
+                continue
+            m_ac = AC_LINE_RE.match(line)
+            if m_ac:
+                close_current()
+                current = {
+                    "id": m_ac.group(2),
+                    "indent": len(m_ac.group(1).expandtabs(2)),
+                    "text": m_ac.group(3).strip(),
+                    "acceptance_check": "",
+                }
+                continue
+            if current is not None:
+                m_chk = ACCEPTANCE_CHECK_RE.match(line)
+                if m_chk:
+                    raw_val = m_chk.group(1).strip()
+                    if raw_val.strip("`").strip():
+                        current["acceptance_check"] = raw_val
+                    continue
+                if not stripped:
+                    continue
+                if HEADING_RE.match(line):
+                    close_current()
+                    continue
+                m_bullet = re.match(r"^(\s*)[-*+]\s+", line)
+                if m_bullet:
+                    if len(m_bullet.group(1).expandtabs(2)) <= current["indent"]:
+                        close_current()
+                    continue
+                l_indent = len(line) - len(line.lstrip(" \t"))
+                if l_indent > current["indent"] and not current["acceptance_check"]:
+                    current["text"] = (current["text"] + " " + stripped).strip()
+                    continue
+                close_current()
+        close_current()
+
+    _parse_req()
+
+print("AC coperti (covers):")
+for ac_id in covers:
+    rec = ac_map.get(ac_id)
+    if rec is None:
+        print(f"  - {ac_id}: (non trovato in specs/{spec_id}/requirements.md)")
+    else:
+        print(f"  - {ac_id}: {rec['text']}")
+        chk = rec["acceptance_check"] or "(mancante)"
+        print(f"    Acceptance check: {chk}")
+PYBRIEF
+}
+
+_sdd_finish_trace_summary() {
+  local arg tid="" sid="" tf sf
+  for arg in "$@"; do
+    case "$arg" in
+      T-[0-9]*-[0-9]*) tid="$arg"; break ;;
+      SPEC-[0-9]*) sid="$arg"; break ;;
+    esac
+  done
+  [ -n "$tid" ] || [ -n "$sid" ] || tid="${ID:-}"
+  [ -n "$tid" ] || [ -n "$sid" ] || return 0
+  command -v python3 >/dev/null 2>&1 || return 0
+  if [ -n "$tid" ]; then
+    tf="$(task_file "$tid" 2>/dev/null)" || return 0
+    sid="$(fm_get "$tf" spec)"
+  fi
+  sf="$(spec_file "$sid" 2>/dev/null)" || return 0
+  case "$(fm_get "$sf" status)" in done|ready) ;; *) return 0 ;; esac
+  spec_is_sdd "$sf" || return 0
+  [ -f "$SPECS_DIR/$sid/requirements.md" ] || return 0
+  echo ""
+  _sdd_trace_py "$sid" "$sf" "$SPECS_DIR" "$TASKS_DIR" "$REVIEWS_DIR" text || true
+}
+
+_approve_phase_apply() {
+  require_operator persona || return 1
+  local sf st pr pd val_out
+  sf="$(spec_file "$ID")" || return 1
+  spec_is_sdd "$sf" || { echo "✗ $ID non è una spec SDD (manca spec_engine: sdd e la directory $SPECS_DIR/$ID/)." >&2; return 1; }
+  st="$(fm_get "$sf" status)"
+  [ "$st" = "draft" ] || { echo "✗ $ID non è in draft (stato: $st)." >&2; return 1; }
+  pr="$(fm_get "$sf" phase_requirements)"
+  pd="$(fm_get "$sf" phase_design)"
+  case "$PHASE" in
+    requirements) ;;
+    design)
+      [ "$pr" = approved ] || { echo "✗ $ID: approva prima la fase requirements (stato attuale: ${pr:-draft})." >&2; return 1; }
+      ;;
+    tasks)
+      [ "$pr" = approved ] || { echo "✗ $ID: approva prima la fase requirements (stato attuale: ${pr:-draft})." >&2; return 1; }
+      [ "$pd" = approved ] || { echo "✗ $ID: approva prima la fase design (stato attuale: ${pd:-draft})." >&2; return 1; }
+      ;;
+    *) echo "✗ Fase sconosciuta: $PHASE" >&2; return 1 ;;
+  esac
+  if ! val_out="$(_sdd_validate_py "$ID" "$sf" "$SPECS_DIR" "$TASKS_DIR" "$PHASE" text 2>&1)"; then
+    printf '%s\n' "$val_out" >&2
+    return 1
+  fi
+  if [ "$(fm_get "$sf" "phase_$PHASE")" = approved ]; then
+    return 0
+  fi
+  fm_set "$sf" "phase_$PHASE" approved
+  echo "$sf"
+}
+
+cmd_approve_phase() {
+  local usage="Uso: task.sh approve-phase SPEC-NNN requirements|design|tasks"
+  ID="${1:-}"; PHASE="${2:-}"
+  [ "$#" = 2 ] && [[ "$ID" =~ ^SPEC-[0-9]+$ ]] || die "$usage"
+  case "$PHASE" in requirements|design|tasks) ;; *) die "$usage" ;; esac
+  local actor; actor="$(me)"
+  case "$actor" in ""|*/*|*[[:cntrl:]]*) die "approve-phase richiede un'identità persona senza /agente (identità corrente: '$actor')." ;; esac
+  require_operator persona
+  lock; require_base
+  transact "spec($ID): approve-phase $PHASE" _approve_phase_apply
+  if [ "${TRANSACTION_CHANGED:-0}" = 1 ]; then
+    ok "$ID: fase $PHASE approvata da $actor."
+  else
+    ok "$ID: fase $PHASE già approvata."
+  fi
+}
+
+# ---------- Adapter opzionale Walden (SPEC-042 RF-4) ----------
+# Strettamente opzionale: non installa né scarica mai la CLI walden e non modifica mai file sotto .walden/ a mano.
+_walden_bin() {
+  if command -v walden >/dev/null 2>&1; then
+    command -v walden
+    return 0
+  fi
+  if [ -x "$HOME/.local/bin/walden" ]; then
+    printf '%s\n' "$HOME/.local/bin/walden"
+    return 0
+  fi
+  return 1
+}
+
+_walden_valid_feature_slug() {
+  local s="${1:-}"
+  [ -n "$s" ] || return 1
+  case "$s" in *..*|*/*|*\\*) return 1 ;; esac
+  printf '%s' "$s" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]*$'
+}
+
+_walden_parse_version() {
+  local raw="$1"
+  if command -v python3 >/dev/null 2>&1; then
+    WALDEN_RAW="$raw" python3 - <<'PY'
+import json
+import os
+import re
+import sys
+
+raw = os.environ.get("WALDEN_RAW", "")
+candidates = []
+try:
+    data = json.loads(raw)
+    if isinstance(data, dict):
+        if data.get("ok") is False:
+            sys.exit(2)
+        res = data.get("result") if isinstance(data.get("result"), dict) else {}
+        for val in (
+            data.get("version"),
+            data.get("cli_version"),
+            res.get("version"),
+            res.get("cli_version"),
+            res.get("summary"),
+        ):
+            if isinstance(val, str) and val.strip():
+                candidates.append(val)
+except Exception:
+    pass
+candidates.append(raw)
+
+ver = None
+for text in candidates:
+    m = re.search(r"v?(\d+)\.(\d+)\.(\d+)", text)
+    if m:
+        ver = (int(m.group(1)), int(m.group(2)), int(m.group(3)))
+        break
+
+if ver is None:
+    sys.exit(2)
+
+print(f"{ver[0]}.{ver[1]}.{ver[2]}")
+sys.exit(0 if ver >= (0, 10, 4) else 1)
+PY
+  else
+    printf '%s\n' "$raw" | awk '
+      { buf = buf "\n" $0 }
+      END {
+        if (buf ~ /"ok"[[:space:]]*:[[:space:]]*false/) exit 2
+        if (match(buf, /[0-9]+\.[0-9]+\.[0-9]+/)) {
+          v = substr(buf, RSTART, RLENGTH)
+          split(v, a, ".")
+          maj = a[1] + 0; min = a[2] + 0; pat = a[3] + 0
+          print maj "." min "." pat
+          if (maj > 0 || (maj == 0 && (min > 10 || (min == 10 && pat >= 4)))) exit 0
+          exit 1
+        }
+        exit 2
+      }
+    '
+  fi
+}
+
+_walden_require_cli() {
+  local bin raw ver rc=0
+  WALDEN_BIN=""; WALDEN_VERSION=""
+  bin="$(_walden_bin)" || {
+    echo "✗ CLI walden non trovata (cercata in PATH e \$HOME/.local/bin/walden). Installa manualmente walden >= v0.10.4." >&2
+    return 1
+  }
+  raw="$("$bin" version --json 2>&1)" || {
+    echo "✗ CLI walden ($bin): 'walden version --json' fallito (richiesto >= v0.10.4)." >&2
+    return 3
+  }
+  ver="$(_walden_parse_version "$raw")" || rc=$?
+  case "$rc" in
+    0)
+      WALDEN_BIN="$bin"
+      WALDEN_VERSION="$ver"
+      return 0 ;;
+    1)
+      echo "✗ CLI walden v$ver non compatibile ($bin): richiesto >= v0.10.4. Aggiorna manualmente walden." >&2
+      return 2 ;;
+    *)
+      echo "✗ CLI walden ($bin): versione non rilevabile da 'walden version --json' (richiesto >= v0.10.4)." >&2
+      return 3 ;;
+  esac
+}
+
+spec_is_walden() {
+  local sf="$1"
+  [ -f "$sf" ] || return 1
+  [ -n "$(fm_get "$sf" walden_feature)" ] || [ "$(fm_get "$sf" spec_engine)" = walden ]
+}
+
+_walden_validate_freeze() {
+  local spec_id="$1" wf="$2"
+  _walden_valid_feature_slug "$wf" || { echo "✗ $spec_id: walden_feature '$wf' non valido." >&2; return 1; }
+  _walden_require_cli || return 1
+  [ -d ".walden/specs/$wf" ] || { echo "✗ $spec_id: directory feature Walden assente (.walden/specs/$wf/)." >&2; return 1; }
+  command -v python3 >/dev/null 2>&1 || { echo "✗ La verifica Walden richiede python3." >&2; return 1; }
+  local status_out="" status_rc=0 val_out="" val_rc=0
+  status_out="$("$WALDEN_BIN" status "$wf" --json 2>&1)" || status_rc=$?
+  val_out="$("$WALDEN_BIN" validate "$wf" --all --json 2>&1)" || val_rc=$?
+  W_SPEC_ID="$spec_id" W_FEATURE="$wf" \
+  W_STATUS_OUT="$status_out" W_STATUS_RC="$status_rc" \
+  W_VAL_OUT="$val_out" W_VAL_RC="$val_rc" \
+  python3 - <<'PYWFRZ'
+import json
+import os
+import sys
+
+spec_id = os.environ["W_SPEC_ID"]
+feature = os.environ["W_FEATURE"]
+status_out = os.environ["W_STATUS_OUT"]
+status_rc = int(os.environ["W_STATUS_RC"])
+val_out = os.environ["W_VAL_OUT"]
+val_rc = int(os.environ["W_VAL_RC"])
+
+errors = []
+REQUIRED_PHASES = ("requirements", "design", "tasks")
+
+
+def parse_json_payload(raw, label):
+    try:
+        data = json.loads(raw)
+        if isinstance(data, dict):
+            return data
+        errors.append(f"[{label}] output JSON non è un oggetto per '{feature}'")
+        return None
+    except Exception:
+        snippet = raw.strip().splitlines()[0] if raw.strip() else "output vuoto"
+        errors.append(f"[{label}] output JSON non valido per '{feature}': {snippet[:200]}")
+        return None
+
+
+def extract_phases(data):
+    phases = {}
+    res = data.get("result") if isinstance(data.get("result"), dict) else {}
+    docs = res.get("documents") if isinstance(res.get("documents"), list) else data.get("documents")
+    if isinstance(docs, list):
+        for item in docs:
+            if not isinstance(item, dict):
+                continue
+            name = str(item.get("name") or item.get("phase") or "").strip().lower()
+            if name.endswith(".md"):
+                name = name[:-3]
+            if name:
+                phases[name] = item
+    ph = res.get("phases") if res.get("phases") is not None else data.get("phases")
+    if isinstance(ph, dict):
+        for k, v in ph.items():
+            name = str(k).strip().lower()
+            if name.endswith(".md"):
+                name = name[:-3]
+            if isinstance(v, dict):
+                phases.setdefault(name, v)
+            elif isinstance(v, str):
+                phases.setdefault(name, {"status": v})
+    elif isinstance(ph, list):
+        for item in ph:
+            if not isinstance(item, dict):
+                continue
+            name = str(item.get("phase") or item.get("name") or "").strip().lower()
+            if name.endswith(".md"):
+                name = name[:-3]
+            if name:
+                phases.setdefault(name, item)
+    return phases
+
+
+st_data = parse_json_payload(status_out, "walden status")
+if st_data is not None:
+    st_res = st_data.get("result") if isinstance(st_data.get("result"), dict) else {}
+    if status_rc != 0 or st_data.get("ok") is False or st_res.get("exit_code", 0) not in (0, None):
+        summary = st_res.get("summary") or st_data.get("summary") or f"exit {status_rc}"
+        errors.append(f"[walden status] fallito per '{feature}': {summary}")
+    else:
+        phases = extract_phases(st_data)
+        for p in REQUIRED_PHASES:
+            info = phases.get(p)
+            if not isinstance(info, dict):
+                errors.append(f"[walden status] fase '{p}' assente nella risposta per '{feature}'")
+                continue
+            st = str(info.get("status") or "").strip().lower()
+            if st != "approved":
+                errors.append(f"[walden status] fase '{p}' non approvata (status={st or 'n/d'})")
+            fresh = info.get("fresh")
+            stale = info.get("stale")
+            if fresh is False or stale is True or (fresh is not True and stale is not False):
+                errors.append(f"[walden status] fase '{p}' non fresca (fresh={fresh})")
+elif status_rc != 0 and not errors:
+    errors.append(f"[walden status] exit {status_rc}")
+
+val_data = parse_json_payload(val_out, "walden validate")
+if val_data is not None:
+    val_res = val_data.get("result") if isinstance(val_data.get("result"), dict) else {}
+    val_errs = val_res.get("errors") if isinstance(val_res.get("errors"), list) else val_data.get("errors")
+    failed = (
+        val_rc != 0
+        or val_data.get("ok") is False
+        or val_res.get("exit_code", 0) not in (0, None)
+        or val_res.get("valid") is False
+        or val_data.get("valid") is False
+        or (isinstance(val_errs, list) and len(val_errs) > 0)
+    )
+    if failed:
+        summary = val_res.get("summary") or val_data.get("summary") or f"exit {val_rc}"
+        errors.append(f"[walden validate] validazione fallita per '{feature}': {summary}")
+        if isinstance(val_errs, list):
+            for ve in val_errs:
+                errors.append(f"[walden validate] {ve}")
+elif val_rc != 0 and not errors:
+    errors.append(f"[walden validate] exit {val_rc}")
+
+if errors:
+    for err in errors:
+        print(f"✗ {spec_id}: {err}", file=sys.stderr)
+    sys.exit(1)
+sys.exit(0)
+PYWFRZ
+}
+
+_walden_sync_tasks_py() {
+  local spec_id="$1" wf="$2" tasks_dir="$3" only_leaf="${4:-}" override_title="${5:-}" override_deps="${6:-}" now_ts="${7:-$(now)}"
+  command -v python3 >/dev/null 2>&1 || { echo "✗ La sincronizzazione task Walden richiede python3." >&2; return 1; }
+  python3 - "$spec_id" "$wf" "$tasks_dir" "$only_leaf" "$override_title" "$override_deps" "$now_ts" <<'PYWSYNC'
+import ast
+import json
+import re
+import shlex
+import sys
+from pathlib import Path
+
+spec_id, feature, tasks_dir_str, only_leaf, override_title, override_deps, now_ts = sys.argv[1:]
+tasks_md_path = Path(".walden") / "specs" / feature / "tasks.md"
+tasks_dir = Path(tasks_dir_str)
+spec_tasks_dir = tasks_dir / spec_id
+template_path = tasks_dir / "_TEMPLATE.md"
+
+if not tasks_md_path.is_file():
+    print(f"✗ File non trovato: {tasks_md_path}", file=sys.stderr)
+    sys.exit(1)
+
+TASK_LINE_RE = re.compile(r"^(\s*)[-*+]\s+\[([ xX])\]\s+(\d+(?:\.\d+)*)\.?\s+(.+?)\s*$")
+REQ_RE = re.compile(r"^(\s*)(?:[-*+]\s+)?(?:\*\*)?Requirements(?:\*\*)?\s*:\s*(.*)$", re.IGNORECASE)
+DESIGN_RE = re.compile(r"^(\s*)(?:[-*+]\s+)?(?:\*\*)?Design(?:\*\*)?\s*:\s*(.*)$", re.IGNORECASE)
+VERIF_RE = re.compile(r"^(\s*)(?:[-*+]\s+)?(?:\*\*)?Verification(?:\*\*)?\s*:\s*(.*)$", re.IGNORECASE)
+CMD_RE = re.compile(r"^(\s*)(?:[-*+]\s+)?(?:\*\*)?command(?:\*\*)?\s*:\s*(.*)$", re.IGNORECASE)
+EXPECT_RE = re.compile(r"^(\s*)(?:[-*+]\s+)?(?:\*\*)?expect_output(?:\*\*)?\s*:\s*(.*)$", re.IGNORECASE)
+COVERS_RE = re.compile(r"^(\s*)(?:[-*+]\s+)?(?:\*\*)?covers(?:\*\*)?\s*:\s*(.*)$", re.IGNORECASE)
+
+
+def slugify(text):
+    s = re.sub(r"[^a-z0-9]", "-", text.lower())
+    s = re.sub(r"-+", "-", s).strip("-")
+    return s[:40]
+
+
+def parse_id_list(raw):
+    val = raw.strip()
+    if not val:
+        return []
+    if val.startswith("[") and val.endswith("]"):
+        for loader in (json.loads, ast.literal_eval):
+            try:
+                arr = loader(val)
+                if isinstance(arr, list):
+                    return [str(x).strip().strip("`") for x in arr if str(x).strip()]
+            except Exception:
+                pass
+        val = val[1:-1]
+    out = []
+    for part in re.split(r"[,\s]+", val):
+        tok = part.strip().strip("`'\"")
+        if tok and tok not in out:
+            out.append(tok)
+    return out
+
+
+def parse_command_value(raw):
+    val = raw.strip()
+    if not val:
+        return ""
+    if val.startswith("[") and val.endswith("]"):
+        for loader in (json.loads, ast.literal_eval):
+            try:
+                arr = loader(val)
+                if isinstance(arr, list):
+                    return " ".join(shlex.quote(str(x)) for x in arr)
+            except Exception:
+                pass
+    if (val.startswith('"') and val.endswith('"')) or (val.startswith("'") and val.endswith("'")):
+        try:
+            parsed = json.loads(val) if val.startswith('"') else ast.literal_eval(val)
+            if isinstance(parsed, str):
+                return parsed
+        except Exception:
+            return val[1:-1]
+    return val.strip("`")
+
+
+def parse_string_value(raw):
+    val = raw.strip()
+    if not val:
+        return ""
+    if (val.startswith('"') and val.endswith('"')) or (val.startswith("'") and val.endswith("'")):
+        try:
+            parsed = json.loads(val) if val.startswith('"') else ast.literal_eval(val)
+            if isinstance(parsed, str):
+                return parsed
+        except Exception:
+            return val[1:-1]
+    return val.strip("`")
+
+
+def parse_walden_tasks_md(path):
+    raw_lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    idx = 0
+    if raw_lines and raw_lines[0].strip() == "---":
+        idx = 1
+        while idx < len(raw_lines) and raw_lines[idx].strip() != "---":
+            idx += 1
+        idx += 1
+
+    tasks = []
+    in_fence = False
+    current = None
+    section = None
+    verif_indent = -1
+
+    for line in raw_lines[idx:]:
+        stripped = line.strip()
+        if stripped.startswith("```"):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
+        if stripped.startswith("#"):
+            current = None
+            section = None
+            continue
+
+        tm = TASK_LINE_RE.match(line)
+        if tm:
+            indent = len(tm.group(1).expandtabs(2))
+            checked = tm.group(2).lower() == "x"
+            tid = tm.group(3)
+            title = tm.group(4).strip()
+            current = {
+                "id": tid,
+                "title": title,
+                "checked": checked,
+                "indent": indent,
+                "requirements": [],
+                "design": [],
+                "verifications": [],
+            }
+            tasks.append(current)
+            section = None
+            verif_indent = -1
+            continue
+
+        if current is None or not stripped:
+            continue
+
+        line_indent = len(line[: len(line) - len(line.lstrip())].expandtabs(2))
+        if line_indent <= current["indent"]:
+            current = None
+            section = None
+            continue
+
+        rm = REQ_RE.match(line)
+        if rm:
+            section = "requirements"
+            for item in parse_id_list(rm.group(2)):
+                if item not in current["requirements"]:
+                    current["requirements"].append(item)
+            continue
+
+        dm = DESIGN_RE.match(line)
+        if dm:
+            section = "design"
+            dval = dm.group(2).strip()
+            if dval:
+                current["design"].append(dval)
+            continue
+
+        vm = VERIF_RE.match(line)
+        if vm:
+            section = "verification"
+            verif_indent = len(vm.group(1).expandtabs(2))
+            vval = vm.group(2).strip()
+            if vval:
+                current["verifications"].append(
+                    {"command": parse_command_value(vval), "expect_output": "", "covers": []}
+                )
+            continue
+
+        if section == "verification" and line_indent > verif_indent:
+            cm = CMD_RE.match(line)
+            if cm:
+                cmd_str = parse_command_value(cm.group(2))
+                is_bullet = bool(re.match(r"^\s*[-*+]\s+", line))
+                if is_bullet or not current["verifications"] or current["verifications"][-1].get("command"):
+                    current["verifications"].append({"command": cmd_str, "expect_output": "", "covers": []})
+                else:
+                    current["verifications"][-1]["command"] = cmd_str
+                continue
+            em = EXPECT_RE.match(line)
+            if em:
+                if not current["verifications"]:
+                    current["verifications"].append({"command": "", "expect_output": "", "covers": []})
+                current["verifications"][-1]["expect_output"] = parse_string_value(em.group(2))
+                continue
+            covm = COVERS_RE.match(line)
+            if covm:
+                if not current["verifications"]:
+                    current["verifications"].append({"command": "", "expect_output": "", "covers": []})
+                for item in parse_id_list(covm.group(2)):
+                    if item not in current["verifications"][-1]["covers"]:
+                        current["verifications"][-1]["covers"].append(item)
+                continue
+        elif section == "requirements":
+            bm = re.match(r"^\s*[-*+]\s+(.+?)\s*$", line)
+            if bm:
+                for item in parse_id_list(bm.group(1)):
+                    if item not in current["requirements"]:
+                        current["requirements"].append(item)
+        elif section == "design":
+            bm = re.match(r"^\s*[-*+]\s+(.+?)\s*$", line)
+            if bm:
+                current["design"].append(bm.group(1).strip())
+
+    # Identify leaf tasks (tasks with no children by ID prefix or indentation nesting)
+    all_ids = [t["id"] for t in tasks]
+    leaves = []
+    for i, t in enumerate(tasks):
+        tid_prefix = t["id"] + "."
+        has_id_child = any(oid.startswith(tid_prefix) for oid in all_ids)
+        has_indent_child = (i + 1 < len(tasks)) and (tasks[i + 1]["indent"] > t["indent"])
+        if not has_id_child and not has_indent_child:
+            leaves.append(t)
+    return leaves
+
+
+def read_frontmatter(path):
+    fm = {}
+    lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    if not lines or lines[0].strip() != "---":
+        return fm
+    for line in lines[1:]:
+        if line.strip() == "---":
+            break
+        if ":" in line and not line[0].isspace():
+            k, v = line.split(":", 1)
+            k = k.strip()
+            if k not in fm:
+                fm[k] = v.strip()
+    return fm
+
+
+def update_frontmatter_keys(text, updates):
+    lines = text.splitlines(keepends=True)
+    if not lines or lines[0].strip() != "---":
+        return text
+    end_idx = None
+    for i in range(1, len(lines)):
+        if lines[i].strip() == "---":
+            end_idx = i
+            break
+    if end_idx is None:
+        return text
+
+    seen = set()
+    new_fm = [lines[0]]
+    for line in lines[1:end_idx]:
+        if ":" in line and not line[0].isspace():
+            k = line.split(":", 1)[0].strip()
+            if k in updates and k not in seen:
+                val = updates[k]
+                new_fm.append(f"{k}: {val}\n" if val else f"{k}:\n")
+                seen.add(k)
+                continue
+        new_fm.append(line)
+    for k, val in updates.items():
+        if k not in seen:
+            new_fm.append(f"{k}: {val}\n" if val else f"{k}:\n")
+    new_fm.extend(lines[end_idx:])
+    return "".join(new_fm)
+
+
+def build_covers(leaf):
+    out = []
+    for step in leaf["verifications"]:
+        for c in step.get("covers", []):
+            if c not in out:
+                out.append(c)
+    for r in leaf["requirements"]:
+        if r not in out:
+            out.append(r)
+    return out
+
+
+def extract_checked_ac(text):
+    checked = set()
+    in_crit = False
+    for line in text.splitlines():
+        if re.match(r"^##\s+Criteri di accettazione\s*$", line):
+            in_crit = True
+            continue
+        if in_crit and re.match(r"^##\s+", line):
+            in_crit = False
+            continue
+        if in_crit:
+            m = re.match(r"^\s*[-*+]\s+\[([xX])\]\s+(AC-\d+)\b", line)
+            if m:
+                checked.add(m.group(2))
+    return checked
+
+
+def build_criteria_lines(leaf, covers_list, existing_checked):
+    lines = []
+    ac_num = 1
+    mark1 = "x" if f"AC-{ac_num}" in existing_checked else " "
+    if covers_list:
+        cov_txt = ", ".join(covers_list)
+        lines.append(
+            f"- [{mark1}] AC-{ac_num}: Implementare il leaf task Walden {leaf['id']} ({leaf['title']}) coprendo {cov_txt}."
+        )
+    else:
+        lines.append(
+            f"- [{mark1}] AC-{ac_num}: Implementare il leaf task Walden {leaf['id']} ({leaf['title']})."
+        )
+    if leaf["verifications"]:
+        for step in leaf["verifications"]:
+            ac_num += 1
+            mark = "x" if f"AC-{ac_num}" in existing_checked else " "
+            parts = []
+            if step.get("command"):
+                parts.append(f"`{step['command']}`")
+            if step.get("expect_output"):
+                parts.append(f"output atteso: `{step['expect_output']}`")
+            if step.get("covers"):
+                parts.append(f"copre: {', '.join(step['covers'])}")
+            detail = " — ".join(parts) if parts else "verifica Walden superata"
+            lines.append(f"- [{mark}] AC-{ac_num}: Verifica Walden superata: {detail}.")
+    else:
+        ac_num += 1
+        mark = "x" if f"AC-{ac_num}" in existing_checked else " "
+        lines.append(f"- [{mark}] AC-{ac_num}: Build e test passano senza regressioni.")
+    return lines
+
+
+def build_verifica_section(leaf, feature_name):
+    out = [
+        "## Verifica Walden",
+        f"- Feature: `{feature_name}` (`.walden/specs/{feature_name}/tasks.md`)",
+        f"- Leaf task: `{leaf['id']}` — {leaf['title']}",
+    ]
+    if leaf["requirements"]:
+        reqs = ", ".join(f"`{r}`" for r in leaf["requirements"])
+        out.append(f"- Requirements: {reqs}")
+    else:
+        out.append("- Requirements: n/d")
+    if leaf["design"]:
+        out.append(f"- Design: {'; '.join(leaf['design'])}")
+    else:
+        out.append("- Design: n/d")
+    if leaf["verifications"]:
+        out.append("- Prove:")
+        for idx_s, step in enumerate(leaf["verifications"], 1):
+            cmd = step.get("command") or "n/d"
+            out.append(f"  {idx_s}. Comando: `{cmd}`")
+            if step.get("expect_output"):
+                out.append(f"     - Output atteso: `{step['expect_output']}`")
+            if step.get("covers"):
+                cov = ", ".join(f"`{c}`" for c in step["covers"])
+                out.append(f"     - Copre: {cov}")
+    else:
+        out.append("- Prove: nessuna verifica dichiarata in tasks.md")
+    return "\n".join(out) + "\n"
+
+
+def replace_section(text, heading, new_body_lines):
+    lines = text.splitlines(keepends=True)
+    pat = re.compile(rf"^##\s+{re.escape(heading)}\s*$")
+    start = None
+    for i, line in enumerate(lines):
+        if pat.match(line.rstrip("\r\n")):
+            start = i
+            break
+    if start is None:
+        return None
+    end = len(lines)
+    for j in range(start + 1, len(lines)):
+        if re.match(r"^##\s+", lines[j]):
+            end = j
+            break
+    block = [f"## {heading}\n"] + [l + "\n" for l in new_body_lines] + ["\n"]
+    return "".join(lines[:start] + block + lines[end:])
+
+
+def upsert_verifica_section(text, verifica_block):
+    lines = text.splitlines(keepends=True)
+    pat = re.compile(r"^##\s+Verifica Walden\s*$")
+    start = None
+    for i, line in enumerate(lines):
+        if pat.match(line.rstrip("\r\n")):
+            start = i
+            break
+    if start is not None:
+        end = len(lines)
+        for j in range(start + 1, len(lines)):
+            if re.match(r"^##\s+", lines[j]):
+                end = j
+                break
+        return "".join(lines[:start] + [verifica_block + "\n"] + lines[end:])
+
+    # Insert before ## Note or ## Log, else append
+    for anchor in (r"^##\s+Note\s*$", r"^##\s+Log\s*$"):
+        apat = re.compile(anchor)
+        for i, line in enumerate(lines):
+            if apat.match(line.rstrip("\r\n")):
+                prefix = "".join(lines[:i])
+                if not prefix.endswith("\n\n"):
+                    prefix = prefix.rstrip("\n") + "\n\n"
+                return prefix + verifica_block + "\n" + "".join(lines[i:])
+    base = text.rstrip("\n") + "\n\n" if text.strip() else ""
+    return base + verifica_block
+
+
+def render_new_task(task_id, title, deps, leaf, feature_name, covers_str, criteria_lines, verifica_block):
+    if template_path.is_file():
+        tpl = template_path.read_text(encoding="utf-8", errors="replace")
+    else:
+        tpl = (
+            "---\n"
+            "id: {{ID}}\n"
+            "spec: {{SPEC}}\n"
+            "title: {{TITLE}}\n"
+            "status: todo\n"
+            "owner:\n"
+            "claimed_at:\n"
+            "branch:\n"
+            "delivered_commit:\n"
+            "approved_commit:\n"
+            "review_round:\n"
+            "criteria_format: ids\n"
+            "depends_on: {{DEPS}}\n"
+            "covers:\n"
+            "level: forte\n"
+            "requires:\n"
+            "external_spec:\n"
+            "external_id:\n"
+            "walden_feature:\n"
+            "walden_task:\n"
+            "created_at: {{DATE}}\n"
+            "---\n\n"
+            "# {{ID}} — {{TITLE}}\n\n"
+            "## Obiettivo\n\n"
+            "## File toccati\n- `path/del/file`\n\n"
+            "## Ambiente richiesto\n\n"
+            "## Verifica preliminare fattibilità\n\n"
+            "## Livello del modello\n- `forte`\n\n"
+            "## Criteri di accettazione\n\n"
+            "## Note\n\n"
+            "## Log\n"
+        )
+    content = (
+        tpl.replace("{{ID}}", task_id)
+        .replace("{{SPEC}}", spec_id)
+        .replace("{{TITLE}}", title)
+        .replace("depends_on: {{DEPS}}", f"depends_on: {deps}" if deps else "depends_on:")
+        .replace("{{DEPS}}", deps)
+        .replace("{{DATE}}", now_ts)
+    )
+    content = update_frontmatter_keys(
+        content,
+        {
+            "covers": covers_str,
+            "external_spec": f".walden/specs/{feature_name}/tasks.md",
+            "external_id": f"{feature_name}:{leaf['id']}",
+            "walden_feature": feature_name,
+            "walden_task": leaf["id"],
+        },
+    )
+    obj_replaced = replace_section(
+        content,
+        "Obiettivo",
+        [f"Leaf task Walden `{leaf['id']}` (`{feature_name}`): {leaf['title']}."],
+    )
+    if obj_replaced is not None:
+        content = obj_replaced
+    crit_replaced = replace_section(content, "Criteri di accettazione", criteria_lines)
+    if crit_replaced is not None:
+        content = crit_replaced
+    content = upsert_verifica_section(content, verifica_block)
+    return content
+
+
+leaves = parse_walden_tasks_md(tasks_md_path)
+if not leaves:
+    print(f"✗ Nessun leaf task trovato in {tasks_md_path}.", file=sys.stderr)
+    sys.exit(1)
+
+if only_leaf:
+    selected = [l for l in leaves if l["id"] == only_leaf]
+    if not selected:
+        avail = ", ".join(l["id"] for l in leaves)
+        print(
+            f"✗ Leaf task Walden '{only_leaf}' non trovato in {tasks_md_path} (disponibili: {avail}).",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+else:
+    selected = leaves
+
+spec_tasks_dir.mkdir(parents=True, exist_ok=True)
+spec_num = spec_id[len("SPEC-") :]
+existing_by_wt = {}
+last_num = 0
+for tf in sorted(spec_tasks_dir.glob(f"T-{spec_num}-*.md")):
+    m = re.match(rf"^T-{re.escape(spec_num)}-(\d+)", tf.name)
+    if m:
+        last_num = max(last_num, int(m.group(1)))
+    fm = read_frontmatter(tf)
+    wt = fm.get("walden_task", "").strip()
+    if wt and wt not in existing_by_wt:
+        existing_by_wt[wt] = tf
+
+changed_files = []
+for leaf in selected:
+    covers_list = build_covers(leaf)
+    covers_str = ", ".join(covers_list)
+    verifica_block = build_verifica_section(leaf, feature)
+
+    if leaf["id"] in existing_by_wt:
+        tf = existing_by_wt[leaf["id"]]
+        old_text = tf.read_text(encoding="utf-8", errors="replace")
+        existing_checked = extract_checked_ac(old_text)
+        criteria_lines = build_criteria_lines(leaf, covers_list, existing_checked)
+        # Aggiorna SOLO i metadati Walden: mai repo:, depends_on:, level:, requires:, skills:, estimate:, status:, owner:.
+        new_text = update_frontmatter_keys(
+            old_text,
+            {
+                "walden_feature": feature,
+                "walden_task": leaf["id"],
+                "external_id": f"{feature}:{leaf['id']}",
+                "external_spec": f".walden/specs/{feature}/tasks.md",
+                "covers": covers_str,
+            },
+        )
+        crit_replaced = replace_section(new_text, "Criteri di accettazione", criteria_lines)
+        if crit_replaced is not None:
+            new_text = crit_replaced
+        new_text = upsert_verifica_section(new_text, verifica_block)
+        if new_text != old_text:
+            tf.write_text(new_text, encoding="utf-8")
+            changed_files.append(str(tf))
+    else:
+        last_num += 1
+        task_id = f"T-{spec_num}-{last_num:02d}"
+        title = override_title if override_title else leaf["title"]
+        sl = slugify(title) or f"walden-{slugify(leaf['id'])}"
+        tf = spec_tasks_dir / f"{task_id}-{sl}.md"
+        criteria_lines = build_criteria_lines(leaf, covers_list, set())
+        new_text = render_new_task(
+            task_id,
+            title,
+            override_deps,
+            leaf,
+            feature,
+            covers_str,
+            criteria_lines,
+            verifica_block,
+        )
+        tf.write_text(new_text, encoding="utf-8")
+        existing_by_wt[leaf["id"]] = tf
+        changed_files.append(str(tf))
+
+for p in changed_files:
+    print(p)
+PYWSYNC
+}
+
+_sync_walden_tasks_apply() {
+  local sf st wf
+  sf="$(spec_file "$SYNC_WALDEN_SPEC")" || return 1
+  st="$(fm_get "$sf" status)"
+  [ "$st" != "done" ] || { echo "✗ $SYNC_WALDEN_SPEC è chiusa: apri una nuova spec (amends: $SYNC_WALDEN_SPEC)." >&2; return 1; }
+  [ "$st" != "frozen" ] || echo "→ Attenzione: $SYNC_WALDEN_SPEC è congelata. Sincronizza solo task coerenti con la spec." >&2
+  wf="$(fm_get "$sf" walden_feature)"
+  [ -n "$wf" ] || { echo "✗ $SYNC_WALDEN_SPEC non ha walden_feature: configurato." >&2; return 1; }
+  _walden_valid_feature_slug "$wf" || { echo "✗ $SYNC_WALDEN_SPEC: walden_feature '$wf' non valido." >&2; return 1; }
+  [ -f ".walden/specs/$wf/tasks.md" ] || { echo "✗ File .walden/specs/$wf/tasks.md non trovato." >&2; return 1; }
+  _walden_sync_tasks_py "$SYNC_WALDEN_SPEC" "$wf" "$TASKS_DIR" "" "" "" "$(now)"
+}
+
+cmd_sync_walden_tasks() {
+  local usage="Uso: task.sh sync-walden-tasks SPEC-NNN"
+  local spec="${1:-}"
+  [ "$#" = 1 ] && [[ "$spec" =~ ^SPEC-[0-9]+$ ]] || die "$usage"
+  SYNC_WALDEN_SPEC="$spec"
+  local sf wf changed="" count=0
+  sf="$(spec_file "$spec")"
+  wf="$(fm_get "$sf" walden_feature)"
+  [ -n "$wf" ] || die "$spec non ha walden_feature: configurato."
+  if [ "$PUSH_META" = 1 ]; then
+    lock; require_base
+    transact "task($spec): sync-walden-tasks ($wf)" _sync_walden_tasks_apply
+    if [ "${TRANSACTION_CHANGED:-0}" = 1 ]; then
+      changed="$(git diff-tree --no-commit-id --name-only -r HEAD)"
+    fi
+  else
+    changed="$(_sync_walden_tasks_apply)" || exit 1
+  fi
+  if [ -n "$changed" ]; then
+    count="$(printf '%s\n' "$changed" | awk 'NF{c++} END{print c+0}')"
+    ok "$spec: sincronizzati $count file task da .walden/specs/$wf/tasks.md."
+  else
+    ok "$spec: tutti i task Walden da .walden/specs/$wf/tasks.md sono già sincronizzati (nessuna modifica)."
+  fi
+}
+
+_walden_log_apply() {
+  local tf
+  tf="$(task_file "$WALDEN_LOG_TASK")" || return 1
+  log_line "$tf" "$WALDEN_LOG_MSG"
+  echo "$tf"
+}
+
+_walden_record_task_log() {
+  local tid="$1" msg="$2"
+  WALDEN_LOG_TASK="$tid"
+  WALDEN_LOG_MSG="$msg"
+  if [ "$(git rev-parse --abbrev-ref HEAD 2>/dev/null || true)" != "$STATE_BRANCH" ]; then
+    return 0
+  fi
+  if ! state_split && [ "$PUSH_CODE" = 0 ]; then
+    ( PUSH_META=0 transact "task($tid): evidenza walden" _walden_log_apply ) >/dev/null 2>&1 ||
+      info "⚠ Impossibile committare la voce di log Walden su $tid (stato del task preservato)."
+  else
+    ( transact "task($tid): evidenza walden" _walden_log_apply ) >/dev/null 2>&1 ||
+      info "⚠ Impossibile committare la voce di log Walden su $tid (stato del task preservato)."
+  fi
+}
+
+_walden_leaf_is_checked() {
+  local wf="$1" wt="$2"
+  local tmd=".walden/specs/$wf/tasks.md"
+  [ -f "$tmd" ] || return 1
+  awk -v wt="$wt" '
+    /^---[[:space:]]*$/ { if (NR==1) { fm=1; next } else if (fm) { fm=0; next } }
+    fm { next }
+    /^[[:space:]]*[-*+][[:space:]]+\[[xX]\][[:space:]]+/ {
+      line=$0
+      sub(/^[[:space:]]*[-*+][[:space:]]+\[[xX]\][[:space:]]+/, "", line)
+      split(line, a, /[[:space:]]+/)
+      id=a[1]; sub(/\.$/, "", id)
+      if (id == wt) { found=1; exit 0 }
+    }
+    END { exit(found ? 0 : 1) }
+  ' "$tmd"
+}
+
+_walden_after_finish() {
+  local arg tid="" tf sid sf wt wf cli_ok=0 is_last=0
+  for arg in "$@"; do
+    case "$arg" in
+      T-[0-9]*-[0-9]*) tid="$arg"; break ;;
+    esac
+  done
+  [ -n "$tid" ] || tid="${ID:-}"
+  [ -n "$tid" ] || return 0
+  tf="$(task_file "$tid" 2>/dev/null)" || return 0
+  [ "$(fm_get "$tf" status)" = done ] || return 0
+  sid="$(fm_get "$tf" spec)"
+  sf="$(spec_file "$sid" 2>/dev/null)" || return 0
+  wt="$(fm_get "$tf" walden_task)"
+  wf="$(fm_get "$tf" walden_feature)"
+  [ -n "$wf" ] || wf="$(fm_get "$sf" walden_feature)"
+  if [ -z "$wt" ] && [ -z "$wf" ]; then
+    return 0
+  fi
+  if [ -z "$wf" ] || ! _walden_valid_feature_slug "$wf"; then
+    [ -z "$wt" ] || info "⚠ Evidenza Walden pendente per $tid: walden_feature mancante o non valido."
+    return 0
+  fi
+  case "$(fm_get "$sf" status)" in done|ready) is_last=1 ;; esac
+
+  if _walden_require_cli 2>/dev/null; then
+    cli_ok=1
+  fi
+
+  if [ -n "$wt" ]; then
+    if [ "$cli_ok" != 1 ]; then
+      info "⚠ Evidenza Walden pendente per $tid ($wf/$wt): CLI walden >= v0.10.4 non disponibile. Esegui manualmente: walden task complete $wf $wt --json"
+      _walden_record_task_log "$tid" "walden-evidence: pendente ($wf/$wt) — CLI walden non disponibile o < v0.10.4"
+    else
+      local action="" w_out="" w_rc=0 parsed="" status_tag="" summary=""
+      if _walden_leaf_is_checked "$wf" "$wt"; then
+        action="verify --task"
+        w_out="$("$WALDEN_BIN" verify "$wf" --task "$wt" --json 2>&1)" || w_rc=$?
+      else
+        action="task complete"
+        w_out="$("$WALDEN_BIN" task complete "$wf" "$wt" --json 2>&1)" || w_rc=$?
+        if [ "$w_rc" != 0 ] || printf '%s' "$w_out" | grep -qiE 'already[[:space:]]+(completed|complete|done)'; then
+          if printf '%s' "$w_out" | grep -qiE 'already[[:space:]]+(completed|complete|done)'; then
+            action="verify --task"
+            w_rc=0
+            w_out="$("$WALDEN_BIN" verify "$wf" --task "$wt" --json 2>&1)" || w_rc=$?
+          fi
+        fi
+      fi
+      if command -v python3 >/dev/null 2>&1; then
+        parsed="$(W_OUT="$w_out" W_RC="$w_rc" python3 - <<'PYWEV'
+import json
+import os
+
+raw = os.environ["W_OUT"]
+rc = int(os.environ["W_RC"])
+ok = (rc == 0)
+summary = ""
+try:
+    d = json.loads(raw)
+    if isinstance(d, dict):
+        res = d.get("result") if isinstance(d.get("result"), dict) else {}
+        if d.get("ok") is False or res.get("exit_code", 0) not in (0, None):
+            ok = False
+        summary = str(res.get("summary") or d.get("summary") or "").strip()
+except Exception:
+    pass
+if not summary:
+    first = raw.strip().splitlines()[0] if raw.strip() else f"exit {rc}"
+    summary = first[:200]
+summary = " ".join(summary.split())
+print(("OK\t" if ok else "ERR\t") + summary)
+PYWEV
+)"
+        status_tag="${parsed%%	*}"
+        summary="${parsed#*	}"
+      else
+        if [ "$w_rc" = 0 ]; then status_tag=OK; else status_tag=ERR; fi
+        summary="exit $w_rc"
+      fi
+      if [ "$status_tag" = OK ]; then
+        ok "Evidenza Walden registrata ($action $wf/$wt): $summary"
+        _walden_record_task_log "$tid" "walden-evidence: ok ($action $wf/$wt) — $summary"
+      else
+        info "⚠ Evidenza Walden pendente per $tid ($wf/$wt): '$action' fallito ($summary). Stato del task preservato; completa a mano con: walden $action $wf $wt --json"
+        _walden_record_task_log "$tid" "walden-evidence: pendente ($action $wf/$wt fallito) — $summary"
+      fi
+    fi
+  fi
+
+  if [ "$is_last" = 1 ]; then
+    if [ "$cli_ok" != 1 ]; then
+      info "⚠ Riepilogo Walden ($wf) alla chiusura di $sid saltato: CLI walden >= v0.10.4 non disponibile."
+      return 0
+    fi
+    local tr_out="" tr_rc=0 rc_out="" rc_rc=0
+    tr_out="$("$WALDEN_BIN" trace "$wf" --json 2>&1)" || tr_rc=$?
+    rc_out="$("$WALDEN_BIN" release check "$wf" --json 2>&1)" || rc_rc=$?
+    if command -v python3 >/dev/null 2>&1; then
+      W_FEATURE="$wf" W_VER="$WALDEN_VERSION" \
+      W_TR_OUT="$tr_out" W_TR_RC="$tr_rc" \
+      W_RC_OUT="$rc_out" W_RC_RC="$rc_rc" \
+      python3 - <<'PYWSUM'
+import json
+import os
+import re
+
+feature = os.environ["W_FEATURE"]
+ver = os.environ["W_VER"]
+tr_out = os.environ["W_TR_OUT"]
+tr_rc = int(os.environ["W_TR_RC"])
+rc_out = os.environ["W_RC_OUT"]
+rc_rc = int(os.environ["W_RC_RC"])
+
+# 1. walden trace (read-only; tollerante verso versioni senza trace)
+tr_data = None
+try:
+    parsed = json.loads(tr_out)
+    if isinstance(parsed, dict):
+        tr_data = parsed
+except Exception:
+    pass
+
+unsupported_re = re.compile(r"unknown\s+(sub)?command|unrecognized|not\s+found|usage:", re.IGNORECASE)
+if tr_rc != 0 and (tr_data is None or tr_data.get("ok") is False) and unsupported_re.search(tr_out or ""):
+    print(f"→ Walden trace ({feature}): comando 'trace' non supportato da walden v{ver} (ignorato).")
+elif tr_data is not None and tr_rc == 0 and tr_data.get("ok") is not False:
+    res = tr_data.get("result") if isinstance(tr_data.get("result"), dict) else {}
+    summary = res.get("summary") or tr_data.get("summary") or ""
+    if not summary:
+        tr_obj = res.get("trace") if isinstance(res.get("trace"), dict) else tr_data.get("trace")
+        if isinstance(tr_obj, dict):
+            st_cnt = len(tr_obj.get("statements") or [])
+            hl_cnt = len(tr_obj.get("holes") or [])
+            summary = f"{st_cnt} statement(s), {hl_cnt} hole(s)"
+        else:
+            summary = "ok"
+    print(f"✓ Walden trace ({feature}): {summary}")
+else:
+    snippet = ""
+    if tr_data is not None:
+        res = tr_data.get("result") if isinstance(tr_data.get("result"), dict) else {}
+        snippet = str(res.get("summary") or tr_data.get("summary") or "")
+    if not snippet:
+        snippet = (tr_out.strip().splitlines()[0] if tr_out.strip() else f"exit {tr_rc}")[:200]
+    print(f"→ Walden trace ({feature}): avviso — {snippet}")
+
+# 2. walden release check (read-only)
+rc_data = None
+try:
+    parsed = json.loads(rc_out)
+    if isinstance(parsed, dict):
+        rc_data = parsed
+except Exception:
+    pass
+
+if rc_data is not None:
+    res = rc_data.get("result") if isinstance(rc_data.get("result"), dict) else {}
+    rel = res.get("release") if isinstance(res.get("release"), dict) else {}
+    releasable = rel.get("releasable")
+    if releasable is None:
+        releasable = (rc_rc == 0 and rc_data.get("ok") is not False)
+    summary = str(res.get("summary") or rc_data.get("summary") or ("RELEASABLE" if releasable else "NOT RELEASABLE"))
+    mark = "✓" if releasable else "→"
+    print(f"{mark} Walden release check ({feature}): {summary}")
+    blockers = res.get("blockers") if isinstance(res.get("blockers"), list) else rc_data.get("blockers")
+    if isinstance(blockers, list) and blockers:
+        for b in blockers[:5]:
+            print(f"  - {b}")
+else:
+    snippet = (rc_out.strip().splitlines()[0] if rc_out.strip() else f"exit {rc_rc}")[:200]
+    print(f"→ Walden release check ({feature}): avviso — {snippet}")
+PYWSUM
+    else
+      info "Walden trace ($wf): exit $tr_rc; release check: exit $rc_rc."
+    fi
+  fi
+  return 0
+}
+
 _freeze_apply() {
   require_operator persona || return 1
-  local sf tg; sf="$(spec_file "$ID")" || return 1
+  local sf tg wf; sf="$(spec_file "$ID")" || return 1
   [ "$(fm_get "$sf" status)" = "draft" ] || { echo "✗ $ID non è in draft (stato: $(fm_get "$sf" status))" >&2; return 1; }
   [ -n "$(find "$TASKS_DIR/$ID" -name 'T-*.md' 2>/dev/null)" ] || { echo "✗ $ID non ha task: scomponila prima di congelarla" >&2; return 1; }
   tg="${FREEZE_TARGET:-$(fm_get "$sf" target)}"
@@ -1059,16 +3624,70 @@ _freeze_apply() {
   if is_lane_target "$tg" && state_split; then
     echo "✗ Le corsie future non sono disponibili con STATE_BRANCH ($STATE_BRANCH): usa la corsia corrente." >&2; return 1
   fi
+  if spec_is_sdd "$sf" && [ "${FREEZE_SKIP_SDD:-0}" != 1 ]; then
+    local sdd_err
+    if ! sdd_err="$(_sdd_validate_py "$ID" "$sf" "$SPECS_DIR" "$TASKS_DIR" freeze text 2>&1)"; then
+      printf '%s\n' "$sdd_err" >&2
+      echo "✗ $ID: freeze SDD bloccato. Completa validazione, approvazione fasi e copertura AC, oppure usa --skip-sdd-check \"<motivo>\"." >&2
+      return 1
+    fi
+  fi
+  wf="$(fm_get "$sf" walden_feature)"
+  if [ -n "$wf" ] && [ "${FREEZE_SKIP_WALDEN:-0}" != 1 ]; then
+    if ! _walden_validate_freeze "$ID" "$wf"; then
+      echo "✗ $ID: freeze Walden bloccato per feature '$wf'. Approva e mantieni fresche le 3 fasi (requirements, design, tasks) in Walden, oppure usa --skip-walden-check \"<motivo>\"." >&2
+      return 1
+    fi
+  fi
   [ -z "$FREEZE_TARGET" ] || fm_set "$sf" target "$FREEZE_TARGET"
   # Il target si decide al freeze: una spec non corrente ha un ramo di integrazione proprio.
   if is_lane_target "$tg"; then fm_set "$sf" lane_branch "lane/$(basename "$sf" .md)"; fi
+  if spec_is_sdd "$sf" && [ "${FREEZE_SKIP_SDD:-0}" = 1 ]; then
+    fm_set "$sf" sdd_check_skipped "$FREEZE_SKIP_SDD_REASON"
+    _spec_log_line "$sf" "skip-sdd-check: $FREEZE_SKIP_SDD_REASON"
+  fi
+  if [ -n "$wf" ] && [ "${FREEZE_SKIP_WALDEN:-0}" = 1 ]; then
+    fm_set "$sf" walden_check_skipped "$FREEZE_SKIP_WALDEN_REASON"
+    _spec_log_line "$sf" "skip-walden-check: $FREEZE_SKIP_WALDEN_REASON"
+  fi
   fm_set "$sf" status frozen; fm_set "$sf" frozen_at "$(now)"
   echo "$sf"
 }
 cmd_freeze() {
-  ID="${1:-}"; FREEZE_TARGET=""
-  [ -n "$ID" ] || die "Uso: task.sh freeze SPEC-NNN [--target corrente|futura|<versione>]"
-  case "${2:-}" in --target) FREEZE_TARGET="${3:-}"; [ -n "$FREEZE_TARGET" ] || die "Indica il target dopo --target." ;; "") ;; *) die "Uso: task.sh freeze SPEC-NNN [--target …]" ;; esac
+  local usage='Uso: task.sh freeze SPEC-NNN [--target corrente|futura|<versione>] [--skip-sdd-check "<motivo>"] [--skip-walden-check "<motivo>"]'
+  ID="${1:-}"; FREEZE_TARGET=""; FREEZE_SKIP_SDD=0; FREEZE_SKIP_SDD_REASON=""; FREEZE_SKIP_WALDEN=0; FREEZE_SKIP_WALDEN_REASON=""
+  [ -n "$ID" ] || die "$usage"
+  shift
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --target)
+        [ "$#" -ge 2 ] && [ -n "${2:-}" ] && [[ "$2" != --* ]] || die "Indica il target dopo --target."
+        FREEZE_TARGET="$2"; shift 2 ;;
+      --skip-sdd-check)
+        [ "$#" -ge 2 ] && [ -n "$(printf '%s' "${2:-}" | tr -d '[:space:]')" ] && [[ "$2" != --* ]] ||
+          die 'Uso: --skip-sdd-check "<motivo>" (richiede un motivo non vuoto).'
+        case "$2" in *$'\n'*|*$'\r'*) die "Il motivo di --skip-sdd-check deve stare su una riga." ;; esac
+        FREEZE_SKIP_SDD=1; FREEZE_SKIP_SDD_REASON="$2"; shift 2 ;;
+      --skip-sdd-check=*)
+        FREEZE_SKIP_SDD_REASON="${1#--skip-sdd-check=}"
+        [ -n "$(printf '%s' "$FREEZE_SKIP_SDD_REASON" | tr -d '[:space:]')" ] ||
+          die 'Uso: --skip-sdd-check "<motivo>" (richiede un motivo non vuoto).'
+        case "$FREEZE_SKIP_SDD_REASON" in *$'\n'*|*$'\r'*) die "Il motivo di --skip-sdd-check deve stare su una riga." ;; esac
+        FREEZE_SKIP_SDD=1; shift ;;
+      --skip-walden-check)
+        [ "$#" -ge 2 ] && [ -n "$(printf '%s' "${2:-}" | tr -d '[:space:]')" ] && [[ "$2" != --* ]] ||
+          die 'Uso: --skip-walden-check "<motivo>" (richiede un motivo non vuoto).'
+        case "$2" in *$'\n'*|*$'\r'*) die "Il motivo di --skip-walden-check deve stare su una riga." ;; esac
+        FREEZE_SKIP_WALDEN=1; FREEZE_SKIP_WALDEN_REASON="$2"; shift 2 ;;
+      --skip-walden-check=*)
+        FREEZE_SKIP_WALDEN_REASON="${1#--skip-walden-check=}"
+        [ -n "$(printf '%s' "$FREEZE_SKIP_WALDEN_REASON" | tr -d '[:space:]')" ] ||
+          die 'Uso: --skip-walden-check "<motivo>" (richiede un motivo non vuoto).'
+        case "$FREEZE_SKIP_WALDEN_REASON" in *$'\n'*|*$'\r'*) die "Il motivo di --skip-walden-check deve stare su una riga." ;; esac
+        FREEZE_SKIP_WALDEN=1; shift ;;
+      *) die "$usage" ;;
+    esac
+  done
   valid_target "$FREEZE_TARGET" || die "target '$FREEZE_TARGET' sconosciuto: corrente, futura o un nome di versione (es. 2.0)"
   require_base; transact "spec($ID): freeze" _freeze_apply
   local sf lb; sf="$(spec_file "$ID")"; lb="$(fm_get "$sf" lane_branch)"
@@ -1282,7 +3901,12 @@ _release_apply() {
     if [ "${SKIP_HUMAN_TEST:-0}" = 1 ]; then
       log_line "$tf" "skip-human-test: $SKIP_HUMAN_TEST_REASON"
     fi
-    fm_set "$tf" status done; log_line "$tf" "done"
+    [ -z "${RELEASE_MODEL:-}" ] || fm_set "$tf" model "$RELEASE_MODEL"
+    [ -z "${RELEASE_TOKENS:-}" ] || _task_add_tokens "$tf" "$RELEASE_TOKENS"
+    local done_log="done"
+    [ -z "${RELEASE_MODEL:-}" ] || done_log="$done_log — modello=$RELEASE_MODEL"
+    [ -z "${RELEASE_TOKENS:-}" ] || done_log="$done_log — token=$RELEASE_TOKENS"
+    fm_set "$tf" status done; log_line "$tf" "$done_log"
   else
     fm_set "$tf" status suspended; log_line "$tf" "suspended: $REASON"
   fi
@@ -1305,12 +3929,32 @@ close_spec_if_done() {
   fi
 }
 cmd_release() {
-  ID="${1:-}"; MODE=""; REASON=""; FORCE=0; shift || true
-  while [ $# -gt 0 ]; do case "$1" in
-    --done) MODE=done ;; --suspend) MODE=suspend; REASON="${2:-}"; shift ;; --force) FORCE=1 ;; esac; shift; done
-  [ -n "$ID" ] && [ -n "$MODE" ] || die "Uso: task.sh release T-NNN-NN --done | --suspend \"motivo\" [--force]"
+  ID="${1:-}"; MODE=""; REASON=""; FORCE=0; RELEASE_MODEL=""; RELEASE_TOKENS=""; shift || true
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --done) MODE=done; shift ;;
+      --suspend) MODE=suspend; REASON="${2:-}"; shift 2 || shift ;;
+      --force) FORCE=1; shift ;;
+      --model)
+        [ -n "${2:-}" ] && [[ "$2" != --* ]] || die "Manca il valore per --model."
+        case "$2" in *$'\r'*|*$'\n'*|*$'\t'*) die "Il valore di --model deve stare su una riga." ;; esac
+        [ -z "$RELEASE_MODEL" ] || die "Specifica un solo modello."
+        RELEASE_MODEL="$2"; shift 2 ;;
+      --tokens)
+        [ -n "${2:-}" ] && [[ "$2" != --* ]] || die "Manca il valore per --tokens."
+        case "$2" in *$'\r'*|*$'\n'*|*$'\t'*) die "Il valore di --tokens deve stare su una riga." ;; esac
+        [ -z "$RELEASE_TOKENS" ] || die "Specifica un solo valore di token."
+        [[ "$2" =~ ^[0-9]+$ ]] || die "Valore non valido per --tokens: '$2' (atteso intero non negativo)."
+        RELEASE_TOKENS="$2"; shift 2 ;;
+      *) die "Opzione sconosciuta: $1." ;;
+    esac
+  done
+  [ -n "$ID" ] && [ -n "$MODE" ] || die "Uso: task.sh release T-NNN-NN --done [--model <modello>] [--tokens <N>] | --suspend \"motivo\" [--force]"
   [ "$AGENTIC" != 1 ] || die "In modalità agentica usa finish o pause dal checkout del ramo base."
   [ "$MODE" = suspend ] && [ -z "$REASON" ] && die "Indica il motivo della sospensione."
+  if [ "$MODE" != done ] && { [ -n "$RELEASE_MODEL" ] || [ -n "$RELEASE_TOKENS" ]; }; then
+    die "--model e --tokens si usano solo con --done."
+  fi
   if [ "$MODE" = suspend ] && [ "$BRANCHES" = 1 ] && [ "$PUSH_CODE" = 1 ]; then
     local tf0 br; tf0="$(task_file "$ID")"; br="$(fm_get "$tf0" branch)"
     git ls-remote --exit-code --heads "$REMOTE" "$br" >/dev/null 2>&1 || info "Attenzione: il ramo $br non è su $REMOTE. Pushalo, così chi riprende il task trova il lavoro."
@@ -1584,6 +4228,7 @@ cmd_check() {
   local err=0 f mode="${1:-}" ref="${2:-}"
   e() { echo "✗ $*" >&2; err=1; }
   case "$REQUIRE_HUMAN_TEST" in 0|1) ;; *) e "REQUIRE_HUMAN_TEST deve essere 0 o 1 (valore: '$REQUIRE_HUMAN_TEST')." ;; esac
+  case "$SPEC_ENGINE" in sdd|walden|legacy) ;; *) e "SPEC_ENGINE deve essere sdd, walden o legacy (valore: '$SPEC_ENGINE')." ;; esac
   local tplmsg
   # Nome dei rami (SPEC-014 RF-2): il template deve essere valido prima che qualcuno prenoti un task.
   if tplmsg="$(branch_template_error)"; then e "$tplmsg"; fi
@@ -1607,6 +4252,7 @@ EOF
 $(for f in $dup; do fm_get "$f" id; done | sort | uniq -d)
 DUP
   done
+  local has_active_walden_spec=0
   for f in $(all_specs); do
     local id st; id="$(fm_get "$f" id)"; st="$(fm_get "$f" status)"
     case "$(basename "$f")" in "$id"-*|"$id".md) ;; *) e "$f: id '$id' non coerente col nome file";; esac
@@ -1621,7 +4267,50 @@ DUP
     if ! spec_is_editable "$st" && is_lane_target "$tg" && [ -z "$lb" ]; then e "$f: target '$tg' senza lane_branch"; fi
     case "$lb" in ""|lane/*) ;; *) e "$f: lane_branch '$lb' deve iniziare con lane/";; esac
     case "$(fm_get "$f" repo)" in ""|"$REPO_HUB") ;; *) e "$f: repo '$(fm_get "$f" repo)' non valido nella spec (vuoto oppure $REPO_HUB)";; esac
+    local sp_eng sp_wf
+    sp_eng="$(fm_get "$f" spec_engine)"
+    sp_wf="$(fm_get "$f" walden_feature)"
+    case "$sp_eng" in ""|sdd|walden|legacy) ;; *) e "$f: spec_engine '$sp_eng' non valido (sdd, walden o legacy)";; esac
+    if [ -n "$sp_wf" ]; then
+      _walden_valid_feature_slug "$sp_wf" || e "$f: walden_feature '$sp_wf' non valido"
+      if [ "$st" != done ]; then
+        has_active_walden_spec=1
+        [ -d ".walden/specs/$sp_wf" ] || e "$f: directory feature Walden mancante (.walden/specs/$sp_wf/)"
+      fi
+    elif [ "$sp_eng" = walden ] && [ "$st" != done ]; then
+      has_active_walden_spec=1
+      e "$f: spec_engine: walden richiede walden_feature:"
+    fi
+    if spec_is_sdd "$f"; then
+      local sdd_chk
+      if ! sdd_chk="$(_sdd_validate_py "$id" "$f" "$SPECS_DIR" "$TASKS_DIR" check text 2>&1)"; then
+        printf '%s\n' "$sdd_chk" >&2
+        err=1
+      fi
+    fi
   done
+  if [ "$SPEC_ENGINE" = walden ] || [ "$has_active_walden_spec" = 1 ]; then
+    local w_rc=0 w_err=""
+    w_err="$(_walden_require_cli 2>&1)" || w_rc=$?
+    if [ "$w_rc" = 2 ] || [ "$w_rc" = 3 ]; then
+      printf '%s\n' "$w_err" >&2
+      err=1
+    elif [ "$w_rc" != 0 ]; then
+      if [ -d ".walden" ] || [ "$has_active_walden_spec" = 1 ]; then
+        printf '%s\n' "$w_err" >&2
+        err=1
+      else
+        echo "⚠ SPEC_ENGINE=walden: CLI walden non trovata e .walden/ non ancora inizializzata (installa manualmente walden >= v0.10.4 ed esegui 'walden repo init')." >&2
+      fi
+    fi
+    if [ ! -d ".walden" ]; then
+      if [ "$has_active_walden_spec" = 1 ]; then
+        e "Spec Walden attiva ma manca la directory .walden/ (esegui 'walden repo init')."
+      elif [ "$w_rc" = 0 ]; then
+        echo "⚠ SPEC_ENGINE=walden: directory .walden/ non ancora inizializzata (esegui 'walden repo init')." >&2
+      fi
+    fi
+  fi
   for f in $(all_tasks); do
     local id st sp; id="$(fm_get "$f" id)"; st="$(fm_get "$f" status)"; sp="$(fm_get "$f" spec)"
     case "$(basename "$f")" in "$id"-*|"$id".md) ;; *) e "$f: id '$id' non coerente col nome file";; esac
@@ -1683,6 +4372,20 @@ DUP
     if [ "$mode" = --staged ]; then files="$(git diff --cached --name-only --diff-filter=M -- "$SPECS_DIR")"
     else files="$(git diff --name-only --diff-filter=M "$base"...HEAD -- "$SPECS_DIR")"; fi
     for f in $files; do
+      case "$f" in
+        "$SPECS_DIR"/_TEMPLATE*.md) continue ;;
+        "$SPECS_DIR"/SPEC-*/*)
+          local sub_spec sub_manifest sub_old sub_st
+          sub_spec="${f#"$SPECS_DIR/"}"
+          sub_spec="${sub_spec%%/*}"
+          sub_manifest="$(find "$SPECS_DIR" -maxdepth 1 \( -name "$sub_spec-*.md" -o -name "$sub_spec.md" \) 2>/dev/null | awk 'NR==1{print}')"
+          [ -n "$sub_manifest" ] || continue
+          sub_old="$(git show "$base:$sub_manifest" 2>/dev/null)" || continue
+          sub_st="$(printf '%s\n' "$sub_old" | awk '/^---/{n++;next} n==1&&/^status:/{print $2;exit}')"
+          spec_is_editable "$sub_st" && continue
+          e "$f appartiene a $sub_spec che è congelata ($sub_st): non si modifica. Crea una nuova spec con 'amends: $sub_spec'."
+          continue ;;
+      esac
       local old new oldst
       old="$(git show "$base:$f" 2>/dev/null)" || continue
       oldst="$(printf '%s\n' "$old" | awk '/^---/{n++;next} n==1&&/^status:/{print $2;exit}')"
@@ -1751,32 +4454,53 @@ _BOARD_FM_AWK='
 n == 1 { i = index($0, ":"); if (i) { k = substr($0, 1, i - 1); v = substr($0, i + 1)
          sub(/^[ \t]+/, "", v); sub(/[ \t]+$/, "", v); gsub(/\t/, " ", v); if (!(k in f)) f[k] = v }; next }
 n >= 2 && /^##[[:space:]]/ { infiles = ($0 ~ /^##[[:space:]]+File toccati/); inlog = ($0 ~ /^##[[:space:]]+Log/); next }
-# Log: ultima voce timestampata e ultima voce di chiusura (finish / done), per completed_at dei task done.
-n >= 2 && inlog && /^- [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]/ {
-  ts = $0; sub(/^- /, "", ts); sub(/[ \t].*$/, "", ts); lastts = ts
-  sep = " — "; m = $0; j = index(m, sep); if (j) { m = substr(m, j + length(sep)); j = index(m, sep); if (j) { m = substr(m, j + length(sep))
-    if (m ~ /^(finish|done)([^[:alnum:]]|$)/) donets = ts } }
+# Log: ultima voce timestampata e ultima voce di chiusura (finish / done), per completed_at dei task done;
+# fallback su modello=<val> e token=<N> per task storici senza model/tokens nel frontmatter.
+n >= 2 && inlog && /^- / {
+  if (/^- [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]/) {
+    ts = $0; sub(/^- /, "", ts); sub(/[ \t].*$/, "", ts); lastts = ts
+    sep = " — "; m = $0; j = index(m, sep); if (j) { m = substr(m, j + length(sep)); j = index(m, sep); if (j) { m = substr(m, j + length(sep))
+      if (m ~ /^(finish|done)([^[:alnum:]]|$)/) donets = ts } }
+  }
+  np = split($0, parts, " — ")
+  for (pi = 1; pi <= np; pi++) {
+    p = parts[pi]; sub(/^[ \t]+/, "", p); sub(/[ \t]+$/, "", p)
+    if (index(p, "modello=") == 1) {
+      mv = substr(p, 9)
+      if (mv != "" && mv != "n/d" && mv != "ND" && mv != "NA") log_model = mv
+    }
+    if (match(p, /(^|[ \t])token=[0-9]+($|[ \t])/)) {
+      tv = substr(p, RSTART, RLENGTH); sub(/^.*token=/, "", tv); sub(/[ \t].*$/, "", tv)
+      log_tokens += tv + 0; has_log_tokens = 1
+    }
+  }
 }
 n >= 2 && infiles && /^- `/ { s = $0; sub(/^- `/, "", s); sub(/`.*$/, "", s); files = files (files == "" ? "" : ",") s }
 END { completed = ""
       if (f["status"] == "done") completed = (donets != "" ? donets : (lastts != "" ? lastts : f["claimed_at"]))
+      mod = (f["model"] != "" ? f["model"] : log_model)
+      tok = (f["tokens"] != "" ? f["tokens"] : (has_log_tokens ? log_tokens : ""))
       printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s", kind, f["id"], f["spec"], f["title"], f["status"],
       f["owner"], f["branch"], f["claimed_at"], f["depends_on"], f["delivered_commit"], f["approved_commit"],
       f["review_round"], f["target"], files "\t" f["level"] "\t" f["external_spec"] "\t" f["external_id"] \
       "\t" f["pr_url"] "\t" f["integration_commit"] "\t" f["repo"] "\t" f["estimate"] "\t" completed
       if (kind == "S") printf "\t%s\t%s\t%s", f["spec_type"], f["base_branch"], f["merge_into"]
-      else printf "\t%s\t%s\t%s\t%s\t%s", f["backport_pending"], f["skills"], f["manual_test_commit"], f["manual_test_by"], f["manual_test_at"] }'
+      else printf "\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s", f["backport_pending"], f["skills"], f["manual_test_commit"], f["manual_test_by"], f["manual_test_at"], mod, f["review_model"], tok }'
 
 # Una riga per spec (S) e per task (T); i task hanno in coda sha, ora e pubblicazione del ramo,
 # i commit propri del ramo rispetto al ramo di integrazione e, con FINISH_MODE=pr, PR, commit di
 # integrazione e se questo è già nel ramo di integrazione. Poi una riga per corsia (L).
 _board_rows() {
-  local ref="$1" sref="${2:-$1}" path row br head pub own lref level xspec xid pr ic merged trepo gd cref name est completed pending skills mtc mtby mtat
+  local ref="$1" sref="${2:-$1}" path row br head pub own lref level xspec xid pr ic merged trepo gd cref name est completed pending skills mtc mtby mtat tmodel rmodel tok
   git ls-tree -r --name-only "$sref" -- "$SPECS_DIR" "$TASKS_DIR" 2>/dev/null | while IFS= read -r path; do
     case "$path" in
+      "$SPECS_DIR"/SPEC-*/*) ;;
       "$SPECS_DIR"/SPEC-*.md) git show "$sref:$path" | awk -v kind=S "$_BOARD_FM_AWK"; printf '\t\t\t\t\n' ;;
       "$TASKS_DIR"/SPEC-*/T-*.md)
         row="$(git show "$sref:$path" | awk -v kind=T "$_BOARD_FM_AWK")"
+        tok="${row##*	}"; row="${row%	*}"
+        rmodel="${row##*	}"; row="${row%	*}"
+        tmodel="${row##*	}"; row="${row%	*}"
         mtat="${row##*	}"; row="${row%	*}"
         mtby="${row##*	}"; row="${row%	*}"
         mtc="${row##*	}"; row="${row%	*}"
@@ -1810,7 +4534,7 @@ _board_rows() {
         [ -n "$head" ] || head="$(printf '\t')"
         merged=0
         if [ -n "$ic" ] && [ -n "$gd" ] && git -C "$gd" merge-base --is-ancestor "$ic" "$cref" 2>/dev/null; then merged=1; fi
-        printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$row" "$head" "$pub" "$own" "$level" "$xspec" "$xid" "$pr" "$ic" "$merged" "$trepo" "$est" "$completed" "$pending" "$skills" "$mtc" "$mtby" "$mtat" ;;
+        printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$row" "$head" "$pub" "$own" "$level" "$xspec" "$xid" "$pr" "$ic" "$merged" "$trepo" "$est" "$completed" "$pending" "$skills" "$mtc" "$mtby" "$mtat" "$tmodel" "$rmodel" "$tok" ;;
     esac
   done
   # Repo fratelli dichiarati: nome, ramo base e modalità di finish.
@@ -1918,6 +4642,436 @@ _board_layers() {
   done
 }
 
+# Stato normalizzato SDD / Walden per board --json (SPEC-042 RF-6):
+# emette una riga D per ogni spec SDD o Walden, degradando in modo pulito se walden manca o fallisce.
+_board_sdd() {
+  local sref="$1"
+  command -v python3 >/dev/null 2>&1 || return 0
+  python3 - "$sref" "$SPECS_DIR" "$TASKS_DIR" "$REVIEWS_DIR" "$ROOT" <<'PYBSDD' 2>/dev/null || true
+import json
+import os
+import re
+import shutil
+import stat
+import subprocess
+import sys
+
+sref, specs_dir, tasks_dir, reviews_dir, root_dir = sys.argv[1:6]
+root_real = os.path.realpath(root_dir)
+
+
+def git_out(*args):
+    try:
+        r = subprocess.run(["git", *args], capture_output=True, text=True, timeout=10)
+        return r.stdout if r.returncode == 0 else None
+    except Exception:
+        return None
+
+
+tree_raw = git_out("ls-tree", "-r", "--name-only", sref, "--", specs_dir, tasks_dir, reviews_dir, ".walden")
+if tree_raw is None:
+    sys.exit(0)
+tree_files = [line for line in tree_raw.splitlines() if line]
+tree_set = set(tree_files)
+
+spec_manifest_re = re.compile(r"^" + re.escape(specs_dir) + r"/(SPEC-[0-9]+)(?:-[^/]+)?\.md$")
+manifests = []
+for path in tree_files:
+    m = spec_manifest_re.match(path)
+    if m:
+        manifests.append((m.group(1), path))
+
+if not manifests:
+    sys.exit(0)
+
+VALID_FEATURE_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
+AC_LINE_RE = re.compile(
+    r"^(\s*)[-*+]\s+(?:\*\*|`)?(R\d+\.AC\d+)(?:(?:\*\*|`)?\s*[:—–-]|:\*\*)\s*(.*)$"
+)
+ROUND_RE = re.compile(r"^" + re.escape(reviews_dir) + r"/([^/]+)/round-(\d+)\.json$")
+
+
+def parse_frontmatter_text(body):
+    fm = {}
+    covers = []
+    lines = (body or "").splitlines()
+    if not lines or lines[0].strip() != "---":
+        return fm, covers
+    i = 1
+    while i < len(lines) and lines[i].strip() != "---":
+        line = lines[i]
+        if ":" in line and not line[0].isspace():
+            key, val = line.split(":", 1)
+            key = key.strip()
+            val = val.strip()
+            if key not in fm:
+                fm[key] = val
+            if key == "covers":
+                if val:
+                    cleaned = val[1:-1] if val.startswith("[") and val.endswith("]") else val
+                    for part in re.split(r"[,\s]+", cleaned):
+                        tok = part.strip().strip("'\"")
+                        if tok and tok not in covers:
+                            covers.append(tok)
+                else:
+                    j = i + 1
+                    while j < len(lines) and lines[j].strip() != "---":
+                        m = re.match(r"^\s+-\s+(.+?)\s*$", lines[j])
+                        if not m:
+                            break
+                        tok = m.group(1).strip().strip("'\"")
+                        if tok and tok not in covers:
+                            covers.append(tok)
+                        j += 1
+                    i = j - 1
+        i += 1
+    return fm, covers
+
+
+def parse_requirements_ac_ids(text):
+    ids = []
+    seen = set()
+    in_fence = False
+    fence_char = ""
+    for line in (text or "").splitlines():
+        stripped = line.strip()
+        fm_fence = re.match(r"^(`{3,}|~{3,})", stripped)
+        if fm_fence:
+            ch = fm_fence.group(1)[0]
+            if not in_fence:
+                in_fence = True
+                fence_char = ch
+            elif ch == fence_char:
+                in_fence = False
+                fence_char = ""
+            continue
+        if in_fence or stripped.startswith(">"):
+            continue
+        m_ac = AC_LINE_RE.match(line)
+        if m_ac:
+            ac_id = m_ac.group(2)
+            if ac_id not in seen:
+                seen.add(ac_id)
+                ids.append(ac_id)
+    return ids
+
+
+def safe_read_local(rel_parts):
+    cand = os.path.join(root_real, *rel_parts)
+    if not os.path.lexists(cand):
+        return None, False
+    expected_dir = os.path.realpath(os.path.join(root_real, *rel_parts[:-1]))
+    try:
+        if os.path.commonpath([root_real, expected_dir]) != root_real:
+            return None, True
+        resolved = os.path.realpath(cand)
+        if os.path.commonpath([root_real, resolved]) != root_real:
+            return None, True
+        if os.path.commonpath([expected_dir, resolved]) != expected_dir:
+            return None, True
+        st = os.stat(resolved)
+        if not stat.S_ISREG(st.st_mode):
+            return None, True
+        with open(resolved, "r", encoding="utf-8", errors="replace") as fh:
+            return fh.read(524288), True
+    except OSError:
+        return None, True
+
+
+def read_walden_doc(feature, doc_name):
+    text, existed_local = safe_read_local((".walden", "specs", feature, doc_name))
+    if existed_local:
+        return text
+    rel = f".walden/specs/{feature}/{doc_name}"
+    if rel in tree_set:
+        return git_out("show", f"{sref}:{rel}")
+    return None
+
+
+rev_by_task = {}
+for path in tree_files:
+    m = ROUND_RE.match(path)
+    if m:
+        rev_by_task.setdefault(m.group(1), []).append((int(m.group(2)), 0, path))
+
+tasks_by_spec = {}
+task_re = re.compile(r"^" + re.escape(tasks_dir) + r"/(SPEC-[0-9]+)/(T-[^/]+\.md)$")
+for path in tree_files:
+    m = task_re.match(path)
+    if m:
+        tasks_by_spec.setdefault(m.group(1), []).append(path)
+
+
+def task_trace_from_git(spec_id, ac_ids):
+    req_set = set(ac_ids)
+    ac_tasks = {ac_id: [] for ac_id in ac_ids}
+    unknown_covers = 0
+    tpaths = sorted(tasks_by_spec.get(spec_id, []))
+    for tpath in tpaths:
+        tbody = git_out("show", f"{sref}:{tpath}") or ""
+        tfm, covers = parse_frontmatter_text(tbody)
+        tid = tfm.get("id") or os.path.splitext(os.path.basename(tpath))[0]
+        tstatus = tfm.get("status", "").strip()
+        candidates = list(rev_by_task.get(tid, []))
+        fm_report = (tfm.get("review_report") or "").strip()
+        fm_round_raw = (tfm.get("review_round") or "").strip()
+        fm_round = int(fm_round_raw) if fm_round_raw.isdigit() else 0
+        if fm_report and fm_report in tree_set:
+            rm = re.search(r"round-(\d+)\.json$", fm_report)
+            rnum = int(rm.group(1)) if rm else fm_round
+            candidates.append((rnum, 1, fm_report))
+        verdict = None
+        if candidates:
+            candidates.sort(key=lambda item: (item[0], item[1]))
+            _, _, rpath = candidates[-1]
+            rraw = git_out("show", f"{sref}:{rpath}")
+            if rraw:
+                try:
+                    rdata = json.loads(rraw)
+                    v = rdata.get("verdict") if isinstance(rdata, dict) else None
+                    verdict = v if v in ("approve", "changes") else "invalid"
+                except ValueError:
+                    verdict = "invalid"
+        elif (tfm.get("approved_commit") or "").strip():
+            verdict = "approve"
+        verified = (tstatus == "done" and verdict == "approve")
+        for c in covers:
+            if c in req_set:
+                ac_tasks[c].append(verified)
+            else:
+                unknown_covers += 1
+    covered_ac = sum(1 for ac in ac_ids if ac_tasks[ac])
+    verified_ac = sum(1 for ac in ac_ids if ac_tasks[ac] and all(ac_tasks[ac]))
+    uncovered_ac = len(ac_ids) - covered_ac
+    return len(tpaths), covered_ac, verified_ac, uncovered_ac, unknown_covers
+
+
+def find_walden_bin():
+    b = shutil.which("walden")
+    if b:
+        return b
+    home_bin = os.path.join(os.environ.get("HOME", ""), ".local", "bin", "walden")
+    if home_bin and os.path.isfile(home_bin) and os.access(home_bin, os.X_OK):
+        return home_bin
+    return None
+
+
+def extract_walden_phases(data):
+    phases = {}
+    res = data.get("result") if isinstance(data.get("result"), dict) else {}
+    docs = res.get("documents") if isinstance(res.get("documents"), list) else data.get("documents")
+    if isinstance(docs, list):
+        for item in docs:
+            if not isinstance(item, dict):
+                continue
+            name = str(item.get("name") or item.get("phase") or "").strip().lower()
+            if name.endswith(".md"):
+                name = name[:-3]
+            if name:
+                phases[name] = item
+    ph = res.get("phases") if res.get("phases") is not None else data.get("phases")
+    if isinstance(ph, dict):
+        for k, v in ph.items():
+            name = str(k).strip().lower()
+            if name.endswith(".md"):
+                name = name[:-3]
+            if isinstance(v, dict):
+                phases.setdefault(name, v)
+            elif isinstance(v, str):
+                phases.setdefault(name, {"status": v})
+    elif isinstance(ph, list):
+        for item in ph:
+            if not isinstance(item, dict):
+                continue
+            name = str(item.get("phase") or item.get("name") or "").strip().lower()
+            if name.endswith(".md"):
+                name = name[:-3]
+            if name:
+                phases.setdefault(name, item)
+    return phases
+
+
+def map_walden_phase(info):
+    if not isinstance(info, dict):
+        return "missing"
+    st = str(info.get("status") or "").strip().lower()
+    fresh = info.get("fresh")
+    stale = info.get("stale")
+    if st in ("", "missing", "absent", "none"):
+        return "missing"
+    if fresh is False or stale is True or st == "stale":
+        return "stale"
+    if st == "approved":
+        return "approved"
+    return "draft"
+
+
+walden_bin = None
+walden_checked = False
+
+for spec_id, mpath in manifests:
+    mbody = git_out("show", f"{sref}:{mpath}") or ""
+    fm, _ = parse_frontmatter_text(mbody)
+    wf = fm.get("walden_feature", "").strip()
+    eng = fm.get("spec_engine", "").strip()
+    spec_prefix = f"{specs_dir}/{spec_id}/"
+    has_spec_dir = any(p.startswith(spec_prefix) for p in tree_files)
+
+    if wf or eng == "walden":
+        engine = "walden"
+    elif eng == "sdd" or (eng != "legacy" and has_spec_dir):
+        engine = "sdd"
+    else:
+        continue
+
+    if engine == "sdd":
+        req_rel = f"{specs_dir}/{spec_id}/requirements.md"
+        des_rel = f"{specs_dir}/{spec_id}/design.md"
+        req_exists = req_rel in tree_set
+        des_exists = des_rel in tree_set
+        req_text = (git_out("show", f"{sref}:{req_rel}") or "") if req_exists else ""
+        ac_ids = parse_requirements_ac_ids(req_text) if req_exists else []
+        task_count, covered_ac, verified_ac, uncovered_ac, unknown_covers = task_trace_from_git(spec_id, ac_ids)
+        total_ac = len(ac_ids)
+        holes = uncovered_ac + unknown_covers
+        pr = fm.get("phase_requirements", "").strip()
+        pd = fm.get("phase_design", "").strip()
+        pt = fm.get("phase_tasks", "").strip()
+        p_req = "missing" if not req_exists else ("approved" if pr == "approved" else "draft")
+        p_des = "missing" if not des_exists else ("approved" if pd == "approved" else "draft")
+        if pt == "approved":
+            p_tsk = "approved" if task_count > 0 else "missing"
+        elif pt == "draft" or task_count > 0:
+            p_tsk = "draft"
+        else:
+            p_tsk = "missing"
+        rtf = (
+            p_req == "approved"
+            and p_des == "approved"
+            and p_tsk == "approved"
+            and total_ac > 0
+            and covered_ac == total_ac
+            and holes == 0
+            and task_count > 0
+        )
+        print(f"D\t{spec_id}\tsdd\t\t{p_req}\t{p_des}\t{p_tsk}\t{1 if rtf else 0}\t{total_ac}\t{covered_ac}\t{verified_ac}\t{holes}")
+    else:
+        wf_valid = bool(wf and VALID_FEATURE_RE.fullmatch(wf))
+        p_req = p_des = p_tsk = "missing"
+        total_ac = covered_ac = verified_ac = holes = 0
+        walden_status_ok = False
+        trace_ok = False
+
+        if wf_valid:
+            if not walden_checked:
+                walden_bin = find_walden_bin()
+                walden_checked = True
+            if walden_bin:
+                try:
+                    st_proc = subprocess.run(
+                        [walden_bin, "status", wf, "--json"],
+                        cwd=root_dir,
+                        stdin=subprocess.DEVNULL,
+                        capture_output=True,
+                        text=True,
+                        timeout=5,
+                    )
+                    if st_proc.returncode == 0 and st_proc.stdout.strip():
+                        st_data = json.loads(st_proc.stdout)
+                        if isinstance(st_data, dict):
+                            st_res = st_data.get("result") if isinstance(st_data.get("result"), dict) else {}
+                            if st_data.get("ok") is not False and st_res.get("exit_code", 0) in (0, None):
+                                phases = extract_walden_phases(st_data)
+                                if phases:
+                                    walden_status_ok = True
+                                    p_req = map_walden_phase(phases.get("requirements"))
+                                    p_des = map_walden_phase(phases.get("design"))
+                                    p_tsk = map_walden_phase(phases.get("tasks"))
+                except Exception:
+                    walden_status_ok = False
+
+                try:
+                    tr_proc = subprocess.run(
+                        [walden_bin, "trace", wf, "--json"],
+                        cwd=root_dir,
+                        stdin=subprocess.DEVNULL,
+                        capture_output=True,
+                        text=True,
+                        timeout=5,
+                    )
+                    if tr_proc.returncode == 0 and tr_proc.stdout.strip():
+                        tr_data = json.loads(tr_proc.stdout)
+                        if isinstance(tr_data, dict):
+                            tr_res = tr_data.get("result") if isinstance(tr_data.get("result"), dict) else {}
+                            if tr_data.get("ok") is not False and tr_res.get("exit_code", 0) in (0, None):
+                                tobj = tr_res.get("trace") if isinstance(tr_res.get("trace"), dict) else (
+                                    tr_data.get("trace") if isinstance(tr_data.get("trace"), dict) else tr_res or tr_data
+                                )
+                                stmts = tobj.get("statements") if isinstance(tobj, dict) else None
+                                if isinstance(stmts, list):
+                                    stmt_ids = []
+                                    seen_s = set()
+                                    for item in stmts:
+                                        sid = (item.get("id") if isinstance(item, dict) else str(item or "")).strip()
+                                        if sid and sid not in seen_s:
+                                            seen_s.add(sid)
+                                            stmt_ids.append(sid)
+                                    holes_raw = tobj.get("holes") if isinstance(tobj, dict) else None
+                                    if isinstance(holes_raw, list):
+                                        holes = len(holes_raw)
+                                    elif isinstance(holes_raw, int) and holes_raw >= 0:
+                                        holes = holes_raw
+                                    else:
+                                        holes = 0
+                                    total_ac = len(stmt_ids)
+                                    if any(isinstance(s, dict) and "covered" in s for s in stmts):
+                                        covered_ac = sum(1 for s in stmts if isinstance(s, dict) and s.get("covered"))
+                                    else:
+                                        covered_ac = max(0, total_ac - holes)
+                                    if any(isinstance(s, dict) and "verified" in s for s in stmts):
+                                        verified_ac = sum(1 for s in stmts if isinstance(s, dict) and s.get("verified"))
+                                    else:
+                                        _, _, verified_ac, _, _ = task_trace_from_git(spec_id, stmt_ids)
+                                    trace_ok = True
+                except Exception:
+                    trace_ok = False
+
+            if not walden_status_ok:
+                fallback = {}
+                for pname, fname in (("requirements", "requirements.md"), ("design", "design.md"), ("tasks", "tasks.md")):
+                    content = read_walden_doc(wf, fname)
+                    if content is None:
+                        fallback[pname] = "missing"
+                    else:
+                        dfm, _ = parse_frontmatter_text(content)
+                        dst = dfm.get("status", "").strip().lower()
+                        if dst == "approved":
+                            fallback[pname] = "approved"
+                        elif dst == "stale":
+                            fallback[pname] = "stale"
+                        else:
+                            fallback[pname] = "draft"
+                p_req, p_des, p_tsk = fallback["requirements"], fallback["design"], fallback["tasks"]
+
+            if not trace_ok:
+                req_content = read_walden_doc(wf, "requirements.md")
+                ac_ids = parse_requirements_ac_ids(req_content) if req_content else []
+                _, covered_ac, verified_ac, uncovered_ac, unknown_covers = task_trace_from_git(spec_id, ac_ids)
+                total_ac = len(ac_ids)
+                holes = uncovered_ac + unknown_covers
+
+        rtf = (
+            walden_status_ok
+            and p_req == "approved"
+            and p_des == "approved"
+            and p_tsk == "approved"
+            and holes == 0
+        )
+        feat_out = wf if wf_valid else ""
+        print(f"D\t{spec_id}\twalden\t{feat_out}\t{p_req}\t{p_des}\t{p_tsk}\t{1 if rtf else 0}\t{total_ac}\t{covered_ac}\t{verified_ac}\t{holes}")
+PYBSDD
+}
+
 _BOARD_OUT_AWK='
 BEGIN { FS = "\t"; external_id_url = ENVIRON["BOARD_EXTERNAL_ID_URL"] }
 function esc(s) { gsub(/\\/, "\\\\", s); gsub(/"/, "\\\"", s); return "\"" s "\"" }
@@ -1987,7 +5141,7 @@ function task_prs(k,   r, n, i, h, s) {
 $1 == "S" { ns++; S_id[ns] = $2; S_title[ns] = $4; S_st[ns] = $5; S_tg[ns] = ($13 == "" ? "corrente" : $13); S_xs[ns] = $16; S_xi[ns] = $17
             S_type[ns] = $23; S_base[ns] = $24; S_merge[ns] = $25
             spec_st[$2] = $5; spec_tg[$2] = S_tg[ns]; spec_xs[$2] = $16; spec_xi[$2] = $17; next }
-$1 == "T" { nt++; for (i = 2; i <= 32; i++) T[nt, i] = $i; task_st[$2] = $5; next }
+$1 == "T" { nt++; for (i = 2; i <= 35; i++) T[nt, i] = $i; task_st[$2] = $5; next }
 $1 == "C" { team_present = 1; team_conf = $2; team_by = $3; team_preset = $4; next }
 $1 == "M" { nm++; for (i = 2; i <= 11; i++) M[nm, i] = $i; next }
 $1 == "R" { nr++; R_name[nr] = $2; R_base[nr] = $3; R_mode[nr] = $4; repo_base[$2] = $3; next }
@@ -2001,6 +5155,13 @@ $1 == "P" {
 $1 == "H" {
   agent_count[$2]++; a = agent_count[$2]
   agent_name[$2,a] = $3; agent_state[$2,a] = $4; next
+}
+$1 == "D" {
+  sp = $2; S_has_sdd[sp] = 1; S_sdd_eng[sp] = $3; S_sdd_feat[sp] = $4
+  S_sdd_req[sp] = $5; S_sdd_des[sp] = $6; S_sdd_tsk[sp] = $7
+  S_sdd_rtf[sp] = ($8 == "1" ? 1 : 0)
+  S_sdd_tot[sp] = $9 + 0; S_sdd_cov[sp] = $10 + 0; S_sdd_ver[sp] = $11 + 0; S_sdd_hol[sp] = $12 + 0
+  next
 }
 END {
   nsec = split("lavorabili in_corso in_revisione in_integrazione da_correggere bloccati fatti altro parcheggiati", SEC, " ")
@@ -2161,7 +5322,7 @@ END {
     }
     exit
   }
-  printf "{\"schema\":%d,\"source\":{\"ref\":%s,\"kind\":%s,\"commit\":%s,\"commit_time\":%s,\"base_ref\":%s},", schema, esc(ref), esc(kind), esc(commit), esc(ctime), esc(base)
+  printf "{\"schema\":%d,\"spec_engine\":%s,\"source\":{\"ref\":%s,\"kind\":%s,\"commit\":%s,\"commit_time\":%s,\"base_ref\":%s},", schema, esc(spec_engine == "" ? "legacy" : spec_engine), esc(ref), esc(kind), esc(commit), esc(ctime), esc(base)
   printf "\"fetched_at\":%s,\"offline\":%s,\"external_id_url\":%s,", (fetched == "" ? "null" : esc(fetched)), offline, esc(external_id_url)
   printf "\"layers\":{\"prs\":{\"available\":%s,\"provider\":%s},\"herdr\":{\"available\":%s,\"scope\":\"locale\"}},",
     (layer["prs"] == "" ? "false" : "true"), (layer["prs"] == "" ? "null" : esc(layer["prs"])),
@@ -2222,16 +5383,25 @@ END {
         (a > 1 ? "," : ""), esc(MC_kind[sp, a]), esc(MC_task[sp, a]), esc(MC_repo[sp, a]),
         esc(MC_status[sp, a]), esc(MC_target[sp, a]), esc(MC_label[sp, a])
     }
-    printf "]}"
+    printf "]"
+    if (S_has_sdd[sp]) {
+      printf ",\"sdd\":{\"engine\":%s,\"feature\":%s,\"phases\":{\"requirements\":%s,\"design\":%s,\"tasks\":%s},\"ready_to_freeze\":%s,\"trace\":{\"total_ac\":%d,\"covered_ac\":%d,\"verified_ac\":%d,\"holes\":%d}}",
+        esc(S_sdd_eng[sp]), (S_sdd_eng[sp] == "walden" && S_sdd_feat[sp] != "" ? esc(S_sdd_feat[sp]) : "null"),
+        esc(S_sdd_req[sp]), esc(S_sdd_des[sp]), esc(S_sdd_tsk[sp]),
+        (S_sdd_rtf[sp] ? "true" : "false"),
+        S_sdd_tot[sp], S_sdd_cov[sp], S_sdd_ver[sp], S_sdd_hol[sp]
+    }
+    printf "}"
   }
   printf "],\"tasks\":["
   for (k = 1; k <= nt; k++) {
     printf "%s{\"id\":%s,\"spec\":%s,\"title\":%s,\"status\":%s,\"section\":%s,\"lane\":%s,\"owner\":%s,\"branch\":%s,\"claimed_at\":%s,\"estimate\":%s,\"estimated_end\":%s,\"completed_at\":%s,\"external_spec\":%s,\"external_id\":%s,",
       (k > 1 ? "," : ""), esc(T[k, 2]), esc(T[k, 3]), esc(T[k, 4]), esc(T[k, 5]), esc(T_sec[k]),
       esc(spec_tg[T[k, 3]] == "" ? "corrente" : spec_tg[T[k, 3]]), esc(T[k, 6]), esc(T[k, 7]), esc(T[k, 8]), esc(T_est[k]), esc(T_end[k]), esc(T[k, 27]), esc(T[k, 20]), esc(T[k, 21])
-    printf "\"depends_on\":%s,\"blocked_by\":%s,\"delivered_commit\":%s,\"approved_commit\":%s,\"manual_test_commit\":%s,\"manual_test_by\":%s,\"manual_test_at\":%s,\"review_round\":%s,\"files\":%s,\"level\":%s,\"skills\":%s,\"repo\":%s,\"backport_pending\":%s,",
+    printf "\"depends_on\":%s,\"blocked_by\":%s,\"delivered_commit\":%s,\"approved_commit\":%s,\"manual_test_commit\":%s,\"manual_test_by\":%s,\"manual_test_at\":%s,\"review_round\":%s,\"files\":%s,\"level\":%s,\"skills\":%s,\"repo\":%s,\"backport_pending\":%s,\"model\":%s,\"review_model\":%s,\"tokens\":%s,",
       list(T[k, 9]), list(T_why[k]), esc(T[k, 10]), esc(T[k, 11]), esc(T[k, 30]), esc(T[k, 31]), esc(T[k, 32]), esc(T[k, 12]), list(T[k, 14]), esc((T[k, 19] == "" ? "forte" : T[k, 19])),
-      list(task_skills(k)), (T[k, 25] == "" ? "null" : esc(T[k, 25])), list(T[k, 28])
+      list(task_skills(k)), (T[k, 25] == "" ? "null" : esc(T[k, 25])), list(T[k, 28]),
+      esc(T[k, 33]), esc(T[k, 34]), (T[k, 35] ~ /^[0-9]+$/ && (T[k, 35] + 0) > 0 ? sprintf("%d", T[k, 35] + 0) : "null")
     if (T[k, 23] == "") printf "\"integration\":null,"
     else printf "\"integration\":{\"commit\":%s,\"pr_url\":%s,\"merged\":%s},", esc(T[k, 23]), (T[k, 22] == "" ? "null" : esc(T[k, 22])), (T[k, 24] == "1" ? "true" : "false")
     if (T[k, 15] == "") printf "\"branch_head\":null"
@@ -2347,13 +5517,15 @@ cmd_board() {
     fi
   fi
   # La configurazione che conta è quella pubblicata sul ramo di stato, non quella locale.
-  local cfg agentic maxw require_human_test ignore_branches show_merge_main external_id_url cfg_repos has_repos=0 main ahead=0
+  local cfg agentic maxw require_human_test ignore_branches show_merge_main external_id_url cfg_repos has_repos=0 main ahead=0 spec_engine
   cfg="$(git show "$sref:.taskflow" 2>/dev/null || true)"
   agentic="$(printf '%s\n' "$cfg" | awk -F= '/^AGENTIC=/{v=$2} END{print v+0}')"
   maxw="$(printf '%s\n' "$cfg" | awk -F= '/^MAX_WORKERS=/{v=$2} END{print (v=="" ? 100 : v+0)}')"
   # Leggi le chiavi come dati dal ramo di stato, senza eseguire la configurazione remota.
   require_human_test="$(_board_cfg_get "$cfg" REQUIRE_HUMAN_TEST)"
   [ "$require_human_test" = 1 ] || require_human_test=0
+  spec_engine="$(_board_cfg_get "$cfg" SPEC_ENGINE)"
+  case "$spec_engine" in sdd|walden|legacy) ;; *) spec_engine=legacy ;; esac
   ignore_branches="$(_board_cfg_get "$cfg" IGNORE_BRANCHES)"
   show_merge_main="$(_board_cfg_get "$cfg" SHOW_MERGE_MAIN)"
   external_id_url="$(_board_cfg_get "$cfg" EXTERNAL_ID_URL)"
@@ -2368,8 +5540,8 @@ cmd_board() {
   if [ "$BASE_BRANCH" != main ] && git rev-parse -q --verify "$main" >/dev/null; then
     ahead="$(git rev-list --count "$main..$ref" 2>/dev/null || echo 0)"
   fi
-  { _board_rows "$ref" "$sref" "$ignore_branches"; _board_team "$sref"; _board_layers "$offline"; } | \
-    BOARD_EXTERNAL_ID_URL="$external_id_url" awk -v mode="$mode" -v schema="$BOARD_SCHEMA" -v ref="$sref" -v base="$ref" -v kind="$kind" \
+  { _board_rows "$ref" "$sref" "$ignore_branches"; _board_team "$sref"; _board_layers "$offline"; _board_sdd "$sref"; } | \
+    BOARD_EXTERNAL_ID_URL="$external_id_url" awk -v mode="$mode" -v schema="$BOARD_SCHEMA" -v spec_engine="$spec_engine" -v ref="$sref" -v base="$ref" -v kind="$kind" \
     -v commit="$(git rev-parse "$sref")" -v ctime="$(git log -1 --format=%cI "$sref")" \
     -v fetched="$fetched" -v offline="$offline" -v agentic="$agentic" -v maxw="$maxw" \
     -v require_human_test="$require_human_test" \
@@ -3066,15 +6238,19 @@ cmd_submit() {
 parse_actor_metadata() {
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --member|--model)
+      --member|--model|--tokens)
         [ -n "${2:-}" ] && [[ "$2" != --* ]] || die "Manca il valore per $1."
         case "$2" in *$'\r'*|*$'\n'*|*$'\t'*) die "Il valore di $1 deve stare su una riga." ;; esac
         if [ "$1" = --member ]; then
           [ -z "$ACTOR_MEMBER" ] || die "Specifica un solo membro."
           ACTOR_MEMBER="$2"
-        else
+        elif [ "$1" = --model ]; then
           [ -z "$ACTOR_MODEL" ] || die "Specifica un solo modello."
           ACTOR_MODEL="$2"
+        else
+          [ -z "$ACTOR_TOKENS" ] || die "Specifica un solo valore di token."
+          [[ "$2" =~ ^[0-9]+$ ]] || die "Valore non valido per --tokens: '$2' (atteso intero non negativo)."
+          ACTOR_TOKENS="$2"
         fi
         shift 2 ;;
       *) die "Opzione sconosciuta: $1." ;;
@@ -3095,7 +6271,19 @@ actor_log_context() {
       ;;
     *@*) person="${identity%@*}" ;;
   esac
-  printf 'persona=%s — membro=%s — modello=%s' "${person:-n/d}" "${member:-n/d}" "${ACTOR_MODEL:-n/d}"
+  if [ -n "${ACTOR_TOKENS:-}" ]; then
+    printf 'persona=%s — membro=%s — modello=%s — token=%s' "${person:-n/d}" "${member:-n/d}" "${ACTOR_MODEL:-n/d}" "$ACTOR_TOKENS"
+  else
+    printf 'persona=%s — membro=%s — modello=%s' "${person:-n/d}" "${member:-n/d}" "${ACTOR_MODEL:-n/d}"
+  fi
+}
+_task_add_tokens() {
+  local file="$1" delta="$2" cur new_total
+  [[ "$delta" =~ ^[0-9]+$ ]] || return 0
+  cur="$(fm_get "$file" tokens)"
+  if ! [[ "$cur" =~ ^[0-9]+$ ]]; then cur=0; fi
+  new_total=$(( 10#$cur + 10#$delta ))
+  fm_set "$file" tokens "$new_total"
 }
 # L'orchestratore registra lo SHA già pubblicato da submit. Nessun aggiornamento
 # ai metadati avviene prima della convalida sullo stato corrente.
@@ -3138,16 +6326,18 @@ _deliver_apply() {
   fm_set "$tf" delivered_commit "$DELIVER_SHA"
   fm_set "$tf" delivery_base "$base"
   fm_set "$tf" approved_commit ""
+  [ -z "${ACTOR_MODEL:-}" ] || fm_set "$tf" model "$ACTOR_MODEL"
+  [ -z "${ACTOR_TOKENS:-}" ] || _task_add_tokens "$tf" "$ACTOR_TOKENS"
   log_line "$tf" "deliver $DELIVER_SHA — owner $DELIVER_OWNER — $DELIVER_NOTE — $(actor_log_context "$DELIVER_OWNER")"
   echo "$tf"
 }
 cmd_deliver() {
   require_agentic
   local ID="${1:-}" DELIVER_SHA="${2:-}" DELIVER_OWNER="${3:-}" DELIVER_NOTE="${4:-}"
-  local ACTOR_MEMBER="" ACTOR_MODEL=""
+  local ACTOR_MEMBER="" ACTOR_MODEL="" ACTOR_TOKENS=""
   [ "$#" -ge 4 ] && [ -n "$ID" ] && is_commit_id "$DELIVER_SHA" &&
     [ -n "$DELIVER_OWNER" ] && [ -n "$DELIVER_NOTE" ] ||
-    die 'Uso: task.sh deliver T-NNN-NN <SHA completo> <owner> "nota" [--member <membro>] [--model <modello>]'
+    die 'Uso: task.sh deliver T-NNN-NN <SHA completo> <owner> "nota" [--member <membro>] [--model <modello>] [--tokens <N>]'
   shift 4
   parse_actor_metadata "$@"
   case "$DELIVER_OWNER$DELIVER_NOTE" in *$'\n'*|*$'\r'*) die "Owner e nota devono stare su una riga." ;; esac
@@ -3288,6 +6478,8 @@ _review_apply() {
   else
     log_line "$tf" "review $verdict $sha — $REASON — $(actor_log_context "$reviewer")"
   fi
+  [ -z "${ACTOR_MODEL:-}" ] || fm_set "$tf" review_model "$ACTOR_MODEL"
+  [ -z "${ACTOR_TOKENS:-}" ] || _task_add_tokens "$tf" "$ACTOR_TOKENS"
   fm_set "$tf" approved_commit ""
   if [ "$verdict" = approve ]; then
     fm_set "$tf" approved_commit "$sha"
@@ -3299,10 +6491,10 @@ _review_apply() {
 }
 cmd_review() {
   require_agentic
-  local ID="${1:-}" CANDIDATE="" VERDICT="" REASON="" REPORT_JSON="" ACTOR_MEMBER="" ACTOR_MODEL=""
+  local ID="${1:-}" CANDIDATE="" VERDICT="" REASON="" REPORT_JSON="" ACTOR_MEMBER="" ACTOR_MODEL="" ACTOR_TOKENS=""
   [[ "$ID" =~ ^T-[0-9]+-[0-9]+$ ]] || die "Indica un task valido."
   if [ "${2:-}" = --report ]; then
-    [ "$#" -ge 3 ] && [ -f "$3" ] || die "Uso: task.sh review T-NNN-NN --report <file JSON> [--member <membro>] [--model <modello>]"
+    [ "$#" -ge 3 ] && [ -f "$3" ] || die "Uso: task.sh review T-NNN-NN --report <file JSON> [--member <membro>] [--model <modello>] [--tokens <N>]"
     REPORT_JSON="$(cat -- "$3")" && [ -n "$REPORT_JSON" ] || die "Referto mancante o vuoto."
     shift 3
   else
@@ -4552,7 +7744,7 @@ def actual_model(value):
 
 
 def event_model(event):
-    match = re.search(r"(?:^| — )modello=(.+)$", event)
+    match = re.search(r"(?:^| — )modello=(.+?)(?: — |$)", event)
     return actual_model(match[1] if match else None)
 
 
@@ -4846,7 +8038,215 @@ def atomic_text(path, value):
         if temporary is not None and temporary.exists():
             temporary.unlink()
 
-def draft_report(content, tasks, comparisons):
+def parse_frontmatter_text(body):
+    fm = {}
+    covers = []
+    lines = body.splitlines()
+    if not lines or lines[0].strip() != "---":
+        return fm, covers
+    i = 1
+    while i < len(lines) and lines[i].strip() != "---":
+        line = lines[i]
+        if ":" in line and not line[0].isspace():
+            key, val = line.split(":", 1)
+            key = key.strip()
+            val = val.strip()
+            if key not in fm:
+                fm[key] = val
+            if key == "covers":
+                if val:
+                    cleaned = val[1:-1] if val.startswith("[") and val.endswith("]") else val
+                    for part in re.split(r"[,\s]+", cleaned):
+                        tok = part.strip().strip("'\"")
+                        if tok and tok not in covers:
+                            covers.append(tok)
+                else:
+                    j = i + 1
+                    while j < len(lines) and lines[j].strip() != "---":
+                        m = re.match(r"^\s+-\s+(.+?)\s*$", lines[j])
+                        if not m:
+                            break
+                        tok = m.group(1).strip().strip("'\"")
+                        if tok and tok not in covers:
+                            covers.append(tok)
+                        j += 1
+                    i = j - 1
+        i += 1
+    return fm, covers
+
+
+def sdd_trace_markdown_lines(files, tasks, front_matter):
+    req_path = f"{specs_dir}/{spec_id}/requirements.md"
+    eng_m = re.search(r"^spec_engine:\s*(\S+)", front_matter, re.MULTILINE)
+    if eng_m and eng_m.group(1).strip() == "walden":
+        return []
+    if req_path in files:
+        req_body = git("show", f"{snapshot}:{req_path}")
+    elif Path(req_path).is_file():
+        req_body = Path(req_path).read_text(encoding="utf-8", errors="replace")
+    else:
+        return []
+    ac_line_re = re.compile(
+        r"^(\s*)[-*+]\s+(?:\*\*|`)?(R\d+\.AC\d+)(?:(?:\*\*|`)?\s*[:—–-]|:\*\*)\s*(.*)$"
+    )
+    round_re = re.compile(r"^reviews/([^/]+)/round-(\d+)\.json$")
+    file_set = set(files)
+    rev_by_task = defaultdict(list)
+    for fpath in files:
+        m = round_re.match(fpath)
+        if m:
+            rev_by_task[m.group(1)].append((int(m.group(2)), 0, fpath))
+
+    req_ids = []
+    seen_ac = set()
+    in_fence = False
+    fence_char = ""
+    for line in req_body.splitlines():
+        stripped = line.strip()
+        fm_fence = re.match(r"^(`{3,}|~{3,})", stripped)
+        if fm_fence:
+            ch = fm_fence.group(1)[0]
+            if not in_fence:
+                in_fence = True
+                fence_char = ch
+            elif ch == fence_char:
+                in_fence = False
+                fence_char = ""
+            continue
+        if in_fence or stripped.startswith(">"):
+            continue
+        m_ac = ac_line_re.match(line)
+        if m_ac:
+            ac_id = m_ac.group(2)
+            if ac_id not in seen_ac:
+                seen_ac.add(ac_id)
+                req_ids.append(ac_id)
+
+    req_set = set(req_ids)
+    ac_tasks = {ac_id: [] for ac_id in req_ids}
+    unknown_acs = []
+    tasks_without_covers = []
+
+    for tid, (_, body) in sorted(tasks.items()):
+        tfm, covers = parse_frontmatter_text(body)
+        tstatus = tfm.get("status", "")
+        candidates = list(rev_by_task.get(tid, []))
+        fm_report = (tfm.get("review_report") or "").strip()
+        fm_round_raw = (tfm.get("review_round") or "").strip()
+        fm_round = int(fm_round_raw) if fm_round_raw.isdigit() else 0
+        if fm_report and fm_report in file_set:
+            rm = re.search(r"round-(\d+)\.json$", fm_report)
+            rnum = int(rm.group(1)) if rm else fm_round
+            candidates.append((rnum, 1, fm_report))
+        verdict = None
+        r_round = None
+        r_report = None
+        if candidates:
+            candidates.sort(key=lambda item: (item[0], item[1]))
+            rnum, _, rpath = candidates[-1]
+            r_report = rpath
+            r_round = rnum or None
+            try:
+                rdata = json.loads(git("show", f"{snapshot}:{rpath}", stderr=subprocess.DEVNULL))
+                v = rdata.get("verdict") if isinstance(rdata, dict) else None
+                verdict = v if v in ("approve", "changes") else "invalid"
+                if isinstance(rdata, dict) and isinstance(rdata.get("round"), int):
+                    r_round = rdata["round"]
+            except (ValueError, subprocess.CalledProcessError):
+                verdict = "invalid"
+        elif (tfm.get("approved_commit") or "").strip():
+            verdict = "approve"
+            r_round = fm_round or None
+
+        verified = (tstatus == "done" and verdict == "approve")
+        if not covers:
+            tasks_without_covers.append(tid)
+        for c in covers:
+            if c in req_set:
+                ac_tasks[c].append({
+                    "id": tid,
+                    "status": tstatus,
+                    "review_verdict": verdict,
+                    "review_round": r_round,
+                    "review_report": r_report,
+                    "verified": verified,
+                })
+            else:
+                unknown_acs.append((tid, c))
+
+    def fmt_rev(t):
+        v = t["review_verdict"]
+        if not v:
+            return "—"
+        parts = []
+        if t["review_round"] is not None:
+            parts.append(f"round {t['review_round']}")
+        if t["review_report"]:
+            parts.append(f"`{t['review_report']}`")
+        elif v == "approve":
+            parts.append("inline")
+        return f"{v} ({' · '.join(parts)})" if parts else v
+
+    def esc_cell(val):
+        return str(val).replace("|", r"\|").replace("\n", " ")
+
+    uncovered_acs = []
+    unverified_acs = []
+    table = [
+        "| AC | Stato AC | Task | Stato task | Referto revisione |",
+        "| --- | --- | --- | --- | --- |",
+    ]
+    if not req_ids:
+        table.append("| — | — | — | — | Nessun AC R*.AC* in requirements.md |")
+    for ac_id in req_ids:
+        covering = ac_tasks[ac_id]
+        covered = len(covering) > 0
+        verified = covered and all(t["verified"] for t in covering)
+        if not covered:
+            uncovered_acs.append(ac_id)
+        if not verified:
+            unverified_acs.append(ac_id)
+        st_it = "verificato" if verified else ("coperto" if covered else "scoperto")
+        if not covering:
+            table.append(f"| {esc_cell(ac_id)} | {st_it} | — | — | — |")
+        else:
+            for t in covering:
+                table.append(
+                    f"| {esc_cell(ac_id)} | {st_it} | {esc_cell(t['id'])} | "
+                    f"{esc_cell(t['status'] or '—')} | {esc_cell(fmt_rev(t))} |"
+                )
+
+    covered_count = len(req_ids) - len(uncovered_acs)
+    verified_count = len(req_ids) - len(unverified_acs)
+    lines = [
+        f"Copertura: **{covered_count}/{len(req_ids)}** AC coperti · "
+        f"**{verified_count}/{len(req_ids)}** verificati · "
+        f"**{len(uncovered_acs)}** scoperti · "
+        f"**{len(unknown_acs)}** riferimenti sconosciuti.",
+        "",
+        *table,
+        "",
+    ]
+    has_gaps = bool(uncovered_acs or unknown_acs or unverified_acs or tasks_without_covers)
+    if not has_gaps and req_ids:
+        lines.append("Copertura completa: tutti gli AC risultano coperti e verificati.")
+    else:
+        lines.append("**Buchi rilevati:**")
+        if uncovered_acs:
+            lines.append("- AC non coperti (`uncovered_acs`): " + ", ".join(f"`{x}`" for x in uncovered_acs))
+        if unknown_acs:
+            items = ", ".join(f"`{tid}` → `{ac}`" for tid, ac in unknown_acs)
+            lines.append(f"- AC inesistenti in `requirements.md` (`unknown_acs`): {items}")
+        if unverified_acs:
+            lines.append("- AC non ancora verificati (`unverified_acs`): " + ", ".join(f"`{x}`" for x in unverified_acs))
+        if tasks_without_covers:
+            lines.append("- Task senza `covers:`: " + ", ".join(f"`{x}`" for x in tasks_without_covers))
+        if not req_ids:
+            lines.append("- Nessun criterio `R*.AC*` trovato in `requirements.md`.")
+    return lines
+
+
+def draft_report(content, tasks, comparisons, trace_lines=None):
     root = Path("docs/retrospettive")
     draft = root / f"{spec_id}.md"
     if draft.exists() and not draft.read_text(encoding="utf-8").startswith(DRAFT_MARKER):
@@ -4855,8 +8255,10 @@ def draft_report(content, tasks, comparisons):
     metrics = ["| " + " | ".join(cell.replace("|", r"\|") for cell in row) + " |" for row in rows]
     metrics.insert(1, "| " + " | ".join("---" for _ in rows[0]) + " |")
     output = [DRAFT_MARKER, f"# Retrospettiva di {spec_id} (bozza)", "",
-              f"Misure dallo snapshot Git {snapshot}. Tempi in secondi.", "", *metrics, "",
-              "## Candidati di miglioramento", ""]
+              f"Misure dallo snapshot Git {snapshot}. Tempi in secondi.", "", *metrics, ""]
+    if trace_lines:
+        output.extend(["## Copertura requisiti (trace)", "", *trace_lines, ""])
+    output.extend(["## Candidati di miglioramento", ""])
     problems = recurring_problems(tasks)
     catalog = reuse_catalog() if problems else {}
     decisions = Path("docs/decisioni.md")
@@ -4895,8 +8297,8 @@ def draft_report(content, tasks, comparisons):
 
 
 def report():
-    files = git("ls-tree", "-r", "--name-only", snapshot, "--", specs_dir, tasks_dir).splitlines()
-    spec = next((path for path in files if path.startswith(f"{specs_dir}/{spec_id}-") and path.endswith(".md")), None)
+    files = git("ls-tree", "-r", "--name-only", snapshot, "--", specs_dir, tasks_dir, "reviews").splitlines()
+    spec = next((path for path in files if (path.startswith(f"{specs_dir}/{spec_id}-") or path == f"{specs_dir}/{spec_id}.md") and path.endswith(".md")), None)
     if spec is None:
         raise ValueError(f"spec non trovata: {spec_id}")
     tasks = {}
@@ -4949,7 +8351,8 @@ def report():
                 values[field].append(None)
         row(writer, "LIVELLO_MODELLO", values, level, model)
     if mode == "draft":
-        draft_report(buffer.getvalue(), tasks, comparisons)
+        trace_lines = sdd_trace_markdown_lines(files, tasks, front_matter)
+        draft_report(buffer.getvalue(), tasks, comparisons, trace_lines)
 
 
 try:
@@ -5010,12 +8413,23 @@ cmd_brief() {
   echo "Ruolo: $role"
   echo "Task: $id — $(fm_get "$tf" title) (stato: $(fm_get "$tf" status))"
   echo "Spec congelata: $sid — $(fm_get "$sf" title) ($(state_path "$sf")${STATE_VIEW:+ sul ramo $STATE_BRANCH})"
+  if spec_is_sdd "$sf"; then
+    if [ -f "$SPECS_DIR/$sid/requirements.md" ]; then
+      echo "Requisiti SDD: $(state_path "$SPECS_DIR/$sid/requirements.md")${STATE_VIEW:+ sul ramo $STATE_BRANCH}"
+    fi
+    if [ -f "$SPECS_DIR/$sid/design.md" ]; then
+      echo "Design SDD: $(state_path "$SPECS_DIR/$sid/design.md")${STATE_VIEW:+ sul ramo $STATE_BRANCH}"
+    fi
+  fi
   echo "Ramo: $(fm_get "$tf" branch)"
   echo "File autorizzati: $(awk '/^##[ \t]/{s=($0 ~ /^##[ \t]+File toccati/); next} s && /^- `/{x=$0; sub(/^- `/,"",x); sub(/`.*$/,"",x); printf "%s%s", (n++ ? ", " : ""), x}' "$tf")"
   xs="$(fm_get "$sf" external_spec)"; xi="$(fm_get "$sf" external_id)"
   if [ -n "$xs$xi" ]; then echo "Specifica esterna della spec: ${xi:+$xi }${xs}"; fi
   xs="$(fm_get "$tf" external_spec)"; xi="$(fm_get "$tf" external_id)"
   if [ -n "$xs$xi" ]; then echo "Specifica esterna del task: ${xi:+$xi }${xs}"; fi
+  if spec_is_sdd "$sf"; then
+    _sdd_brief_covers_py "$tf" "$SPECS_DIR/$sid/requirements.md" "$sid"
+  fi
   echo "Criteri:"
   awk '/^##[ \t]/{s=($0 ~ /^##[ \t]+Criteri di accettazione/); next} s && /^[ \t]*[-*+][ \t]+\[[ xX]\]/{print "  " $0}' "$tf"
 }
@@ -5023,11 +8437,18 @@ cmd_brief() {
 usage() { cat <<EOF
 Uso: tools/task.sh <comando>
 
-  new-spec "Titolo" [--type <tipo>] [--base <ramo>] [--merge-into <rami|none>] [--wizard]
+  new-spec "Titolo" [--type <tipo>] [--base <ramo>] [--merge-into <rami|none>] [--legacy] [--walden-feature <slug>] [--wizard]
                                        crea una bozza (tipi: standard, hotfix, standalone, custom)
-  new-task SPEC-NNN "Titolo" [--depends T-..,T-..]
-  freeze SPEC-NNN [--target T]          congela la spec (commit su $BASE_BRANCH; push se PUSH=1);
-                                        target futura o una versione: crea il ramo di corsia lane/SPEC-NNN-…
+  new-task SPEC-NNN "Titolo" [--depends T-..,T-..] [--covers "R1.AC1, R1.AC2"] [--walden-task <leaf-id>]
+  sync-walden-tasks SPEC-NNN           importa/sincronizza in modo idempotente i leaf task da .walden/specs/<feature>/tasks.md
+  validate-spec SPEC-NNN [--json] [--phase requirements|design|tasks]
+                                       valida requirements.md (EARS), design.md (5 sezioni + copertura) e covers: dei task
+  trace SPEC-NNN [--json|--markdown]   matrice di tracciabilità AC → Task → Stato & Referto di revisione (segnala i buchi)
+  approve-phase SPEC-NNN requirements|design|tasks
+                                       approva una fase SDD in ordine (solo persona senza /agente)
+  freeze SPEC-NNN [--target T] [--skip-sdd-check "<motivo>"] [--skip-walden-check "<motivo>"]
+                                       congela la spec (commit su $BASE_BRANCH; push se PUSH=1);
+                                       target futura o una versione: crea il ramo di corsia lane/SPEC-NNN-…
   available [--lane L | --all]          task prenotabili adesso (di default solo la corsia corrente)
   claim T-NNN-NN [--no-branch] [--member <membro>] [--estimate <durata>]  prenota (--member: modello nell'owner; --estimate: max 2h)
   finish [T-NNN-NN] [--force]           CHIUDI TUTTO: commit+push, merge su $BASE_BRANCH, push, task done
@@ -5068,7 +8489,7 @@ Modalità agentica (AGENTIC=1):
   sync                                  PR unita → task done; PR chiusa senza merge → in-review (decisione in postazione)
   backport <SPEC-NNN|T-NNN-NN> [--into <ramo> | --all]  applica le consegne approvate ai rami secondari pendenti
 
-Modalità (.taskflow): PUSH=$PUSH (PUSH_META=$PUSH_META PUSH_CODE=$PUSH_CODE) BRANCHES=$BRANCHES AGENTIC=$AGENTIC MAX_WORKERS=$MAX_WORKERS REQUIRE_HUMAN_TEST=$REQUIRE_HUMAN_TEST
+Modalità (.taskflow): PUSH=$PUSH (PUSH_META=$PUSH_META PUSH_CODE=$PUSH_CODE) BRANCHES=$BRANCHES AGENTIC=$AGENTIC MAX_WORKERS=$MAX_WORKERS REQUIRE_HUMAN_TEST=$REQUIRE_HUMAN_TEST SPEC_ENGINE=$SPEC_ENGINE
 Rami: stato su STATE_BRANCH=$STATE_BRANCH, codice integrato in BASE_BRANCH=$BASE_BRANCH (STATE_BRANCH vuoto = BASE_BRANCH)
 Finish: FINISH_MODE=$FINISH_MODE (merge: push sul ramo base; pr: pull request verso il ramo base)
 Hub: REPOS="nome=percorso-o-URL ..." (repo: <nome> nel task; BASE_BRANCH_<nome>, FINISH_MODE_<nome>; repo: hub nella spec)
@@ -5092,6 +8513,7 @@ fi
 # REPOS e impostazioni per repo (SPEC-015 RF-3): check le elenca tutte, gli altri comandi si fermano.
 if [ "$cmd" != check ]; then
   case "$REQUIRE_HUMAN_TEST" in 0|1) ;; *) die "REQUIRE_HUMAN_TEST deve essere 0 o 1 (valore: '$REQUIRE_HUMAN_TEST')." ;; esac
+  case "$SPEC_ENGINE" in sdd|walden|legacy) ;; *) die "SPEC_ENGINE deve essere sdd, walden o legacy (valore: '$SPEC_ENGINE')." ;; esac
   msg="$(repos_errors)"; [ -z "$msg" ] || die "${msg%%$'\n'*}"
 fi
 if [ "$AGENTIC" = 1 ]; then
@@ -5102,7 +8524,7 @@ if state_split && [ "$cmd" != check ]; then
   if msg="$(state_branch_error)"; then die "$msg"; fi
   [ "$BRANCHES" = 1 ] || die "STATE_BRANCH richiede BRANCHES=1: con un checkout condiviso stato e codice stanno sullo stesso ramo."
   # I comandi in lettura vedono lo stato del ramo di stato anche da worktree e rami di task.
-  case "$cmd" in list|available|mine|brief|who-can) state_view ;; esac
+  case "$cmd" in list|available|mine|brief|who-can|validate-spec|trace) state_view ;; esac
 fi
 [ "$cmd" != submit ] || state_view submit
 case "$cmd" in
@@ -5110,8 +8532,8 @@ case "$cmd" in
     cmd_block_check "$@"
     # --status e --abandon non chiudono nulla: restano senza scritture.
     case " $* " in *" --status "*|*" --abandon "*) ;; *) retro_alla_chiusura "$@" ;; esac ;;
-  new-spec) cmd_new_spec "$@";; new-task) cmd_new_task "$@";; freeze) cmd_freeze "$@";;
-  claim) cmd_claim "$@";; finish) cmd_finish "$@"; retro_alla_chiusura "$@";; pause) cmd_pause "$@";; release) cmd_release "$@"; retro_alla_chiusura "$@";; list) cmd_list "$@";; available) cmd_available "$@";;
+  new-spec) cmd_new_spec "$@";; new-task) cmd_new_task "$@";; sync-walden-tasks) cmd_sync_walden_tasks "$@";; validate-spec) cmd_validate_spec "$@";; trace) cmd_trace "$@";; approve-phase) cmd_approve_phase "$@";; freeze) cmd_freeze "$@";;
+  claim) cmd_claim "$@";; finish) cmd_finish "$@"; _walden_after_finish "$@"; _sdd_finish_trace_summary "$@"; retro_alla_chiusura "$@";; pause) cmd_pause "$@";; release) cmd_release "$@"; retro_alla_chiusura "$@";; list) cmd_list "$@";; available) cmd_available "$@";;
   lane-sync) cmd_lane_sync "$@";;
   promote) cmd_promote "$@";;
   sync) cmd_sync "$@";; backport) cmd_backport "$@" && retro_alla_chiusura "$@";;

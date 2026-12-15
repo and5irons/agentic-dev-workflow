@@ -10,7 +10,7 @@ trap 'rm -rf "$TMP"' EXIT
 
 diff -u "$ROOT/tools/board-view.py" "$ROOT/scaffold/common/tools/board-view.py"
 PYTHONPYCACHEPREFIX="$TMP/pycache" python3 -m py_compile "$ROOT/tools/board-view.py"
-if grep -qi '<script' "$ROOT/tools/board-view.py"; then echo 'board-view.py contiene <script' >&2; exit 1; fi
+if grep -qiE '<script[^>]*>[^<]' "$ROOT/tools/board-view.py"; then echo 'board-view.py contiene script inline' >&2; exit 1; fi
 
 export TASKFLOW_ME=test/worker@local GIT_TERMINAL_PROMPT=0
 repo="$TMP/project"
@@ -68,7 +68,7 @@ out_dir = repo + '/graphify-out'
 
 def serve(path, *mode):
     env = dict(os.environ, PATH=path)
-    process = subprocess.Popen([sys.executable, root + '/tools/board-view.py', '--port', '0', '--every', '1', *mode, repo],
+    process = subprocess.Popen([sys.executable, root + '/tools/board-view.py', '--port', '0', '--every', '1', '--no-auto-graphify', *mode, repo],
                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env)
     url = urlsplit(process.stdout.readline().strip())
     assert url.scheme == 'http' and url.hostname == '127.0.0.1', url
@@ -116,7 +116,7 @@ for mode in ((), ('--allow-freeze',)):
     process, origin, request = serve(clean_path, *mode)
     try:
         code, headers, page = request()
-        assert code == 200 and '<script' not in page.lower()
+        assert code == 200 and '<script' not in page.replace('<script src="/board.js" defer></script>', '').lower()
         body = card(page)
         assert 'Nessun grafo presente' in body and URL in body and 'graphify non è nel PATH' in body
         assert 'Crea grafo (graphify)' not in body and '/action/graphify' not in body
@@ -218,7 +218,7 @@ try:
         with open(graph, 'w', encoding='utf-8') as target:
             target.write(text)
         page = wait(request, lambda p, expected=expected: expected in p)
-        assert '<script' not in page.lower() and '<i>' not in page
+        assert '<script' not in page.replace('<script src="/board.js" defer></script>', '').lower() and '<i>' not in page
         body = card(page)
         assert 'Aggiorna grafo' in body
     assert '1 archi' in body and '2 comunità' in body

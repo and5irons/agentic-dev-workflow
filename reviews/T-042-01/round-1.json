@@ -1,0 +1,29 @@
+{
+  "task": "T-042-01",
+  "round": 1,
+  "sha": "503269dfe107942123202980b23cc0d0e4710c48",
+  "reviewer": "andrea/revisore@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "scaffold/common/.taskflow:22 imposta SPEC_ENGINE=sdd; tools/task.sh:48-51 applica fallback a legacy quando SPEC_ENGINE e' assente o vuoto; tools/task.sh:1729 e 5295 rifiutano valori diversi da sdd|walden|legacy. Verificato da tests/test-sdd-spec-phases.sh (74/74) e task.sh check."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "specs/_TEMPLATE_REQUIREMENTS.md contiene R1, R1.AC1, le 5 forme EARS, Acceptance check:, NFR1, C1 e Fuori scopo; specs/_TEMPLATE_DESIGN.md contiene le 5 sezioni canoniche. Coppie root <-> scaffold/common/specs/ identiche (diff -q exit 0)."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "tools/task.sh (_new_spec_apply, cmd_new_spec) con SPEC_ENGINE=sdd crea manifest con spec_engine: sdd e phase_{requirements,design,tasks}: draft piu' specs/SPEC-NNN/{requirements,design}.md in transact; --legacy o SPEC_ENGINE=legacy mantiene file singolo."
+    },
+    {
+      "id": "AC-4",
+      "outcome": "passato",
+      "evidence": "HEAD == 503269dfe107942123202980b23cc0d0e4710c48 con esattamente i 10 file autorizzati; bash -n OK; diff -q identici su tutte le 4 coppie; tests/test-sdd-spec-phases.sh 74/74 OK; task.sh check OK."
+    }
+  ],
+  "verdict": "approve"
+}

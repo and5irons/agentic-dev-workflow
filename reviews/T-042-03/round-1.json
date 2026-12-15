@@ -1,0 +1,29 @@
+{
+  "task": "T-042-03",
+  "round": 1,
+  "sha": "8017c1efb197819246ea66a23ff52fc4560f45d9",
+  "reviewer": "andrea/revisore@mac",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "tasks/_TEMPLATE.md e scaffold/common/tasks/_TEMPLATE.md contengono covers:; cmd_new_task/_new_task_apply supportano --covers in qualsiasi ordine con --depends. tests/test-sdd-trace-brief-finish.sh 89/89 OK."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "cmd_trace e _sdd_trace_py mappano R*.AC* -> task/stato/ultimo referto, formati testo/--json/--markdown, buchi espliciti (uncovered/unknown/unverified), supporto STATE_BRANCH."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "cmd_brief e _sdd_brief_covers_py stampano percorsi requirements/design SDD, testo EARS e Acceptance check per ogni AC in covers: senza regressioni su legacy."
+    },
+    {
+      "id": "AC-4",
+      "outcome": "passato",
+      "evidence": "_sdd_finish_trace_summary e cmd_retro includono copertura trace alla chiusura spec SDD; parita' root <-> scaffold/common, bash -n OK, 89/89 test OK, task.sh check OK."
+    }
+  ],
+  "verdict": "approve"
+}

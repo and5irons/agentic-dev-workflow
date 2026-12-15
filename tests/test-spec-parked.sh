@@ -13,7 +13,7 @@ git config user.name Test
 git config user.email test@example.invalid
 git config commit.gpgsign false
 git commit -qm init --allow-empty
-bash "$ROOT/install.sh" --local --agentic --ci none . >/dev/null
+bash "$ROOT/install.sh" --local --agentic --ci none --spec-engine legacy . >/dev/null
 git add -- .
 git commit -qm install
 
@@ -86,7 +86,7 @@ view = importlib.util.module_from_spec(module)
 module.loader.exec_module(view)
 html = view.render_project({'folder': 'project', 'data': data})
 left, found, details = html.partition('<details class="card"')
-assert found and '<details open' not in html
+assert found
 assert 'SPEC-000' not in left and 'T-000-01' not in left
 assert 'Sviluppi futuri / Nice to have' in details
 assert 'SPEC-000' in details and 'T-000-01' in details

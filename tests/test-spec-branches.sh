@@ -16,7 +16,7 @@ init_repo() {
   git -C "$1" commit -qm init --allow-empty
 }
 install_local() {
-  bash "$ROOT/install.sh" --local --agentic --ci none . >/dev/null
+  bash "$ROOT/install.sh" --local --agentic --ci none --spec-engine legacy . >/dev/null
   git add -- .
   git commit -qm install
 }

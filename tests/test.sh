@@ -37,8 +37,8 @@ A="$T/alice"; L="$T/bob"
 g $A switch -q -c develop; echo "# demo" > $A/README.md; g $A add -A; g $A commit -qm init; g $A push -q -u origin develop 2>/dev/null
 
 echo "Installazione"
-t "install generic"        bash "$HERE/install.sh" "$A"
-t "install idempotente"    bash "$HERE/install.sh" "$A"
+t "install generic"        bash "$HERE/install.sh" --spec-engine legacy "$A"
+t "install idempotente"    bash "$HERE/install.sh" --spec-engine legacy "$A"
 t "task.sh eseguibile"     test -x "$A/tools/task.sh"
 t "avvia.sh installato e identico allo scaffold" bash -c '
   test -x "$1/tools/avvia.sh" && cmp "$1/tools/avvia.sh" "$2/tools/avvia.sh"
@@ -210,7 +210,7 @@ mkdir -p "$LAUNCH/bin"
 for repo in "$LAUNCH/primo progetto" "$LAUNCH/secondo progetto"; do
   git init -q "$repo"
   git -C "$repo" symbolic-ref HEAD refs/heads/develop
-  bash "$HERE/install.sh" --local --ci none "$repo" > /dev/null
+  bash "$HERE/install.sh" --local --ci none --spec-engine legacy "$repo" > /dev/null
   git -C "$repo" add -A
   git -C "$repo" -c user.name=Fixture -c user.email=fixture@example.invalid \
     -c commit.gpgsign=false commit -qm setup
@@ -287,13 +287,13 @@ t "avvia rifiuta un progetto con check non verde" bash -c '
 
 echo "Stack godot e update"
 G="$T/godot"; git init -q "$G"; g $G config user.name g; g $G config user.email g@x.it
-t "install godot"          bash "$HERE/install.sh" --stack godot --base main --ci none "$G"
+t "install godot"          bash "$HERE/install.sh" --stack godot --base main --ci none --spec-engine legacy "$G"
 t ".gdignore in specs"     test -f $G/specs/.gdignore
 t ".gitignore .godot/"     grep -qx '.godot/' $G/.gitignore
 t ".taskflow base=main"    grep -q 'BASE_BRANCH=main' $G/.taskflow
 t "update"                 bash "$HERE/install.sh" --update "$G"
 L2="$T/loc2"; git init -q "$L2"; g $L2 config user.name l; g $L2 config user.email l@x.it
-t "install --local"        bash "$HERE/install.sh" --local --ci none "$L2"
+t "install --local"        bash "$HERE/install.sh" --local --ci none --spec-engine legacy "$L2"
 t ".taskflow PUSH=0 BRANCHES=0" bash -c "grep -qx PUSH=0 $L2/.taskflow && grep -qx BRANCHES=0 $L2/.taskflow"
 nt "update agentico non sovrascrive modalità locale" bash "$HERE/install.sh" --update --agentic "$L2"
 sed -i.bak 's/^MAX_WORKERS=.*/MAX_WORKERS=3/' "$L2/.taskflow" && rm -f "$L2/.taskflow.bak"
@@ -429,7 +429,7 @@ git init -q --bare "$R"
 git -C "$R" symbolic-ref HEAD refs/heads/develop
 git clone -q "$R" "$AA" 2>/dev/null
 g "$AA" config user.name alice; g "$AA" config user.email alice@x.it
-t "install agentico" bash "$HERE/install.sh" --agentic --ci none "$AA"
+t "install agentico" bash "$HERE/install.sh" --agentic --ci none --spec-engine legacy "$AA"
 cd "$AA"
 t "guida installata" test -f AGENTIC.md
 t "istruzioni condivise installate" test -f AGENTS.md
@@ -603,7 +603,7 @@ LC="$T/local-agentic"; LW="$LC.worktrees/T-000-01"; LW2="$T/worktree locale Bob"
 git init -q "$LC"
 g "$LC" switch -q -c develop
 g "$LC" config user.name operatore; g "$LC" config user.email operatore@x.it
-t "install --local --agentic" bash "$HERE/install.sh" --local --agentic --ci none "$LC"
+t "install --local --agentic" bash "$HERE/install.sh" --local --agentic --ci none --spec-engine legacy "$LC"
 cd "$LC"
 t "modalità locale agentica con cap default 100" bash -c '
   . ./.taskflow && [ "$PUSH:$BRANCHES:$AGENTIC:$MAX_WORKERS" = 0:1:1:100 ]
@@ -878,7 +878,7 @@ PR="$T/preflight.git"; PX="$T/preflight-x"; PW="$T/preflight worktree"
 git init -q --bare "$PR"; git -C "$PR" symbolic-ref HEAD refs/heads/develop
 git clone -q "$PR" "$PX" 2>/dev/null
 g "$PX" config user.name alice; g "$PX" config user.email alice@x.it
-bash "$HERE/install.sh" --agentic --ci none "$PX" >/dev/null
+bash "$HERE/install.sh" --agentic --ci none --spec-engine legacy "$PX" >/dev/null
 cd "$PX"; export TASKFLOW_ME=bob/claude@mac
 mkdir -p tools/probes.local
 printf '#!/usr/bin/env bash\n[ "${PF_FAKE:-}" = ok ] && { echo "ok: emulatore finto"; exit 0; }\necho "manca: nessun AVD finto — avdmanager create avd -n test"; exit 1\n' > tools/probes.local/android-emulator.sh
@@ -937,7 +937,7 @@ QR="$T/team.git"; QX="$T/team-x"
 git init -q --bare "$QR"; git -C "$QR" symbolic-ref HEAD refs/heads/develop
 git clone -q "$QR" "$QX" 2>/dev/null
 g "$QX" config user.name alice; g "$QX" config user.email alice@x.it
-t "install agentico con la squadra kmp" bash "$HERE/install.sh" --agentic --team kmp --ci none "$QX"
+t "install agentico con la squadra kmp" bash "$HERE/install.sh" --agentic --team kmp --ci none --spec-engine legacy "$QX"
 cd "$QX"; export TASKFLOW_ME=alice/claude@mac
 t "team.tsv ha ruolo, profilo, client, modello, effort, skill e capacità" bash -c "grep -q \"\$(printf 'ruolo\tprofilo\tclient\tmodello\teffort\tskill\tcapacità')\" team.tsv"
 t "team.tsv è scritto da confermare" grep -qx '# confermato:' team.tsv
@@ -1124,7 +1124,7 @@ nt "il launcher rifiuta la squadra da confermare" \
 echo "Disponibilità, metadati di revisione e ID dei criteri"
 V="$T/review-metadata"
 git init -q "$V"; g "$V" config user.name validator; g "$V" config user.email validator@x.it
-t "installazione per validare i metadati" bash "$HERE/install.sh" --agentic --ci none "$V"
+t "installazione per validare i metadati" bash "$HERE/install.sh" --agentic --ci none --spec-engine legacy "$V"
 cd "$V"
 bash tools/task.sh new-spec "Metadati" >/dev/null
 bash tools/task.sh new-task SPEC-000 "Da revisionare" >/dev/null
@@ -1207,7 +1207,7 @@ git init -q --bare "$BR"; git -C "$BR" symbolic-ref HEAD refs/heads/develop
 git clone -q "$BR" "$BX" 2>/dev/null
 g "$BX" config user.name xenia; g "$BX" config user.email x@x.it
 g "$BX" switch -q -c develop; echo "# board" > "$BX/README.md"; g "$BX" add -A; g "$BX" commit -qm init; g "$BX" push -q -u origin develop 2>/dev/null
-bash "$HERE/install.sh" --ci none "$BX" >/dev/null; g "$BX" add -A; g "$BX" commit -qm taskflow; g "$BX" push -q
+bash "$HERE/install.sh" --ci none --spec-engine legacy "$BX" >/dev/null; g "$BX" add -A; g "$BX" commit -qm taskflow; g "$BX" push -q
 cd "$BX"
 bash tools/task.sh new-spec "Board" >/dev/null
 bash tools/task.sh new-task SPEC-000 "Primo" >/dev/null
@@ -1437,7 +1437,7 @@ git init -q --bare "$CR"; git -C "$CR" symbolic-ref HEAD refs/heads/develop
 git clone -q "$CR" "$CX" 2>/dev/null
 g "$CX" config user.name xenia; g "$CX" config user.email x@x.it
 g "$CX" switch -q -c develop; echo "# corsie" > "$CX/README.md"; g "$CX" add -A; g "$CX" commit -qm init; g "$CX" push -q -u origin develop 2>/dev/null
-bash "$HERE/install.sh" --ci none "$CX" >/dev/null; g "$CX" add -A; g "$CX" commit -qm taskflow; g "$CX" push -q
+bash "$HERE/install.sh" --ci none --spec-engine legacy "$CX" >/dev/null; g "$CX" add -A; g "$CX" commit -qm taskflow; g "$CX" push -q
 cd "$CX"
 bash tools/task.sh new-spec "Vecchia" >/dev/null; bash tools/task.sh new-task SPEC-000 "Vecchio" >/dev/null
 sed -i.bak '/^target:/d;/^lane_branch:/d' specs/SPEC-000-*.md && rm -f specs/*.bak
@@ -1486,7 +1486,7 @@ git init -q --bare "$IR"; git -C "$IR" symbolic-ref HEAD refs/heads/develop
 git clone -q "$IR" "$IX" 2>/dev/null
 g "$IX" config user.name ada; g "$IX" config user.email ada@x.it
 g "$IX" switch -q -c develop; echo "# id" > "$IX/README.md"; g "$IX" add -A; g "$IX" commit -qm init; g "$IX" push -q -u origin develop 2>/dev/null
-bash "$HERE/install.sh" --ci github "$IX" >/dev/null; g "$IX" add -A; g "$IX" commit -qm taskflow; g "$IX" push -q
+bash "$HERE/install.sh" --ci github --spec-engine legacy "$IX" >/dev/null; g "$IX" add -A; g "$IX" commit -qm taskflow; g "$IX" push -q
 cd "$IX"
 bash tools/task.sh new-spec "Identità" >/dev/null
 for n in 1 2 3 4 5 6 7 8 9; do bash tools/task.sh new-task SPEC-000 "Task $n" >/dev/null; done
@@ -1602,7 +1602,7 @@ git -C "$GR" symbolic-ref HEAD refs/heads/develop
 git clone -q "$GR" "$GC" 2>/dev/null
 g "$GC" config user.name controllo; g "$GC" config user.email controllo@x.it
 cd "$GC"
-t "installazione per i gate agentici" bash "$HERE/install.sh" --agentic --ci none "$GC"
+t "installazione per i gate agentici" bash "$HERE/install.sh" --agentic --ci none --spec-engine legacy "$GC"
 printf '\nORCHESTRATOR_ID=orchestratore@fixture\nHUMAN_ID=persona@fixture\n' >> .taskflow
 printf 'base iniziale\n' > base.txt
 bash tools/task.sh new-spec "Gate integrazione" >/dev/null
@@ -1757,7 +1757,7 @@ fi
 cd "$repo"
 git config user.name "Collaudo corsia"
 git config user.email corsia@example.invalid
-bash "$here/install.sh" "${install_args[@]}" "$repo" >/dev/null
+bash "$here/install.sh" "${install_args[@]}" --spec-engine legacy "$repo" >/dev/null
 printf '\nORCHESTRATOR_ID=org@fixture\nHUMAN_ID=andrea@fixture\n' >> .taskflow
 printf 'base\n' > app.txt
 git add .
@@ -2006,7 +2006,7 @@ fi
 cd "$repo"
 git config user.name "Collaudo promozione"
 git config user.email collaudo@example.invalid
-bash "$here/install.sh" "${install_args[@]}" "$repo" >/dev/null
+bash "$here/install.sh" "${install_args[@]}" --spec-engine legacy "$repo" >/dev/null
 printf '\nHUMAN_ID=andrea@fixture\n' >> .taskflow
 printf 'base\n' > app.txt
 git add .
@@ -2306,7 +2306,7 @@ git init -q --bare "$TR"
 git -C "$TR" symbolic-ref HEAD refs/heads/develop
 git clone -q "$TR" "$TA" 2>/dev/null
 g "$TA" config user.name alice; g "$TA" config user.email alice@x.it
-t "template rami: install agentico" bash "$HERE/install.sh" --agentic --ci none "$TA"
+t "template rami: install agentico" bash "$HERE/install.sh" --agentic --ci none --spec-engine legacy "$TA"
 t "il .taskflow dello scaffold documenta BRANCH_TEMPLATE e i segnaposto" bash -c '
   for k in "{prefix}" "{id}" "{slug}" "{spec}" "{date}"; do grep -Fq "$k" "$1/.taskflow" || exit 1; done
   grep -q "^# BRANCH_TEMPLATE=" "$1/.taskflow"
@@ -2522,7 +2522,7 @@ CR="$T/tplc.git"; CA="$T/tplc-alice"
 git init -q --bare "$CR"; git -C "$CR" symbolic-ref HEAD refs/heads/develop
 git clone -q "$CR" "$CA" 2>/dev/null
 g "$CA" config user.name alice; g "$CA" config user.email alice@x.it
-t "classica: install" bash "$HERE/install.sh" "$CA"
+t "classica: install" bash "$HERE/install.sh" --spec-engine legacy "$CA"
 cd "$CA"
 printf "BRANCH_TEMPLATE='%s'\n" '{date}-{slug}' >> .taskflow
 g "$CA" add -A; g "$CA" commit -qm setup; g "$CA" push -q -u origin develop
@@ -2565,7 +2565,7 @@ t "stato: installazione con --state-branch e progetto di prova" bash -c '
   git clone -q "$R" "$C1" 2>/dev/null; cd "$C1"
   git config user.name uno; git config user.email uno@x.it
   git switch -q -c develop
-  bash "$2/install.sh" --agentic --ci none --state-branch "$ST" "$C1" >/dev/null
+  bash "$2/install.sh" --agentic --ci none --spec-engine legacy --state-branch "$ST" "$C1" >/dev/null
   grep -qx "STATE_BRANCH=$ST" .taskflow
   printf "\nORCHESTRATOR_ID=org@fixture\nHUMAN_ID=andrea@fixture\nMAX_WORKERS=2\n" >> .taskflow
   printf "base\n" > app.txt
@@ -2752,7 +2752,7 @@ t "stato: modalità locale (PUSH=0), stato e codice su rami locali distinti" bas
   set -euo pipefail; . "$1"
   L0="$SB/locale"; git init -q "$L0"; git -C "$L0" symbolic-ref HEAD refs/heads/develop; cd "$L0"
   git config user.name l; git config user.email l@x.it
-  bash "$2/install.sh" --local --agentic --ci none --state-branch "$ST" "$L0" >/dev/null 2>&1
+  bash "$2/install.sh" --local --agentic --ci none --spec-engine legacy --state-branch "$ST" "$L0" >/dev/null 2>&1
   printf "\nORCHESTRATOR_ID=org@fixture\nHUMAN_ID=andrea@fixture\n" >> .taskflow
   printf "base\n" > app.txt; git add -A; git commit -qm init
   worker new-spec "Locale" >/dev/null; worker new-task SPEC-000 "Uno" >/dev/null
@@ -2785,7 +2785,7 @@ t "stato: flusso classico (senza agentica), ramo del task dal codice e chiusura 
   git init -q --bare "$CR"; git -C "$CR" symbolic-ref HEAD refs/heads/develop
   git clone -q "$CR" "$CK" 2>/dev/null; cd "$CK"; git config user.name c; git config user.email c@x.it
   git switch -q -c develop
-  bash "$2/install.sh" --ci none --state-branch "$ST" "$CK" >/dev/null 2>&1
+  bash "$2/install.sh" --ci none --spec-engine legacy --state-branch "$ST" "$CK" >/dev/null 2>&1
   printf "base\n" > app.txt; git add -A; git commit -qm init; git push -qu origin develop
   bash tools/task.sh new-spec "Classica" >/dev/null; bash tools/task.sh new-task SPEC-000 "Uno" >/dev/null
   git add specs tasks; git commit -qm spec; git push -q
@@ -2864,7 +2864,7 @@ state_project() {
   git init -q --bare "$dir.git"; git -C "$dir.git" symbolic-ref HEAD refs/heads/develop
   git clone -q "$dir.git" "$dir" 2>/dev/null; cd "$dir"
   git config user.name p; git config user.email p@x.it; git switch -q -c develop
-  bash "$HERE_DIR/install.sh" --agentic --ci none --state-branch "$ST" "$dir" >/dev/null 2>&1
+  bash "$HERE_DIR/install.sh" --agentic --ci none --spec-engine legacy --state-branch "$ST" "$dir" >/dev/null 2>&1
   printf '\n%s\n' "$extra" >> .taskflow
   printf "base\n" > app.txt; git add -A; git commit -qm init; git push -qu origin develop
   worker new-spec "Progetto" >/dev/null
@@ -2984,7 +2984,7 @@ t "pr: progetto con --finish-mode pr, ramo di stato e remoto GitHub simulato" ba
   git clone -q "$R" "$P" 2>/dev/null; cd "$P"
   git config user.name p; git config user.email p@x.it; git switch -q -c develop
   git config "url.$R.insteadOf" "$GH_URL"; git remote set-url origin "$GH_URL"
-  bash "$2/install.sh" --agentic --ci none --state-branch "$ST" --finish-mode pr "$P" >/dev/null 2>&1
+  bash "$2/install.sh" --agentic --ci none --spec-engine legacy --state-branch "$ST" --finish-mode pr "$P" >/dev/null 2>&1
   grep -qx "FINISH_MODE=pr" .taskflow
   printf "\nORCHESTRATOR_ID=org@fixture\nHUMAN_ID=andrea@fixture\n" >> .taskflow
   printf "base\n" > app.txt; git add -A; git commit -qm init; git push -qu origin develop
@@ -3141,7 +3141,7 @@ t "pr: FINISH_MODE=merge esplicito integra come oggi, senza ramo integra/" bash 
   set -euo pipefail; . "$1"
   L="$SB/merge"; git init -q "$L"; git -C "$L" symbolic-ref HEAD refs/heads/develop; cd "$L"
   git config user.name m; git config user.email m@x.it
-  bash "$2/install.sh" --local --agentic --ci none --finish-mode merge "$L" >/dev/null 2>&1
+  bash "$2/install.sh" --local --agentic --ci none --spec-engine legacy --finish-mode merge "$L" >/dev/null 2>&1
   grep -qx "FINISH_MODE=merge" .taskflow
   printf "\nORCHESTRATOR_ID=org@fixture\nHUMAN_ID=andrea@fixture\n" >> .taskflow
   printf "base\n" > app.txt; git add -A; git commit -qm init
@@ -3230,7 +3230,7 @@ t "hub: REPOS con due fratelli; check segnala il task senza repo: finché la spe
   git -C "$SB/web-src" -c user.name=w -c user.email=w@x.it commit -qm web; git clone -q --bare "$SB/web-src" "$SB/web.git"
   git init -q "$H"; git -C "$H" symbolic-ref HEAD refs/heads/develop; cd "$H"
   git config user.name h; git config user.email h@x.it
-  bash "$2/install.sh" --local --agentic --ci none "$H" >/dev/null 2>&1
+  bash "$2/install.sh" --local --agentic --ci none --spec-engine legacy "$H" >/dev/null 2>&1
   printf "\nMAX_WORKERS=5\nREPOS=\"mobile=../app-mobile web=file://%s/web.git\"\nBASE_BRANCH_mobile=main\nBASE_BRANCH_web=main\n" "$SB" >> .taskflow
   mkdir -p tools/probes.local
   printf "%s\n" "if [ -f .fratello ]; then echo \"ok: \$(cat .fratello)\"; exit 0; fi" "echo \"manca: nessun .fratello in \$(pwd -P)\"; exit 1" > tools/probes.local/fratello.sh
@@ -3396,7 +3396,7 @@ t "fratelli: hub con PUSH=1, mobile (merge su develop) e web (pr su trunk, remot
   git init -q --bare "$SB/hub.git"; git -C "$SB/hub.git" symbolic-ref HEAD refs/heads/develop
   git clone -q "$SB/hub.git" "$H" 2>/dev/null; cd "$H"
   git config user.name h; git config user.email h@x.it; git switch -q -c develop
-  bash "$2/install.sh" --agentic --ci none "$H" >/dev/null 2>&1
+  bash "$2/install.sh" --agentic --ci none --spec-engine legacy "$H" >/dev/null 2>&1
   printf "\nORCHESTRATOR_ID=org@fixture\nHUMAN_ID=andrea@fixture\nMAX_WORKERS=5\nREPOS=\"mobile=../app-mobile web=../app-web\"\nBASE_BRANCH_web=trunk\nFINISH_MODE_web=pr\n" >> .taskflow
   git add -A; git commit -qm init; git push -qu origin develop
   worker new-spec "Fratelli" >/dev/null
@@ -3559,7 +3559,7 @@ t "fratelli in locale (PUSH=0): finish aggiorna il ramo base del fratello e il s
   printf "base\n" > "$LM/app.txt"; git -C "$LM" add -A; git -C "$LM" commit -qm init
   git init -q "$L"; git -C "$L" symbolic-ref HEAD refs/heads/develop; cd "$L"
   git config user.name l; git config user.email l@x.it
-  bash "$2/install.sh" --local --agentic --ci none "$L" >/dev/null 2>&1
+  bash "$2/install.sh" --local --agentic --ci none --spec-engine legacy "$L" >/dev/null 2>&1
   printf "\nORCHESTRATOR_ID=org@fixture\nHUMAN_ID=andrea@fixture\nREPOS=\"mobile=../locale-mobile\"\n" >> .taskflow
   git add -A; git commit -qm init
   lw() { TASKFLOW_ME=worker@fixture bash "$L/tools/task.sh" "$@"; }
@@ -3828,7 +3828,7 @@ AC1
 t "AC-1 motivo con a capo resta una riga nel log, senza toccare il front matter" bash "$T/ac1.sh" "$HERE/tools/task.sh" "$T/ac1.log"
 AC_DIR="$T/ac-input"; rm -rf "$AC_DIR"; mkdir -p "$AC_DIR"
 git init -q "$AC_DIR"; g "$AC_DIR" config user.name luca; g "$AC_DIR" config user.email luca@x.it
-t "AC-2 e AC-3: installazione per i test di input" bash "$HERE/install.sh" --ci none "$AC_DIR"
+t "AC-2 e AC-3: installazione per i test di input" bash "$HERE/install.sh" --ci none --spec-engine legacy "$AC_DIR"
 cd "$AC_DIR"
 bash tools/task.sh new-spec "Input" >/dev/null 2>&1 && bash tools/task.sh new-task SPEC-000 "Glob" >/dev/null 2>&1
 AC_TASK="$(ls tasks/SPEC-000/T-000-01-*.md)"

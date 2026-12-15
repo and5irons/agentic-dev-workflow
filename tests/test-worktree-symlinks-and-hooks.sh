@@ -67,7 +67,7 @@ MONO="$T/mono"
 mkrepo "$MONO"
 (
   cd "$MONO"
-  bash "$HERE/install.sh" --local --agentic --ci none "$MONO" >/dev/null 2>&1
+  bash "$HERE/install.sh" --local --agentic --ci none --spec-engine legacy "$MONO" >/dev/null 2>&1
   printf '\nORCHESTRATOR_ID=org@fixture\nHUMAN_ID=andrea@fixture\n' >> .taskflow
   sed -i.bak 's/^MAX_WORKERS=.*/MAX_WORKERS=4/' .taskflow && rm -f .taskflow.bak
   cat >> .taskflow <<'CFG'
@@ -192,7 +192,7 @@ mkrepo "$HUB"
 (
   cd "$HUB"
   export TASKFLOW_ME="dev/worker@mac"
-  bash "$HERE/install.sh" --local --agentic --ci none . >/dev/null
+  bash "$HERE/install.sh" --local --agentic --ci none --spec-engine legacy . >/dev/null
   sed -i.bak 's/^MAX_WORKERS=.*/MAX_WORKERS=5/' .taskflow && rm -f .taskflow.bak
   cat >> .taskflow <<'CFG'
 

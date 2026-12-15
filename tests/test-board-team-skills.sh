@@ -11,7 +11,7 @@ mkdir "$REPO"; cd "$REPO"
 git init -q -b develop
 git config user.name "Collaudo team skills"
 git config user.email teamskills@example.invalid
-bash "$HERE/install.sh" --local --ci none "$REPO" >/dev/null
+bash "$HERE/install.sh" --local --ci none --spec-engine legacy "$REPO" >/dev/null
 git add .
 git commit -qm init
 

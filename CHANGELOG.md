@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.7.0
+
+- **Spec-Driven Development nativo di default (`SPEC_ENGINE=sdd`, `SPEC-042`) — zero dipendenze esterne, task autonomi invariati**:
+  - Nuovo parametro `SPEC_ENGINE=sdd|walden|legacy` in `.taskflow`: **`sdd` è il default** per i nuovi progetti (`init-wizard.sh` e `install.sh`), mentre i progetti esistenti privi della chiave restano in modalità `legacy` per piena retrocompatibilità (con attivazione opt-in in `install.sh --upgrade`).
+  - Nuovi template SDD canonici (`specs/_TEMPLATE_REQUIREMENTS.md` con ID stabili `R1`/`R1.AC1`, 5 forme **EARS**, `Acceptance check:`, `NFR1`, `C1`, *Fuori scopo*; `specs/_TEMPLATE_DESIGN.md` con le 5 sezioni canoniche e tabella *Copertura requisiti*). `task.sh new-spec` crea il manifest operativo `specs/SPEC-NNN-*.md` + `specs/SPEC-NNN/{requirements,design}.md` (anche in transazione atomica `PUSH_META=1`, con `--legacy` per singola spec).
+  - Nuovi comandi **`task.sh validate-spec SPEC-NNN [--json]`**, **`task.sh approve-phase SPEC-NNN requirements|design|tasks`** (in ordine, sola identità persona) e gate SDD su **`task.sh freeze`** (con bypass esplicito tracciato `--skip-sdd-check "<motivo>"`) e `task.sh check`.
+  - **Tracciabilità nativa `task.sh trace SPEC-NNN [--json|--markdown]`** e campo `covers:` nei task atomici autonomi (`new-task --covers "R1.AC1,..."`): mappa `R*.AC* → Task → Stato & Referto`, segnala esplicitamente i buchi (`uncovered_acs`, `unknown_acs`, `unverified_acs`), arricchisce `task.sh brief` con testo EARS e `Acceptance check:` e include la matrice `trace` alla chiusura della spec (`finish`) e nella bozza di retrospettiva `docs/retrospettive/SPEC-NNN.md`.
+- **Adapter opzionale Walden (`SPEC_ENGINE=walden` o `--walden-feature <slug>`)**:
+  - Nuova sonda `tools/probes/walden.sh` (rileva `walden` in `PATH` o `$HOME/.local/bin/walden` e verifica `walden version --json >= v0.10.4` senza mai installare o scaricare la CLI automaticamente).
+  - Supporto completo a `new-spec --walden-feature`, gate `freeze` via `walden status/validate --json` (bypass `--skip-walden-check`), importazione/sincronizzazione idempotente dei leaf task in task autonomi tramite **`task.sh sync-walden-tasks SPEC-NNN`** e `new-task --walden-task <leaf-id>` (preservando `repo:`, `depends_on:`, `level:`, `requires:`, `skills:`, `estimate:`, `status:`, `owner:`), e chiusura/verifica evidenze + `walden trace`/`release check` read-only in `finish` senza mai modificare a mano file sotto `.walden/`.
+- **Dashboard (`board --json` e `board-view.py`)**:
+  - `task.sh board --json` espone `spec_engine` a livello root e un oggetto normalizzato `sdd` (`engine`, `phases`, `ready_to_freeze`, `trace`) per spec SDD e Walden (con degradazione pulita se `walden` non è nel `PATH`).
+  - `board-view.py` mostra sulle spec uno **stepper compatto `Req · Des · Tasks`**, il badge di copertura AC con evidenza dei buchi e la lettura sicura in sola lettura (`GET /spec-doc` + dialog, protetto contro path traversal e symlink esterni) di `requirements.md`, `design.md` (e `tasks.md` per Walden).
+- **Documentazione e bundle singolo**:
+  - Aggiornati `AGENTIC.md`, `WORKFLOW.md`, `AGENTS.md`, `SKILL.md`, `README.md`, copie `scaffold/common/` e rigenerato `dist/SKILL.single.md`.
+
 ## 0.6.4
 
 - **Restyling UI a portale della dashboard (`board-view.py`)**:

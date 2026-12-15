@@ -125,7 +125,7 @@ git -C "$repo" config user.email test@example.invalid
 git -C "$repo" config commit.gpgsign false
 git -C "$repo" commit -qm init --allow-empty
 cd "$repo"
-bash "$ROOT/install.sh" --local --agentic --ci none . >/dev/null
+bash "$ROOT/install.sh" --local --agentic --ci none --spec-engine legacy . >/dev/null
 bash tools/task.sh new-spec 'Spec ticket esterno' >/dev/null
 bash tools/task.sh new-task SPEC-000 'Task ticket esterno' >/dev/null
 

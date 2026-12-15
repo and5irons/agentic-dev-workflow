@@ -23,7 +23,7 @@ git config commit.gpgsign false
 git commit -qm init --allow-empty
 git branch main
 
-bash "$ROOT/install.sh" --local --agentic --ci none "$REPO" >/dev/null
+bash "$ROOT/install.sh" --local --agentic --ci none --spec-engine legacy "$REPO" >/dev/null
 git add -- .
 git commit -qm "install taskflow"
 

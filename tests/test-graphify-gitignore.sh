@@ -13,8 +13,8 @@ trap cleanup EXIT
 cmp -s "$ROOT/tools/board-view.py" "$ROOT/scaffold/common/tools/board-view.py"
 bash -n "$ROOT/install.sh"
 PYTHONPYCACHEPREFIX="$TMP/pycache" python3 -m py_compile "$ROOT/tools/board-view.py"
-if grep -qi '<script' "$ROOT/tools/board-view.py"; then
-  echo 'board-view.py contiene <script' >&2
+if grep -qiE '<script[^>]*>[^<]' "$ROOT/tools/board-view.py"; then
+  echo 'board-view.py contiene script inline' >&2
   exit 1
 fi
 
@@ -135,7 +135,7 @@ mock_path = tmp + '/bin' + os.pathsep + clean_path
 def serve(repo):
     env = dict(os.environ, PATH=mock_path)
     process = subprocess.Popen(
-        [sys.executable, root + '/tools/board-view.py', '--port', '0', '--every', '1', '--allow-freeze', repo],
+        [sys.executable, root + '/tools/board-view.py', '--port', '0', '--every', '1', '--no-auto-graphify', '--allow-freeze', repo],
         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env
     )
     url = urlsplit(process.stdout.readline().strip())

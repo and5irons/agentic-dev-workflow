@@ -35,7 +35,7 @@ setup_repo() {
     git add src/app.txt
     git commit -qm "init"
     git push -q -u origin develop
-    bash "$HERE/install.sh" --agentic --base develop --ci none . >/dev/null
+    bash "$HERE/install.sh" --agentic --base develop --ci none --spec-engine legacy . >/dev/null
     if [ -n "$extra_cfg" ]; then
       printf '\n%s\n' "$extra_cfg" >> .taskflow
     fi

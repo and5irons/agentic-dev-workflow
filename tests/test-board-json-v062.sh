@@ -34,7 +34,7 @@ mono="$TMP/mono"
 mkrepo "$mono"
 cd "$mono"
 git branch main
-bash "$ROOT/install.sh" --local --agentic --ci none . >/dev/null
+bash "$ROOT/install.sh" --local --agentic --ci none --spec-engine legacy . >/dev/null
 git add -- .
 git commit -qm 'install taskflow'
 printf 'extra\n' > extra.txt
@@ -90,7 +90,7 @@ git -C "$ios" switch -q develop
 mkrepo "$hub"
 cd "$hub"
 git branch main
-bash "$ROOT/install.sh" --local --agentic --ci none . >/dev/null
+bash "$ROOT/install.sh" --local --agentic --ci none --spec-engine legacy . >/dev/null
 cat >> .taskflow <<'CFG'
 
 REPOS="android=../android ios=../ios"

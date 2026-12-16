@@ -21,7 +21,7 @@ cmp -s "$ROOT/VERSION" "$ROOT/tools/VERSION" || {
 }
 
 bash -n "$ROOT/tools/task.sh"
-python3 -m py_compile "$ROOT/tools/board-view.py"
+PYTHONDONTWRITEBYTECODE=1 python3 -m py_compile "$ROOT/tools/board-view.py"
 
 export GIT_TERMINAL_PROMPT=0
 

@@ -322,7 +322,11 @@ if printf '%s\n' "$BRIEF_WRK" | grep -q "Checklist qualita"; then
   echo "ERRORE: brief worker non dovrebbe stampare la checklist revisore" >&2
   exit 1
 fi
-ok "task.sh brief revisore stampa la checklist qualità; brief worker resta conciso"
+printf '%s\n' "$BRIEF_WRK" | grep -q "Autonomia di esecuzione (post-claim)" || {
+  echo "ERRORE: brief worker senza sezione Autonomia di esecuzione (post-claim)" >&2
+  exit 1
+}
+ok "task.sh brief revisore stampa la checklist qualità; brief worker stampa autonomia post-claim"
 
 # 7. Guide e template allineati (AGENTIC.md, agents/reviewer.md, template)
 cmp -s "$ROOT/AGENTIC.md" "$ROOT/scaffold/common/AGENTIC.md" || {

@@ -1,0 +1,66 @@
+# Release Notes (sintesi versione per versione)
+
+Elenco sintetico di ciò che è stato migliorato in ogni release, con una frase per ogni novità (per il dettaglio tecnico completo vedi [CHANGELOG.md](CHANGELOG.md)).
+
+## v0.7.2
+
+- **Raccolta automatica di modelli e token**: `task.sh` rileva automaticamente il modello dall'ambiente e calcola il delta reale dei token per singolo task dalla sessione senza doppio conteggio.
+- **Tab dedicato `Consumi` in dashboard**: nuova vista gerarchica Spec → singoli Task con totale spec, modello worker/revisore, agente/macchina (`owner`/`reviewer`) e barre proporzionali.
+- **Controllo aggiornamenti da CLI**: alla prima apertura di `task.sh` o `avvia.sh`, un controllo non bloccante con cache 24h verifica su GitHub se esiste una nuova release.
+- **Header dashboard ripulito**: rimosso il badge ridondante `● online` (resta solo l'avviso in caso di offline) e mantenuta una sola pillola versione in alto.
+- **Release note sintetiche**: introdotto questo documento `RELEASE_NOTES.md` con una frase per ogni item migliorato di versione in versione.
+
+## v0.7.1
+
+- **Versione factory visibile in dashboard**: `tools/VERSION` viene distribuito anche con `install.sh --upgrade` e la versione è sempre visibile nell'header della Postazione.
+- **Gate di qualità del codice nella revisione**: i referti supportano `quality_findings` (`blocking`/`advisory`) permettendo `verdict: "changes"` per problemi di qualità anche quando tutti gli `AC-*` funzionali sono verdi.
+- **Checklist qualità nel brief revisore e dashboard**: `task.sh brief <task> revisore` include la checklist qualità, `retro` aggrega le categorie ricorrenti e la dashboard distingue i `changes` per qualità da quelli funzionali.
+- **Autonomia post-claim dei task**: tutti i check e i permessi vengono concentrati all'inizio della presa in carico, lasciando poi procedere il task in autonomia fino alla chiusura.
+
+## v0.7.0
+
+- **Spec-Driven Development nativo di default (`SPEC_ENGINE=sdd`)**: requisiti in notazione EARS e design canonico in puro Markdown + Git con zero dipendenze esterne, mantenendo invariati i task atomici autonomi.
+- **Validazione, approvazione fasi e tracciabilità nativa**: nuovi comandi `validate-spec`, `approve-phase` e `trace` per mappare `AC → Task → Referto` e segnalare eventuali buchi.
+- **Adapter opzionale Walden**: supporto completo a `SPEC_ENGINE=walden` con sonda ambiente, sincronizzazione idempotente dei leaf task (`sync-walden-tasks`) e controlli read-only senza modificare `.walden/`.
+- **Stepper SDD/Walden in dashboard**: la Postazione mostra lo stato delle fasi `Req · Des · Tasks`, la copertura AC e consente la lettura sicura dei documenti in dialog.
+
+## v0.6.4
+
+- **Restyling a portale della dashboard**: la Postazione è organizzata in tab navigabili via URL (`Board`, `Spec & Grafo`, `Repo & Rami`, `Completati`, `Team & Strumenti`, `Vista completa`).
+- **Live refresh solo su cambio dati**: eliminato il reload periodico fisso grazie al polling su `/state-hash` e al ricaricamento solo quando cambia davvero lo stato.
+- **Sola lettura di default e auto-Graphify**: `avvia.sh` parte in `--readonly` di default e aggiorna automaticamente in background il Knowledge Graph quando necessario.
+- **Modelli e token sui task completati**: salvataggio di `model`, `review_model` e `tokens` nei metadati del task e riepilogo compatto nel tab `Completati`.
+
+## v0.6.3
+
+- **Default `MAX_WORKERS=100`**: alzato il limite predefinito dei worker concorrenti da `2` a `100` per tutti i nuovi progetti e installazioni.
+
+## v0.6.2
+
+- **Stabilità motore, worktree e pulizia rami**: rebase sicuro su `STATE_BRANCH`/`BASE_BRANCH`, lock con rilevamento PID stantio e rimozione automatica di worktree e rami dopo merge e backport.
+- **Card «Specifiche in corso» multi-repo**: avanzamento aggregato per repository e checklist puntuale di cosa manca per chiudere ciascuna macro-spec.
+- **Knowledge Graph multi-repo opt-in**: scelta esplicita in wizard/upgrade per generare i grafi AST dei sottorepository e pulsante diretto «Apri grafo» per ciascun repo in dashboard.
+- **Gate di test manuale umano e review UI**: nuovo flag `REQUIRE_HUMAN_TEST=1` con `task.sh confirm-test` (e pulsante in dashboard) e regole rafforzate di ispezione completa helper/UI nei profili agente.
+
+## v0.6.1
+
+- **Fix comando Graphify e igiene Git**: aggiornata l'invocazione a `graphify update .` senza bisogno di API key LLM e aggiunta di `graphify-out/` al `.gitignore`.
+
+## v0.6.0
+
+- **Flussi multi-repo e rami per repository**: rami permanenti configurabili per singolo repo (`store`/`release`/`develop`), `spec_type`, `task.sh backport` e grafo dipendenze SVG cross-repo.
+- **Configurazione rami e Graphify dalla dashboard**: dialog `Configura rami` con salvataggio atomico in `.taskflow` e card `Knowledge Graph (Graphify)` con azioni CSRF-safe.
+- **UX dashboard e prenotazione atomica ID**: dialog ampio `Leggi spec`, freeze asincrono non bloccante, prenotazione atomica degli ID in `new-spec`/`new-task` e wizard guidato `init-wizard.sh`.
+
+## v0.3.0
+
+- **Corsie future e launcher `avvia.sh`**: introdotti `lane-sync`, `promote` con gate umano e avvio in background della postazione con `--stato` e `--stop`.
+- **Worktree dedicate e retrospettive automatiche**: worktree isolate in `../<repo>.worktrees/`, bozze di retrospettiva con candidati riusa/crea e misure per livello/modello.
+
+## v0.2.0
+
+- **Referti per criterio e squadra per tecnologia**: introdotti referti JSON per criterio con budget di giri, preset `--team`, livelli `base|forte` e `who-can`.
+
+## v0.1.0
+
+- **Prima release della skill autonoma**: worktree per task, consegna via Git, revisione indipendente su SHA, passaggio tra cloni e launcher Herdr multi-client.

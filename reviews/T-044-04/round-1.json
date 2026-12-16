@@ -1,0 +1,12 @@
+{
+  "task": "T-044-04",
+  "round": 1,
+  "sha": "fa95bbb051b10bf5d5d8dd3385043c93ce124ba4",
+  "reviewer": "andrea/reviewer@mac",
+  "criteria": [
+    {"id": "AC-1", "outcome": "passato", "evidence": "RELEASE_NOTES.md creato con una frase per item da v0.1.0 a v0.7.1 + anteprima 0.7.2, linkato in README.md"},
+    {"id": "AC-2", "outcome": "passato", "evidence": "dist/SKILL.single.md rigenerato (86 blocchi) e scaffold/common/ allineato (incluso header dashboard ripulito senza badge online e con versione singola)"},
+    {"id": "AC-3", "outcome": "passato", "evidence": "task.sh check e tutte le suite (consumption-tracking, board-consumption-tab, cli-update-check, board-version-and-quality, quality-review-gate, board-v064-ui) verdi; VERSION resta 0.7.1 per tuning prima di 0.7.2"}
+  ],
+  "verdict": "approve"
+}

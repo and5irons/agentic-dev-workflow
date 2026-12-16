@@ -101,7 +101,7 @@ Test della skill: `bash tests/test.sh` (remoto locale, due colleghi, corsa sul c
 
 ## File da creare
 
-Versione 0.7.2. Copia esatta della cartella `scaffold/`: non modificare questa sezione a mano, rigenerala con `tools/build-single.py`.
+Versione 0.7.3. Copia esatta della cartella `scaffold/`: non modificare questa sezione a mano, rigenerala con `tools/build-single.py`.
 
 ### `.taskflow`
 ```bash
@@ -4924,15 +4924,35 @@ for line in out.splitlines():
     if tid not in latest or rnum > latest[tid][0]:
         latest[tid] = (rnum, line.strip())
 
-for tid in sorted(latest):
-    _, rpath = latest[tid]
+ordered = sorted(latest)
+if not ordered:
+    sys.exit(0)
+
+batch_in = "".join(f"{sref}:{latest[tid][1]}\n" for tid in ordered).encode("utf-8")
+proc = subprocess.Popen(
+    ["git", "cat-file", "--batch"],
+    stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL
+)
+stdout, _ = proc.communicate(batch_in)
+pos, total_len = 0, len(stdout)
+
+for tid in ordered:
+    nl = stdout.find(b"\n", pos)
+    if nl == -1:
+        break
+    header = stdout[pos:nl].decode("utf-8", errors="replace")
+    pos = nl + 1
+    if header.endswith(" missing"):
+        continue
+    parts = header.split()
+    if len(parts) < 3 or not parts[2].isdigit():
+        break
+    size = int(parts[2])
+    blob = stdout[pos:pos + size]
+    pos += size + 1  # trailing newline
     try:
-        raw = subprocess.check_output(
-            ["git", "show", f"{sref}:{rpath}"],
-            stderr=subprocess.DEVNULL, text=True
-        )
-        data = json.loads(raw)
-    except (subprocess.CalledProcessError, ValueError):
+        data = json.loads(blob.decode("utf-8", errors="replace"))
+    except ValueError:
         continue
     if not isinstance(data, dict):
         continue
@@ -5778,7 +5798,63 @@ END {
 
 # Retrospettive ancora in bozza con proposte non registrate in docs/decisioni.md (SPEC-013 RF-2).
 _board_retro_pending() {
-  local ref="$1" decisions path body spec id out=""
+  local ref="$1"
+  if command -v python3 >/dev/null 2>&1; then
+    python3 - "$ref" <<'PYRETROP' 2>/dev/null || true
+import os, re, subprocess, sys
+
+ref = sys.argv[1]
+try:
+    paths = subprocess.check_output(
+        ["git", "ls-tree", "-r", "--name-only", ref, "--", "docs/retrospettive"],
+        stderr=subprocess.DEVNULL, text=True
+    ).splitlines()
+except subprocess.CalledProcessError:
+    sys.exit(0)
+
+retro_paths = [p for p in paths if re.search(r"/SPEC-[0-9]+\.md$", p)]
+if not retro_paths:
+    sys.exit(0)
+
+objs = [f"{ref}:docs/decisioni.md"] + [f"{ref}:{p}" for p in retro_paths]
+proc = subprocess.Popen(
+    ["git", "cat-file", "--batch"],
+    stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL
+)
+stdout, _ = proc.communicate(("".join(o + "\n" for o in objs)).encode("utf-8"))
+pos = 0
+blobs = []
+for _ in objs:
+    nl = stdout.find(b"\n", pos)
+    if nl == -1:
+        blobs.append("")
+        break
+    header = stdout[pos:nl].decode("utf-8", errors="replace")
+    pos = nl + 1
+    if header.endswith(" missing"):
+        blobs.append("")
+        continue
+    parts = header.split()
+    size = int(parts[2])
+    blobs.append(stdout[pos:pos + size].decode("utf-8", errors="replace"))
+    pos += size + 1
+
+decisions = blobs[0] if blobs else ""
+pending = []
+for path, body in zip(retro_paths, blobs[1:]):
+    if not body.startswith("<!-- taskflow: retrospettiva in bozza -->"):
+        continue
+    spec = os.path.basename(path)[:-3]
+    ids = sorted(set(re.findall(r"retro:SPEC-[0-9]+:[A-Za-z0-9_-]+", body)))
+    for rid in ids:
+        if not re.search(r"(^|[^A-Za-z0-9_-])" + re.escape(rid) + r"([^A-Za-z0-9_-]|$)", decisions):
+            pending.append(spec)
+            break
+sys.stdout.write(" ".join(pending))
+PYRETROP
+    return 0
+  fi
+  local decisions path body spec id out=""
   decisions="$(git show "$ref:docs/decisioni.md" 2>/dev/null || true)"
   for path in $(git ls-tree -r --name-only "$ref" -- docs/retrospettive 2>/dev/null | grep -E '/SPEC-[0-9]+\.md$' || true); do
     body="$(git show "$ref:$path")"

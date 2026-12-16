@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.3
+
+- **Performance dashboard: cambio tab istantaneo e cache non bloccante (`SPEC-045`)**:
+  - `BOARD_JS` in `tools/board-view.py` commuta i tab lato client (`.portal-active-<tab>` + `history.replaceState`) in **0 ms** senza ricaricare la pagina, mantenendo il fallback link `href` e la CSP `script-src 'self'`.
+  - `Cache.get()` adotta la strategia *stale-while-revalidate*: restituisce immediatamente lo snapshot in memoria (`< 10 ms`) ed esegue il refresh di `task.sh board --json` in un thread in background, eliminando le attese di ~11s durante la navigazione.
+  - `_board_reviews` e `_board_retro_pending` in `tools/task.sh` leggono gli oggetti Git in un singolo `git cat-file --batch` anziché in loop di subprocess `git show`.
+
 ## 0.7.2
 
 - **Raccolta automatica di modelli e token per singolo task (`SPEC-044`)**:

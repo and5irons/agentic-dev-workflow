@@ -2,12 +2,12 @@
 id: T-044-02
 spec: SPEC-044
 title: Tab dedicato Consumi in board-view.py con vista gerarchica Spec -> Task, modello e agente
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/worker-1@mac
+claimed_at: 2026-12-16T08:42Z
+branch: task/T-044-02-tab-dedicato-consumi-in-board-view-py-co
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-044-01
@@ -50,3 +50,4 @@ Gate obbligatorio pre-implementazione: prima di scrivere codice o consumare toke
 ## Note
 
 ## Log
+- 2026-12-16T08:42Z — andrea/worker-1@mac — claim (era todo)

@@ -242,7 +242,7 @@ a.ext-id:hover{background:#164E63;color:#CCFBF1;border-color:#2DD4BF}
 @media (max-width:720px){.wrap{padding:0 16px 40px}header{margin:0 -16px 18px;padding:12px 16px}.repo-grid{grid-template-columns:1fr}.ptab-btn{padding:6px 10px;font-size:12px}}
 """
 
-BOARD_JS = """(function () {
+BOARD_JS = r"""(function () {
   var body = document.body;
   if (!body) return;
   var current = body.getAttribute("data-state-hash") || "";
@@ -272,6 +272,38 @@ BOARD_JS = """(function () {
   window.setInterval(check, pollMs);
   document.addEventListener("visibilitychange", function () {
     if (!document.hidden) check();
+  });
+  // Cambio tab istantaneo lato client (0 ms, senza ricaricare la pagina).
+  document.addEventListener("click", function (ev) {
+    if (ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+    var link = ev.target && ev.target.closest ? ev.target.closest(".portal-nav a.ptab-btn") : null;
+    if (!link) return;
+    var portal = link.closest(".portal");
+    if (!portal) return;
+    var tab = "";
+    var classes = (link.className || "").split(/\s+/);
+    for (var i = 0; i < classes.length; i++) {
+      if (classes[i].indexOf("ptab-btn-") === 0) {
+        tab = classes[i].slice("ptab-btn-".length);
+        break;
+      }
+    }
+    if (!tab) return;
+    ev.preventDefault();
+    var pClasses = (portal.className || "").split(/\s+/).filter(function (c) {
+      return c && c.indexOf("portal-active-") !== 0;
+    });
+    pClasses.push("portal-active-" + tab);
+    portal.className = pClasses.join(" ");
+    var navLinks = portal.querySelectorAll(".portal-nav a.ptab-btn");
+    for (var j = 0; j < navLinks.length; j++) {
+      if (navLinks[j] === link) navLinks[j].setAttribute("aria-current", "page");
+      else navLinks[j].removeAttribute("aria-current");
+    }
+    var href = link.getAttribute("href");
+    if (href && window.history && window.history.replaceState) {
+      try { window.history.replaceState(null, "", href); } catch (e) {}
+    }
   });
 })();
 """
@@ -1278,6 +1310,7 @@ class Cache:
     def __init__(self, folders, every, auto_graphify=True):
         self.folders, self.every, self.auto_graphify = folders, every, auto_graphify
         self.lock, self.when, self.value = threading.Lock(), 0.0, None
+        self._refresh_lock, self._refreshing = threading.Lock(), False
         self.results = {}
         # Azioni avviate dalla postazione, per (cartella, SPEC-NNN) o (cartella, T-NNN-NN): running, done o error.
         self.action_lock, self.freeze_actions, self.backport_actions = threading.Lock(), {}, {}
@@ -1353,17 +1386,39 @@ class Cache:
                        for actions in (self.freeze_actions, self.backport_actions, self.graphify_actions)
                        for state in actions.values())
 
-    def get(self):
-        # Durante un'azione in background la pagina mostra l'ultima lettura invece di aspettare il lock.
-        if not self.lock.acquire(blocking=not self.acting()):
-            stale = self.value
-            if stale is not None:
-                return self._decorate(stale)
-            self.lock.acquire()
+    def _refresh_bg(self):
         try:
-            return self._entries()
+            with self.lock:
+                if self.value is None or time.monotonic() - self.when >= self.every:
+                    fresh = [read_board(f) for f in self.folders]
+                    self.value = fresh
+                    self.when = time.monotonic()
+                    self._maybe_auto_graphify(fresh)
         finally:
-            self.lock.release()
+            with self._refresh_lock:
+                self._refreshing = False
+
+    def _trigger_bg_refresh(self):
+        with self._refresh_lock:
+            if self._refreshing:
+                return
+            self._refreshing = True
+        try:
+            threading.Thread(target=self._refresh_bg, daemon=True).start()
+        except RuntimeError:
+            with self._refresh_lock:
+                self._refreshing = False
+
+    def get(self):
+        # Stale-while-revalidate: se esiste gia uno snapshot in memoria, risponde subito
+        # senza bloccare il browser e avvia un solo refresh in background se il TTL e scaduto.
+        stale = self.value
+        if stale is not None:
+            if time.monotonic() - self.when >= self.every and not self.acting():
+                self._trigger_bg_refresh()
+            return self._decorate(stale)
+        with self.lock:
+            return self._entries()
 
     def start_freeze(self, index, spec, expected, guard=None):
         """Segna il freeze come running e lo esegue in un thread: la richiesta HTTP non aspetta task.sh.

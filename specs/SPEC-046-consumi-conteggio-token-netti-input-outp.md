@@ -1,10 +1,10 @@
 ---
 id: SPEC-046
 title: Consumi: conteggio token netti (input+output+cacheWrite) separati da cacheRead
-status: draft
+status: frozen
 author: and5irons@andferriw2
 created_at: 2026-12-16T09:30Z
-frozen_at:
+frozen_at: 2026-12-16T15:06Z
 amends: SPEC-044
 target: corrente
 lane_branch:

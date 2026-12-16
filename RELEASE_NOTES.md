@@ -2,6 +2,12 @@
 
 Elenco sintetico di ciò che è stato migliorato in ogni release, con una frase per ogni novità (per il dettaglio tecnico completo vedi [CHANGELOG.md](CHANGELOG.md)).
 
+## v0.7.3
+
+- **Cambio tab istantaneo (`0 ms`)**: i tab della Postazione commutano direttamente lato client senza ricaricare la pagina né attendere il server.
+- **Cache *stale-while-revalidate* non bloccante**: la dashboard risponde sempre subito con l'ultimo stato in memoria e aggiorna `board --json` in background.
+- **Lettura Git in batch**: `_board_reviews` e `_board_retro_pending` usano un singolo `git cat-file --batch` invece di centinaia di `git show`.
+
 ## v0.7.2
 
 - **Raccolta automatica di modelli e token**: `task.sh` rileva automaticamente il modello dall'ambiente e calcola il delta reale dei token per singolo task dalla sessione senza doppio conteggio.

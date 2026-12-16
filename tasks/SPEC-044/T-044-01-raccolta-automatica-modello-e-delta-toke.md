@@ -2,11 +2,11 @@
 id: T-044-01
 spec: SPEC-044
 title: Raccolta automatica modello e delta token per task e aggregazione board --json
-status: in-progress
+status: in-review
 owner: andrea/worker-1@mac
 claimed_at: 2026-12-16T08:39Z
 branch: task/T-044-01-raccolta-automatica-modello-e-delta-toke
-delivered_commit:
+delivered_commit: c0be32795d475a1a4b7f0692b9fb905a443abf8c
 approved_commit: 
 review_round:
 criteria_format: ids
@@ -19,6 +19,9 @@ external_id:
 walden_feature:
 walden_task:
 created_at: 2026-12-16T08:38Z
+review_mode: report
+delivery_base: 6b6dcc0e8e7ecc98432b57d9657b7569fb8bfff7
+model: gemini-4-neon
 ---
 
 # T-044-01 — Raccolta automatica modello e delta token per task e aggregazione board --json
@@ -52,3 +55,4 @@ Gate obbligatorio pre-implementazione: prima di scrivere codice o consumare toke
 ## Log
 - 2026-12-16T08:39Z — andrea/worker-1@mac — claim (era todo)
 - 2026-12-16T08:39Z — andrea/worker-1@mac — preflight ok
+- 2026-12-16T08:42Z — andrea/worker-1@mac — deliver c0be32795d475a1a4b7f0692b9fb905a443abf8c — owner andrea/worker-1@mac — Raccolta automatica modello e delta token da sessione + reviewer — persona=andrea — membro=n/d — modello=gemini-4-neon

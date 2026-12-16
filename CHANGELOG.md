@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.7.2
+
+- **Raccolta automatica di modelli e token per singolo task (`SPEC-044`)**:
+  - `task.sh deliver`, `review` e `release --done` rilevano automaticamente il modello dall'ambiente (`PI_MODEL`, `TASKFLOW_MODEL`, `CLAUDE_MODEL`, `ANTHROPIC_MODEL`, `CODEX_MODEL`, `OPENAI_MODEL`) quando `--model` non è esplicito.
+  - `task.sh claim` salva un checkpoint locale della sessione (`PI_SESSION_FILE`) in `.git/taskflow-usage/` e `deliver`/`review`/`release` calcolano il delta reale dei token del singolo task senza doppio conteggio e senza inventare dati quando la sorgente manca.
+  - `task.sh board --json` espone anche `reviewer` insieme a `owner`, `model`, `review_model` e `tokens`.
+- **Tab dedicato `Consumi` e pulizia header in dashboard (`SPEC-044`)**:
+  - Nuovo tab `Consumi` (`?tab=consumi`) in `board-view.py` con riepilogo globale (token totali, task misurati/non misurati, ripartizione per modello e per agente/macchina) e vista gerarchica **Spec → singoli Task** con barre proporzionali e `n/d` per i task privi di misura.
+  - Rimossa la pillola ridondante `● online` dalla testata del progetto (resta solo l'avviso in caso di offline) e mantenuta una sola pillola versione nell'header principale.
+- **Check automatico nuove release GitHub alla prima apertura CLI (`SPEC-044`)**:
+  - `task.sh` e `avvia.sh` confrontano `tools/VERSION` con l'ultima release su GitHub (`and5irons/agentic-dev-workflow`) stampando un avviso non bloccante su stderr con cache locale TTL 24h (`.git/taskflow-update-check`), esclusione da output `--json`/CI, disattivazione via `TASKFLOW_NO_UPDATE_CHECK=1` e degradazione silenziosa offline.
+- **Release note sintetiche versione per versione (`SPEC-044`)**:
+  - Creato `RELEASE_NOTES.md` (una frase per ogni item migliorato dalla `v0.1.0` alla `v0.7.2`), linkato in `README.md`, e rigenerato `dist/SKILL.single.md`.
+
 ## 0.7.1
 
 - **Versione della factory sempre visibile in Postazione (`SPEC-043`)**:

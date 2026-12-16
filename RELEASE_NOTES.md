@@ -2,7 +2,7 @@
 
 Elenco sintetico di ciò che è stato migliorato in ogni release, con una frase per ogni novità (per il dettaglio tecnico completo vedi [CHANGELOG.md](CHANGELOG.md)).
 
-## Prossima release (`0.7.2` — in sviluppo)
+## v0.7.2
 
 - **Raccolta automatica di modelli e token**: `task.sh` rileva automaticamente il modello dall'ambiente e calcola il delta reale dei token per singolo task dalla sessione senza doppio conteggio.
 - **Tab dedicato `Consumi` in dashboard**: nuova vista gerarchica Spec → singoli Task con totale spec, modello worker/revisore, agente/macchina (`owner`/`reviewer`) e barre proporzionali.

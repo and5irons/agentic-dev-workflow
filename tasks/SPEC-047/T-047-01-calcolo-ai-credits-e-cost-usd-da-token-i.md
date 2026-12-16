@@ -2,12 +2,12 @@
 id: T-047-01
 spec: SPEC-047
 title: Calcolo AI credits e cost_usd da token in task.sh, retro e tab Consumi + SKILL.single.md
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/worker-1@mac
+claimed_at: 2026-12-16T15:54Z
+branch: task/T-047-01-calcolo-ai-credits-e-cost-usd-da-token-i
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: 
@@ -54,3 +54,4 @@ Gate obbligatorio pre-implementazione: prima di scrivere codice o consumare toke
 ## Note
 
 ## Log
+- 2026-12-16T15:54Z — andrea/worker-1@mac — claim (era todo)

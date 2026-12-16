@@ -7,8 +7,8 @@ owner: andrea/worker-1@mac
 claimed_at: 2026-12-16T07:54Z
 branch: task/T-043-01-schema-referto-e-motore-task-sh-quality
 delivered_commit: c867bf55ec7e260dbc8fe88eb643bd68d243dbb0
-approved_commit: 
-review_round:
+approved_commit: c867bf55ec7e260dbc8fe88eb643bd68d243dbb0
+review_round: 1
 criteria_format: ids
 depends_on: 
 covers:
@@ -21,6 +21,7 @@ walden_task:
 created_at: 2026-12-16T07:53Z
 review_mode: report
 delivery_base: 9859eb8cb32260c2518981da51d86d0bf272efa0
+review_report: reviews/T-043-01/round-1.json
 ---
 
 # T-043-01 — Schema referto e motore task.sh: quality_findings, validazione verdetto, retrocompatibilita e retro
@@ -57,3 +58,4 @@ Gate obbligatorio pre-implementazione: prima di scrivere codice o consumare toke
 - 2026-12-16T07:54Z — andrea/worker-1@mac — claim (era todo)
 - 2026-12-16T07:54Z — andrea/worker-1@mac — preflight ok
 - 2026-12-16T08:00Z — andrea/worker-1@mac — deliver c867bf55ec7e260dbc8fe88eb643bd68d243dbb0 — owner andrea/worker-1@mac — Schema quality_findings, validazione verdetto, retrocompatibilita e retro — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-16T08:00Z — and5irons@andferriw2 — review approve c867bf55ec7e260dbc8fe88eb643bd68d243dbb0 — giro 1 — revisore andrea/reviewer@mac — reviews/T-043-01/round-1.json — persona=andrea — membro=n/d — modello=n/d

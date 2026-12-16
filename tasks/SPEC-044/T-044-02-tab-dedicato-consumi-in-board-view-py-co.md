@@ -2,7 +2,7 @@
 id: T-044-02
 spec: SPEC-044
 title: Tab dedicato Consumi in board-view.py con vista gerarchica Spec -> Task, modello e agente
-status: in-review
+status: done
 owner: andrea/worker-1@mac
 claimed_at: 2026-12-16T08:42Z
 branch: task/T-044-02-tab-dedicato-consumi-in-board-view-py-co
@@ -60,3 +60,4 @@ Gate obbligatorio pre-implementazione: prima di scrivere codice o consumare toke
 - 2026-12-16T08:43Z — andrea/worker-1@mac — preflight ok
 - 2026-12-16T08:45Z — andrea/worker-1@mac — deliver 0b0151199cba2f60d621929e0ea9bcc7a5955b02 — owner andrea/worker-1@mac — Tab dedicato Consumi in board-view.py con gerarchia Spec -> Task — persona=andrea — membro=n/d — modello=gemini-4-neon — token=2292113
 - 2026-12-16T08:46Z — and5irons@andferriw2 — review approve 0b0151199cba2f60d621929e0ea9bcc7a5955b02 — giro 1 — revisore andrea/reviewer@mac — reviews/T-044-02/round-1.json — persona=andrea — membro=n/d — modello=gemini-4-neon
+- 2026-12-16T08:46Z — andrea/worker-1@mac — done

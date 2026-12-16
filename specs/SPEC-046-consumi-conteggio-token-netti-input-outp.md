@@ -3,9 +3,9 @@ id: SPEC-046
 title: Consumi: conteggio token netti (input+output+cacheWrite) separati da cacheRead
 status: draft
 author: and5irons@andferriw2
-created_at: 2026-12-16T15:05Z
+created_at: 2026-12-16T09:30Z
 frozen_at:
-amends:
+amends: SPEC-044
 target: corrente
 lane_branch:
 external_spec:
@@ -15,32 +15,24 @@ walden_feature:
 
 # SPEC-046 — Consumi: conteggio token netti (input+output+cacheWrite) separati da cacheRead
 
-> In modalità Spec-Driven (`SPEC_ENGINE=sdd`), questo file è il manifest operativo della spec:
-> requisiti in notazione EARS e design tecnico vivono in `specs/SPEC-046/requirements.md` e `specs/SPEC-046/design.md`.
+Origine: nel tab `Consumi` introdotto in `v0.7.2`, l'uso di `usage.totalTokens` includeva tutti i `cacheRead` ripetuti a ogni tool call (~95% del numero), rendendo i valori poco leggibili (~2M per task) rispetto ai token effettivi (`input + output + cacheWrite`, ~40–60k).
 
 ## 1. Requisito funzionale
-Cosa deve poter fare l'utente / il sistema. Comportamenti osservabili, casi limite.
 
-- RF-1:
-- RF-2:
+- **RF-1 · Separazione token netti e cache in `tools/task.sh`.**
+  - `_usage_mark_baseline` e `_usage_consume_delta` calcolano separatamente dal file di sessione (`PI_SESSION_FILE`):
+    - **token netti**: `input + output + cacheWrite` (o `input_tokens + output_tokens`; fallback su `totalTokens` solo se il record non espone `input`/`output`);
+    - **token cache**: `cacheRead`.
+  - `deliver`, `review` e `release --done` registrano i token netti nel campo `tokens:` e i token letti da cache nel nuovo campo opzionale `cache_tokens:` (accumulati per task, senza doppio conteggio).
+  - `task.sh board --json` espone sia `tokens` (netti) sia `cache_tokens` (`null` se assenti).
+- **RF-2 · Visualizzazione netti + cache nel tab `Consumi` di `board-view.py`.**
+  - Il tab `Consumi` usa i **token netti** come metrica principale (totale globale, totale per Spec, dettaglio per singolo Task e barre proporzionali) e mostra separatamente la **cache letta** (`cache 2,1M`) quando `cache_tokens > 0`.
 
 ## 2. Struttura
-Moduli, file, API, dati e dipendenze coinvolti. Schema o elenco.
+- `tools/task.sh`, `scaffold/common/tools/task.sh`
+- `tools/board-view.py`, `scaffold/common/tools/board-view.py`
+- `dist/SKILL.single.md`
+- `tests/test-consumption-tracking.sh`, `tests/test-board-consumption-tab.sh`
 
-## 3. Impatto sul codice
-| Area / file | Nuovo / Modifica | Note |
-|---|---|---|
-| `path/del/file` | | |
-
-Rischi, conflitti probabili con altri lavori, impatto su piattaforme, performance, compatibilità.
-
-Con `external_spec:` (percorso o URL della specifica di origine: un ADR, un ticket, `.walden/specs/…`) ed
-`external_id:` la spec può limitarsi ai criteri di accettazione e alla tabella dei task e rimandare all'esterno per il
-resto. Il flusso mostra il collegamento a worker, revisore e postazione, ma non copia né modifica la fonte esterna.
-
-## 4. Fuori scopo
-Cosa NON fa questa spec.
-
-## 5. Task
-Generati con `tools/task.sh new-task SPEC-046 "Titolo"` → `tasks/SPEC-046/`.
-Atomici: un task = un ramo = una PR, chiudibile in ≤ 1 giorno, con criteri di accettazione verificabili.
+## 3. Task
+1. `T-046-01` — Separazione token netti (`tokens`) e `cache_tokens` in `task.sh`, tab `Consumi` in `board-view.py`, test e `SKILL.single.md`

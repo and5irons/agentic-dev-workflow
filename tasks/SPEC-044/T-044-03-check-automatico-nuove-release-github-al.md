@@ -2,11 +2,11 @@
 id: T-044-03
 spec: SPEC-044
 title: Check automatico nuove release GitHub alla prima apertura CLI con cache TTL e fallback offline
-status: in-progress
+status: in-review
 owner: andrea/worker-1@mac
 claimed_at: 2026-12-16T08:46Z
 branch: task/T-044-03-check-automatico-nuove-release-github-al
-delivered_commit:
+delivered_commit: 8b06c0f50eb1b22d87e10f6b3a90beb765712bbb
 approved_commit: 
 review_round:
 criteria_format: ids
@@ -19,6 +19,10 @@ external_id:
 walden_feature:
 walden_task:
 created_at: 2026-12-16T08:38Z
+review_mode: report
+delivery_base: 61f51aa54d7396e20eb67af6d14fd720ce0a09b2
+model: gemini-4-neon
+tokens: 2460262
 ---
 
 # T-044-03 — Check automatico nuove release GitHub alla prima apertura CLI con cache TTL e fallback offline
@@ -54,3 +58,4 @@ Gate obbligatorio pre-implementazione: prima di scrivere codice o consumare toke
 ## Log
 - 2026-12-16T08:46Z — andrea/worker-1@mac — claim (era todo)
 - 2026-12-16T08:46Z — andrea/worker-1@mac — preflight ok
+- 2026-12-16T08:48Z — andrea/worker-1@mac — deliver 8b06c0f50eb1b22d87e10f6b3a90beb765712bbb — owner andrea/worker-1@mac — Check automatico release GitHub in task.sh e avvia.sh con cache TTL 24h — persona=andrea — membro=n/d — modello=gemini-4-neon — token=2460262

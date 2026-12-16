@@ -35,7 +35,7 @@ data = {
         {
             "id": "T-002-01", "spec": "SPEC-002", "title": "Modulo core", "status": "done", "section": "fatti",
             "owner": "alice/worker@mac-a", "reviewer": "bob/rev@mac-b",
-            "model": "gemini-4-neon", "review_model": "claude-sonnet-5.5", "tokens": 4000,
+            "model": "gemini-4-neon", "review_model": "claude-sonnet-5.5", "tokens": 4000, "cache_tokens": 120000,
         },
         {
             "id": "T-002-02", "spec": "SPEC-002", "title": "UI schermata", "status": "done", "section": "fatti",
@@ -70,6 +70,7 @@ assert "alice/worker@mac-a" in html_page, "Identità owner assente"
 assert "gemini-4-neon" in html_page and "claude-sonnet-5.5" in html_page, "Modelli assenti"
 assert "bob/rev@mac-b" in html_page, "Revisore assente"
 assert "2/3 misurati" in html_page, "Conteggio task misurati nella spec assente"
+assert "120.000" in html_page and "cache" in html_page, "Cache letta separata assente"
 assert ">n/d<" in html_page, "Valore n/d per task non misurati assente"
 print("PASS: tab Consumi (Spec -> Task, modello, agente/macchina, n/d)")
 PY

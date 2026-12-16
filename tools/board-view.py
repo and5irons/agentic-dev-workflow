@@ -2031,6 +2031,7 @@ def render_consumption_panel(tasks, specs_list, repo_filter=""):
 
     spec_titles = {s.get("id"): s.get("title") or "" for s in (specs_list or [])}
     total_tok = 0
+    total_cache = 0
     measured_tasks = 0
     by_model = {}
     by_agent = {}
@@ -2041,9 +2042,12 @@ def render_consumption_panel(tasks, specs_list, repo_filter=""):
         by_spec.setdefault(sid, []).append(t)
         tok = t.get("tokens")
         tok_int = tok if isinstance(tok, int) and tok > 0 else None
+        ctok = t.get("cache_tokens")
+        ctok_int = ctok if isinstance(ctok, int) and ctok > 0 else 0
         if tok_int is not None:
             total_tok += tok_int
             measured_tasks += 1
+        total_cache += ctok_int
         model_name, _inferred = task_model_info(t)
         m_key = model_name or "n/d"
         m_acc = by_model.setdefault(m_key, [0, 0])
@@ -2062,12 +2066,14 @@ def render_consumption_panel(tasks, specs_list, repo_filter=""):
     out = ['<div class="card">']
     out.append('<div class="small muted" style="text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px">'
                'Riepilogo consumi</div>')
+    cache_pill = ('<span class="pill mono muted" title="Token riletti dalla prompt cache (cacheRead)">Cache letta: <b>{}</b></span>'.format(
+        e(format_tokens_exact(total_cache))) if total_cache > 0 else "")
     out.append('<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:10px">'
-               '<span class="pill mono">Token totali: <b>{}</b></span>'
+               '<span class="pill mono" title="Token netti (input + output + cacheWrite)">Token netti totali: <b>{}</b></span>{}'
                '<span class="pill mono">Task misurati: <b>{}</b> / {}</span>'
                '<span class="pill mono">Spec: <b>{}</b></span></div>'.format(
                    e(format_tokens_exact(total_tok) if measured_tasks else "n/d"),
-                   measured_tasks, len(filtered), len(by_spec)))
+                   cache_pill, measured_tasks, len(filtered), len(by_spec)))
 
     model_pills = []
     for m_key, (m_tok, m_cnt) in sorted(by_model.items(), key=lambda kv: (-kv[1][0], -kv[1][1], kv[0])):
@@ -2096,6 +2102,7 @@ def render_consumption_panel(tasks, specs_list, repo_filter=""):
 
     for sid, tlist in sorted(by_spec.items(), key=spec_sort_key):
         s_tok = sum(t["tokens"] for t in tlist if isinstance(t.get("tokens"), int) and t["tokens"] > 0)
+        s_cache = sum(t["cache_tokens"] for t in tlist if isinstance(t.get("cache_tokens"), int) and t["cache_tokens"] > 0)
         s_measured = sum(1 for t in tlist if isinstance(t.get("tokens"), int) and t["tokens"] > 0)
         s_title = spec_titles.get(sid, "")
         s_models = {}
@@ -2104,14 +2111,16 @@ def render_consumption_panel(tasks, specs_list, repo_filter=""):
             if mn:
                 s_models[mn] = s_models.get(mn, 0) + (t["tokens"] if isinstance(t.get("tokens"), int) and t["tokens"] > 0 else 0)
         open_attr = " open" if s_tok > 0 else ""
-        tok_badge = '<span class="pill mono"><b>{}</b> token</span>'.format(
+        tok_badge = '<span class="pill mono"><b>{}</b> token netti</span>'.format(
             e(format_tokens_exact(s_tok))) if s_measured else '<span class="pill mono muted">n/d</span>'
+        cache_badge = ('<span class="pill mono muted" title="Prompt cache letta (cacheRead)">cache {}</span>'.format(
+            e(format_tokens_exact(s_cache))) if s_cache > 0 else "")
         out.append('<section class="card"><details{}>'.format(open_attr))
         out.append('<summary style="display:flex;justify-content:space-between;align-items:center;gap:10px;cursor:pointer">'
                    '<span><b class="mono">{}</b> {}</span>'
-                   '<span class="small" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">{}'
+                   '<span class="small" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">{}{}'
                    '<span class="pill mono muted">{}/{} misurati</span></span></summary>'.format(
-                       e(sid), e(s_title), tok_badge, s_measured, len(tlist)))
+                       e(sid), e(s_title), tok_badge, cache_badge, s_measured, len(tlist)))
         if s_models:
             sm_pills = " ".join(
                 '<span class="pill mono">{} ({})</span>'.format(
@@ -2122,6 +2131,7 @@ def render_consumption_panel(tasks, specs_list, repo_filter=""):
 
         for t in sorted(tlist, key=lambda x: (-(x["tokens"] if isinstance(x.get("tokens"), int) else -1), x.get("id") or "")):
             tok = t.get("tokens") if isinstance(t.get("tokens"), int) and t["tokens"] > 0 else None
+            ctok = t.get("cache_tokens") if isinstance(t.get("cache_tokens"), int) and t["cache_tokens"] > 0 else None
             pct = int(round((tok / s_tok) * 100)) if (tok is not None and s_tok > 0) else 0
             mn, _ = task_model_info(t)
             rm = (t.get("review_model") or "").strip()
@@ -2142,12 +2152,14 @@ def render_consumption_panel(tasks, specs_list, repo_filter=""):
                        'border-radius:3px;overflow:hidden;vertical-align:middle;margin-right:6px">'
                        '<span style="display:block;width:{}%;height:100%;background:var(--accent-hi)"></span></span>'
                        '<span class="small muted mono" style="margin-right:6px">{}%</span>').format(pct, pct)
+            cache_hint = (' <span class="small muted" title="Prompt cache letta">(cache {})</span>'.format(
+                e(format_tokens_exact(ctok))) if ctok else "")
             out.append('<div class="row" style="align-items:center">'
                        '<div><span class="mono">{}</span> {}'
                        '<div class="small muted" style="margin-top:4px;display:flex;gap:6px;flex-wrap:wrap">{}</div></div>'
-                       '<div class="mono" style="white-space:nowrap">{}<b>{}</b></div></div>'.format(
+                       '<div class="mono" style="white-space:nowrap">{}<b>{}</b>{}</div></div>'.format(
                            e(t.get("id")), e(t.get("title")), "".join(meta_bits),
-                           bar, e(format_tokens_exact(tok))))
+                           bar, e(format_tokens_exact(tok)), cache_hint))
         out.append('</details></section>')
     return "".join(out)
 

@@ -13,7 +13,7 @@ git config user.name Ada
 git config user.email ada@example.invalid
 git config commit.gpgsign false
 git commit -q --allow-empty -m init
-bash "$ROOT/install.sh" --local --agentic --ci none . >/dev/null
+bash "$ROOT/install.sh" --local --agentic --ci none --spec-engine legacy . >/dev/null
 printf '\nMAX_WORKERS=3\n' >> .taskflow
 git add -- .
 git commit -qm install

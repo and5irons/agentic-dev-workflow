@@ -5,6 +5,7 @@
 
 ## Architettura
 Componenti, moduli, file coinvolti, interfacce, flussi di dati e dipendenze.
+Mantieni la soluzione proporzionata al requisito: unica fonte di verità per lo stato, nessuna duplicazione o dead code.
 
 ## Alternative considerate
 | Alternativa | Pro | Contro | Esito |

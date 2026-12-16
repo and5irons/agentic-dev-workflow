@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.7.1
+
+- **Versione della factory sempre visibile in Postazione (`SPEC-043`)**:
+  - Introdotto `tools/VERSION` (e `scaffold/common/tools/VERSION`) sincronizzato con `VERSION` alla radice e distribuito con policy `always` da `install.sh` e `install.sh --upgrade`.
+  - `task.sh board --json` espone `factory_version`; `board-view.py` mostra sempre la versione della factory nell'header principale della Postazione e nella testata di ogni progetto monitorato.
+- **Gate di qualità del codice nella fase di revisione indipendente (`SPEC-043`)**:
+  - Esteso in modo retrocompatibile `review-report.schema.json` e `validate_review_report` in `tools/task.sh` con il campo opzionale `quality_findings` (`severity`: `blocking|advisory`, `category`: `qualita|complessita|duplicazione|dead-code|architettura`, `location`, `evidence`): `verdict: "changes"` è ora valido anche quando tutti gli `AC-*` funzionali sono `passato` se esiste almeno un rilievo `blocking`; `verdict: "approve"` richiede tutti gli `AC-*` `passato` e zero rilievi `blocking` (gli `advisory` non bloccano). Tutti i referti storici privi di `quality_findings` restano 100% validi.
+  - `task.sh brief <task> revisore` stampa automaticamente la checklist di qualità (proporzionalità/semplicità, nessuna duplicazione, nessun dead code, coerenza modello di stato/architettura locale, distinzione `blocking` sul diff vs `advisory` senza bloccare codice preesistente fuori scope). Aggiornati `AGENTIC.md`, `agents/reviewer.md` e template SDD/task.
+  - `task.sh retro` aggrega le categorie dei `quality_findings` bloccanti nei giri `changes`; `board --json` e `board-view.py` espongono e distinguono visivamente sui task se un `changes` è dovuto a qualità/design, a fallimento funzionale o a entrambi.
+- **Autonomia del task dopo il check iniziale (post-claim)**:
+  - `task.sh brief <task> worker`, `AGENTIC.md`, `AGENTS.md` e i profili agente (`mobile-dev`, `ios-dev` + Codex `.toml`) formalizzano il front-load di tutti i check e permessi all'avvio del task (`claim`/`worktree`), lasciando poi procedere in autonomia l'intero ciclo (`implementazione → test → submit → deliver → review → eventuali fix → finish`) senza interruzioni intermedie all'utente, salvo blocchi reali, escalation a budget esaurito o gate umano finale `REQUIRE_HUMAN_TEST=1`.
+
+## 0.7.0
+
+- **Spec-Driven Development nativo di default (`SPEC_ENGINE=sdd`, `SPEC-042`) — zero dipendenze esterne, task autonomi invariati**:
+  - Nuovo parametro `SPEC_ENGINE=sdd|walden|legacy` in `.taskflow`: **`sdd` è il default** per i nuovi progetti (`init-wizard.sh` e `install.sh`), mentre i progetti esistenti privi della chiave restano in modalità `legacy` per piena retrocompatibilità (con attivazione opt-in in `install.sh --upgrade`).
+  - Nuovi template SDD canonici (`specs/_TEMPLATE_REQUIREMENTS.md` con ID stabili `R1`/`R1.AC1`, 5 forme **EARS**, `Acceptance check:`, `NFR1`, `C1`, *Fuori scopo*; `specs/_TEMPLATE_DESIGN.md` con le 5 sezioni canoniche e tabella *Copertura requisiti*). `task.sh new-spec` crea il manifest operativo `specs/SPEC-NNN-*.md` + `specs/SPEC-NNN/{requirements,design}.md` (anche in transazione atomica `PUSH_META=1`, con `--legacy` per singola spec).
+  - Nuovi comandi **`task.sh validate-spec SPEC-NNN [--json]`**, **`task.sh approve-phase SPEC-NNN requirements|design|tasks`** (in ordine, sola identità persona) e gate SDD su **`task.sh freeze`** (con bypass esplicito tracciato `--skip-sdd-check "<motivo>"`) e `task.sh check`.
+  - **Tracciabilità nativa `task.sh trace SPEC-NNN [--json|--markdown]`** e campo `covers:` nei task atomici autonomi (`new-task --covers "R1.AC1,..."`): mappa `R*.AC* → Task → Stato & Referto`, segnala esplicitamente i buchi (`uncovered_acs`, `unknown_acs`, `unverified_acs`), arricchisce `task.sh brief` con testo EARS e `Acceptance check:` e include la matrice `trace` alla chiusura della spec (`finish`) e nella bozza di retrospettiva `docs/retrospettive/SPEC-NNN.md`.
+- **Adapter opzionale Walden (`SPEC_ENGINE=walden` o `--walden-feature <slug>`)**:
+  - Nuova sonda `tools/probes/walden.sh` (rileva `walden` in `PATH` o `$HOME/.local/bin/walden` e verifica `walden version --json >= v0.10.4` senza mai installare o scaricare la CLI automaticamente).
+  - Supporto completo a `new-spec --walden-feature`, gate `freeze` via `walden status/validate --json` (bypass `--skip-walden-check`), importazione/sincronizzazione idempotente dei leaf task in task autonomi tramite **`task.sh sync-walden-tasks SPEC-NNN`** e `new-task --walden-task <leaf-id>` (preservando `repo:`, `depends_on:`, `level:`, `requires:`, `skills:`, `estimate:`, `status:`, `owner:`), e chiusura/verifica evidenze + `walden trace`/`release check` read-only in `finish` senza mai modificare a mano file sotto `.walden/`.
+- **Dashboard (`board --json` e `board-view.py`)**:
+  - `task.sh board --json` espone `spec_engine` a livello root e un oggetto normalizzato `sdd` (`engine`, `phases`, `ready_to_freeze`, `trace`) per spec SDD e Walden (con degradazione pulita se `walden` non è nel `PATH`).
+  - `board-view.py` mostra sulle spec uno **stepper compatto `Req · Des · Tasks`**, il badge di copertura AC con evidenza dei buchi e la lettura sicura in sola lettura (`GET /spec-doc` + dialog, protetto contro path traversal e symlink esterni) di `requirements.md`, `design.md` (e `tasks.md` per Walden).
+- **Documentazione e bundle singolo**:
+  - Aggiornati `AGENTIC.md`, `WORKFLOW.md`, `AGENTS.md`, `SKILL.md`, `README.md`, copie `scaffold/common/` e rigenerato `dist/SKILL.single.md`.
+
 ## 0.6.4
 
 - **Restyling UI a portale della dashboard (`board-view.py`)**:

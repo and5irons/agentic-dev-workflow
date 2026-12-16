@@ -1,0 +1,13 @@
+{
+  "task": "T-043-01",
+  "round": 1,
+  "sha": "c867bf55ec7e260dbc8fe88eb643bd68d243dbb0",
+  "reviewer": "andrea/reviewer@mac",
+  "criteria": [
+    {"id": "AC-1", "outcome": "passato", "evidence": "review-report.schema.json e validate_review_report validano quality_findings opzionale e rifiutano strutture malformate (test-quality-review-gate.sh PASS)"},
+    {"id": "AC-2", "outcome": "passato", "evidence": "Verificati tutti i casi: approve rifiutato con blocking, changes accettato con tutti AC passato + blocking, approve accettato con solo advisory"},
+    {"id": "AC-3", "outcome": "passato", "evidence": "task.sh check verde sul repo reale con tutti i referti storici in reviews/ e su repo di test con referto legacy"},
+    {"id": "AC-4", "outcome": "passato", "evidence": "task.sh retro aggrega duplicazione da quality_findings bloccanti e test-quality-review-gate.sh passa 9/9 controlli"}
+  ],
+  "verdict": "approve"
+}

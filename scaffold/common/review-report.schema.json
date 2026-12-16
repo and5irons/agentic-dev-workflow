@@ -23,13 +23,43 @@
         }
       }
     },
+    "quality_findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["severity", "category", "location", "evidence"],
+        "properties": {
+          "severity": { "enum": ["blocking", "advisory"] },
+          "category": { "enum": ["qualita", "complessita", "duplicazione", "dead-code", "architettura"] },
+          "location": { "type": "string", "pattern": "\\S" },
+          "evidence": { "type": "string", "pattern": "\\S" }
+        }
+      }
+    },
     "verdict": { "enum": ["approve", "changes"] }
   },
   "if": { "properties": { "verdict": { "const": "approve" } } },
   "then": {
-    "properties": { "criteria": { "items": { "properties": { "outcome": { "const": "passato" } } } } }
+    "properties": {
+      "criteria": { "items": { "properties": { "outcome": { "const": "passato" } } } },
+      "quality_findings": { "items": { "properties": { "severity": { "const": "advisory" } } } }
+    }
   },
   "else": {
-    "properties": { "criteria": { "contains": { "properties": { "outcome": { "enum": ["fallito", "non verificabile"] } } } } }
+    "anyOf": [
+      {
+        "properties": {
+          "criteria": { "contains": { "properties": { "outcome": { "enum": ["fallito", "non verificabile"] } } } }
+        },
+        "required": ["criteria"]
+      },
+      {
+        "properties": {
+          "quality_findings": { "contains": { "properties": { "severity": { "const": "blocking" } } } }
+        },
+        "required": ["quality_findings"]
+      }
+    ]
   }
 }

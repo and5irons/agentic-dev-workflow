@@ -71,7 +71,7 @@ EOF
     git add .gitignore src/app.txt
     git commit -qm "init"
     git push -q -u origin develop
-    bash "$HERE/install.sh" --agentic --base develop --ci none . >/dev/null
+    bash "$HERE/install.sh" --agentic --base develop --ci none --spec-engine legacy . >/dev/null
     git add -A
     git commit -qm "chore: installa flusso"
     git push -q origin develop

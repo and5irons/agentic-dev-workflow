@@ -27,7 +27,7 @@ mkrepo "$TMP/android"
 mkrepo "$TMP/ios"
 mkrepo "$hub"
 cd "$hub"
-bash "$ROOT/install.sh" --local --agentic --ci none . >/dev/null
+bash "$ROOT/install.sh" --local --agentic --ci none --spec-engine legacy . >/dev/null
 cat >> .taskflow <<'CFG'
 
 REPOS="android=../android ios=../ios"

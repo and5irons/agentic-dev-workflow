@@ -30,3 +30,10 @@ revisione indipendente), mentre la *verifica manuale* e l'*autorizzazione a
 merge/push* spettano all'umano tramite `bash tools/task.sh confirm-test <task>`
 prima di `finish`. Il bypass `--skip-human-test` è consentito solo su istruzione
 esplicita dell'utente.
+
+**Autonomia del task dopo il check iniziale:** una volta approvata e congelata la
+spec e preso in carico un task, concentra tutti i check e gli eventuali permessi o
+chiarimenti bloccanti **all'inizio** (preflight, fattibilità build/test, policy rami);
+superato il check iniziale, conduci il task in autonomia fino al termine senza
+richieste intermedie all'utente (fermandoti solo per blocchi reali, escalation a
+budget esaurito o gate finale `REQUIRE_HUMAN_TEST=1`).

@@ -2,7 +2,7 @@
 id: T-045-02
 spec: SPEC-045
 title: tools/task.sh: lettura batch git cat-file --batch in board_reviews e board_retro_pending + SKILL.single.md
-status: in-review
+status: done
 owner: andrea/worker-1@mac
 claimed_at: 2026-12-16T09:49Z
 branch: task/T-045-02-tools-task-sh-lettura-batch-git-cat-file
@@ -61,3 +61,4 @@ Gate obbligatorio pre-implementazione: prima di scrivere codice o consumare toke
 - 2026-12-16T09:50Z — andrea/worker-1@mac — preflight ok
 - 2026-12-16T09:52Z — andrea/worker-1@mac — deliver 85afc99fc1297928a9e35e0a4dd12b7bdc932531 — owner andrea/worker-1@mac — Lettura batch git cat-file --batch in board_reviews e board_retro_pending + SKILL.single.md — persona=andrea — membro=n/d — modello=gemini-4-neon — token=1085062
 - 2026-12-16T09:52Z — and5irons@andferriw2 — review approve 85afc99fc1297928a9e35e0a4dd12b7bdc932531 — giro 1 — revisore andrea/reviewer@mac — reviews/T-045-02/round-1.json — persona=andrea — membro=n/d — modello=gemini-4-neon
+- 2026-12-16T09:52Z — andrea/worker-1@mac — done

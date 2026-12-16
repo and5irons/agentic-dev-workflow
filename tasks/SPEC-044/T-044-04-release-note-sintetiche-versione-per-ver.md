@@ -24,11 +24,12 @@ created_at: 2026-12-16T08:38Z
 # T-044-04 — Release note sintetiche versione per versione, allineamento scaffold e rigenerazione SKILL.single.md
 
 ## Obiettivo
-Una frase: cosa esiste/funziona alla fine di questo task.
+Creare `RELEASE_NOTES.md` con una frase chiara per ogni item migliorato versione per versione (`v0.1.0` → `v0.7.1`), allineare `scaffold/common/` e rigenerare `dist/SKILL.single.md` (senza tagliare ancora `0.7.2`).
 
 ## File toccati
-Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri task paralleli; test nuovi in file dedicati.
-- `path/del/file`
+- `RELEASE_NOTES.md`
+- `README.md`
+- `dist/SKILL.single.md`
 
 ## Ambiente richiesto
 Senza `requires:` il task chiede solo git e shell. Altrimenti una riga per capacità, con il motivo:
@@ -42,8 +43,9 @@ Gate obbligatorio pre-implementazione: prima di scrivere codice o consumare toke
   meccanico e i criteri bastano a guidarlo: costa meno token.
 
 ## Criteri di accettazione
-- [ ] AC-1: Comportamento osservabile da verificare.
-- [ ] AC-2: Build e test passano, nessuna regressione.
+- [ ] AC-1: `RELEASE_NOTES.md` raccoglie tutte le versioni rilasciate (`v0.1.0` .. `v0.7.1`) con una sola frase sintetica per ogni item migliorato di versione in versione, ed è referenziato in `README.md`.
+- [ ] AC-2: `dist/SKILL.single.md` è rigenerato con `python3 tools/build-single.py` e tutti i file in `scaffold/common/` sono allineati alla radice.
+- [ ] AC-3: `bash tools/task.sh check` e tutti i test nuovi/impattati passano senza errori, lasciando `VERSION` su `0.7.1` in attesa del tuning utente prima della `0.7.2`.
 
 ## Note
 

@@ -24,11 +24,12 @@ created_at: 2026-12-16T08:38Z
 # T-044-02 — Tab dedicato Consumi in board-view.py con vista gerarchica Spec -> Task, modello e agente
 
 ## Obiettivo
-Una frase: cosa esiste/funziona alla fine di questo task.
+Aggiungere il tab dedicato `Consumi` in `tools/board-view.py` (e `scaffold/common/tools/board-view.py`) con riepilogo per modello e per agente/macchina e vista gerarchica Spec → singoli Task.
 
 ## File toccati
-Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri task paralleli; test nuovi in file dedicati.
-- `path/del/file`
+- `tools/board-view.py`
+- `scaffold/common/tools/board-view.py`
+- `tests/test-board-consumption-tab.sh`
 
 ## Ambiente richiesto
 Senza `requires:` il task chiede solo git e shell. Altrimenti una riga per capacità, con il motivo:
@@ -42,8 +43,9 @@ Gate obbligatorio pre-implementazione: prima di scrivere codice o consumare toke
   meccanico e i criteri bastano a guidarlo: costa meno token.
 
 ## Criteri di accettazione
-- [ ] AC-1: Comportamento osservabile da verificare.
-- [ ] AC-2: Build e test passano, nessuna regressione.
+- [ ] AC-1: `board-view.py` espone il tab `Consumi` (`?tab=consumi`) nella navigazione a portale del progetto.
+- [ ] AC-2: Il tab `Consumi` mostra il riepilogo globale (token totali, task misurati/non misurati, ripartizione per modello e per agente/macchina) e la vista gerarchica per Spec generale (es. totale spec → dettaglio singoli task con token, barra proporzionale, modello worker/revisore, agente/owner e repo).
+- [ ] AC-3: I task privi di misura vengono mostrati chiaramente come `n/d` (mai come `0` fittizio), e `tests/test-board-consumption-tab.sh` + `tests/test-board-v064-ui.sh` passano senza regressioni.
 
 ## Note
 

@@ -24,11 +24,12 @@ created_at: 2026-12-16T08:38Z
 # T-044-01 — Raccolta automatica modello e delta token per task e aggregazione board --json
 
 ## Obiettivo
-Una frase: cosa esiste/funziona alla fine di questo task.
+Rendere funzionante e automatico il tracciamento di modello e delta token per singolo task in `tools/task.sh` (checkpoint sessione al `claim`, delta esatto a `deliver`/`review`/`release`, auto-rilevamento modello da env) ed esporre `reviewer` e i dati di consumo in `board --json`.
 
 ## File toccati
-Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri task paralleli; test nuovi in file dedicati.
-- `path/del/file`
+- `tools/task.sh`
+- `scaffold/common/tools/task.sh`
+- `tests/test-consumption-tracking.sh`
 
 ## Ambiente richiesto
 Senza `requires:` il task chiede solo git e shell. Altrimenti una riga per capacità, con il motivo:
@@ -42,8 +43,9 @@ Gate obbligatorio pre-implementazione: prima di scrivere codice o consumare toke
   meccanico e i criteri bastano a guidarlo: costa meno token.
 
 ## Criteri di accettazione
-- [ ] AC-1: Comportamento osservabile da verificare.
-- [ ] AC-2: Build e test passano, nessuna regressione.
+- [ ] AC-1: `deliver`, `review` e `release --done` rilevano automaticamente il modello dall'ambiente (`PI_MODEL`, `TASKFLOW_MODEL`, `CLAUDE_MODEL`, `ANTHROPIC_MODEL`, `CODEX_MODEL`, `OPENAI_MODEL`) quando `--model` non è passato esplicitamente (senza sovrascrivere `--model` esplicito).
+- [ ] AC-2: Quando `PI_SESSION_FILE` è presente, `claim` salva un checkpoint locale dei token cumulati in `.git/taskflow-usage/` e `deliver`/`review`/`release --done` registrano il delta reale del singolo task (senza doppio conteggio su task sequenziali nella stessa sessione); in assenza di sorgente misurabile non vengono inventati token.
+- [ ] AC-3: `board --json` espone per ogni task `model`, `review_model`, `reviewer`, `tokens` e `owner` (agente/macchina), e `tests/test-consumption-tracking.sh` passa integralmente.
 
 ## Note
 

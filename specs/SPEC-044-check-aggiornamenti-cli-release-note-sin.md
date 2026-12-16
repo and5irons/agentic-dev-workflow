@@ -15,32 +15,36 @@ walden_feature:
 
 # SPEC-044 — Check aggiornamenti CLI, release note sintetiche e report Consumi token/modelli per spec
 
-> In modalità Spec-Driven (`SPEC_ENGINE=sdd`), questo file è il manifest operativo della spec:
-> requisiti in notazione EARS e design tecnico vivono in `specs/SPEC-044/requirements.md` e `specs/SPEC-044/design.md`.
+> Bozza per la prossima release (es. `v0.7.2` / `v0.8.0`). **Non ancora congelata né avviata.**
 
 ## 1. Requisito funzionale
-Cosa deve poter fare l'utente / il sistema. Comportamenti osservabili, casi limite.
 
-- RF-1:
-- RF-2:
+- **RF-1 · Controllo automatico di nuove release su GitHub alla prima apertura da CLI.**
+  - Alla prima apertura / invocazione da CLI (es. `tools/task.sh` o `tools/avvia.sh`), verificare se la versione locale installata (`tools/VERSION`) corrisponde all'ultima release pubblicata su GitHub (`and5irons/agentic-dev-workflow`).
+  - Se è disponibile una versione più recente, mostrare un avviso chiaro e non bloccante (con comando suggerito `install.sh --upgrade` e sintesi della release se disponibile).
+  - Prevedere cache locale con TTL (es. una volta al giorno / per sessione) per non rallentare i comandi successivi, timeout breve e degradazione silenziosa in assenza di rete o in CI/ambienti offline.
 
-## 2. Struttura
-Moduli, file, API, dati e dipendenze coinvolti. Schema o elenco.
+- **RF-2 · Release note sintetiche versione per versione (una frase per item).**
+  - Introdurre e mantenere un documento / elenco di release note sintetiche in cui **ogni item è descritto con una sola frase**, ordinato di versione in versione, così da vedere a colpo d'occhio cosa è migliorato tra una release e la successiva.
+  - Rendere consultabili le release note sintetiche anche in modo rapido (es. dal changelog/release doc e, opzionalmente, in dashboard o nell'avviso di aggiornamento CLI).
+
+- **RF-3 · Report consumi (token e modelli) funzionante e tab dedicato `Consumi` in dashboard.**
+  - **Fix della logica di conteggio e raccolta**: attualmente i dati di modello e token sui task chiusi risultano assenti/non popolati perché `--model` e `--tokens` dipendono da passaggio manuale opzionale e non vengono raccolti in modo affidabile. Occorre investigare e risolvere la pipeline di rilevamento/registrazione (es. lettura automatica da variabili d'ambiente del client/sessione come `PI_*` / Claude / Codex / `team.tsv`, estrazione dai log di sessione dove disponibili, propagazione automatica in `deliver`, `review` e `finish`, distinguendo chiaramente misure reali da dati non osservabili `n/d`).
+  - **Aggregazione per Spec generale e dettaglio per singolo task**: in `task.sh board --json` esporre il riepilogo consumi raggruppato per **Spec** (consumo totale della spec + ripartizione per modello) con dettaglio dei **singoli task** (modello worker, modello revisore, token del task, stato).
+  - **Tab dedicato `Consumi` in `board-view.py`**: aggiungere un tab `Consumi` nella dashboard che mostri il report per Spec generale (totale spec + breakdown modelli) espandibile sui singoli task, funzionante sia su repo singolo sia su hub multi-repo (macro-spec).
+
+## 2. Struttura (indicativa, da rifinire prima del freeze)
+- `tools/task.sh`, `tools/avvia.sh` (+ copie `scaffold/common/tools/`): check versione GitHub con cache/TTL, fix raccolta automatica modello/token, aggregazione consumi per spec in `board --json`.
+- `tools/board-view.py` (+ `scaffold/common/tools/board-view.py`): nuovo tab `Consumi` raggruppato per spec + dettaglio task (e vista release note se inclusa).
+- `docs/release/` o `RELEASE_NOTES.md`: release note sintetiche (una frase per item, versione per versione).
+- Test dedicati in `tests/` per check aggiornamenti (con mock HTTP/offline), raccolta/aggregazione token e tab `Consumi`.
 
 ## 3. Impatto sul codice
-| Area / file | Nuovo / Modifica | Note |
-|---|---|---|
-| `path/del/file` | | |
-
-Rischi, conflitti probabili con altri lavori, impatto su piattaforme, performance, compatibilità.
-
-Con `external_spec:` (percorso o URL della specifica di origine: un ADR, un ticket, `.walden/specs/…`) ed
-`external_id:` la spec può limitarsi ai criteri di accettazione e alla tabella dei task e rimandare all'esterno per il
-resto. Il flusso mostra il collegamento a worker, revisore e postazione, ma non copia né modifica la fonte esterna.
+Da dettagliare in fase di design prima del freeze.
 
 ## 4. Fuori scopo
-Cosa NON fa questa spec.
+- Aggiornamento automatico silenzioso dei file della factory senza azione dell'utente (il check CLI segnala la nuova release, l'upgrade resta esplicito con `install.sh --upgrade`).
+- Stime arbitrarie o inventate di token quando la misura reale non è osservabile dal client/sessione (in quel caso va indicato `n/d`).
 
 ## 5. Task
-Generati con `tools/task.sh new-task SPEC-044 "Titolo"` → `tasks/SPEC-044/`.
-Atomici: un task = un ramo = una PR, chiudibile in ≤ 1 giorno, con criteri di accettazione verificabili.
+Da generare con `tools/task.sh new-task SPEC-044 "..."` quando verrà approvata la lavorazione della prossima release.

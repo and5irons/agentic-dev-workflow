@@ -2,12 +2,12 @@
 id: T-044-04
 spec: SPEC-044
 title: Release note sintetiche versione per versione, allineamento scaffold e rigenerazione SKILL.single.md
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/worker-1@mac
+claimed_at: 2026-12-16T08:49Z
+branch: task/T-044-04-release-note-sintetiche-versione-per-ver
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-044-03
@@ -50,3 +50,4 @@ Gate obbligatorio pre-implementazione: prima di scrivere codice o consumare toke
 ## Note
 
 ## Log
+- 2026-12-16T08:49Z — andrea/worker-1@mac — claim (era todo)

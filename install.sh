@@ -132,6 +132,7 @@ put() { # put <origine> <destinazione-relativa> [always]
 
 # --- 1. strumenti (sempre aggiornati: sono il motore, non contenuto del progetto)
 put "$SRC/common/tools/task.sh" tools/task.sh always
+put "$SRC/common/tools/VERSION" tools/VERSION always
 put "$SRC/common/review-report.schema.json" review-report.schema.json always
 put "$SRC/common/tools/task-herdr.sh" tools/task-herdr.sh always
 put "$SRC/common/tools/clients.sh" tools/clients.sh always

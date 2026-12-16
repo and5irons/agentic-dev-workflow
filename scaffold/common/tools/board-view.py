@@ -49,6 +49,24 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, urlencode, urlsplit
 
 HOST = "127.0.0.1"
+
+
+def detect_factory_version(entries=None):
+    """Legge la versione della factory da tools/VERSION (o VERSION in radice), con fallback sui progetti."""
+    script_dir = os.path.dirname(os.path.abspath(__file__))
+    for path in (os.path.join(script_dir, "VERSION"), os.path.join(script_dir, "..", "VERSION")):
+        try:
+            with open(path, encoding="utf-8") as fh:
+                v = fh.read().strip()
+                if v:
+                    return v
+        except OSError:
+            continue
+    for entry in (entries or ()):
+        v = ((entry.get("data") or {}).get("factory_version") or "").strip()
+        if v:
+            return v
+    return ""
 SECTIONS = [
     ("in_corso", "In corso", "#60A5FA"),
     ("lavorabili", "Lavorabili adesso", "#4ADE80"),
@@ -2133,6 +2151,22 @@ def task_line(t, now=None, external_id_url=""):
         extra.append("Herdr locale · {} {}".format(e(agent.get("agent")), e(agent.get("state"))))
     if t.get("review_round"):
         extra.append("giro {}".format(e(t["review_round"])))
+    reason = t.get("review_changes_reason")
+    q_blocking = int(t.get("quality_blocking") or 0)
+    q_advisory = int(t.get("quality_advisory") or 0)
+    if reason == "qualita":
+        extra.append('<span class="pill" style="border-color:rgba(251,191,36,.45);color:#FDE68A" '
+                     'title="Modifiche richieste dal gate di qualità del codice">changes · qualità ({})</span>'.format(
+                         q_blocking or 1))
+    elif reason == "funzionale":
+        extra.append('<span class="pill" style="border-color:rgba(248,113,113,.45);color:#FCA5A5" '
+                     'title="Modifiche richieste per criterio funzionale fallito o non verificabile">changes · funzionale</span>')
+    elif reason == "funzionale+qualita":
+        extra.append('<span class="pill" style="border-color:rgba(248,113,113,.45);color:#FCA5A5" '
+                     'title="Modifiche richieste per criterio funzionale e gate di qualità">changes · funzionale + qualità ({})</span>'.format(
+                         q_blocking or 1))
+    if q_advisory > 0:
+        extra.append('<span class="pill" title="Rilievi qualità non bloccanti">advisory ({})</span>'.format(q_advisory))
     if t.get("blocked_by"):
         extra.append("aspetta {}".format(e(", ".join(t["blocked_by"]))))
     bits.append(" · ".join(extra) if extra else e(t.get("spec")))
@@ -3042,8 +3076,11 @@ def render_project(entry, query=None, index=0, token=None, known_authors=None, f
     sections = d.get("sections", {})
     status_badge = ('<span class="status-badge offline">● offline, ultima ref nota</span>' if d.get("offline")
                     else '<span class="status-badge online">● online</span>')
-    out = ['<h3><span>{}</span> <span class="small muted mono">{}</span> {}</h3>'.format(
-        e(name), e(folder), status_badge)]
+    proj_ver = (d.get("factory_version") or "").strip()
+    ver_badge = (' <span class="pill mono factory-version" title="Versione factory del progetto">v{}</span>'.format(
+        e(proj_ver)) if proj_ver else "")
+    out = ['<h3><span>{}</span> <span class="small muted mono">{}</span> {}{}</h3>'.format(
+        e(name), e(folder), status_badge, ver_badge)]
     meta = ['ramo <b class="mono">{}</b> ({})'.format(e(src.get("ref")), e(src.get("kind"))),
             "aggiornato {}".format(e(d.get("fetched_at") or "mai"))]
     # Ramo di stato separato (STATE_BRANCH): lo stato viene da source.ref, il codice si integra in base_ref.
@@ -3397,15 +3434,20 @@ def render_page(entries, every, query=None, token=None, restart=None, freeze_tok
                    '<a id="live-update-banner" class="pill live-banner" href="{reload}" hidden role="status">'
                    'Nuovi dati disponibili · Aggiorna</a></div>').format(
                        now=e(time.strftime("%d/%m %H:%M:%S")), reload=e(reload_href))
+    factory_ver = detect_factory_version(entries)
+    header_ver_pill = (' <span class="pill mono factory-version" title="Versione della factory">v{}</span>'.format(
+        e(factory_ver)) if factory_ver else "")
     return ('<!doctype html><html lang="it"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width,initial-scale=1">'
-            '<title>Postazione</title><style>{css}</style>'
+            '<title>Postazione{title_ver}</title><style>{css}</style>'
             '<script src="/board.js" defer></script></head>'
             '<body data-state-hash="{state_hash}" data-poll-ms="{poll_ms}"><div class="wrap">'
-            '<header><div><div class="small muted" style="text-transform:uppercase;letter-spacing:.08em">Postazione</div>'
+            '<header><div><div class="small muted" style="text-transform:uppercase;letter-spacing:.08em">Postazione{header_ver}</div>'
             '<h1>Stato dei progetti</h1></div>{refresh_bar}</header>{restart}{body}'
             '<p class="small muted" style="margin-top:28px">Prenotare, approvare e integrare si fa con '
             '<span class="mono">tools/task.sh</span>.</p></div></body></html>').format(
+                title_ver=(" v" + e(factory_ver) if factory_ver else ""),
+                header_ver=header_ver_pill,
                 css=CSS, state_hash=e(state_hash), poll_ms=poll_ms, refresh_bar=refresh_bar,
                 body=body, restart=render_restart(restart, token))
 

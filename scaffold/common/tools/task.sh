@@ -4642,6 +4642,81 @@ _board_layers() {
   done
 }
 
+# Versione della factory installata nel repository (SPEC-043 RF-1).
+_factory_version() {
+  local f v=""
+  for f in "$ROOT/tools/VERSION" "$ROOT/VERSION"; do
+    if [ -f "$f" ]; then
+      v="$(tr -d ' \t\r\n' < "$f" 2>/dev/null || true)"
+      [ -n "$v" ] && { printf '%s' "$v"; return 0; }
+    fi
+  done
+  printf ''
+}
+
+# Riepilogo dell'ultimo referto di revisione per task in board --json (SPEC-043 RF-4).
+# Emette: RV\t<task_id>\t<reason>\t<quality_blocking>\t<quality_advisory>
+_board_reviews() {
+  local sref="$1"
+  command -v python3 >/dev/null 2>&1 || return 0
+  python3 - "$sref" "$REVIEWS_DIR" <<'PYBREV' 2>/dev/null || true
+import json
+import re
+import subprocess
+import sys
+
+sref, reviews_dir = sys.argv[1], sys.argv[2]
+try:
+    out = subprocess.check_output(
+        ["git", "ls-tree", "-r", "--name-only", sref, "--", reviews_dir],
+        stderr=subprocess.DEVNULL, text=True
+    )
+except subprocess.CalledProcessError:
+    sys.exit(0)
+
+pat = re.compile(r"^" + re.escape(reviews_dir) + r"/([^/]+)/round-(\d+)\.json$")
+latest = {}
+for line in out.splitlines():
+    m = pat.match(line.strip())
+    if not m:
+        continue
+    tid, rnum = m.group(1), int(m.group(2))
+    if tid not in latest or rnum > latest[tid][0]:
+        latest[tid] = (rnum, line.strip())
+
+for tid in sorted(latest):
+    _, rpath = latest[tid]
+    try:
+        raw = subprocess.check_output(
+            ["git", "show", f"{sref}:{rpath}"],
+            stderr=subprocess.DEVNULL, text=True
+        )
+        data = json.loads(raw)
+    except (subprocess.CalledProcessError, ValueError):
+        continue
+    if not isinstance(data, dict):
+        continue
+    verdict = data.get("verdict")
+    criteria = data.get("criteria") if isinstance(data.get("criteria"), list) else []
+    qfindings = data.get("quality_findings") if isinstance(data.get("quality_findings"), list) else []
+    has_func_fail = any(
+        isinstance(c, dict) and c.get("outcome") in ("fallito", "non verificabile")
+        for c in criteria
+    )
+    q_blocking = sum(1 for q in qfindings if isinstance(q, dict) and q.get("severity") == "blocking")
+    q_advisory = sum(1 for q in qfindings if isinstance(q, dict) and q.get("severity") == "advisory")
+    reason = ""
+    if verdict == "changes":
+        if has_func_fail and q_blocking > 0:
+            reason = "funzionale+qualita"
+        elif q_blocking > 0:
+            reason = "qualita"
+        elif has_func_fail:
+            reason = "funzionale"
+    print(f"RV\t{tid}\t{reason}\t{q_blocking}\t{q_advisory}")
+PYBREV
+}
+
 # Stato normalizzato SDD / Walden per board --json (SPEC-042 RF-6):
 # emette una riga D per ogni spec SDD o Walden, degradando in modo pulito se walden manca o fallisce.
 _board_sdd() {
@@ -5163,6 +5238,10 @@ $1 == "D" {
   S_sdd_tot[sp] = $9 + 0; S_sdd_cov[sp] = $10 + 0; S_sdd_ver[sp] = $11 + 0; S_sdd_hol[sp] = $12 + 0
   next
 }
+$1 == "RV" {
+  RV_reason[$2] = $3; RV_block[$2] = $4 + 0; RV_adv[$2] = $5 + 0
+  next
+}
 END {
   nsec = split("lavorabili in_corso in_revisione in_integrazione da_correggere bloccati fatti altro parcheggiati", SEC, " ")
   active = 0; for (k = 1; k <= nt; k++) if (T[k, 5] == "in-progress") active++
@@ -5322,7 +5401,7 @@ END {
     }
     exit
   }
-  printf "{\"schema\":%d,\"spec_engine\":%s,\"source\":{\"ref\":%s,\"kind\":%s,\"commit\":%s,\"commit_time\":%s,\"base_ref\":%s},", schema, esc(spec_engine == "" ? "legacy" : spec_engine), esc(ref), esc(kind), esc(commit), esc(ctime), esc(base)
+  printf "{\"schema\":%d,\"factory_version\":%s,\"spec_engine\":%s,\"source\":{\"ref\":%s,\"kind\":%s,\"commit\":%s,\"commit_time\":%s,\"base_ref\":%s},", schema, (factory_version == "" ? "null" : esc(factory_version)), esc(spec_engine == "" ? "legacy" : spec_engine), esc(ref), esc(kind), esc(commit), esc(ctime), esc(base)
   printf "\"fetched_at\":%s,\"offline\":%s,\"external_id_url\":%s,", (fetched == "" ? "null" : esc(fetched)), offline, esc(external_id_url)
   printf "\"layers\":{\"prs\":{\"available\":%s,\"provider\":%s},\"herdr\":{\"available\":%s,\"scope\":\"locale\"}},",
     (layer["prs"] == "" ? "false" : "true"), (layer["prs"] == "" ? "null" : esc(layer["prs"])),
@@ -5398,8 +5477,10 @@ END {
     printf "%s{\"id\":%s,\"spec\":%s,\"title\":%s,\"status\":%s,\"section\":%s,\"lane\":%s,\"owner\":%s,\"branch\":%s,\"claimed_at\":%s,\"estimate\":%s,\"estimated_end\":%s,\"completed_at\":%s,\"external_spec\":%s,\"external_id\":%s,",
       (k > 1 ? "," : ""), esc(T[k, 2]), esc(T[k, 3]), esc(T[k, 4]), esc(T[k, 5]), esc(T_sec[k]),
       esc(spec_tg[T[k, 3]] == "" ? "corrente" : spec_tg[T[k, 3]]), esc(T[k, 6]), esc(T[k, 7]), esc(T[k, 8]), esc(T_est[k]), esc(T_end[k]), esc(T[k, 27]), esc(T[k, 20]), esc(T[k, 21])
-    printf "\"depends_on\":%s,\"blocked_by\":%s,\"delivered_commit\":%s,\"approved_commit\":%s,\"manual_test_commit\":%s,\"manual_test_by\":%s,\"manual_test_at\":%s,\"review_round\":%s,\"files\":%s,\"level\":%s,\"skills\":%s,\"repo\":%s,\"backport_pending\":%s,\"model\":%s,\"review_model\":%s,\"tokens\":%s,",
-      list(T[k, 9]), list(T_why[k]), esc(T[k, 10]), esc(T[k, 11]), esc(T[k, 30]), esc(T[k, 31]), esc(T[k, 32]), esc(T[k, 12]), list(T[k, 14]), esc((T[k, 19] == "" ? "forte" : T[k, 19])),
+    printf "\"depends_on\":%s,\"blocked_by\":%s,\"delivered_commit\":%s,\"approved_commit\":%s,\"manual_test_commit\":%s,\"manual_test_by\":%s,\"manual_test_at\":%s,\"review_round\":%s,\"review_changes_reason\":%s,\"quality_blocking\":%d,\"quality_advisory\":%d,\"files\":%s,\"level\":%s,\"skills\":%s,\"repo\":%s,\"backport_pending\":%s,\"model\":%s,\"review_model\":%s,\"tokens\":%s,",
+      list(T[k, 9]), list(T_why[k]), esc(T[k, 10]), esc(T[k, 11]), esc(T[k, 30]), esc(T[k, 31]), esc(T[k, 32]), esc(T[k, 12]),
+      (RV_reason[T[k, 2]] == "" ? "null" : esc(RV_reason[T[k, 2]])), RV_block[T[k, 2]] + 0, RV_adv[T[k, 2]] + 0,
+      list(T[k, 14]), esc((T[k, 19] == "" ? "forte" : T[k, 19])),
       list(task_skills(k)), (T[k, 25] == "" ? "null" : esc(T[k, 25])), list(T[k, 28]),
       esc(T[k, 33]), esc(T[k, 34]), (T[k, 35] ~ /^[0-9]+$/ && (T[k, 35] + 0) > 0 ? sprintf("%d", T[k, 35] + 0) : "null")
     if (T[k, 23] == "") printf "\"integration\":null,"
@@ -5540,8 +5621,8 @@ cmd_board() {
   if [ "$BASE_BRANCH" != main ] && git rev-parse -q --verify "$main" >/dev/null; then
     ahead="$(git rev-list --count "$main..$ref" 2>/dev/null || echo 0)"
   fi
-  { _board_rows "$ref" "$sref" "$ignore_branches"; _board_team "$sref"; _board_layers "$offline"; _board_sdd "$sref"; } | \
-    BOARD_EXTERNAL_ID_URL="$external_id_url" awk -v mode="$mode" -v schema="$BOARD_SCHEMA" -v spec_engine="$spec_engine" -v ref="$sref" -v base="$ref" -v kind="$kind" \
+  { _board_rows "$ref" "$sref" "$ignore_branches"; _board_team "$sref"; _board_layers "$offline"; _board_sdd "$sref"; _board_reviews "$sref"; } | \
+    BOARD_EXTERNAL_ID_URL="$external_id_url" awk -v mode="$mode" -v schema="$BOARD_SCHEMA" -v factory_version="$(_factory_version)" -v spec_engine="$spec_engine" -v ref="$sref" -v base="$ref" -v kind="$kind" \
     -v commit="$(git rev-parse "$sref")" -v ctime="$(git log -1 --format=%cI "$sref")" \
     -v fetched="$fetched" -v offline="$offline" -v agentic="$agentic" -v maxw="$maxw" \
     -v require_human_test="$require_human_test" \

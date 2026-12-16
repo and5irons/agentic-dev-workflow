@@ -3,9 +3,9 @@ id: SPEC-047
 title: Consumi: AI credits e costo stimato derivati dai token in task.sh, retro e tab Consumi
 status: draft
 author: and5irons@andferriw2
-created_at: 2026-12-16T15:53Z
+created_at: 2026-12-16T09:50Z
 frozen_at:
-amends:
+amends: SPEC-046
 target: corrente
 lane_branch:
 external_spec:
@@ -15,32 +15,25 @@ walden_feature:
 
 # SPEC-047 — Consumi: AI credits e costo stimato derivati dai token in task.sh, retro e tab Consumi
 
-> In modalità Spec-Driven (`SPEC_ENGINE=sdd`), questo file è il manifest operativo della spec:
-> requisiti in notazione EARS e design tecnico vivono in `specs/SPEC-047/requirements.md` e `specs/SPEC-047/design.md`.
+Origine: completare la filiera `token → AI credits → costo stimato ($)` sia per singolo task e per Spec nella dashboard (`Consumi`) sia nella bozza di retrospettiva (`task.sh retro`), per la release **0.7.5**.
 
 ## 1. Requisito funzionale
-Cosa deve poter fare l'utente / il sistema. Comportamenti osservabili, casi limite.
 
-- RF-1:
-- RF-2:
+- **RF-1 · Calcolo delta `cost_usd` e `credits` da sessione (`tools/task.sh`).**
+  - Parametro opzionale `CREDIT_USD` in `.taskflow` (default `0.01`, ovvero 1 AI Credit = $0.01).
+  - `_usage_mark_baseline` e `_usage_consume_delta` leggono anche `usage.cost.total` dai JSONL di `pi` (e `cost-state.totalCostUSD` di Claude Code), calcolano il delta di costo del singolo task (`d_cost`) senza doppio conteggio e derivano gli AI Credits (`d_credits = d_cost / CREDIT_USD`).
+  - `deliver`, `review` e `release --done` accumulano nei campi opzionali `cost_usd:` e `credits:` del frontmatter del task.
+  - `board --json` espone per ogni task `cost_usd` e `credits` (`null` se assenti).
+- **RF-2 · Tab `Consumi` in `board-view.py` con AI credits e costo stimato.**
+  - Mostra **AI Credits** e **Costo stimato ($)** accanto ai token netti e alla cache sia nel riepilogo globale (inclusi breakdown per modello e per agente/macchina) sia nella vista gerarchica **Spec → singoli Task**.
+- **RF-3 · Riepilogo AI credits e costo nella bozza di retrospettiva (`task.sh retro`).**
+  - Quando i task di una spec registrano `credits` / `cost_usd`, `task.sh retro` stampa una riga sintetica con il totale di AI credits e costo stimato della spec nella bozza `docs/retrospettive/SPEC-NNN.md`.
 
 ## 2. Struttura
-Moduli, file, API, dati e dipendenze coinvolti. Schema o elenco.
+- `tools/task.sh`, `scaffold/common/tools/task.sh`
+- `tools/board-view.py`, `scaffold/common/tools/board-view.py`
+- `dist/SKILL.single.md`
+- `tests/test-consumption-tracking.sh`, `tests/test-board-consumption-tab.sh`
 
-## 3. Impatto sul codice
-| Area / file | Nuovo / Modifica | Note |
-|---|---|---|
-| `path/del/file` | | |
-
-Rischi, conflitti probabili con altri lavori, impatto su piattaforme, performance, compatibilità.
-
-Con `external_spec:` (percorso o URL della specifica di origine: un ADR, un ticket, `.walden/specs/…`) ed
-`external_id:` la spec può limitarsi ai criteri di accettazione e alla tabella dei task e rimandare all'esterno per il
-resto. Il flusso mostra il collegamento a worker, revisore e postazione, ma non copia né modifica la fonte esterna.
-
-## 4. Fuori scopo
-Cosa NON fa questa spec.
-
-## 5. Task
-Generati con `tools/task.sh new-task SPEC-047 "Titolo"` → `tasks/SPEC-047/`.
-Atomici: un task = un ramo = una PR, chiudibile in ≤ 1 giorno, con criteri di accettazione verificabili.
+## 3. Task
+1. `T-047-01` — Calcolo `cost_usd` e `credits` in `task.sh`, esposizione in `board --json` / `retro` / tab `Consumi`, test e `SKILL.single.md`

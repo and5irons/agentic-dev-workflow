@@ -1,0 +1,12 @@
+{
+  "task": "T-046-01",
+  "round": 1,
+  "sha": "98eb9d92b4ec52697b521348a1955a6dbfc364fe",
+  "reviewer": "andrea/reviewer@mac",
+  "criteria": [
+    {"id": "AC-1", "outcome": "passato", "evidence": "_usage_mark_baseline e _usage_consume_delta separano token netti (input+output+cacheWrite) da cacheRead salvati in tokens e cache_tokens senza doppio conteggio (test-consumption-tracking.sh PASS)"},
+    {"id": "AC-2", "outcome": "passato", "evidence": "board --json espone tokens e cache_tokens; tab Consumi usa token netti come metrica principale affiancando cache letta (test-board-consumption-tab.sh PASS)"},
+    {"id": "AC-3", "outcome": "passato", "evidence": "scaffold/common/ e dist/SKILL.single.md allineati; task.sh check, test-consumption-tracking.sh, test-board-consumption-tab.sh e test-task-model-tokens.sh verdi"}
+  ],
+  "verdict": "approve"
+}

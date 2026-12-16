@@ -3215,13 +3215,9 @@ def render_project(entry, query=None, index=0, token=None, known_authors=None, f
         return [tid for tid in ids if repo_matches(by_id.get(tid) or {}, repo)] if repo else ids
 
     sections = d.get("sections", {})
-    status_badge = ('<span class="status-badge offline">● offline, ultima ref nota</span>' if d.get("offline")
-                    else '<span class="status-badge online">● online</span>')
-    proj_ver = (d.get("factory_version") or "").strip()
-    ver_badge = (' <span class="pill mono factory-version" title="Versione factory del progetto">v{}</span>'.format(
-        e(proj_ver)) if proj_ver else "")
-    out = ['<h3><span>{}</span> <span class="small muted mono">{}</span> {}{}</h3>'.format(
-        e(name), e(folder), status_badge, ver_badge)]
+    status_badge = (' <span class="status-badge offline">● offline, ultima ref nota</span>' if d.get("offline") else "")
+    out = ['<h3><span>{}</span> <span class="small muted mono">{}</span>{}</h3>'.format(
+        e(name), e(folder), status_badge)]
     meta = ['ramo <b class="mono">{}</b> ({})'.format(e(src.get("ref")), e(src.get("kind"))),
             "aggiornato {}".format(e(d.get("fetched_at") or "mai"))]
     # Ramo di stato separato (STATE_BRANCH): lo stato viene da source.ref, il codice si integra in base_ref.

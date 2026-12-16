@@ -2,12 +2,12 @@
 id: T-043-01
 spec: SPEC-043
 title: Schema referto e motore task.sh: quality_findings, validazione verdetto, retrocompatibilita e retro
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/worker-1@mac
+claimed_at: 2026-12-16T07:54Z
+branch: task/T-043-01-schema-referto-e-motore-task-sh-quality
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: 
@@ -52,3 +52,4 @@ Gate obbligatorio pre-implementazione: prima di scrivere codice o consumare toke
 ## Note
 
 ## Log
+- 2026-12-16T07:54Z — andrea/worker-1@mac — claim (era todo)

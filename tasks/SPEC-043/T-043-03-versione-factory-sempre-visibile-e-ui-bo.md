@@ -2,7 +2,7 @@
 id: T-043-03
 spec: SPEC-043
 title: Versione factory sempre visibile e UI board-view.py per changes qualita vs funzionale
-status: in-review
+status: done
 owner: andrea/worker-1@mac
 claimed_at: 2026-12-16T08:03Z
 branch: task/T-043-03-versione-factory-sempre-visibile-e-ui-bo
@@ -63,3 +63,4 @@ Gate obbligatorio pre-implementazione: prima di scrivere codice o consumare toke
 - 2026-12-16T08:04Z — andrea/worker-1@mac — preflight ok
 - 2026-12-16T08:08Z — andrea/worker-1@mac — deliver 814d9e9172398fbf0b6acfad708951acc8a3b770 — owner andrea/worker-1@mac — Versione factory sempre visibile in dashboard e badge changes qualita vs funzionale — persona=andrea — membro=n/d — modello=n/d
 - 2026-12-16T08:08Z — and5irons@andferriw2 — review approve 814d9e9172398fbf0b6acfad708951acc8a3b770 — giro 1 — revisore andrea/reviewer@mac — reviews/T-043-03/round-1.json — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-16T08:08Z — andrea/worker-1@mac — done

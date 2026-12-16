@@ -309,4 +309,33 @@ ok "task.sh retro aggrega le categorie dei quality_findings bloccanti"
 (cd "$ROOT" && bash tools/task.sh check >/dev/null)
 ok "task.sh check verde su repo di test e referti storici del repo reale"
 
+# 6. task.sh brief <task> revisore vs worker (T-043-02)
+BRIEF_REV="$(cd "$REPO" && bash tools/task.sh brief T-000-01 revisore)"
+printf '%s\n' "$BRIEF_REV" | grep -q "Checklist qualita" || { echo "ERRORE: brief revisore senza Checklist qualita" >&2; exit 1; }
+printf '%s\n' "$BRIEF_REV" | grep -q "Proporzionalita e semplicita" || { echo "ERRORE: brief revisore senza Proporzionalita" >&2; exit 1; }
+printf '%s\n' "$BRIEF_REV" | grep -q "Nessuna duplicazione" || { echo "ERRORE: brief revisore senza duplicazione" >&2; exit 1; }
+printf '%s\n' "$BRIEF_REV" | grep -q "Nessun dead code" || { echo "ERRORE: brief revisore senza dead code" >&2; exit 1; }
+printf '%s\n' "$BRIEF_REV" | grep -q "blocking" || { echo "ERRORE: brief revisore senza regola blocking" >&2; exit 1; }
+printf '%s\n' "$BRIEF_REV" | grep -q "advisory" || { echo "ERRORE: brief revisore senza regola advisory" >&2; exit 1; }
+BRIEF_WRK="$(cd "$REPO" && bash tools/task.sh brief T-000-01 worker)"
+if printf '%s\n' "$BRIEF_WRK" | grep -q "Checklist qualita"; then
+  echo "ERRORE: brief worker non dovrebbe stampare la checklist revisore" >&2
+  exit 1
+fi
+ok "task.sh brief revisore stampa la checklist qualità; brief worker resta conciso"
+
+# 7. Guide e template allineati (AGENTIC.md, agents/reviewer.md, template)
+cmp -s "$ROOT/AGENTIC.md" "$ROOT/scaffold/common/AGENTIC.md" || {
+  echo "ERRORE: AGENTIC.md e scaffold/common/AGENTIC.md differiscono" >&2
+  exit 1
+}
+for f in "$ROOT/AGENTIC.md" "$ROOT/agents/reviewer.md"; do
+  grep -q "quality_findings" "$f" || { echo "ERRORE: $f senza quality_findings" >&2; exit 1; }
+  grep -q "blocking" "$f" || { echo "ERRORE: $f senza blocking" >&2; exit 1; }
+  grep -q "advisory" "$f" || { echo "ERRORE: $f senza advisory" >&2; exit 1; }
+done
+grep -q "duplicazione" "$ROOT/scaffold/common/specs/_TEMPLATE_DESIGN.md" || { echo "ERRORE: _TEMPLATE_DESIGN.md senza richiamo qualità" >&2; exit 1; }
+grep -q "dead code" "$ROOT/scaffold/common/tasks/_TEMPLATE.md" || { echo "ERRORE: _TEMPLATE.md senza richiamo qualità" >&2; exit 1; }
+ok "AGENTIC.md, agents/reviewer.md e template aggiornati e allineati"
+
 echo "PASS ($PASS controlli)"

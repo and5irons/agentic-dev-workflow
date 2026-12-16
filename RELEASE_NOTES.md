@@ -2,6 +2,11 @@
 
 Elenco sintetico di ciò che è stato migliorato in ogni release, con una frase per ogni novità (per il dettaglio tecnico completo vedi [CHANGELOG.md](CHANGELOG.md)).
 
+## v0.7.4
+
+- **Token netti separati dalla prompt cache**: `task.sh` contabilizza `input + output + cacheWrite` in `tokens` e `cacheRead` in `cache_tokens`, rendendo i numeri del tab `Consumi` immediatamente leggibili e confrontabili.
+- **Vista netti + cache nel tab `Consumi`**: la dashboard usa i token netti come misura principale su totali, spec e task, mostrando la cache letta separatamente quando disponibile.
+
 ## v0.7.3
 
 - **Cambio tab istantaneo (`0 ms`)**: i tab della Postazione commutano direttamente lato client senza ricaricare la pagina né attendere il server.

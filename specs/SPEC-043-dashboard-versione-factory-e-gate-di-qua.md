@@ -1,10 +1,10 @@
 ---
 id: SPEC-043
 title: Dashboard versione factory e gate di qualita del codice in revisione
-status: draft
+status: frozen
 author: and5irons@andferriw2
 created_at: 2026-12-16T07:52Z
-frozen_at:
+frozen_at: 2026-12-16T07:54Z
 amends:
 target: corrente
 lane_branch:

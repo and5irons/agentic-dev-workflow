@@ -6373,9 +6373,10 @@ def require(condition, message):
 
 try:
     report = json.load(sys.stdin, object_pairs_hook=unique_object)
-    require(isinstance(report, dict) and set(report) == {
-        "task", "round", "sha", "reviewer", "criteria", "verdict"
-    }, "campi del referto non validi")
+    required_keys = {"task", "round", "sha", "reviewer", "criteria", "verdict"}
+    allowed_keys = required_keys | {"quality_findings"}
+    require(isinstance(report, dict) and required_keys <= set(report) <= allowed_keys,
+            "campi del referto non validi")
     require(report["task"] == task_id, "referto di un altro task")
     require(type(report["round"]) is int and report["round"] == int(expected_round),
             f"giro non valido: atteso {expected_round}")
@@ -6415,7 +6416,23 @@ try:
         seen.add(criterion_id)
         passed = passed and item["outcome"] == "passato"
     require(seen == set(expected), "referto incompleto")
-    verdict = "approve" if passed else "changes"
+    quality_findings = report.get("quality_findings", [])
+    require(isinstance(quality_findings, list), "quality_findings del referto non validi")
+    quality_severities = ("blocking", "advisory")
+    quality_categories = ("qualita", "complessita", "duplicazione", "dead-code", "architettura")
+    has_blocking_quality = False
+    for finding in quality_findings:
+        require(isinstance(finding, dict) and set(finding) == {"severity", "category", "location", "evidence"},
+                "un rilievo qualita richiede severity, category, location ed evidence")
+        require(finding["severity"] in quality_severities, "severita qualita non valida")
+        require(finding["category"] in quality_categories, "categoria qualita non valida")
+        require(isinstance(finding["location"], str) and finding["location"].strip(),
+                "location qualita mancante")
+        require(isinstance(finding["evidence"], str) and finding["evidence"].strip(),
+                "evidenza qualita mancante")
+        if finding["severity"] == "blocking":
+            has_blocking_quality = True
+    verdict = "approve" if (passed and not has_blocking_quality) else "changes"
     require(report["verdict"] == verdict, "verdetto incoerente con gli esiti")
     print(f"{sha}\t{verdict}\t{reviewer}")
 except (ValueError, OSError) as exc:
@@ -7959,6 +7976,13 @@ def recurring_problems(tasks):
                                  if isinstance(item, dict) and item.get("outcome") != "passato"
                                  and isinstance(item.get("evidence"), str)] if isinstance(data, dict) else []
                     where = f"[{task}, giro {round_number}](../../{review})"
+                    if isinstance(data, dict):
+                        for qf in data.get("quality_findings", []):
+                            if isinstance(qf, dict) and qf.get("severity") == "blocking":
+                                qcat = qf.get("category")
+                                qkey = label(qcat if isinstance(qcat, str) and qcat.strip() else str(qf.get("evidence") or ""))
+                                if qkey:
+                                    problems["revisione", qkey].add(where)
                 for evidence in evidences:
                     category = re.search(r"\bcategoria=([\w.-]+)", evidence)
                     key = label(category[1] if category else evidence)

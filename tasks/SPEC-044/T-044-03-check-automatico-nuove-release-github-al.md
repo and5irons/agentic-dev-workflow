@@ -2,12 +2,12 @@
 id: T-044-03
 spec: SPEC-044
 title: Check automatico nuove release GitHub alla prima apertura CLI con cache TTL e fallback offline
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/worker-1@mac
+claimed_at: 2026-12-16T08:46Z
+branch: task/T-044-03-check-automatico-nuove-release-github-al
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-044-02
@@ -52,3 +52,4 @@ Gate obbligatorio pre-implementazione: prima di scrivere codice o consumare toke
 ## Note
 
 ## Log
+- 2026-12-16T08:46Z — andrea/worker-1@mac — claim (era todo)

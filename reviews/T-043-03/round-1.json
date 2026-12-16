@@ -1,0 +1,13 @@
+{
+  "task": "T-043-03",
+  "round": 1,
+  "sha": "814d9e9172398fbf0b6acfad708951acc8a3b770",
+  "reviewer": "andrea/reviewer@mac",
+  "criteria": [
+    {"id": "AC-1", "outcome": "passato", "evidence": "tools/VERSION e scaffold/common/tools/VERSION creati e copiati con policy always da install.sh e install.sh --upgrade senza invalidare referti storici"},
+    {"id": "AC-2", "outcome": "passato", "evidence": "task.sh board --json espone factory_version, review_changes_reason (qualita/funzionale/funzionale+qualita), quality_blocking e quality_advisory"},
+    {"id": "AC-3", "outcome": "passato", "evidence": "board-view.py mostra sempre la versione factory in header e testata progetto e distingue i badge changes qualita vs funzionale (e advisory)"},
+    {"id": "AC-4", "outcome": "passato", "evidence": "tests/test-board-version-and-quality.sh PASS (4/4 controlli)"}
+  ],
+  "verdict": "approve"
+}

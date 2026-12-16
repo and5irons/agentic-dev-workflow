@@ -24,11 +24,17 @@ created_at: 2026-12-16T07:53Z
 # T-043-02 — Brief revisore, AGENTIC.md, agents/reviewer.md e template: checklist qualita blocking vs advisory
 
 ## Obiettivo
-Una frase: cosa esiste/funziona alla fine di questo task.
+Integrare la checklist strutturata di qualità del codice (proporzionalità, duplicazione, dead code, coerenza modello stato/architettura, distinzione `blocking` vs `advisory`) in `task.sh brief <task> revisore`, `AGENTIC.md`, `agents/reviewer.md` e template SDD/task.
 
 ## File toccati
-Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri task paralleli; test nuovi in file dedicati.
-- `path/del/file`
+- `tools/task.sh`
+- `scaffold/common/tools/task.sh`
+- `AGENTIC.md`
+- `scaffold/common/AGENTIC.md`
+- `agents/reviewer.md`
+- `scaffold/common/specs/_TEMPLATE_DESIGN.md`
+- `scaffold/common/tasks/_TEMPLATE.md`
+- `tests/test-quality-review-gate.sh`
 
 ## Ambiente richiesto
 Senza `requires:` il task chiede solo git e shell. Altrimenti una riga per capacità, con il motivo:
@@ -42,8 +48,9 @@ Gate obbligatorio pre-implementazione: prima di scrivere codice o consumare toke
   meccanico e i criteri bastano a guidarlo: costa meno token.
 
 ## Criteri di accettazione
-- [ ] AC-1: Comportamento osservabile da verificare.
-- [ ] AC-2: Build e test passano, nessuna regressione.
+- [ ] AC-1: `task.sh brief <task> revisore` stampa la checklist di qualità (proporzionalità/semplicità, nessuna duplicazione, nessun dead code, coerenza stato/architettura locale, distinzione `blocking` sul diff vs `advisory` senza bloccare codice preesistente fuori scope), mentre `task.sh brief <task> worker` resta conciso.
+- [ ] AC-2: `AGENTIC.md`, `scaffold/common/AGENTIC.md` e `agents/reviewer.md` documentano il formato `quality_findings`, le categorie e la regola `blocking` vs `advisory`.
+- [ ] AC-3: `scaffold/common/specs/_TEMPLATE_DESIGN.md` e `scaffold/common/tasks/_TEMPLATE.md` includono un aggancio leggero ai vincoli di qualità senza appesantire le spec, e i test in `tests/test-quality-review-gate.sh` verificano il brief e i file guida.
 
 ## Note
 

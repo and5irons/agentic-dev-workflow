@@ -24,11 +24,13 @@ created_at: 2026-12-16T07:53Z
 # T-043-01 — Schema referto e motore task.sh: quality_findings, validazione verdetto, retrocompatibilita e retro
 
 ## Obiettivo
-Una frase: cosa esiste/funziona alla fine di questo task.
+Estendere `review-report.schema.json`, `validate_review_report` e `cmd_retro` in `tools/task.sh` (e copie `scaffold/common/`) per supportare il campo opzionale `quality_findings` con severità `blocking`/`advisory`, mantenendo piena retrocompatibilità con i referti storici.
 
 ## File toccati
-Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri task paralleli; test nuovi in file dedicati.
-- `path/del/file`
+- `scaffold/common/review-report.schema.json`
+- `tools/task.sh`
+- `scaffold/common/tools/task.sh`
+- `tests/test-quality-review-gate.sh`
 
 ## Ambiente richiesto
 Senza `requires:` il task chiede solo git e shell. Altrimenti una riga per capacità, con il motivo:
@@ -42,8 +44,10 @@ Gate obbligatorio pre-implementazione: prima di scrivere codice o consumare toke
   meccanico e i criteri bastano a guidarlo: costa meno token.
 
 ## Criteri di accettazione
-- [ ] AC-1: Comportamento osservabile da verificare.
-- [ ] AC-2: Build e test passano, nessuna regressione.
+- [ ] AC-1: `review-report.schema.json` e `validate_review_report` accettano il campo opzionale `quality_findings` (oggetti con `severity` in `blocking|advisory`, `category` in `qualita|complessita|duplicazione|dead-code|architettura`, `location` non vuota, `evidence` non vuota) e rifiutano strutture malformate.
+- [ ] AC-2: Un referto con tutti gli `AC-*` `passato` e almeno un `quality_findings` `blocking` è accettato con `verdict: "changes"` e rifiutato con `verdict: "approve"`; un referto con tutti gli `AC-*` `passato` e soli `advisory` (o senza `quality_findings`) è accettato con `verdict: "approve"`.
+- [ ] AC-3: Tutti i referti storici in `reviews/T-*/round-*.json` privi di `quality_findings` continuano a superare `task.sh check` e `verify_approved_report`.
+- [ ] AC-4: `task.sh retro` raccoglie e aggrega le `category` dei `quality_findings` bloccanti nei giri `changes`, e la suite `tests/test-quality-review-gate.sh` passa integralmente.
 
 ## Note
 

@@ -35,12 +35,12 @@ data = {
         {
             "id": "T-002-01", "spec": "SPEC-002", "title": "Modulo core", "status": "done", "section": "fatti",
             "owner": "alice/worker@mac-a", "reviewer": "bob/rev@mac-b",
-            "model": "gemini-4-neon", "review_model": "claude-sonnet-5.5", "tokens": 4000, "cache_tokens": 120000,
+            "model": "gemini-4-neon", "review_model": "claude-sonnet-5.5", "tokens": 4000, "cache_tokens": 120000, "cost_usd": 0.40, "credits": 40.0,
         },
         {
             "id": "T-002-02", "spec": "SPEC-002", "title": "UI schermata", "status": "done", "section": "fatti",
             "owner": "carlo/worker@win-collega", "reviewer": "bob/rev@mac-b",
-            "model": "gemini-4-neon", "review_model": "gemini-4-neon", "tokens": 6000,
+            "model": "gemini-4-neon", "review_model": "gemini-4-neon", "tokens": 6000, "cost_usd": 0.60, "credits": 60.0,
         },
         {
             "id": "T-002-03", "spec": "SPEC-002", "title": "Doc senza misura", "status": "done", "section": "fatti",
@@ -71,6 +71,7 @@ assert "gemini-4-neon" in html_page and "claude-sonnet-5.5" in html_page, "Model
 assert "bob/rev@mac-b" in html_page, "Revisore assente"
 assert "2/3 misurati" in html_page, "Conteggio task misurati nella spec assente"
 assert "120.000" in html_page and "cache" in html_page, "Cache letta separata assente"
+assert "40,00" in html_page and "$0,40" in html_page, "AI credits e costo USD assenti"
 assert ">n/d<" in html_page, "Valore n/d per task non misurati assente"
 print("PASS: tab Consumi (Spec -> Task, modello, agente/macchina, n/d)")
 PY

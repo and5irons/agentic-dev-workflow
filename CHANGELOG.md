@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.5
+
+- **Consumi: AI credits e costo stimato ($) derivati dai token (`SPEC-047`)**:
+  - `_usage_mark_baseline` e `_usage_consume_delta` in `tools/task.sh` leggono `usage.cost.total` (pi) / `totalCostUSD` (Claude Code), calcolano il delta di costo del singolo task (ripartendolo proporzionalmente se più task condividono attivamente la stessa sessione in parallelo) e derivano gli **AI credits** (`d_cost / CREDIT_USD`, default `CREDIT_USD=0.01`).
+  - `deliver`, `review` e `release --done` salvano `cost_usd:` e `credits:` nel frontmatter del task; `board --json` li espone insieme a `tokens` (netti) e `cache_tokens`.
+  - Il tab **`Consumi`** in `board-view.py` mostra **AI credits** e **costo stimato ($)** nel riepilogo globale (inclusi breakdown per modello e agente/macchina), per Spec generale e per singolo task.
+  - `task.sh retro` include nella bozza `docs/retrospettive/SPEC-NNN.md` il riepilogo totale di **AI credits** e **costo stimato ($)** della spec.
+
 ## 0.7.4
 
 - **Consumi: separazione tra token netti e prompt cache (`SPEC-046`)**:

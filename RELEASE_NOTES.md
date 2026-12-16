@@ -2,6 +2,11 @@
 
 Elenco sintetico di ciò che è stato migliorato in ogni release, con una frase per ogni novità (per il dettaglio tecnico completo vedi [CHANGELOG.md](CHANGELOG.md)).
 
+## v0.7.5
+
+- **AI credits e costo stimato ($) dai token**: `task.sh` calcola `cost_usd` e `credits` (`CREDIT_USD=0.01`) dai log di sessione per ogni task, ripartendo i consumi quando più task condividono in parallelo la stessa sessione.
+- **Tab `Consumi` e retrospettive con AI credits e costo**: sia la dashboard (globale, per modello/macchina, per Spec e per task) sia la bozza `task.sh retro` mostrano AI credits e costo equivalente in dollari.
+
 ## v0.7.4
 
 - **Token netti separati dalla prompt cache**: `task.sh` contabilizza `input + output + cacheWrite` in `tokens` e `cacheRead` in `cache_tokens`, rendendo i numeri del tab `Consumi` immediatamente leggibili e confrontabili.

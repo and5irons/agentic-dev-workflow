@@ -101,7 +101,7 @@ Test della skill: `bash tests/test.sh` (remoto locale, due colleghi, corsa sul c
 
 ## File da creare
 
-Versione 0.7.0. Copia esatta della cartella `scaffold/`: non modificare questa sezione a mano, rigenerala con `tools/build-single.py`.
+Versione 0.7.1. Copia esatta della cartella `scaffold/`: non modificare questa sezione a mano, rigenerala con `tools/build-single.py`.
 
 ### `.taskflow`
 ```bash
@@ -4796,6 +4796,81 @@ _board_layers() {
   done
 }
 
+# Versione della factory installata nel repository (SPEC-043 RF-1).
+_factory_version() {
+  local f v=""
+  for f in "$ROOT/tools/VERSION" "$ROOT/VERSION"; do
+    if [ -f "$f" ]; then
+      v="$(tr -d ' \t\r\n' < "$f" 2>/dev/null || true)"
+      [ -n "$v" ] && { printf '%s' "$v"; return 0; }
+    fi
+  done
+  printf ''
+}
+
+# Riepilogo dell'ultimo referto di revisione per task in board --json (SPEC-043 RF-4).
+# Emette: RV\t<task_id>\t<reason>\t<quality_blocking>\t<quality_advisory>
+_board_reviews() {
+  local sref="$1"
+  command -v python3 >/dev/null 2>&1 || return 0
+  python3 - "$sref" "$REVIEWS_DIR" <<'PYBREV' 2>/dev/null || true
+import json
+import re
+import subprocess
+import sys
+
+sref, reviews_dir = sys.argv[1], sys.argv[2]
+try:
+    out = subprocess.check_output(
+        ["git", "ls-tree", "-r", "--name-only", sref, "--", reviews_dir],
+        stderr=subprocess.DEVNULL, text=True
+    )
+except subprocess.CalledProcessError:
+    sys.exit(0)
+
+pat = re.compile(r"^" + re.escape(reviews_dir) + r"/([^/]+)/round-(\d+)\.json$")
+latest = {}
+for line in out.splitlines():
+    m = pat.match(line.strip())
+    if not m:
+        continue
+    tid, rnum = m.group(1), int(m.group(2))
+    if tid not in latest or rnum > latest[tid][0]:
+        latest[tid] = (rnum, line.strip())
+
+for tid in sorted(latest):
+    _, rpath = latest[tid]
+    try:
+        raw = subprocess.check_output(
+            ["git", "show", f"{sref}:{rpath}"],
+            stderr=subprocess.DEVNULL, text=True
+        )
+        data = json.loads(raw)
+    except (subprocess.CalledProcessError, ValueError):
+        continue
+    if not isinstance(data, dict):
+        continue
+    verdict = data.get("verdict")
+    criteria = data.get("criteria") if isinstance(data.get("criteria"), list) else []
+    qfindings = data.get("quality_findings") if isinstance(data.get("quality_findings"), list) else []
+    has_func_fail = any(
+        isinstance(c, dict) and c.get("outcome") in ("fallito", "non verificabile")
+        for c in criteria
+    )
+    q_blocking = sum(1 for q in qfindings if isinstance(q, dict) and q.get("severity") == "blocking")
+    q_advisory = sum(1 for q in qfindings if isinstance(q, dict) and q.get("severity") == "advisory")
+    reason = ""
+    if verdict == "changes":
+        if has_func_fail and q_blocking > 0:
+            reason = "funzionale+qualita"
+        elif q_blocking > 0:
+            reason = "qualita"
+        elif has_func_fail:
+            reason = "funzionale"
+    print(f"RV\t{tid}\t{reason}\t{q_blocking}\t{q_advisory}")
+PYBREV
+}
+
 # Stato normalizzato SDD / Walden per board --json (SPEC-042 RF-6):
 # emette una riga D per ogni spec SDD o Walden, degradando in modo pulito se walden manca o fallisce.
 _board_sdd() {
@@ -5317,6 +5392,10 @@ $1 == "D" {
   S_sdd_tot[sp] = $9 + 0; S_sdd_cov[sp] = $10 + 0; S_sdd_ver[sp] = $11 + 0; S_sdd_hol[sp] = $12 + 0
   next
 }
+$1 == "RV" {
+  RV_reason[$2] = $3; RV_block[$2] = $4 + 0; RV_adv[$2] = $5 + 0
+  next
+}
 END {
   nsec = split("lavorabili in_corso in_revisione in_integrazione da_correggere bloccati fatti altro parcheggiati", SEC, " ")
   active = 0; for (k = 1; k <= nt; k++) if (T[k, 5] == "in-progress") active++
@@ -5476,7 +5555,7 @@ END {
     }
     exit
   }
-  printf "{\"schema\":%d,\"spec_engine\":%s,\"source\":{\"ref\":%s,\"kind\":%s,\"commit\":%s,\"commit_time\":%s,\"base_ref\":%s},", schema, esc(spec_engine == "" ? "legacy" : spec_engine), esc(ref), esc(kind), esc(commit), esc(ctime), esc(base)
+  printf "{\"schema\":%d,\"factory_version\":%s,\"spec_engine\":%s,\"source\":{\"ref\":%s,\"kind\":%s,\"commit\":%s,\"commit_time\":%s,\"base_ref\":%s},", schema, (factory_version == "" ? "null" : esc(factory_version)), esc(spec_engine == "" ? "legacy" : spec_engine), esc(ref), esc(kind), esc(commit), esc(ctime), esc(base)
   printf "\"fetched_at\":%s,\"offline\":%s,\"external_id_url\":%s,", (fetched == "" ? "null" : esc(fetched)), offline, esc(external_id_url)
   printf "\"layers\":{\"prs\":{\"available\":%s,\"provider\":%s},\"herdr\":{\"available\":%s,\"scope\":\"locale\"}},",
     (layer["prs"] == "" ? "false" : "true"), (layer["prs"] == "" ? "null" : esc(layer["prs"])),
@@ -5552,8 +5631,10 @@ END {
     printf "%s{\"id\":%s,\"spec\":%s,\"title\":%s,\"status\":%s,\"section\":%s,\"lane\":%s,\"owner\":%s,\"branch\":%s,\"claimed_at\":%s,\"estimate\":%s,\"estimated_end\":%s,\"completed_at\":%s,\"external_spec\":%s,\"external_id\":%s,",
       (k > 1 ? "," : ""), esc(T[k, 2]), esc(T[k, 3]), esc(T[k, 4]), esc(T[k, 5]), esc(T_sec[k]),
       esc(spec_tg[T[k, 3]] == "" ? "corrente" : spec_tg[T[k, 3]]), esc(T[k, 6]), esc(T[k, 7]), esc(T[k, 8]), esc(T_est[k]), esc(T_end[k]), esc(T[k, 27]), esc(T[k, 20]), esc(T[k, 21])
-    printf "\"depends_on\":%s,\"blocked_by\":%s,\"delivered_commit\":%s,\"approved_commit\":%s,\"manual_test_commit\":%s,\"manual_test_by\":%s,\"manual_test_at\":%s,\"review_round\":%s,\"files\":%s,\"level\":%s,\"skills\":%s,\"repo\":%s,\"backport_pending\":%s,\"model\":%s,\"review_model\":%s,\"tokens\":%s,",
-      list(T[k, 9]), list(T_why[k]), esc(T[k, 10]), esc(T[k, 11]), esc(T[k, 30]), esc(T[k, 31]), esc(T[k, 32]), esc(T[k, 12]), list(T[k, 14]), esc((T[k, 19] == "" ? "forte" : T[k, 19])),
+    printf "\"depends_on\":%s,\"blocked_by\":%s,\"delivered_commit\":%s,\"approved_commit\":%s,\"manual_test_commit\":%s,\"manual_test_by\":%s,\"manual_test_at\":%s,\"review_round\":%s,\"review_changes_reason\":%s,\"quality_blocking\":%d,\"quality_advisory\":%d,\"files\":%s,\"level\":%s,\"skills\":%s,\"repo\":%s,\"backport_pending\":%s,\"model\":%s,\"review_model\":%s,\"tokens\":%s,",
+      list(T[k, 9]), list(T_why[k]), esc(T[k, 10]), esc(T[k, 11]), esc(T[k, 30]), esc(T[k, 31]), esc(T[k, 32]), esc(T[k, 12]),
+      (RV_reason[T[k, 2]] == "" ? "null" : esc(RV_reason[T[k, 2]])), RV_block[T[k, 2]] + 0, RV_adv[T[k, 2]] + 0,
+      list(T[k, 14]), esc((T[k, 19] == "" ? "forte" : T[k, 19])),
       list(task_skills(k)), (T[k, 25] == "" ? "null" : esc(T[k, 25])), list(T[k, 28]),
       esc(T[k, 33]), esc(T[k, 34]), (T[k, 35] ~ /^[0-9]+$/ && (T[k, 35] + 0) > 0 ? sprintf("%d", T[k, 35] + 0) : "null")
     if (T[k, 23] == "") printf "\"integration\":null,"
@@ -5694,8 +5775,8 @@ cmd_board() {
   if [ "$BASE_BRANCH" != main ] && git rev-parse -q --verify "$main" >/dev/null; then
     ahead="$(git rev-list --count "$main..$ref" 2>/dev/null || echo 0)"
   fi
-  { _board_rows "$ref" "$sref" "$ignore_branches"; _board_team "$sref"; _board_layers "$offline"; _board_sdd "$sref"; } | \
-    BOARD_EXTERNAL_ID_URL="$external_id_url" awk -v mode="$mode" -v schema="$BOARD_SCHEMA" -v spec_engine="$spec_engine" -v ref="$sref" -v base="$ref" -v kind="$kind" \
+  { _board_rows "$ref" "$sref" "$ignore_branches"; _board_team "$sref"; _board_layers "$offline"; _board_sdd "$sref"; _board_reviews "$sref"; } | \
+    BOARD_EXTERNAL_ID_URL="$external_id_url" awk -v mode="$mode" -v schema="$BOARD_SCHEMA" -v factory_version="$(_factory_version)" -v spec_engine="$spec_engine" -v ref="$sref" -v base="$ref" -v kind="$kind" \
     -v commit="$(git rev-parse "$sref")" -v ctime="$(git log -1 --format=%cI "$sref")" \
     -v fetched="$fetched" -v offline="$offline" -v agentic="$agentic" -v maxw="$maxw" \
     -v require_human_test="$require_human_test" \
@@ -6527,9 +6608,10 @@ def require(condition, message):
 
 try:
     report = json.load(sys.stdin, object_pairs_hook=unique_object)
-    require(isinstance(report, dict) and set(report) == {
-        "task", "round", "sha", "reviewer", "criteria", "verdict"
-    }, "campi del referto non validi")
+    required_keys = {"task", "round", "sha", "reviewer", "criteria", "verdict"}
+    allowed_keys = required_keys | {"quality_findings"}
+    require(isinstance(report, dict) and required_keys <= set(report) <= allowed_keys,
+            "campi del referto non validi")
     require(report["task"] == task_id, "referto di un altro task")
     require(type(report["round"]) is int and report["round"] == int(expected_round),
             f"giro non valido: atteso {expected_round}")
@@ -6569,7 +6651,23 @@ try:
         seen.add(criterion_id)
         passed = passed and item["outcome"] == "passato"
     require(seen == set(expected), "referto incompleto")
-    verdict = "approve" if passed else "changes"
+    quality_findings = report.get("quality_findings", [])
+    require(isinstance(quality_findings, list), "quality_findings del referto non validi")
+    quality_severities = ("blocking", "advisory")
+    quality_categories = ("qualita", "complessita", "duplicazione", "dead-code", "architettura")
+    has_blocking_quality = False
+    for finding in quality_findings:
+        require(isinstance(finding, dict) and set(finding) == {"severity", "category", "location", "evidence"},
+                "un rilievo qualita richiede severity, category, location ed evidence")
+        require(finding["severity"] in quality_severities, "severita qualita non valida")
+        require(finding["category"] in quality_categories, "categoria qualita non valida")
+        require(isinstance(finding["location"], str) and finding["location"].strip(),
+                "location qualita mancante")
+        require(isinstance(finding["evidence"], str) and finding["evidence"].strip(),
+                "evidenza qualita mancante")
+        if finding["severity"] == "blocking":
+            has_blocking_quality = True
+    verdict = "approve" if (passed and not has_blocking_quality) else "changes"
     require(report["verdict"] == verdict, "verdetto incoerente con gli esiti")
     print(f"{sha}\t{verdict}\t{reviewer}")
 except (ValueError, OSError) as exc:
@@ -8113,6 +8211,13 @@ def recurring_problems(tasks):
                                  if isinstance(item, dict) and item.get("outcome") != "passato"
                                  and isinstance(item.get("evidence"), str)] if isinstance(data, dict) else []
                     where = f"[{task}, giro {round_number}](../../{review})"
+                    if isinstance(data, dict):
+                        for qf in data.get("quality_findings", []):
+                            if isinstance(qf, dict) and qf.get("severity") == "blocking":
+                                qcat = qf.get("category")
+                                qkey = label(qcat if isinstance(qcat, str) and qcat.strip() else str(qf.get("evidence") or ""))
+                                if qkey:
+                                    problems["revisione", qkey].add(where)
                 for evidence in evidences:
                     category = re.search(r"\bcategoria=([\w.-]+)", evidence)
                     key = label(category[1] if category else evidence)
@@ -8586,6 +8691,24 @@ cmd_brief() {
   fi
   echo "Criteri:"
   awk '/^##[ \t]/{s=($0 ~ /^##[ \t]+Criteri di accettazione/); next} s && /^[ \t]*[-*+][ \t]+\[[ xX]\]/{print "  " $0}' "$tf"
+  if [ "$role" = worker ]; then
+    cat <<'EOF'
+Autonomia di esecuzione (post-claim):
+  - Check iniziale unico (al claim/worktree): verifica subito preflight/requires, fattibilita build e test, policy rami/REQUIRE_HUMAN_TEST ed eventuali ambiguita bloccanti della spec; raccogli in un colpo solo eventuali permessi o chiarimenti necessari.
+  - Esecuzione autonoma fino al termine: superato il check iniziale, procedi senza chiedere conferme intermedie per implementazione, test mirati, commit sul ramo task, submit, deliver, revisione indipendente, eventuali giri di correzione su changes-requested (entro il budget) e finish (se REQUIRE_HUMAN_TEST=0).
+  - Unici stop ammessi: blocco tecnico/toolchain non risolvibile, ambiguita reale di requisito, esaurimento budget revisione (authorize-review) oppure gate umano finale (REQUIRE_HUMAN_TEST=1).
+EOF
+  fi
+  if [ "$role" = revisore ]; then
+    cat <<'EOF'
+Checklist qualita (gate di revisione, proporzionata al perimetro del diff):
+  - Proporzionalita e semplicita: complessita proporzionata al requisito (niente flag mutabili sparsi, coroutine/stati ridondanti o astrazioni inutili).
+  - Nessuna duplicazione introdotta: la logica nuova non duplica estrazioni/calcoli gia presenti nello stesso file o modulo.
+  - Nessun dead code: nessun metodo, proprieta, parametro o import inutilizzato introdotto dal task.
+  - Coerenza modello di stato / architettura locale: unica fonte di verita coerente con i pattern del repository (niente mix reattivo/imperativo incoerente).
+  - Regola blocking vs advisory (quality_findings): usa severity="blocking" (con category in qualita|complessita|duplicazione|dead-code|architettura e location file:righe) solo per rilievi concreti introdotti dal diff del task (richiede verdict="changes" anche se tutti gli AC-* sono passato); usa severity="advisory" per miglioramenti opzionali o codice preesistente fuori scope (mai blocco su codice non toccato dal task).
+EOF
+  fi
 }
 
 usage() { cat <<EOF
@@ -8725,14 +8848,44 @@ esac
         }
       }
     },
+    "quality_findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["severity", "category", "location", "evidence"],
+        "properties": {
+          "severity": { "enum": ["blocking", "advisory"] },
+          "category": { "enum": ["qualita", "complessita", "duplicazione", "dead-code", "architettura"] },
+          "location": { "type": "string", "pattern": "\\S" },
+          "evidence": { "type": "string", "pattern": "\\S" }
+        }
+      }
+    },
     "verdict": { "enum": ["approve", "changes"] }
   },
   "if": { "properties": { "verdict": { "const": "approve" } } },
   "then": {
-    "properties": { "criteria": { "items": { "properties": { "outcome": { "const": "passato" } } } } }
+    "properties": {
+      "criteria": { "items": { "properties": { "outcome": { "const": "passato" } } } },
+      "quality_findings": { "items": { "properties": { "severity": { "const": "advisory" } } } }
+    }
   },
   "else": {
-    "properties": { "criteria": { "contains": { "properties": { "outcome": { "enum": ["fallito", "non verificabile"] } } } } }
+    "anyOf": [
+      {
+        "properties": {
+          "criteria": { "contains": { "properties": { "outcome": { "enum": ["fallito", "non verificabile"] } } } }
+        },
+        "required": ["criteria"]
+      },
+      {
+        "properties": {
+          "quality_findings": { "contains": { "properties": { "severity": { "const": "blocking" } } } }
+        },
+        "required": ["quality_findings"]
+      }
+    ]
   }
 }
 ```
@@ -8983,7 +9136,7 @@ Gate obbligatorio pre-implementazione: prima di scrivere codice o consumare toke
 
 ## Criteri di accettazione
 - [ ] AC-1: Comportamento osservabile da verificare.
-- [ ] AC-2: Build e test passano, nessuna regressione.
+- [ ] AC-2: Build e test passano, nessuna regressione (soluzione semplice, senza duplicazione o dead code nel diff).
 
 ## Note
 
@@ -9494,12 +9647,21 @@ con `--status` per ogni verifica di blocco obbligatoria.
    Per usare un’altra cartella, passa il percorso dopo l’ID. Fornisce al worker il brief
    con SHA di partenza e file autorizzati. Per ogni task apre una sessione nuova.
 2. Nella worktree, **prima di scrivere codice o consumare token**, il worker esegue
-   il gate preliminare obbligatorio di fattibilità: verifica che build e suite di test
-   richieste siano effettivamente eseguibili nell’ambiente corrente. Se manca la toolchain
-   o un prerequisito bloccante (es. Xcode non aggiornato), si ferma subito e segnala il
-   blocco senza modificare file. Superata la verifica, implementa il task, esegue le
-   prove assegnate, committa i file autorizzati e pubblica con
-   `bash tools/task.sh submit <task>` da un checkout pulito.
+   il **check iniziale unico (front-load di permessi e verifiche)**: verifica
+   `preflight`/`requires`, che build e suite di test richieste siano effettivamente
+   eseguibili nell’ambiente corrente, la policy dei rami / `REQUIRE_HUMAN_TEST` ed
+   eventuali ambiguità bloccanti della spec. Se manca la toolchain, un permesso o un
+   prerequisito bloccante (es. Xcode non aggiornato), si ferma subito all’inizio e
+   raccoglie in un colpo solo ciò che serve senza modificare file.
+   **Autonomia fino al termine (post-claim)**: una volta che la spec è congelata e
+   il check iniziale del task è superato, il flusso procede **in piena autonomia senza
+   chiedere conferme intermedie all’utente** su implementazione, esecuzione test,
+   commit dei file autorizzati, `bash tools/task.sh submit <task>`, `deliver`,
+   revisione indipendente, eventuali giri di correzione su `changes-requested`
+   (entro il budget giri) e `finish` (quando `REQUIRE_HUMAN_TEST=0`). Le uniche
+   interruzioni ammesse durante il task sono: blocco tecnico/toolchain non risolvibile,
+   ambiguità reale di requisito, esaurimento del budget di revisione
+   (`authorize-review`) oppure il gate umano finale (`REQUIRE_HUMAN_TEST=1`).
    Restituisce SHA completo e nota. I metadati in `specs/`, `tasks/` e
    `.taskflow` si gestiscono dal ramo di integrazione.
 3. Dal ramo base l’orchestratore registra la consegna e libera lo slot del worker.
@@ -9522,8 +9684,22 @@ con `--status` per ogni verifica di blocco obbligatoria.
    per i task storici privi di ID. Usa lo schema `review-report.schema.json`
    nel progetto installato oppure `scaffold/common/review-report.schema.json`
    nel repository della skill. Il referto contiene `task`, `round`, `sha`, `reviewer`,
-   `criteria` (con `id`, `outcome`, `evidence`) e `verdict`.
-   Usa `approve` solo se tutti i criteri sono passati.
+   `criteria` (con `id`, `outcome`, `evidence`), l’array opzionale `quality_findings`
+   (oggetti con `severity` in `blocking|advisory`, `category` in
+   `qualita|complessita|duplicazione|dead-code|architettura`, `location` `file[:righe]`
+   ed `evidence`) e `verdict`.
+   **Gate di qualità del codice**: sul perimetro del diff verifica sempre
+   (1) proporzionalità e semplicità (niente flag mutabili sparsi, stati/coroutine
+   ridondanti o astrazioni inutili), (2) nessuna duplicazione introdotta,
+   (3) nessun dead code, (4) coerenza del modello di stato e dell’architettura
+   locale (unica fonte di verità, niente mix reattivo/imperativo incoerente).
+   Usa `severity: "blocking"` solo per rilievi concreti introdotti dal diff del task
+   e `severity: "advisory"` per suggerimenti opzionali o debito preesistente fuori
+   scope (mai bloccare su codice non toccato dal task).
+   Usa `approve` solo se tutti i criteri sono `passato` **e** non esistono
+   `quality_findings` con `severity: "blocking"`; altrimenti usa `changes`
+   (anche quando tutti gli `AC-*` funzionali sono `passato` ma esiste almeno un
+   rilievo di qualità `blocking`).
 5. L’orchestratore importa il referto dal ramo base con
    `bash tools/task.sh review <task> --report <file-json>`.
    Se il task è `changes-requested`, una correzione richiede un nuovo `claim`
@@ -9783,6 +9959,13 @@ revisione indipendente), mentre la *verifica manuale* e l'*autorizzazione a
 merge/push* spettano all'umano tramite `bash tools/task.sh confirm-test <task>`
 prima di `finish`. Il bypass `--skip-human-test` è consentito solo su istruzione
 esplicita dell'utente.
+
+**Autonomia del task dopo il check iniziale:** una volta approvata e congelata la
+spec e preso in carico un task, concentra tutti i check e gli eventuali permessi o
+chiarimenti bloccanti **all'inizio** (preflight, fattibilità build/test, policy rami);
+superato il check iniziale, conduci il task in autonomia fino al termine senza
+richieste intermedie all'utente (fermandoti solo per blocchi reali, escalation a
+budget esaurito o gate finale `REQUIRE_HUMAN_TEST=1`).
 ```
 
 ### `CLAUDE.md (generico)`

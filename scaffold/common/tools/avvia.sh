@@ -235,6 +235,10 @@ if [ "${opened:-0}" = 0 ]; then
     "$actual_port:127.0.0.1:$actual_port" "$(id -un)@$host"
 fi
 printf 'Passi successivi: usa bash tools/task.sh available per i task lavorabili e bash tools/task.sh board per le decisioni.\n'
+here_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+if [ -f "$here_dir/task.sh" ]; then
+  bash "$here_dir/task.sh" check-update || true
+fi
 if [ -n "$role" ]; then
   launcher="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/task-herdr.sh"
   [ -f "$launcher" ] || die "Manca task-herdr.sh accanto ad avvia.sh."

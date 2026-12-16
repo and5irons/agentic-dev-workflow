@@ -4661,6 +4661,85 @@ _factory_version() {
   printf ''
 }
 
+# Controllo non bloccante di nuove release GitHub alla prima apertura CLI (SPEC-044 RF-1).
+_check_factory_update() {
+  [ "${TASKFLOW_NO_UPDATE_CHECK:-0}" != 1 ] || return 0
+  case "${CI:-}" in 1|true|TRUE|yes) return 0 ;; esac
+  command -v python3 >/dev/null 2>&1 || return 0
+  local cur gdir cache_file url ttl
+  cur="$(_factory_version)"
+  [ -n "$cur" ] || return 0
+  gdir="$(git rev-parse --git-common-dir 2>/dev/null || true)"
+  [ -n "$gdir" ] || return 0
+  cache_file="$gdir/taskflow-update-check"
+  url="${TASKFLOW_UPDATE_URL:-https://api.github.com/repos/and5irons/agentic-dev-workflow/releases/latest}"
+  ttl="${TASKFLOW_UPDATE_TTL:-86400}"
+  python3 - "$cur" "$cache_file" "$url" "$ttl" <<'PYUPD' >&2 2>/dev/null || true
+import json, os, re, sys, time, urllib.request, urllib.error
+
+cur, cache_file, url, ttl_s = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+try:
+    ttl = max(0, int(ttl_s))
+except ValueError:
+    ttl = 86400
+
+def ver_tuple(v):
+    nums = [int(x) for x in re.findall(r"\d+", (v or "").lstrip("vV"))]
+    return tuple(nums) if nums else (0,)
+
+now = int(time.time())
+latest = ""
+from_cache = False
+try:
+    cached = json.load(open(cache_file, encoding="utf-8"))
+    if isinstance(cached, dict) and isinstance(cached.get("checked_at"), int):
+        if ttl > 0 and (now - cached["checked_at"]) < ttl:
+            latest = str(cached.get("latest") or "").strip()
+            from_cache = True
+except (OSError, ValueError):
+    pass
+
+def fetch_latest(endpoint):
+    req = urllib.request.Request(endpoint, headers={"User-Agent": "agentic-dev-workflow-cli", "Accept": "application/vnd.github+json"})
+    with urllib.request.urlopen(req, timeout=2) as resp:
+        payload = json.loads(resp.read().decode("utf-8", errors="replace"))
+    if isinstance(payload, dict) and isinstance(payload.get("tag_name"), str):
+        return payload["tag_name"].strip()
+    if isinstance(payload, list):
+        tags = [item.get("name", "").strip() for item in payload if isinstance(item, dict) and item.get("name")]
+        if tags:
+            return sorted(tags, key=ver_tuple, reverse=True)[0]
+    return ""
+
+if not from_cache:
+    try:
+        latest = fetch_latest(url)
+    except urllib.error.HTTPError as err:
+        if err.code == 404 and url.endswith("/releases/latest"):
+            try:
+                latest = fetch_latest(url[:-len("/releases/latest")] + "/tags?per_page=10")
+            except Exception:
+                latest = ""
+        else:
+            latest = ""
+    except Exception:
+        latest = ""
+    try:
+        with open(cache_file, "w", encoding="utf-8") as fh:
+            json.dump({"checked_at": now, "latest": latest}, fh)
+    except OSError:
+        pass
+
+if latest and ver_tuple(latest) > ver_tuple(cur):
+    disp_latest = latest if latest.startswith(("v", "V")) else f"v{latest}"
+    disp_cur = cur if cur.startswith(("v", "V")) else f"v{cur}"
+    print(
+        f"ℹ Nuova release di agentic-dev-workflow disponibile: {disp_latest} (installata: {disp_cur}). "
+        f"Aggiorna con: install.sh --upgrade"
+    )
+PYUPD
+}
+
 # Riepilogo dell'ultimo referto di revisione per task in board --json (SPEC-043 RF-4).
 # Emette: RV\t<task_id>\t<reason>\t<quality_blocking>\t<quality_advisory>
 _board_reviews() {
@@ -8821,6 +8900,16 @@ if state_split && [ "$cmd" != check ]; then
 fi
 [ "$cmd" != submit ] || state_view submit
 case "$cmd" in
+  check|check-update|help|-h|--help) ;;
+  *)
+    case " $* " in
+      *" --json "*) ;;
+      *) _check_factory_update ;;
+    esac
+    ;;
+esac
+case "$cmd" in
+  check-update) _check_factory_update ;;
   block-check)
     cmd_block_check "$@"
     # --status e --abandon non chiudono nulla: restano senza scritture.

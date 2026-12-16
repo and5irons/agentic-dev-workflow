@@ -81,11 +81,11 @@ git -C "$REPO" add -- specs/ tasks/
 git -C "$REPO" commit -qm 'spec: SPEC-002'
 (cd "$REPO" && TASKFLOW_ME="dev@mac" bash tools/task.sh freeze SPEC-002 >/dev/null)
 
-# File sessione JSONL fittizio con storico preesistente (20000 token che NON devono finire su T-002-01)
+# File sessione JSONL fittizio con storico preesistente (20000 net + 100000 cache che NON devono finire su T-002-01)
 SESS="$TMP/session.jsonl"
-printf '{"message":{"model":"gemini-4-neon","usage":{"totalTokens":20000}}}\n' > "$SESS"
+printf '{"message":{"model":"gemini-4-neon","usage":{"input":18000,"output":2000,"cacheRead":100000,"totalTokens":120000}}}\n' > "$SESS"
 
-# --- T-002-01: claim segna baseline 20000 -> lavoro +4000 -> deliver -> review +1000 -> finish ---
+# --- T-002-01: claim segna baseline -> lavoro +4000 net (+50000 cache) -> deliver -> review +1000 net (+20000 cache) -> finish ---
 (
   cd "$REPO"
   PI_MODEL="gemini-4-neon" PI_SESSION_FILE="$SESS" TASKFLOW_ME="alice/worker@mac-a" bash tools/task.sh claim T-002-01 >/dev/null
@@ -97,9 +97,9 @@ git -C "$WT1" add -- src/f-01.txt
 git -C "$WT1" commit -qm "T-002-01: one"
 SHA1="$(git -C "$WT1" rev-parse HEAD)"
 
-# Aggiunge 4000 token al file sessione durante il lavoro di T-002-01
-printf '{"message":{"model":"gemini-4-neon","usage":{"totalTokens":2500}}}\n' >> "$SESS"
-printf '{"message":{"model":"gemini-4-neon","usage":{"totalTokens":1500}}}\n' >> "$SESS"
+# Aggiunge 4000 token netti (2000+500+1000+500) e 50000 cacheRead al file sessione durante il lavoro di T-002-01
+printf '{"message":{"model":"gemini-4-neon","usage":{"input":2000,"output":500,"cacheRead":30000,"totalTokens":32500}}}\n' >> "$SESS"
+printf '{"message":{"model":"gemini-4-neon","usage":{"input":1000,"output":500,"cacheRead":20000,"totalTokens":21500}}}\n' >> "$SESS"
 
 (
   cd "$REPO"
@@ -107,8 +107,8 @@ printf '{"message":{"model":"gemini-4-neon","usage":{"totalTokens":1500}}}\n' >>
     bash tools/task.sh deliver T-002-01 "$SHA1" "alice/worker@mac-a" "consegna T-002-01" >/dev/null
 )
 
-# Aggiunge 1000 token per la review con modello diverso
-printf '{"message":{"model":"claude-sonnet-5.5","usage":{"totalTokens":1000}}}\n' >> "$SESS"
+# Aggiunge 1000 token netti e 20000 cacheRead per la review con modello diverso
+printf '{"message":{"model":"claude-sonnet-5.5","usage":{"input":800,"output":200,"cacheRead":20000,"totalTokens":21000}}}\n' >> "$SESS"
 cat > "$TMP/r1.json" <<EOF
 {"task":"T-002-01","round":1,"sha":"$SHA1","reviewer":"bob/rev@mac-b","criteria":[{"id":"AC-1","outcome":"passato","evidence":"ok"}],"verdict":"approve"}
 EOF
@@ -183,15 +183,18 @@ assert t1["review_model"] == "claude-sonnet-5.5", t1
 assert t1["reviewer"] == "bob/rev@mac-b", t1
 assert t1["owner"] == "alice/worker@mac-a", t1
 assert t1["tokens"] == 5000, t1
+assert t1["cache_tokens"] == 70000, t1
 
 t2 = by_id["T-002-02"]
 assert t2["model"] == "gpt-5.4", t2
 assert t2["review_model"] == "explicit-rev", t2
 assert t2["reviewer"] == "bob/rev@mac-b", t2
 assert t2["tokens"] == 1500, t2
+assert t2["cache_tokens"] is None, t2
 
 t3 = by_id["T-002-03"]
 assert t3["tokens"] is None, t3
+assert t3["cache_tokens"] is None, t3
 assert t3["reviewer"] == "bob/rev@mac-b", t3
 PY
 ok "board --json espone model, review_model, reviewer, owner e tokens esatti (null se assenti)"

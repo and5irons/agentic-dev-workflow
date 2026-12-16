@@ -2,12 +2,12 @@
 id: T-044-01
 spec: SPEC-044
 title: Raccolta automatica modello e delta token per task e aggregazione board --json
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/worker-1@mac
+claimed_at: 2026-12-16T08:39Z
+branch: task/T-044-01-raccolta-automatica-modello-e-delta-toke
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: 
@@ -50,3 +50,4 @@ Gate obbligatorio pre-implementazione: prima di scrivere codice o consumare toke
 ## Note
 
 ## Log
+- 2026-12-16T08:39Z — andrea/worker-1@mac — claim (era todo)

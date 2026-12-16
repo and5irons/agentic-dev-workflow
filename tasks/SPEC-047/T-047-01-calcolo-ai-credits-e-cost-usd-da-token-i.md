@@ -24,11 +24,16 @@ created_at: 2026-12-16T15:53Z
 # T-047-01 — Calcolo AI credits e cost_usd da token in task.sh, retro e tab Consumi + SKILL.single.md
 
 ## Obiettivo
-Una frase: cosa esiste/funziona alla fine di questo task.
+Calcolare e salvare `cost_usd` e `credits` (derivati da `usage.cost.total` dei token e `CREDIT_USD`, default `0.01`) in `tools/task.sh`, esporli in `board --json`, `task.sh retro` e nel tab `Consumi` di `tools/board-view.py`, allineare `scaffold/common/` e rigenerare `dist/SKILL.single.md`.
 
 ## File toccati
-Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri task paralleli; test nuovi in file dedicati.
-- `path/del/file`
+- `tools/task.sh`
+- `scaffold/common/tools/task.sh`
+- `tools/board-view.py`
+- `scaffold/common/tools/board-view.py`
+- `dist/SKILL.single.md`
+- `tests/test-consumption-tracking.sh`
+- `tests/test-board-consumption-tab.sh`
 
 ## Ambiente richiesto
 Senza `requires:` il task chiede solo git e shell. Altrimenti una riga per capacità, con il motivo:
@@ -42,8 +47,9 @@ Gate obbligatorio pre-implementazione: prima di scrivere codice o consumare toke
   meccanico e i criteri bastano a guidarlo: costa meno token.
 
 ## Criteri di accettazione
-- [ ] AC-1: Comportamento osservabile da verificare.
-- [ ] AC-2: Build e test passano, nessuna regressione.
+- [ ] AC-1: `_usage_mark_baseline` e `_usage_consume_delta` leggono anche `usage.cost.total` da `PI_SESSION_FILE`, calcolano `d_cost` e `d_credits = d_cost / CREDIT_USD` (default `0.01`) e `deliver`/`review`/`release --done` accumulano `cost_usd:` e `credits:` nel frontmatter del task (senza doppio conteggio).
+- [ ] AC-2: `board --json` espone `cost_usd` e `credits` (`null` se assenti), `task.sh retro` include il riepilogo AI credits e costo stimato nella bozza di retrospettiva, e il tab `Consumi` in `board-view.py` mostra AI credits e `$` sia nel riepilogo globale (inclusi modello e agente/macchina) sia per Spec e per singolo task.
+- [ ] AC-3: `scaffold/common/` e `dist/SKILL.single.md` sono allineati; `task.sh check`, `test-consumption-tracking.sh`, `test-board-consumption-tab.sh` e `test-task-model-tokens.sh` passano senza errori.
 
 ## Note
 

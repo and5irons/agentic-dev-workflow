@@ -47,4 +47,8 @@ Da dettagliare in fase di design prima del freeze.
 - Stime arbitrarie o inventate di token quando la misura reale non è osservabile dal client/sessione (in quel caso va indicato `n/d`).
 
 ## 5. Task
-Da generare con `tools/task.sh new-task SPEC-044 "..."` quando verrà approvata la lavorazione della prossima release.
+Generati con `tools/task.sh new-task SPEC-044 "..."`:
+1. `T-044-01` — Raccolta automatica modello e delta token per task (checkpoint sessione `PI_SESSION_FILE`, env modello, `reviewer` e aggregazione `consumption` in `board --json`) + test
+2. `T-044-02` — Tab dedicato `Consumi` in `board-view.py`: riepilogo per modello e agente/macchina + vista gerarchica Spec → Task + test
+3. `T-044-03` — Check automatico nuove release GitHub alla prima apertura CLI (`task.sh` / `avvia.sh`) con cache/TTL e degradazione offline + test
+4. `T-044-04` — Release note sintetiche `RELEASE_NOTES.md` (una frase per item versione per versione), allineamento `scaffold/common/` e rigenerazione `dist/SKILL.single.md`

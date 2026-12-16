@@ -24,11 +24,14 @@ created_at: 2026-12-16T07:53Z
 # T-043-04 — Allineamento scaffold, rigenerazione SKILL.single.md, suite completa e preparazione 0.7.1
 
 ## Obiettivo
-Una frase: cosa esiste/funziona alla fine di questo task.
+Verificare l'allineamento tra radice e `scaffold/common/`, rigenerare `dist/SKILL.single.md`, eseguire la suite completa di test e preparare i metadati della release `0.7.1` (`VERSION`, `tools/VERSION`, `CHANGELOG.md`).
 
 ## File toccati
-Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri task paralleli; test nuovi in file dedicati.
-- `path/del/file`
+- `VERSION`
+- `tools/VERSION`
+- `scaffold/common/tools/VERSION`
+- `CHANGELOG.md`
+- `dist/SKILL.single.md`
 
 ## Ambiente richiesto
 Senza `requires:` il task chiede solo git e shell. Altrimenti una riga per capacità, con il motivo:
@@ -42,8 +45,9 @@ Gate obbligatorio pre-implementazione: prima di scrivere codice o consumare toke
   meccanico e i criteri bastano a guidarlo: costa meno token.
 
 ## Criteri di accettazione
-- [ ] AC-1: Comportamento osservabile da verificare.
-- [ ] AC-2: Build e test passano, nessuna regressione.
+- [ ] AC-1: `VERSION`, `tools/VERSION` e `scaffold/common/tools/VERSION` sono allineati a `0.7.1` e `CHANGELOG.md` documenta le novità della `0.7.1`.
+- [ ] AC-2: `dist/SKILL.single.md` è rigenerato con `python3 tools/build-single.py` e allineato allo scaffold.
+- [ ] AC-3: `bash tools/task.sh check` e l'intera suite di test (`tests/test.sh` e tutti i `tests/test-*.sh`) passano senza errori.
 
 ## Note
 

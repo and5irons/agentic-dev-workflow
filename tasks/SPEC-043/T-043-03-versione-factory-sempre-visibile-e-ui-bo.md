@@ -24,11 +24,17 @@ created_at: 2026-12-16T07:53Z
 # T-043-03 — Versione factory sempre visibile e UI board-view.py per changes qualita vs funzionale
 
 ## Obiettivo
-Una frase: cosa esiste/funziona alla fine di questo task.
+Distribuire `tools/VERSION` (anche via `install.sh --upgrade`), esporre `factory_version` e il riepilogo qualità/motivo `changes` in `task.sh board --json`, e renderli sempre visibili nella dashboard `board-view.py`.
 
 ## File toccati
-Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri task paralleli; test nuovi in file dedicati.
-- `path/del/file`
+- `tools/VERSION`
+- `scaffold/common/tools/VERSION`
+- `install.sh`
+- `tools/task.sh`
+- `scaffold/common/tools/task.sh`
+- `tools/board-view.py`
+- `scaffold/common/tools/board-view.py`
+- `tests/test-board-version-and-quality.sh`
 
 ## Ambiente richiesto
 Senza `requires:` il task chiede solo git e shell. Altrimenti una riga per capacità, con il motivo:
@@ -42,8 +48,10 @@ Gate obbligatorio pre-implementazione: prima di scrivere codice o consumare toke
   meccanico e i criteri bastano a guidarlo: costa meno token.
 
 ## Criteri di accettazione
-- [ ] AC-1: Comportamento osservabile da verificare.
-- [ ] AC-2: Build e test passano, nessuna regressione.
+- [ ] AC-1: `tools/VERSION` e `scaffold/common/tools/VERSION` sono presenti e `install.sh` li installa/aggiorna con policy `always` (anche in `--upgrade`) senza invalidare i referti storici in `reviews/`.
+- [ ] AC-2: `task.sh board --json` espone `factory_version` e, per i task con referto, `review_changes_reason` (`qualita`, `funzionale`, `funzionale+qualita`, o `null`), `quality_blocking` e `quality_advisory`.
+- [ ] AC-3: `board-view.py` mostra sempre la versione della factory nell'header principale e nella testata del progetto, e distingue visivamente nei task `da_correggere` se il `changes` è dovuto a qualità/design vs fallimento funzionale (o entrambi).
+- [ ] AC-4: `tests/test-board-version-and-quality.sh` verifica versione in dashboard, upgrade pulito e distinzione `changes` qualità vs funzionale.
 
 ## Note
 

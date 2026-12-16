@@ -97,9 +97,9 @@ git -C "$WT1" add -- src/f-01.txt
 git -C "$WT1" commit -qm "T-002-01: one"
 SHA1="$(git -C "$WT1" rev-parse HEAD)"
 
-# Aggiunge 4000 token netti (2000+500+1000+500) e 50000 cacheRead al file sessione durante il lavoro di T-002-01
-printf '{"message":{"model":"gemini-4-neon","usage":{"input":2000,"output":500,"cacheRead":30000,"totalTokens":32500}}}\n' >> "$SESS"
-printf '{"message":{"model":"gemini-4-neon","usage":{"input":1000,"output":500,"cacheRead":20000,"totalTokens":21500}}}\n' >> "$SESS"
+# Aggiunge 4000 token netti (2000+500+1000+500), 50000 cacheRead e $0.25 ($0.15+$0.10) al file sessione
+printf '{"message":{"model":"gemini-4-neon","usage":{"input":2000,"output":500,"cacheRead":30000,"totalTokens":32500,"cost":{"total":0.15}}}}\n' >> "$SESS"
+printf '{"message":{"model":"gemini-4-neon","usage":{"input":1000,"output":500,"cacheRead":20000,"totalTokens":21500,"cost":{"total":0.10}}}}\n' >> "$SESS"
 
 (
   cd "$REPO"
@@ -107,8 +107,8 @@ printf '{"message":{"model":"gemini-4-neon","usage":{"input":1000,"output":500,"
     bash tools/task.sh deliver T-002-01 "$SHA1" "alice/worker@mac-a" "consegna T-002-01" >/dev/null
 )
 
-# Aggiunge 1000 token netti e 20000 cacheRead per la review con modello diverso
-printf '{"message":{"model":"claude-sonnet-5.5","usage":{"input":800,"output":200,"cacheRead":20000,"totalTokens":21000}}}\n' >> "$SESS"
+# Aggiunge 1000 token netti, 20000 cacheRead e $0.05 per la review con modello diverso
+printf '{"message":{"model":"claude-sonnet-5.5","usage":{"input":800,"output":200,"cacheRead":20000,"totalTokens":21000,"cost":{"total":0.05}}}}\n' >> "$SESS"
 cat > "$TMP/r1.json" <<EOF
 {"task":"T-002-01","round":1,"sha":"$SHA1","reviewer":"bob/rev@mac-b","criteria":[{"id":"AC-1","outcome":"passato","evidence":"ok"}],"verdict":"approve"}
 EOF
@@ -184,6 +184,8 @@ assert t1["reviewer"] == "bob/rev@mac-b", t1
 assert t1["owner"] == "alice/worker@mac-a", t1
 assert t1["tokens"] == 5000, t1
 assert t1["cache_tokens"] == 70000, t1
+assert abs(t1["cost_usd"] - 0.30) < 0.001, t1
+assert abs(t1["credits"] - 30.0) < 0.05, t1
 
 t2 = by_id["T-002-02"]
 assert t2["model"] == "gpt-5.4", t2

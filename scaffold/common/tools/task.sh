@@ -3906,12 +3906,14 @@ _release_apply() {
       RELEASE_MODEL="$(_detect_runtime_model)"
     fi
     if [ -z "${RELEASE_TOKENS:-}" ]; then
-      local _u_out _u_net _u_cache
+      local _u_out _u_net _u_cache _u_cost _u_cred
       _u_out="$(_usage_consume_delta "$ID")"
       if [ -n "$_u_out" ]; then
-        IFS=$'\t' read -r _u_net _u_cache <<< "$_u_out"
+        IFS=$'\t' read -r _u_net _u_cache _u_cost _u_cred <<< "$_u_out"
         [ "${_u_net:-0}" -gt 0 ] 2>/dev/null && RELEASE_TOKENS="$_u_net"
         [ "${_u_cache:-0}" -gt 0 ] 2>/dev/null && _task_add_cache_tokens "$tf" "$_u_cache"
+        [ -n "${_u_cost:-}" ] && _task_add_float_field "$tf" cost_usd "$_u_cost" 4
+        [ -n "${_u_cred:-}" ] && _task_add_float_field "$tf" credits "$_u_cred" 2
       fi
     fi
     [ -z "${RELEASE_MODEL:-}" ] || fm_set "$tf" model "$RELEASE_MODEL"
@@ -4498,19 +4500,21 @@ END { completed = ""
       f["review_round"], f["target"], files "\t" f["level"] "\t" f["external_spec"] "\t" f["external_id"] \
       "\t" f["pr_url"] "\t" f["integration_commit"] "\t" f["repo"] "\t" f["estimate"] "\t" completed
       if (kind == "S") printf "\t%s\t%s\t%s", f["spec_type"], f["base_branch"], f["merge_into"]
-      else printf "\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s", f["backport_pending"], f["skills"], f["manual_test_commit"], f["manual_test_by"], f["manual_test_at"], mod, f["review_model"], tok, f["cache_tokens"] }'
+      else printf "\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s", f["backport_pending"], f["skills"], f["manual_test_commit"], f["manual_test_by"], f["manual_test_at"], mod, f["review_model"], tok, f["cache_tokens"], f["cost_usd"], f["credits"] }'
 
 # Una riga per spec (S) e per task (T); i task hanno in coda sha, ora e pubblicazione del ramo,
 # i commit propri del ramo rispetto al ramo di integrazione e, con FINISH_MODE=pr, PR, commit di
 # integrazione e se questo è già nel ramo di integrazione. Poi una riga per corsia (L).
 _board_rows() {
-  local ref="$1" sref="${2:-$1}" path row br head pub own lref level xspec xid pr ic merged trepo gd cref name est completed pending skills mtc mtby mtat tmodel rmodel tok ctok
+  local ref="$1" sref="${2:-$1}" path row br head pub own lref level xspec xid pr ic merged trepo gd cref name est completed pending skills mtc mtby mtat tmodel rmodel tok ctok tcost tcred
   git ls-tree -r --name-only "$sref" -- "$SPECS_DIR" "$TASKS_DIR" 2>/dev/null | while IFS= read -r path; do
     case "$path" in
       "$SPECS_DIR"/SPEC-*/*) ;;
       "$SPECS_DIR"/SPEC-*.md) git show "$sref:$path" | awk -v kind=S "$_BOARD_FM_AWK"; printf '\t\t\t\t\n' ;;
       "$TASKS_DIR"/SPEC-*/T-*.md)
         row="$(git show "$sref:$path" | awk -v kind=T "$_BOARD_FM_AWK")"
+        tcred="${row##*	}"; row="${row%	*}"
+        tcost="${row##*	}"; row="${row%	*}"
         ctok="${row##*	}"; row="${row%	*}"
         tok="${row##*	}"; row="${row%	*}"
         rmodel="${row##*	}"; row="${row%	*}"
@@ -4548,7 +4552,7 @@ _board_rows() {
         [ -n "$head" ] || head="$(printf '\t')"
         merged=0
         if [ -n "$ic" ] && [ -n "$gd" ] && git -C "$gd" merge-base --is-ancestor "$ic" "$cref" 2>/dev/null; then merged=1; fi
-        printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$row" "$head" "$pub" "$own" "$level" "$xspec" "$xid" "$pr" "$ic" "$merged" "$trepo" "$est" "$completed" "$pending" "$skills" "$mtc" "$mtby" "$mtat" "$tmodel" "$rmodel" "$tok" "$ctok" ;;
+        printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$row" "$head" "$pub" "$own" "$level" "$xspec" "$xid" "$pr" "$ic" "$merged" "$trepo" "$est" "$completed" "$pending" "$skills" "$mtc" "$mtby" "$mtat" "$tmodel" "$rmodel" "$tok" "$ctok" "$tcost" "$tcred" ;;
     esac
   done
   # Repo fratelli dichiarati: nome, ramo base e modalità di finish.
@@ -5331,7 +5335,7 @@ function task_prs(k,   r, n, i, h, s) {
 $1 == "S" { ns++; S_id[ns] = $2; S_title[ns] = $4; S_st[ns] = $5; S_tg[ns] = ($13 == "" ? "corrente" : $13); S_xs[ns] = $16; S_xi[ns] = $17
             S_type[ns] = $23; S_base[ns] = $24; S_merge[ns] = $25
             spec_st[$2] = $5; spec_tg[$2] = S_tg[ns]; spec_xs[$2] = $16; spec_xi[$2] = $17; next }
-$1 == "T" { nt++; for (i = 2; i <= 36; i++) T[nt, i] = $i; task_st[$2] = $5; next }
+$1 == "T" { nt++; for (i = 2; i <= 38; i++) T[nt, i] = $i; task_st[$2] = $5; next }
 $1 == "C" { team_present = 1; team_conf = $2; team_by = $3; team_preset = $4; next }
 $1 == "M" { nm++; for (i = 2; i <= 11; i++) M[nm, i] = $i; next }
 $1 == "R" { nr++; R_name[nr] = $2; R_base[nr] = $3; R_mode[nr] = $4; repo_base[$2] = $3; next }
@@ -5592,7 +5596,7 @@ END {
     printf "%s{\"id\":%s,\"spec\":%s,\"title\":%s,\"status\":%s,\"section\":%s,\"lane\":%s,\"owner\":%s,\"branch\":%s,\"claimed_at\":%s,\"estimate\":%s,\"estimated_end\":%s,\"completed_at\":%s,\"external_spec\":%s,\"external_id\":%s,",
       (k > 1 ? "," : ""), esc(T[k, 2]), esc(T[k, 3]), esc(T[k, 4]), esc(T[k, 5]), esc(T_sec[k]),
       esc(spec_tg[T[k, 3]] == "" ? "corrente" : spec_tg[T[k, 3]]), esc(T[k, 6]), esc(T[k, 7]), esc(T[k, 8]), esc(T_est[k]), esc(T_end[k]), esc(T[k, 27]), esc(T[k, 20]), esc(T[k, 21])
-    printf "\"depends_on\":%s,\"blocked_by\":%s,\"delivered_commit\":%s,\"approved_commit\":%s,\"manual_test_commit\":%s,\"manual_test_by\":%s,\"manual_test_at\":%s,\"review_round\":%s,\"reviewer\":%s,\"review_changes_reason\":%s,\"quality_blocking\":%d,\"quality_advisory\":%d,\"files\":%s,\"level\":%s,\"skills\":%s,\"repo\":%s,\"backport_pending\":%s,\"model\":%s,\"review_model\":%s,\"tokens\":%s,\"cache_tokens\":%s,",
+    printf "\"depends_on\":%s,\"blocked_by\":%s,\"delivered_commit\":%s,\"approved_commit\":%s,\"manual_test_commit\":%s,\"manual_test_by\":%s,\"manual_test_at\":%s,\"review_round\":%s,\"reviewer\":%s,\"review_changes_reason\":%s,\"quality_blocking\":%d,\"quality_advisory\":%d,\"files\":%s,\"level\":%s,\"skills\":%s,\"repo\":%s,\"backport_pending\":%s,\"model\":%s,\"review_model\":%s,\"tokens\":%s,\"cache_tokens\":%s,\"cost_usd\":%s,\"credits\":%s,",
       list(T[k, 9]), list(T_why[k]), esc(T[k, 10]), esc(T[k, 11]), esc(T[k, 30]), esc(T[k, 31]), esc(T[k, 32]), esc(T[k, 12]),
       (RV_reviewer[T[k, 2]] == "" ? "null" : esc(RV_reviewer[T[k, 2]])),
       (RV_reason[T[k, 2]] == "" ? "null" : esc(RV_reason[T[k, 2]])), RV_block[T[k, 2]] + 0, RV_adv[T[k, 2]] + 0,
@@ -5600,7 +5604,9 @@ END {
       list(task_skills(k)), (T[k, 25] == "" ? "null" : esc(T[k, 25])), list(T[k, 28]),
       esc(T[k, 33]), esc(T[k, 34]),
       (T[k, 35] ~ /^[0-9]+$/ && (T[k, 35] + 0) > 0 ? sprintf("%d", T[k, 35] + 0) : "null"),
-      (T[k, 36] ~ /^[0-9]+$/ && (T[k, 36] + 0) > 0 ? sprintf("%d", T[k, 36] + 0) : "null")
+      (T[k, 36] ~ /^[0-9]+$/ && (T[k, 36] + 0) > 0 ? sprintf("%d", T[k, 36] + 0) : "null"),
+      (T[k, 37] ~ /^[0-9]+(\.[0-9]+)?$/ && (T[k, 37] + 0) > 0 ? sprintf("%.4f", T[k, 37] + 0) : "null"),
+      (T[k, 38] ~ /^[0-9]+(\.[0-9]+)?$/ && (T[k, 38] + 0) > 0 ? sprintf("%.2f", T[k, 38] + 0) : "null")
     if (T[k, 23] == "") printf "\"integration\":null,"
     else printf "\"integration\":{\"commit\":%s,\"pr_url\":%s,\"merged\":%s},", esc(T[k, 23]), (T[k, 22] == "" ? "null" : esc(T[k, 22])), (T[k, 24] == "1" ? "true" : "false")
     if (T[k, 15] == "") printf "\"branch_head\":null"
@@ -5796,7 +5802,7 @@ cmd_board() {
     ahead="$(git rev-list --count "$main..$ref" 2>/dev/null || echo 0)"
   fi
   { _board_rows "$ref" "$sref" "$ignore_branches"; _board_team "$sref"; _board_layers "$offline"; _board_sdd "$sref"; _board_reviews "$sref"; } | \
-    BOARD_EXTERNAL_ID_URL="$external_id_url" awk -v mode="$mode" -v schema="$BOARD_SCHEMA" -v factory_version="$(_factory_version)" -v spec_engine="$spec_engine" -v ref="$sref" -v base="$ref" -v kind="$kind" \
+    BOARD_EXTERNAL_ID_URL="$external_id_url" LC_ALL=C awk -v mode="$mode" -v schema="$BOARD_SCHEMA" -v factory_version="$(_factory_version)" -v spec_engine="$spec_engine" -v ref="$sref" -v base="$ref" -v kind="$kind" \
     -v commit="$(git rev-parse "$sref")" -v ctime="$(git log -1 --format=%cI "$sref")" \
     -v fetched="$fetched" -v offline="$offline" -v agentic="$agentic" -v maxw="$maxw" \
     -v require_human_test="$require_human_test" \
@@ -6564,7 +6570,7 @@ import hashlib, json, os, sys
 session_file, store_dir, tid = sys.argv[1], sys.argv[2], sys.argv[3]
 
 def session_totals(path):
-    net, cache = 0, 0
+    net, cache, cost = 0, 0, 0.0
     with open(path, encoding="utf-8", errors="replace") as fh:
         for line in fh:
             try:
@@ -6573,6 +6579,8 @@ def session_totals(path):
                 continue
             if not isinstance(obj, dict):
                 continue
+            if obj.get("type") == "cost-state" and isinstance(obj.get("totalCostUSD"), (int, float)):
+                cost = max(cost, float(obj["totalCostUSD"]))
             u = None
             msg = obj.get("message")
             if isinstance(msg, dict) and isinstance(msg.get("usage"), dict):
@@ -6589,14 +6597,19 @@ def session_totals(path):
                 cache += sum(u[k] for k in cache_keys if isinstance(u.get(k), int) and u[k] >= 0)
             elif isinstance(u.get("totalTokens"), int) and u["totalTokens"] >= 0:
                 net += u["totalTokens"]
-    return net, cache
+            c = u.get("cost")
+            if isinstance(c, dict) and isinstance(c.get("total"), (int, float)) and c["total"] >= 0:
+                cost += float(c["total"])
+            elif isinstance(c, (int, float)) and c >= 0:
+                cost += float(c)
+    return net, cache, cost
 
 os.makedirs(store_dir, exist_ok=True)
 abs_sf = os.path.abspath(session_file)
-cur_net, cur_cache = session_totals(abs_sf)
+cur_net, cur_cache, cur_cost = session_totals(abs_sf)
 sid = hashlib.sha1(abs_sf.encode("utf-8")).hexdigest()[:16]
 s_path = os.path.join(store_dir, f"session-{sid}.json")
-prev_net, prev_cache = 0, 0
+prev_net, prev_cache, prev_cost = 0, 0, 0.0
 try:
     sdata = json.load(open(s_path, encoding="utf-8"))
     if sdata.get("session") == abs_sf:
@@ -6604,31 +6617,41 @@ try:
             prev_net = sdata["last_net"]
         if isinstance(sdata.get("last_cache"), int):
             prev_cache = sdata["last_cache"]
+        if isinstance(sdata.get("last_cost"), (int, float)):
+            prev_cost = float(sdata["last_cost"])
 except (OSError, ValueError):
     pass
 base_net = max(cur_net, prev_net)
 base_cache = max(cur_cache, prev_cache)
+base_cost = max(cur_cost, prev_cost)
 with open(os.path.join(store_dir, f"{tid}.json"), "w", encoding="utf-8") as fh:
-    json.dump({"session": abs_sf, "baseline_net": base_net, "baseline_cache": base_cache}, fh)
+    json.dump({"session": abs_sf, "active": True, "baseline_net": base_net, "baseline_cache": base_cache, "baseline_cost": base_cost}, fh)
 with open(s_path, "w", encoding="utf-8") as fh:
-    json.dump({"session": abs_sf, "last_net": base_net, "last_cache": base_cache}, fh)
+    json.dump({"session": abs_sf, "last_net": base_net, "last_cache": base_cache, "last_cost": base_cost}, fh)
 PYUMARK
 }
 
 _usage_consume_delta() {
-  local tid="$1" sf gdir
+  local tid="$1" sf gdir credit_usd
   sf="$(_usage_session_file)"
   [ -n "$sf" ] || return 0
   command -v python3 >/dev/null 2>&1 || return 0
   gdir="$(git rev-parse --git-common-dir 2>/dev/null || true)"
   [ -n "$gdir" ] || return 0
-  python3 - "$sf" "$gdir/taskflow-usage" "$tid" <<'PYUDELTA' 2>/dev/null || true
-import hashlib, json, os, sys
+  credit_usd="${CREDIT_USD:-0.01}"
+  python3 - "$sf" "$gdir/taskflow-usage" "$tid" "$credit_usd" <<'PYUDELTA' 2>/dev/null || true
+import glob, hashlib, json, os, sys
 
-session_file, store_dir, tid = sys.argv[1], sys.argv[2], sys.argv[3]
+session_file, store_dir, tid, credit_usd_raw = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+try:
+    credit_usd = float(credit_usd_raw)
+    if credit_usd <= 0:
+        credit_usd = 0.01
+except ValueError:
+    credit_usd = 0.01
 
 def session_totals(path):
-    net, cache = 0, 0
+    net, cache, cost = 0, 0, 0.0
     with open(path, encoding="utf-8", errors="replace") as fh:
         for line in fh:
             try:
@@ -6637,6 +6660,8 @@ def session_totals(path):
                 continue
             if not isinstance(obj, dict):
                 continue
+            if obj.get("type") == "cost-state" and isinstance(obj.get("totalCostUSD"), (int, float)):
+                cost = max(cost, float(obj["totalCostUSD"]))
             u = None
             msg = obj.get("message")
             if isinstance(msg, dict) and isinstance(msg.get("usage"), dict):
@@ -6653,16 +6678,32 @@ def session_totals(path):
                 cache += sum(u[k] for k in cache_keys if isinstance(u.get(k), int) and u[k] >= 0)
             elif isinstance(u.get("totalTokens"), int) and u["totalTokens"] >= 0:
                 net += u["totalTokens"]
-    return net, cache
+            c = u.get("cost")
+            if isinstance(c, dict) and isinstance(c.get("total"), (int, float)) and c["total"] >= 0:
+                cost += float(c["total"])
+            elif isinstance(c, (int, float)) and c >= 0:
+                cost += float(c)
+    return net, cache, cost
 
 os.makedirs(store_dir, exist_ok=True)
 abs_sf = os.path.abspath(session_file)
-cur_net, cur_cache = session_totals(abs_sf)
+cur_net, cur_cache, cur_cost = session_totals(abs_sf)
 sid = hashlib.sha1(abs_sf.encode("utf-8")).hexdigest()[:16]
 s_path = os.path.join(store_dir, f"session-{sid}.json")
 t_path = os.path.join(store_dir, f"{tid}.json")
 
-net_bases, cache_bases = [], []
+# Conta quanti task condividono attivamente la stessa sessione in parallelo (ripartizione proporzionale).
+parallel_active = 0
+for p in glob.glob(os.path.join(store_dir, "T-*.json")):
+    try:
+        td = json.load(open(p, encoding="utf-8"))
+        if td.get("session") == abs_sf and td.get("active"):
+            parallel_active += 1
+    except (OSError, ValueError):
+        pass
+divisor = max(1, parallel_active)
+
+net_bases, cache_bases, cost_bases = [], [], []
 try:
     tdata = json.load(open(t_path, encoding="utf-8"))
     if tdata.get("session") == abs_sf:
@@ -6670,6 +6711,8 @@ try:
             net_bases.append(tdata["baseline_net"])
         if isinstance(tdata.get("baseline_cache"), int):
             cache_bases.append(tdata["baseline_cache"])
+        if isinstance(tdata.get("baseline_cost"), (int, float)):
+            cost_bases.append(float(tdata["baseline_cost"]))
 except (OSError, ValueError):
     pass
 try:
@@ -6679,22 +6722,29 @@ try:
             net_bases.append(sdata["last_net"])
         if isinstance(sdata.get("last_cache"), int):
             cache_bases.append(sdata["last_cache"])
+        if isinstance(sdata.get("last_cost"), (int, float)):
+            cost_bases.append(float(sdata["last_cost"]))
 except (OSError, ValueError):
     pass
 
 new_net = max([cur_net] + net_bases) if net_bases else cur_net
 new_cache = max([cur_cache] + cache_bases) if cache_bases else cur_cache
+new_cost = max([cur_cost] + cost_bases) if cost_bases else cur_cost
 with open(t_path, "w", encoding="utf-8") as fh:
-    json.dump({"session": abs_sf, "baseline_net": new_net, "baseline_cache": new_cache}, fh)
+    json.dump({"session": abs_sf, "active": False, "baseline_net": new_net, "baseline_cache": new_cache, "baseline_cost": new_cost}, fh)
 with open(s_path, "w", encoding="utf-8") as fh:
-    json.dump({"session": abs_sf, "last_net": new_net, "last_cache": new_cache}, fh)
+    json.dump({"session": abs_sf, "last_net": new_net, "last_cache": new_cache, "last_cost": new_cost}, fh)
 
-if not net_bases and not cache_bases:
+if not net_bases and not cache_bases and not cost_bases:
     sys.exit(0)
-d_net = max(0, cur_net - max(net_bases)) if net_bases else 0
-d_cache = max(0, cur_cache - max(cache_bases)) if cache_bases else 0
-if d_net > 0 or d_cache > 0:
-    print(f"{d_net}\t{d_cache}")
+d_net = int(round(max(0, cur_net - max(net_bases)) / divisor)) if net_bases else 0
+d_cache = int(round(max(0, cur_cache - max(cache_bases)) / divisor)) if cache_bases else 0
+d_cost = max(0.0, cur_cost - max(cost_bases)) / divisor if cost_bases else 0.0
+d_cred = round(d_cost / credit_usd, 2) if d_cost > 0 else 0.0
+if d_net > 0 or d_cache > 0 or d_cost > 0:
+    cost_s = f"{d_cost:.4f}" if d_cost > 0 else ""
+    cred_s = f"{d_cred:.2f}" if d_cred > 0 else ""
+    print(f"{d_net}\t{d_cache}\t{cost_s}\t{cred_s}")
 PYUDELTA
 }
 
@@ -6714,6 +6764,15 @@ _task_add_cache_tokens() {
   if ! [[ "$cur" =~ ^[0-9]+$ ]]; then cur=0; fi
   new_total=$(( 10#$cur + 10#$delta ))
   fm_set "$file" cache_tokens "$new_total"
+}
+_task_add_float_field() {
+  local file="$1" field="$2" delta="$3" decimals="${4:-2}" cur new_val
+  [[ "$delta" =~ ^[0-9]+(\.[0-9]+)?$ ]] || return 0
+  cur="$(fm_get "$file" "$field")"
+  [[ "$cur" =~ ^[0-9]+(\.[0-9]+)?$ ]] || cur="0"
+  new_val="$(LC_ALL=C awk -v a="$cur" -v b="$delta" -v d="$decimals" 'BEGIN{printf "%.*f", d, a+b}')"
+  LC_ALL=C awk -v v="$new_val" 'BEGIN{exit (v+0 > 0 ? 0 : 1)}' || return 0
+  fm_set "$file" "$field" "$new_val"
 }
 # L'orchestratore registra lo SHA già pubblicato da submit. Nessun aggiornamento
 # ai metadati avviene prima della convalida sullo stato corrente.
@@ -6759,13 +6818,15 @@ _deliver_apply() {
   [ -z "${ACTOR_MODEL:-}" ] || fm_set "$tf" model "$ACTOR_MODEL"
   [ -z "${ACTOR_TOKENS:-}" ] || _task_add_tokens "$tf" "$ACTOR_TOKENS"
   [ -z "${ACTOR_CACHE_TOKENS:-}" ] || _task_add_cache_tokens "$tf" "$ACTOR_CACHE_TOKENS"
+  [ -z "${ACTOR_COST_USD:-}" ] || _task_add_float_field "$tf" cost_usd "$ACTOR_COST_USD" 4
+  [ -z "${ACTOR_CREDITS:-}" ] || _task_add_float_field "$tf" credits "$ACTOR_CREDITS" 2
   log_line "$tf" "deliver $DELIVER_SHA — owner $DELIVER_OWNER — $DELIVER_NOTE — $(actor_log_context "$DELIVER_OWNER")"
   echo "$tf"
 }
 cmd_deliver() {
   require_agentic
   local ID="${1:-}" DELIVER_SHA="${2:-}" DELIVER_OWNER="${3:-}" DELIVER_NOTE="${4:-}"
-  local ACTOR_MEMBER="" ACTOR_MODEL="" ACTOR_TOKENS="" ACTOR_CACHE_TOKENS="" _u_out="" _u_net="" _u_cache=""
+  local ACTOR_MEMBER="" ACTOR_MODEL="" ACTOR_TOKENS="" ACTOR_CACHE_TOKENS="" ACTOR_COST_USD="" ACTOR_CREDITS="" _u_out="" _u_net="" _u_cache="" _u_cost="" _u_cred=""
   [ "$#" -ge 4 ] && [ -n "$ID" ] && is_commit_id "$DELIVER_SHA" &&
     [ -n "$DELIVER_OWNER" ] && [ -n "$DELIVER_NOTE" ] ||
     die 'Uso: task.sh deliver T-NNN-NN <SHA completo> <owner> "nota" [--member <membro>] [--model <modello>] [--tokens <N>]'
@@ -6775,9 +6836,11 @@ cmd_deliver() {
   if [ -z "${ACTOR_TOKENS:-}" ]; then
     _u_out="$(_usage_consume_delta "$ID")"
     if [ -n "$_u_out" ]; then
-      IFS=$'\t' read -r _u_net _u_cache <<< "$_u_out"
+      IFS=$'\t' read -r _u_net _u_cache _u_cost _u_cred <<< "$_u_out"
       [ "${_u_net:-0}" -gt 0 ] 2>/dev/null && ACTOR_TOKENS="$_u_net"
       [ "${_u_cache:-0}" -gt 0 ] 2>/dev/null && ACTOR_CACHE_TOKENS="$_u_cache"
+      [ -n "${_u_cost:-}" ] && ACTOR_COST_USD="$_u_cost"
+      [ -n "${_u_cred:-}" ] && ACTOR_CREDITS="$_u_cred"
     fi
   fi
   case "$DELIVER_OWNER$DELIVER_NOTE" in *$'\n'*|*$'\r'*) die "Owner e nota devono stare su una riga." ;; esac
@@ -6938,6 +7001,8 @@ _review_apply() {
   [ -z "${ACTOR_MODEL:-}" ] || fm_set "$tf" review_model "$ACTOR_MODEL"
   [ -z "${ACTOR_TOKENS:-}" ] || _task_add_tokens "$tf" "$ACTOR_TOKENS"
   [ -z "${ACTOR_CACHE_TOKENS:-}" ] || _task_add_cache_tokens "$tf" "$ACTOR_CACHE_TOKENS"
+  [ -z "${ACTOR_COST_USD:-}" ] || _task_add_float_field "$tf" cost_usd "$ACTOR_COST_USD" 4
+  [ -z "${ACTOR_CREDITS:-}" ] || _task_add_float_field "$tf" credits "$ACTOR_CREDITS" 2
   fm_set "$tf" approved_commit ""
   if [ "$verdict" = approve ]; then
     fm_set "$tf" approved_commit "$sha"
@@ -6949,7 +7014,7 @@ _review_apply() {
 }
 cmd_review() {
   require_agentic
-  local ID="${1:-}" CANDIDATE="" VERDICT="" REASON="" REPORT_JSON="" ACTOR_MEMBER="" ACTOR_MODEL="" ACTOR_TOKENS="" ACTOR_CACHE_TOKENS="" _u_out="" _u_net="" _u_cache=""
+  local ID="${1:-}" CANDIDATE="" VERDICT="" REASON="" REPORT_JSON="" ACTOR_MEMBER="" ACTOR_MODEL="" ACTOR_TOKENS="" ACTOR_CACHE_TOKENS="" ACTOR_COST_USD="" ACTOR_CREDITS="" _u_out="" _u_net="" _u_cache="" _u_cost="" _u_cred=""
   [[ "$ID" =~ ^T-[0-9]+-[0-9]+$ ]] || die "Indica un task valido."
   if [ "${2:-}" = --report ]; then
     [ "$#" -ge 3 ] && [ -f "$3" ] || die "Uso: task.sh review T-NNN-NN --report <file JSON> [--member <membro>] [--model <modello>] [--tokens <N>]"
@@ -6967,9 +7032,11 @@ cmd_review() {
   if [ -z "${ACTOR_TOKENS:-}" ]; then
     _u_out="$(_usage_consume_delta "$ID")"
     if [ -n "$_u_out" ]; then
-      IFS=$'\t' read -r _u_net _u_cache <<< "$_u_out"
+      IFS=$'\t' read -r _u_net _u_cache _u_cost _u_cred <<< "$_u_out"
       [ "${_u_net:-0}" -gt 0 ] 2>/dev/null && ACTOR_TOKENS="$_u_net"
       [ "${_u_cache:-0}" -gt 0 ] 2>/dev/null && ACTOR_CACHE_TOKENS="$_u_cache"
+      [ -n "${_u_cost:-}" ] && ACTOR_COST_USD="$_u_cost"
+      [ -n "${_u_cred:-}" ] && ACTOR_CREDITS="$_u_cred"
     fi
   fi
   lock; require_base; require_clean
@@ -8730,6 +8797,18 @@ def draft_report(content, tasks, comparisons, trace_lines=None):
     metrics.insert(1, "| " + " | ".join("---" for _ in rows[0]) + " |")
     output = [DRAFT_MARKER, f"# Retrospettiva di {spec_id} (bozza)", "",
               f"Misure dallo snapshot Git {snapshot}. Tempi in secondi.", "", *metrics, ""]
+    tot_cred, tot_cost = 0.0, 0.0
+    for _t, (_p, _b) in tasks.items():
+        mc = re.search(r"(?m)^credits:\s*([0-9]+(?:\.[0-9]+)?)\s*$", _b)
+        mu = re.search(r"(?m)^cost_usd:\s*([0-9]+(?:\.[0-9]+)?)\s*$", _b)
+        if mc:
+            tot_cred += float(mc.group(1))
+        if mu:
+            tot_cost += float(mu.group(1))
+    if tot_cred > 0 or tot_cost > 0:
+        cred_fmt = f"{tot_cred:,.2f}".replace(",", "_").replace(".", ",").replace("_", ".")
+        cost_fmt = f"${tot_cost:,.2f}".replace(",", "_").replace(".", ",").replace("_", ".")
+        output.extend([f"Consumi stimati della spec: **{cred_fmt} AI credits** (costo equivalente **{cost_fmt}**).", ""])
     if trace_lines:
         output.extend(["## Copertura requisiti (trace)", "", *trace_lines, ""])
     output.extend(["## Candidati di miglioramento", ""])

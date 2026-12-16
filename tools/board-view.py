@@ -2019,12 +2019,28 @@ def format_tokens_exact(n):
     return "{:,}".format(int(n)).replace(",", ".")
 
 
+def format_credits(v):
+    """Formatta gli AI credits in stile italiano (es. 1.821,50) oppure 'n/d'."""
+    if v is None:
+        return "n/d"
+    return "{:,.2f}".format(float(v)).replace(",", "_").replace(".", ",").replace("_", ".")
+
+
+def format_cost_usd(v):
+    """Formatta il costo stimato in USD (es. $18,22) oppure 'n/d'."""
+    if v is None:
+        return "n/d"
+    return "${:,.2f}".format(float(v)).replace(",", "_").replace(".", ",").replace("_", ".")
+
+
 def render_consumption_panel(tasks, specs_list, repo_filter=""):
     """Tab Consumi: riepilogo per modello e agente/macchina + vista gerarchica Spec -> singoli Task."""
     filtered = [
         t for t in tasks
         if (not repo_filter or repo_matches(t, repo_filter))
-        and (t.get("section") == "fatti" or (isinstance(t.get("tokens"), int) and t.get("tokens") > 0))
+        and (t.get("section") == "fatti"
+             or (isinstance(t.get("tokens"), int) and t.get("tokens") > 0)
+             or (isinstance(t.get("credits"), (int, float)) and t.get("credits") > 0))
     ]
     if not filtered:
         return '<div class="card"><div class="empty-note">Nessun consumo registrato sui task.</div></div>'
@@ -2032,6 +2048,8 @@ def render_consumption_panel(tasks, specs_list, repo_filter=""):
     spec_titles = {s.get("id"): s.get("title") or "" for s in (specs_list or [])}
     total_tok = 0
     total_cache = 0
+    total_credits = 0.0
+    total_cost = 0.0
     measured_tasks = 0
     by_model = {}
     by_agent = {}
@@ -2044,83 +2062,109 @@ def render_consumption_panel(tasks, specs_list, repo_filter=""):
         tok_int = tok if isinstance(tok, int) and tok > 0 else None
         ctok = t.get("cache_tokens")
         ctok_int = ctok if isinstance(ctok, int) and ctok > 0 else 0
-        if tok_int is not None:
-            total_tok += tok_int
+        cred = t.get("credits")
+        cred_f = float(cred) if isinstance(cred, (int, float)) and cred > 0 else 0.0
+        cost = t.get("cost_usd")
+        cost_f = float(cost) if isinstance(cost, (int, float)) and cost > 0 else 0.0
+        if tok_int is not None or cred_f > 0:
+            if tok_int is not None:
+                total_tok += tok_int
             measured_tasks += 1
         total_cache += ctok_int
+        total_credits += cred_f
+        total_cost += cost_f
+
         model_name, _inferred = task_model_info(t)
         m_key = model_name or "n/d"
-        m_acc = by_model.setdefault(m_key, [0, 0])
+        m_acc = by_model.setdefault(m_key, [0, 0, 0.0, 0.0])
         if tok_int is not None:
             m_acc[0] += tok_int
         m_acc[1] += 1
+        m_acc[2] += cred_f
+        m_acc[3] += cost_f
 
         owner_key = (t.get("owner") or "").strip() or "n/d"
-        a_acc = by_agent.setdefault(owner_key, [0, 0, set()])
+        a_acc = by_agent.setdefault(owner_key, [0, 0, set(), 0.0, 0.0])
         if tok_int is not None:
             a_acc[0] += tok_int
         a_acc[1] += 1
         if model_name:
             a_acc[2].add(model_name)
+        a_acc[3] += cred_f
+        a_acc[4] += cost_f
 
     out = ['<div class="card">']
     out.append('<div class="small muted" style="text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px">'
                'Riepilogo consumi</div>')
+    credits_pill = ('<span class="pill mono" title="AI credits derivati dal costo dei token">AI credits: <b>{}</b></span>'.format(
+        e(format_credits(total_credits))) if total_credits > 0 else "")
+    cost_pill = ('<span class="pill mono" title="Costo equivalente stimato a listino">Costo stimato: <b>{}</b></span>'.format(
+        e(format_cost_usd(total_cost))) if total_cost > 0 else "")
     cache_pill = ('<span class="pill mono muted" title="Token riletti dalla prompt cache (cacheRead)">Cache letta: <b>{}</b></span>'.format(
         e(format_tokens_exact(total_cache))) if total_cache > 0 else "")
     out.append('<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:10px">'
+               '{}{}'
                '<span class="pill mono" title="Token netti (input + output + cacheWrite)">Token netti totali: <b>{}</b></span>{}'
                '<span class="pill mono">Task misurati: <b>{}</b> / {}</span>'
                '<span class="pill mono">Spec: <b>{}</b></span></div>'.format(
+                   credits_pill, cost_pill,
                    e(format_tokens_exact(total_tok) if measured_tasks else "n/d"),
                    cache_pill, measured_tasks, len(filtered), len(by_spec)))
 
     model_pills = []
-    for m_key, (m_tok, m_cnt) in sorted(by_model.items(), key=lambda kv: (-kv[1][0], -kv[1][1], kv[0])):
+    for m_key, (m_tok, m_cnt, m_cred, m_cost) in sorted(by_model.items(), key=lambda kv: (-kv[1][2], -kv[1][0], -kv[1][1], kv[0])):
         tok_txt = format_tokens_exact(m_tok) if m_tok > 0 else "n/d"
-        model_pills.append('<span class="pill mono">{} · <b>{}</b> ({} task)</span>'.format(
-            e(m_key), e(tok_txt), m_cnt))
+        extra_c = (" · {} cr ({})".format(format_credits(m_cred), format_cost_usd(m_cost)) if m_cred > 0 else "")
+        model_pills.append('<span class="pill mono">{} · <b>{}</b>{} ({} task)</span>'.format(
+            e(m_key), e(tok_txt), e(extra_c), m_cnt))
     out.append('<div class="small" style="margin-bottom:8px"><span class="muted">Per modello:</span> {}</div>'.format(
         " ".join(model_pills)))
 
     agent_pills = []
-    for a_key, (a_tok, a_cnt, a_models) in sorted(by_agent.items(), key=lambda kv: (-kv[1][0], -kv[1][1], kv[0])):
+    for a_key, (a_tok, a_cnt, a_models, a_cred, a_cost) in sorted(by_agent.items(), key=lambda kv: (-kv[1][3], -kv[1][0], -kv[1][1], kv[0])):
         tok_txt = format_tokens_exact(a_tok) if a_tok > 0 else "n/d"
+        extra_c = (" · {} cr ({})".format(format_credits(a_cred), format_cost_usd(a_cost)) if a_cred > 0 else "")
         m_hint = (" · " + ", ".join(sorted(a_models))) if a_models else ""
-        agent_pills.append('<span class="pill mono" title="Agente / macchina">{} · <b>{}</b> ({} task{})</span>'.format(
-            e(a_key), e(tok_txt), a_cnt, e(m_hint)))
+        agent_pills.append('<span class="pill mono" title="Agente / macchina">{} · <b>{}</b>{} ({} task{})</span>'.format(
+            e(a_key), e(tok_txt), e(extra_c), a_cnt, e(m_hint)))
     out.append('<div class="small"><span class="muted">Per agente / macchina:</span> {}</div>'.format(
         " ".join(agent_pills)))
     out.append('</div>')
 
     def spec_sort_key(item):
         sid, tlist = item
+        s_cred = sum(float(t["credits"]) for t in tlist if isinstance(t.get("credits"), (int, float)) and t["credits"] > 0)
         s_tok = sum(t["tokens"] for t in tlist if isinstance(t.get("tokens"), int) and t["tokens"] > 0)
         m = re.search(r"(\d+)", sid)
         s_num = int(m.group(1)) if m else -1
-        return (0 if s_tok > 0 else 1, -s_tok, -s_num, sid)
+        return (0 if (s_cred > 0 or s_tok > 0) else 1, -s_cred, -s_tok, -s_num, sid)
 
     for sid, tlist in sorted(by_spec.items(), key=spec_sort_key):
         s_tok = sum(t["tokens"] for t in tlist if isinstance(t.get("tokens"), int) and t["tokens"] > 0)
         s_cache = sum(t["cache_tokens"] for t in tlist if isinstance(t.get("cache_tokens"), int) and t["cache_tokens"] > 0)
-        s_measured = sum(1 for t in tlist if isinstance(t.get("tokens"), int) and t["tokens"] > 0)
+        s_cred = sum(float(t["credits"]) for t in tlist if isinstance(t.get("credits"), (int, float)) and t["credits"] > 0)
+        s_cost = sum(float(t["cost_usd"]) for t in tlist if isinstance(t.get("cost_usd"), (int, float)) and t["cost_usd"] > 0)
+        s_measured = sum(1 for t in tlist if (isinstance(t.get("tokens"), int) and t["tokens"] > 0)
+                         or (isinstance(t.get("credits"), (int, float)) and t["credits"] > 0))
         s_title = spec_titles.get(sid, "")
         s_models = {}
         for t in tlist:
             mn, _ = task_model_info(t)
             if mn:
                 s_models[mn] = s_models.get(mn, 0) + (t["tokens"] if isinstance(t.get("tokens"), int) and t["tokens"] > 0 else 0)
-        open_attr = " open" if s_tok > 0 else ""
+        open_attr = " open" if (s_cred > 0 or s_tok > 0) else ""
+        cred_badge = ('<span class="pill mono"><b>{}</b> AI credits ({})</span>'.format(
+            e(format_credits(s_cred)), e(format_cost_usd(s_cost))) if s_cred > 0 else "")
         tok_badge = '<span class="pill mono"><b>{}</b> token netti</span>'.format(
-            e(format_tokens_exact(s_tok))) if s_measured else '<span class="pill mono muted">n/d</span>'
+            e(format_tokens_exact(s_tok))) if s_tok > 0 else ('' if s_cred > 0 else '<span class="pill mono muted">n/d</span>')
         cache_badge = ('<span class="pill mono muted" title="Prompt cache letta (cacheRead)">cache {}</span>'.format(
             e(format_tokens_exact(s_cache))) if s_cache > 0 else "")
         out.append('<section class="card"><details{}>'.format(open_attr))
         out.append('<summary style="display:flex;justify-content:space-between;align-items:center;gap:10px;cursor:pointer">'
                    '<span><b class="mono">{}</b> {}</span>'
-                   '<span class="small" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">{}{}'
+                   '<span class="small" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">{}{}{}'
                    '<span class="pill mono muted">{}/{} misurati</span></span></summary>'.format(
-                       e(sid), e(s_title), tok_badge, cache_badge, s_measured, len(tlist)))
+                       e(sid), e(s_title), cred_badge, tok_badge, cache_badge, s_measured, len(tlist)))
         if s_models:
             sm_pills = " ".join(
                 '<span class="pill mono">{} ({})</span>'.format(
@@ -2129,10 +2173,18 @@ def render_consumption_panel(tasks, specs_list, repo_filter=""):
             )
             out.append('<div class="small muted" style="margin:8px 0 6px">Modelli nella spec: {}</div>'.format(sm_pills))
 
-        for t in sorted(tlist, key=lambda x: (-(x["tokens"] if isinstance(x.get("tokens"), int) else -1), x.get("id") or "")):
+        for t in sorted(tlist, key=lambda x: (-(float(x["credits"]) if isinstance(x.get("credits"), (int, float)) else -1.0),
+                                              -(x["tokens"] if isinstance(x.get("tokens"), int) else -1), x.get("id") or "")):
             tok = t.get("tokens") if isinstance(t.get("tokens"), int) and t["tokens"] > 0 else None
             ctok = t.get("cache_tokens") if isinstance(t.get("cache_tokens"), int) and t["cache_tokens"] > 0 else None
-            pct = int(round((tok / s_tok) * 100)) if (tok is not None and s_tok > 0) else 0
+            tcred = float(t["credits"]) if isinstance(t.get("credits"), (int, float)) and t["credits"] > 0 else None
+            tcost = float(t["cost_usd"]) if isinstance(t.get("cost_usd"), (int, float)) and t["cost_usd"] > 0 else None
+            if tcred is not None and s_cred > 0:
+                pct = int(round((tcred / s_cred) * 100))
+            elif tok is not None and s_tok > 0:
+                pct = int(round((tok / s_tok) * 100))
+            else:
+                pct = 0
             mn, _ = task_model_info(t)
             rm = (t.get("review_model") or "").strip()
             owner = (t.get("owner") or "").strip() or "n/d"
@@ -2147,19 +2199,21 @@ def render_consumption_panel(tasks, specs_list, repo_filter=""):
             if t.get("repo"):
                 meta_bits.append('<span class="pill mono">repo {}</span>'.format(e(t["repo"])))
             bar = ""
-            if tok is not None and s_tok > 0:
+            if pct > 0:
                 bar = ('<span style="display:inline-block;width:64px;height:6px;background:rgba(255,255,255,.08);'
                        'border-radius:3px;overflow:hidden;vertical-align:middle;margin-right:6px">'
                        '<span style="display:block;width:{}%;height:100%;background:var(--accent-hi)"></span></span>'
                        '<span class="small muted mono" style="margin-right:6px">{}%</span>').format(pct, pct)
+            cred_part = ('<b>{} cr</b> <span class="small muted">({})</span> · '.format(
+                e(format_credits(tcred)), e(format_cost_usd(tcost))) if tcred is not None else "")
             cache_hint = (' <span class="small muted" title="Prompt cache letta">(cache {})</span>'.format(
                 e(format_tokens_exact(ctok))) if ctok else "")
             out.append('<div class="row" style="align-items:center">'
                        '<div><span class="mono">{}</span> {}'
                        '<div class="small muted" style="margin-top:4px;display:flex;gap:6px;flex-wrap:wrap">{}</div></div>'
-                       '<div class="mono" style="white-space:nowrap">{}<b>{}</b>{}</div></div>'.format(
+                       '<div class="mono" style="white-space:nowrap">{}{}<b>{}</b>{}</div></div>'.format(
                            e(t.get("id")), e(t.get("title")), "".join(meta_bits),
-                           bar, e(format_tokens_exact(tok)), cache_hint))
+                           bar, cred_part, e(format_tokens_exact(tok)), cache_hint))
         out.append('</details></section>')
     return "".join(out)
 

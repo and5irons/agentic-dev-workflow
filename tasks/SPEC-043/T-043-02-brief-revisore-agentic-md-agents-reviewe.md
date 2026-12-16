@@ -2,7 +2,7 @@
 id: T-043-02
 spec: SPEC-043
 title: Brief revisore, AGENTIC.md, agents/reviewer.md e template: checklist qualita blocking vs advisory
-status: in-review
+status: done
 owner: andrea/worker-1@mac
 claimed_at: 2026-12-16T08:00Z
 branch: task/T-043-02-brief-revisore-agentic-md-agents-reviewe
@@ -62,3 +62,4 @@ Gate obbligatorio pre-implementazione: prima di scrivere codice o consumare toke
 - 2026-12-16T08:00Z — andrea/worker-1@mac — preflight ok
 - 2026-12-16T08:03Z — andrea/worker-1@mac — deliver d9acbef8313d79cacdba3751fb795f4d479487e5 — owner andrea/worker-1@mac — Checklist qualita in brief revisore, AGENTIC.md, reviewer.md e template — persona=andrea — membro=n/d — modello=n/d
 - 2026-12-16T08:03Z — and5irons@andferriw2 — review approve d9acbef8313d79cacdba3751fb795f4d479487e5 — giro 1 — revisore andrea/reviewer@mac — reviews/T-043-02/round-1.json — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-16T08:03Z — andrea/worker-1@mac — done

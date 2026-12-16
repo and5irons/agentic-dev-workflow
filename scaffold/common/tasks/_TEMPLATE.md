@@ -43,7 +43,7 @@ Gate obbligatorio pre-implementazione: prima di scrivere codice o consumare toke
 
 ## Criteri di accettazione
 - [ ] AC-1: Comportamento osservabile da verificare.
-- [ ] AC-2: Build e test passano, nessuna regressione.
+- [ ] AC-2: Build e test passano, nessuna regressione (soluzione semplice, senza duplicazione o dead code nel diff).
 
 ## Note
 

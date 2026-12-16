@@ -8456,6 +8456,16 @@ cmd_brief() {
   fi
   echo "Criteri:"
   awk '/^##[ \t]/{s=($0 ~ /^##[ \t]+Criteri di accettazione/); next} s && /^[ \t]*[-*+][ \t]+\[[ xX]\]/{print "  " $0}' "$tf"
+  if [ "$role" = revisore ]; then
+    cat <<'EOF'
+Checklist qualita (gate di revisione, proporzionata al perimetro del diff):
+  - Proporzionalita e semplicita: complessita proporzionata al requisito (niente flag mutabili sparsi, coroutine/stati ridondanti o astrazioni inutili).
+  - Nessuna duplicazione introdotta: la logica nuova non duplica estrazioni/calcoli gia presenti nello stesso file o modulo.
+  - Nessun dead code: nessun metodo, proprieta, parametro o import inutilizzato introdotto dal task.
+  - Coerenza modello di stato / architettura locale: unica fonte di verita coerente con i pattern del repository (niente mix reattivo/imperativo incoerente).
+  - Regola blocking vs advisory (quality_findings): usa severity="blocking" (con category in qualita|complessita|duplicazione|dead-code|architettura e location file:righe) solo per rilievi concreti introdotti dal diff del task (richiede verdict="changes" anche se tutti gli AC-* sono passato); usa severity="advisory" per miglioramenti opzionali o codice preesistente fuori scope (mai blocco su codice non toccato dal task).
+EOF
+  fi
 }
 
 usage() { cat <<EOF

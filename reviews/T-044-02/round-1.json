@@ -1,0 +1,12 @@
+{
+  "task": "T-044-02",
+  "round": 1,
+  "sha": "0b0151199cba2f60d621929e0ea9bcc7a5955b02",
+  "reviewer": "andrea/reviewer@mac",
+  "criteria": [
+    {"id": "AC-1", "outcome": "passato", "evidence": "Tab Consumi (?tab=consumi) aggiunto a PORTAL_TABS e navigazione a portale in board-view.py"},
+    {"id": "AC-2", "outcome": "passato", "evidence": "Riepilogo globale per modello e agente/macchina + vista gerarchica Spec -> Task con barre percentuali e totale per spec (test-board-consumption-tab.sh PASS)"},
+    {"id": "AC-3", "outcome": "passato", "evidence": "Task senza misura mostrati come n/d (mai 0 fittizio); test-board-consumption-tab.sh e test-board-v064-ui.sh verdi"}
+  ],
+  "verdict": "approve"
+}

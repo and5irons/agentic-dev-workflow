@@ -1,0 +1,12 @@
+{
+  "task": "T-045-01",
+  "round": 1,
+  "sha": "7e07dfad63b1c5e2a9502070bbdf5e7db71fc377",
+  "reviewer": "andrea/reviewer@mac",
+  "criteria": [
+    {"id": "AC-1", "outcome": "passato", "evidence": "BOARD_JS intercetta click su .portal-nav a.ptab-btn, commuta .portal-active-<tab> e aggiorna URL via history.replaceState senza reload (CSP script-src self preservata)"},
+    {"id": "AC-2", "outcome": "passato", "evidence": "Cache.get() stale-while-revalidate risponde in <50ms su TTL scaduto e avvia 1 solo refresh in background (test-board-performance.sh PASS)"},
+    {"id": "AC-3", "outcome": "passato", "evidence": "test-board-performance.sh e test-board-v064-ui.sh verdi senza warning"}
+  ],
+  "verdict": "approve"
+}

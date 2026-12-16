@@ -2,7 +2,7 @@
 id: T-044-04
 spec: SPEC-044
 title: Release note sintetiche versione per versione, allineamento scaffold e rigenerazione SKILL.single.md
-status: in-review
+status: done
 owner: andrea/worker-1@mac
 claimed_at: 2026-12-16T08:49Z
 branch: task/T-044-04-release-note-sintetiche-versione-per-ver
@@ -60,3 +60,4 @@ Gate obbligatorio pre-implementazione: prima di scrivere codice o consumare toke
 - 2026-12-16T08:49Z — andrea/worker-1@mac — preflight ok
 - 2026-12-16T08:53Z — andrea/worker-1@mac — deliver fa95bbb051b10bf5d5d8dd3385043c93ce124ba4 — owner andrea/worker-1@mac — RELEASE_NOTES.md, pulizia header dashboard e rigenerazione SKILL.single.md — persona=andrea — membro=n/d — modello=gemini-4-neon — token=1390936
 - 2026-12-16T08:53Z — and5irons@andferriw2 — review approve fa95bbb051b10bf5d5d8dd3385043c93ce124ba4 — giro 1 — revisore andrea/reviewer@mac — reviews/T-044-04/round-1.json — persona=andrea — membro=n/d — modello=gemini-4-neon
+- 2026-12-16T08:53Z — andrea/worker-1@mac — done

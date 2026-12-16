@@ -1,10 +1,10 @@
 ---
 id: SPEC-045
 title: Performance dashboard: cambio tab istantaneo, cache stale-while-revalidate e lettura batch board
-status: draft
+status: frozen
 author: and5irons@andferriw2
 created_at: 2026-12-16T09:05Z
-frozen_at:
+frozen_at: 2026-12-16T09:47Z
 amends:
 target: corrente
 lane_branch:

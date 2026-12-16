@@ -7,8 +7,8 @@ owner: andrea/worker-1@mac
 claimed_at: 2026-12-16T08:42Z
 branch: task/T-044-02-tab-dedicato-consumi-in-board-view-py-co
 delivered_commit: 0b0151199cba2f60d621929e0ea9bcc7a5955b02
-approved_commit: 
-review_round:
+approved_commit: 0b0151199cba2f60d621929e0ea9bcc7a5955b02
+review_round: 1
 criteria_format: ids
 depends_on: T-044-01
 covers:
@@ -23,6 +23,8 @@ review_mode: report
 delivery_base: eeddf5491932589415f02fe3fd8ae227f6efc589
 model: gemini-4-neon
 tokens: 2292113
+review_report: reviews/T-044-02/round-1.json
+review_model: gemini-4-neon
 ---
 
 # T-044-02 — Tab dedicato Consumi in board-view.py con vista gerarchica Spec -> Task, modello e agente
@@ -57,3 +59,4 @@ Gate obbligatorio pre-implementazione: prima di scrivere codice o consumare toke
 - 2026-12-16T08:42Z — andrea/worker-1@mac — claim (era todo)
 - 2026-12-16T08:43Z — andrea/worker-1@mac — preflight ok
 - 2026-12-16T08:45Z — andrea/worker-1@mac — deliver 0b0151199cba2f60d621929e0ea9bcc7a5955b02 — owner andrea/worker-1@mac — Tab dedicato Consumi in board-view.py con gerarchia Spec -> Task — persona=andrea — membro=n/d — modello=gemini-4-neon — token=2292113
+- 2026-12-16T08:46Z — and5irons@andferriw2 — review approve 0b0151199cba2f60d621929e0ea9bcc7a5955b02 — giro 1 — revisore andrea/reviewer@mac — reviews/T-044-02/round-1.json — persona=andrea — membro=n/d — modello=gemini-4-neon

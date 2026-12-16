@@ -1,0 +1,12 @@
+{
+  "task": "T-045-02",
+  "round": 1,
+  "sha": "85afc99fc1297928a9e35e0a4dd12b7bdc932531",
+  "reviewer": "andrea/reviewer@mac",
+  "criteria": [
+    {"id": "AC-1", "outcome": "passato", "evidence": "_board_reviews e _board_retro_pending usano git cat-file --batch in un solo processo (riduzione latenza board --json da 11.4s a 9.0s a parita di output)"},
+    {"id": "AC-2", "outcome": "passato", "evidence": "scaffold/common/tools/task.sh identico a tools/task.sh e dist/SKILL.single.md rigenerato (86 blocchi)"},
+    {"id": "AC-3", "outcome": "passato", "evidence": "task.sh check, test-board-performance.sh, test-board-version-and-quality.sh e test-consumption-tracking.sh tutti verdi"}
+  ],
+  "verdict": "approve"
+}

@@ -24,11 +24,13 @@ created_at: 2026-12-16T09:46Z
 # T-045-02 — tools/task.sh: lettura batch git cat-file --batch in board_reviews e board_retro_pending + SKILL.single.md
 
 ## Obiettivo
-Una frase: cosa esiste/funziona alla fine di questo task.
+Sostituire i loop di subprocess `git show` in `_board_reviews` e `_board_retro_pending` in `tools/task.sh` con lettura batch via `git cat-file --batch`, allineare `scaffold/common/` e rigenerare `dist/SKILL.single.md`.
 
 ## File toccati
-Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri task paralleli; test nuovi in file dedicati.
-- `path/del/file`
+- `tools/task.sh`
+- `scaffold/common/tools/task.sh`
+- `dist/SKILL.single.md`
+- `tests/test-board-performance.sh`
 
 ## Ambiente richiesto
 Senza `requires:` il task chiede solo git e shell. Altrimenti una riga per capacità, con il motivo:
@@ -42,8 +44,9 @@ Gate obbligatorio pre-implementazione: prima di scrivere codice o consumare toke
   meccanico e i criteri bastano a guidarlo: costa meno token.
 
 ## Criteri di accettazione
-- [ ] AC-1: Comportamento osservabile da verificare.
-- [ ] AC-2: Build e test passano, nessuna regressione.
+- [ ] AC-1: `_board_reviews` e `_board_retro_pending` usano lettura batch (`git cat-file --batch`) invece di un subprocess `git show` per ogni file, producendo output identico.
+- [ ] AC-2: `scaffold/common/tools/task.sh` è identico a `tools/task.sh` e `dist/SKILL.single.md` è rigenerato.
+- [ ] AC-3: `task.sh check`, `tests/test-board-performance.sh`, `tests/test-board-version-and-quality.sh` e `tests/test-consumption-tracking.sh` passano senza regressioni.
 
 ## Note
 

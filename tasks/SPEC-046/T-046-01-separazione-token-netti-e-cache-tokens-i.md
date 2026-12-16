@@ -2,12 +2,12 @@
 id: T-046-01
 spec: SPEC-046
 title: Separazione token netti e cache_tokens in task.sh, tab Consumi in board-view.py e SKILL.single.md
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/worker-1@mac
+claimed_at: 2026-12-16T15:06Z
+branch: task/T-046-01-separazione-token-netti-e-cache-tokens-i
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: 
@@ -54,3 +54,4 @@ Gate obbligatorio pre-implementazione: prima di scrivere codice o consumare toke
 ## Note
 
 ## Log
+- 2026-12-16T15:06Z — andrea/worker-1@mac — claim (era todo)

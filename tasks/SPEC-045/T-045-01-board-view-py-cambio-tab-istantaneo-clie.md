@@ -2,12 +2,12 @@
 id: T-045-01
 spec: SPEC-045
 title: board-view.py: cambio tab istantaneo client-side e Cache stale-while-revalidate non bloccante
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/worker-1@mac
+claimed_at: 2026-12-16T09:47Z
+branch: task/T-045-01-board-view-py-cambio-tab-istantaneo-clie
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: 
@@ -50,3 +50,4 @@ Gate obbligatorio pre-implementazione: prima di scrivere codice o consumare toke
 ## Note
 
 ## Log
+- 2026-12-16T09:47Z — andrea/worker-1@mac — claim (era todo)

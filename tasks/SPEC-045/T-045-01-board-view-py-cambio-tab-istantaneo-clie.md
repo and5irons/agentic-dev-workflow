@@ -2,7 +2,7 @@
 id: T-045-01
 spec: SPEC-045
 title: board-view.py: cambio tab istantaneo client-side e Cache stale-while-revalidate non bloccante
-status: in-review
+status: done
 owner: andrea/worker-1@mac
 claimed_at: 2026-12-16T09:47Z
 branch: task/T-045-01-board-view-py-cambio-tab-istantaneo-clie
@@ -60,3 +60,4 @@ Gate obbligatorio pre-implementazione: prima di scrivere codice o consumare toke
 - 2026-12-16T09:47Z — andrea/worker-1@mac — preflight ok
 - 2026-12-16T09:49Z — andrea/worker-1@mac — deliver 7e07dfad63b1c5e2a9502070bbdf5e7db71fc377 — owner andrea/worker-1@mac — Cambio tab client-side 0ms e Cache stale-while-revalidate — persona=andrea — membro=n/d — modello=gemini-4-neon — token=1853337
 - 2026-12-16T09:49Z — and5irons@andferriw2 — review approve 7e07dfad63b1c5e2a9502070bbdf5e7db71fc377 — giro 1 — revisore andrea/reviewer@mac — reviews/T-045-01/round-1.json — persona=andrea — membro=n/d — modello=gemini-4-neon
+- 2026-12-16T09:49Z — andrea/worker-1@mac — done

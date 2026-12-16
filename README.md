@@ -2,6 +2,8 @@
 
 Skill autonoma per coordinare sviluppo umano e agentico su un repository Git condiviso. Ogni task ha una worktree, ogni consegna uno SHA e ogni revisione una sessione nuova. Puoi usare Claude Code per sviluppare, Codex per revisionare e lasciare che un collega lavori da un altro clone con Cursor o con il suo editor.
 
+> Novità versione per versione (una frase per item): vedi [RELEASE_NOTES.md](RELEASE_NOTES.md) · Dettaglio completo: [CHANGELOG.md](CHANGELOG.md).
+
 ## Per la tua AI
 
 Incolla questo prompt in Claude Code, Codex, Cursor o pi, aperto nella cartella del tuo progetto.

@@ -2,11 +2,11 @@
 id: T-047-01
 spec: SPEC-047
 title: Calcolo AI credits e cost_usd da token in task.sh, retro e tab Consumi + SKILL.single.md
-status: in-progress
+status: in-review
 owner: andrea/worker-1@mac
 claimed_at: 2026-12-16T15:54Z
 branch: task/T-047-01-calcolo-ai-credits-e-cost-usd-da-token-i
-delivered_commit:
+delivered_commit: 0ca3019bf81988b3f22b69f25db1b94ef8266c4d
 approved_commit: 
 review_round:
 criteria_format: ids
@@ -19,6 +19,11 @@ external_id:
 walden_feature:
 walden_task:
 created_at: 2026-12-16T15:53Z
+review_mode: report
+delivery_base: fbce64d7cee02fc1cea267c8773e4439d1a08823
+model: gemini-4-neon
+tokens: 54575
+cache_tokens: 2785624
 ---
 
 # T-047-01 — Calcolo AI credits e cost_usd da token in task.sh, retro e tab Consumi + SKILL.single.md
@@ -56,3 +61,4 @@ Gate obbligatorio pre-implementazione: prima di scrivere codice o consumare toke
 ## Log
 - 2026-12-16T15:54Z — andrea/worker-1@mac — claim (era todo)
 - 2026-12-16T15:54Z — andrea/worker-1@mac — preflight ok
+- 2026-12-16T16:00Z — andrea/worker-1@mac — deliver 0ca3019bf81988b3f22b69f25db1b94ef8266c4d — owner andrea/worker-1@mac — AI credits e costo stimato da token in task.sh, retro e tab Consumi — persona=andrea — membro=n/d — modello=gemini-4-neon — token=54575

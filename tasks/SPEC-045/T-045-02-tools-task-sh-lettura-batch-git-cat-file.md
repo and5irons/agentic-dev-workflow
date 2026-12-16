@@ -2,12 +2,12 @@
 id: T-045-02
 spec: SPEC-045
 title: tools/task.sh: lettura batch git cat-file --batch in board_reviews e board_retro_pending + SKILL.single.md
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/worker-1@mac
+claimed_at: 2026-12-16T09:49Z
+branch: task/T-045-02-tools-task-sh-lettura-batch-git-cat-file
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-045-01
@@ -51,3 +51,4 @@ Gate obbligatorio pre-implementazione: prima di scrivere codice o consumare toke
 ## Note
 
 ## Log
+- 2026-12-16T09:49Z — andrea/worker-1@mac — claim (era todo)

@@ -2,11 +2,11 @@
 id: T-046-01
 spec: SPEC-046
 title: Separazione token netti e cache_tokens in task.sh, tab Consumi in board-view.py e SKILL.single.md
-status: in-progress
+status: in-review
 owner: andrea/worker-1@mac
 claimed_at: 2026-12-16T15:06Z
 branch: task/T-046-01-separazione-token-netti-e-cache-tokens-i
-delivered_commit:
+delivered_commit: 98eb9d92b4ec52697b521348a1955a6dbfc364fe
 approved_commit: 
 review_round:
 criteria_format: ids
@@ -19,6 +19,10 @@ external_id:
 walden_feature:
 walden_task:
 created_at: 2026-12-16T15:06Z
+review_mode: report
+delivery_base: a8a2b17458b6958a04bf4dbf016cfad563acb337
+model: gemini-4-neon
+tokens: 3568162
 ---
 
 # T-046-01 — Separazione token netti e cache_tokens in task.sh, tab Consumi in board-view.py e SKILL.single.md
@@ -56,3 +60,4 @@ Gate obbligatorio pre-implementazione: prima di scrivere codice o consumare toke
 ## Log
 - 2026-12-16T15:06Z — andrea/worker-1@mac — claim (era todo)
 - 2026-12-16T15:06Z — andrea/worker-1@mac — preflight ok
+- 2026-12-16T15:11Z — andrea/worker-1@mac — deliver 98eb9d92b4ec52697b521348a1955a6dbfc364fe — owner andrea/worker-1@mac — Separazione token netti e cache_tokens in task.sh, board-view.py e SKILL.single.md — persona=andrea — membro=n/d — modello=gemini-4-neon — token=3568162

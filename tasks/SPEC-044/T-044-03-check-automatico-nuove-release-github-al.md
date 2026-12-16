@@ -24,11 +24,14 @@ created_at: 2026-12-16T08:38Z
 # T-044-03 — Check automatico nuove release GitHub alla prima apertura CLI con cache TTL e fallback offline
 
 ## Obiettivo
-Una frase: cosa esiste/funziona alla fine di questo task.
+Introdurre il controllo automatico non bloccante di nuove release GitHub alla prima apertura da CLI (`tools/task.sh` e `tools/avvia.sh`) con cache locale TTL e degradazione silenziosa offline.
 
 ## File toccati
-Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri task paralleli; test nuovi in file dedicati.
-- `path/del/file`
+- `tools/task.sh`
+- `scaffold/common/tools/task.sh`
+- `tools/avvia.sh`
+- `scaffold/common/tools/avvia.sh`
+- `tests/test-cli-update-check.sh`
 
 ## Ambiente richiesto
 Senza `requires:` il task chiede solo git e shell. Altrimenti una riga per capacità, con il motivo:
@@ -42,8 +45,9 @@ Gate obbligatorio pre-implementazione: prima di scrivere codice o consumare toke
   meccanico e i criteri bastano a guidarlo: costa meno token.
 
 ## Criteri di accettazione
-- [ ] AC-1: Comportamento osservabile da verificare.
-- [ ] AC-2: Build e test passano, nessuna regressione.
+- [ ] AC-1: Alla prima invocazione da CLI (`task.sh` / `avvia.sh`), viene confrontata la versione locale (`tools/VERSION` / `VERSION`) con l'ultima release GitHub (`and5irons/agentic-dev-workflow`, configurabile per test tramite env) e stampato un avviso non bloccante su stderr quando esiste una release più recente.
+- [ ] AC-2: Il risultato viene memorizzato in cache locale (`.git/taskflow-update-check`, TTL 24h), rispetta `TASKFLOW_NO_UPDATE_CHECK=1`, non sporca mai l'output JSON (`board --json`, `trace --json`, `validate-spec --json`) e degrada silenziosamente offline o con timeout breve.
+- [ ] AC-3: `tests/test-cli-update-check.sh` verifica release nuova, release già aggiornata, cache TTL, disattivazione e fallback offline.
 
 ## Note
 

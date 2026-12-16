@@ -2,11 +2,11 @@
 id: T-045-02
 spec: SPEC-045
 title: tools/task.sh: lettura batch git cat-file --batch in board_reviews e board_retro_pending + SKILL.single.md
-status: in-progress
+status: in-review
 owner: andrea/worker-1@mac
 claimed_at: 2026-12-16T09:49Z
 branch: task/T-045-02-tools-task-sh-lettura-batch-git-cat-file
-delivered_commit:
+delivered_commit: 85afc99fc1297928a9e35e0a4dd12b7bdc932531
 approved_commit: 
 review_round:
 criteria_format: ids
@@ -19,6 +19,10 @@ external_id:
 walden_feature:
 walden_task:
 created_at: 2026-12-16T09:46Z
+review_mode: report
+delivery_base: 16c3c51fd855c9c7a0d2baa885ce6379d1c384c4
+model: gemini-4-neon
+tokens: 1085062
 ---
 
 # T-045-02 — tools/task.sh: lettura batch git cat-file --batch in board_reviews e board_retro_pending + SKILL.single.md
@@ -53,3 +57,4 @@ Gate obbligatorio pre-implementazione: prima di scrivere codice o consumare toke
 ## Log
 - 2026-12-16T09:49Z — andrea/worker-1@mac — claim (era todo)
 - 2026-12-16T09:50Z — andrea/worker-1@mac — preflight ok
+- 2026-12-16T09:52Z — andrea/worker-1@mac — deliver 85afc99fc1297928a9e35e0a4dd12b7bdc932531 — owner andrea/worker-1@mac — Lettura batch git cat-file --batch in board_reviews e board_retro_pending + SKILL.single.md — persona=andrea — membro=n/d — modello=gemini-4-neon — token=1085062

@@ -1,7 +1,7 @@
 ---
 id: SPEC-044
 title: Check aggiornamenti CLI, release note sintetiche e report Consumi token/modelli per spec
-status: frozen
+status: done
 author: and5irons@andferriw2
 created_at: 2026-12-16T08:31Z
 frozen_at: 2026-12-16T08:38Z

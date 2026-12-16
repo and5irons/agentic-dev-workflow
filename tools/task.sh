@@ -8537,6 +8537,14 @@ cmd_brief() {
   fi
   echo "Criteri:"
   awk '/^##[ \t]/{s=($0 ~ /^##[ \t]+Criteri di accettazione/); next} s && /^[ \t]*[-*+][ \t]+\[[ xX]\]/{print "  " $0}' "$tf"
+  if [ "$role" = worker ]; then
+    cat <<'EOF'
+Autonomia di esecuzione (post-claim):
+  - Check iniziale unico (al claim/worktree): verifica subito preflight/requires, fattibilita build e test, policy rami/REQUIRE_HUMAN_TEST ed eventuali ambiguita bloccanti della spec; raccogli in un colpo solo eventuali permessi o chiarimenti necessari.
+  - Esecuzione autonoma fino al termine: superato il check iniziale, procedi senza chiedere conferme intermedie per implementazione, test mirati, commit sul ramo task, submit, deliver, revisione indipendente, eventuali giri di correzione su changes-requested (entro il budget) e finish (se REQUIRE_HUMAN_TEST=0).
+  - Unici stop ammessi: blocco tecnico/toolchain non risolvibile, ambiguita reale di requisito, esaurimento budget revisione (authorize-review) oppure gate umano finale (REQUIRE_HUMAN_TEST=1).
+EOF
+  fi
   if [ "$role" = revisore ]; then
     cat <<'EOF'
 Checklist qualita (gate di revisione, proporzionata al perimetro del diff):

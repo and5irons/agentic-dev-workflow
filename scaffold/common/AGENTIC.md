@@ -140,12 +140,21 @@ con `--status` per ogni verifica di blocco obbligatoria.
    Per usare un’altra cartella, passa il percorso dopo l’ID. Fornisce al worker il brief
    con SHA di partenza e file autorizzati. Per ogni task apre una sessione nuova.
 2. Nella worktree, **prima di scrivere codice o consumare token**, il worker esegue
-   il gate preliminare obbligatorio di fattibilità: verifica che build e suite di test
-   richieste siano effettivamente eseguibili nell’ambiente corrente. Se manca la toolchain
-   o un prerequisito bloccante (es. Xcode non aggiornato), si ferma subito e segnala il
-   blocco senza modificare file. Superata la verifica, implementa il task, esegue le
-   prove assegnate, committa i file autorizzati e pubblica con
-   `bash tools/task.sh submit <task>` da un checkout pulito.
+   il **check iniziale unico (front-load di permessi e verifiche)**: verifica
+   `preflight`/`requires`, che build e suite di test richieste siano effettivamente
+   eseguibili nell’ambiente corrente, la policy dei rami / `REQUIRE_HUMAN_TEST` ed
+   eventuali ambiguità bloccanti della spec. Se manca la toolchain, un permesso o un
+   prerequisito bloccante (es. Xcode non aggiornato), si ferma subito all’inizio e
+   raccoglie in un colpo solo ciò che serve senza modificare file.
+   **Autonomia fino al termine (post-claim)**: una volta che la spec è congelata e
+   il check iniziale del task è superato, il flusso procede **in piena autonomia senza
+   chiedere conferme intermedie all’utente** su implementazione, esecuzione test,
+   commit dei file autorizzati, `bash tools/task.sh submit <task>`, `deliver`,
+   revisione indipendente, eventuali giri di correzione su `changes-requested`
+   (entro il budget giri) e `finish` (quando `REQUIRE_HUMAN_TEST=0`). Le uniche
+   interruzioni ammesse durante il task sono: blocco tecnico/toolchain non risolvibile,
+   ambiguità reale di requisito, esaurimento del budget di revisione
+   (`authorize-review`) oppure il gate umano finale (`REQUIRE_HUMAN_TEST=1`).
    Restituisce SHA completo e nota. I metadati in `specs/`, `tasks/` e
    `.taskflow` si gestiscono dal ramo di integrazione.
 3. Dal ramo base l’orchestratore registra la consegna e libera lo slot del worker.

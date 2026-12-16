@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.7.1
+
+- **Versione della factory sempre visibile in Postazione (`SPEC-043`)**:
+  - Introdotto `tools/VERSION` (e `scaffold/common/tools/VERSION`) sincronizzato con `VERSION` alla radice e distribuito con policy `always` da `install.sh` e `install.sh --upgrade`.
+  - `task.sh board --json` espone `factory_version`; `board-view.py` mostra sempre la versione della factory nell'header principale della Postazione e nella testata di ogni progetto monitorato.
+- **Gate di qualità del codice nella fase di revisione indipendente (`SPEC-043`)**:
+  - Esteso in modo retrocompatibile `review-report.schema.json` e `validate_review_report` in `tools/task.sh` con il campo opzionale `quality_findings` (`severity`: `blocking|advisory`, `category`: `qualita|complessita|duplicazione|dead-code|architettura`, `location`, `evidence`): `verdict: "changes"` è ora valido anche quando tutti gli `AC-*` funzionali sono `passato` se esiste almeno un rilievo `blocking`; `verdict: "approve"` richiede tutti gli `AC-*` `passato` e zero rilievi `blocking` (gli `advisory` non bloccano). Tutti i referti storici privi di `quality_findings` restano 100% validi.
+  - `task.sh brief <task> revisore` stampa automaticamente la checklist di qualità (proporzionalità/semplicità, nessuna duplicazione, nessun dead code, coerenza modello di stato/architettura locale, distinzione `blocking` sul diff vs `advisory` senza bloccare codice preesistente fuori scope). Aggiornati `AGENTIC.md`, `agents/reviewer.md` e template SDD/task.
+  - `task.sh retro` aggrega le categorie dei `quality_findings` bloccanti nei giri `changes`; `board --json` e `board-view.py` espongono e distinguono visivamente sui task se un `changes` è dovuto a qualità/design, a fallimento funzionale o a entrambi.
+- **Autonomia del task dopo il check iniziale (post-claim)**:
+  - `task.sh brief <task> worker`, `AGENTIC.md`, `AGENTS.md` e i profili agente (`mobile-dev`, `ios-dev` + Codex `.toml`) formalizzano il front-load di tutti i check e permessi all'avvio del task (`claim`/`worktree`), lasciando poi procedere in autonomia l'intero ciclo (`implementazione → test → submit → deliver → review → eventuali fix → finish`) senza interruzioni intermedie all'utente, salvo blocchi reali, escalation a budget esaurito o gate umano finale `REQUIRE_HUMAN_TEST=1`.
+
 ## 0.7.0
 
 - **Spec-Driven Development nativo di default (`SPEC_ENGINE=sdd`, `SPEC-042`) — zero dipendenze esterne, task autonomi invariati**:

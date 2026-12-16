@@ -2,7 +2,7 @@
 id: T-043-04
 spec: SPEC-043
 title: Allineamento scaffold, rigenerazione SKILL.single.md, suite completa e preparazione 0.7.1
-status: in-review
+status: done
 owner: andrea/worker-1@mac
 claimed_at: 2026-12-16T08:08Z
 branch: task/T-043-04-allineamento-scaffold-rigenerazione-skil
@@ -59,3 +59,4 @@ Gate obbligatorio pre-implementazione: prima di scrivere codice o consumare toke
 - 2026-12-16T08:08Z — andrea/worker-1@mac — preflight ok
 - 2026-12-16T08:21Z — andrea/worker-1@mac — deliver c77a7b40fdd1e492c78db5355f22660877e40be3 — owner andrea/worker-1@mac — Autonomia post-claim, allineamento scaffold, dist/SKILL.single.md e preparazione 0.7.1 — persona=andrea — membro=n/d — modello=n/d
 - 2026-12-16T08:21Z — and5irons@andferriw2 — review approve c77a7b40fdd1e492c78db5355f22660877e40be3 — giro 1 — revisore andrea/reviewer@mac — reviews/T-043-04/round-1.json — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-16T08:21Z — andrea/worker-1@mac — done

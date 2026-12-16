@@ -1,7 +1,7 @@
 ---
 id: SPEC-047
 title: Consumi: AI credits e costo stimato derivati dai token in task.sh, retro e tab Consumi
-status: frozen
+status: done
 author: and5irons@andferriw2
 created_at: 2026-12-16T09:50Z
 frozen_at: 2026-12-16T15:54Z

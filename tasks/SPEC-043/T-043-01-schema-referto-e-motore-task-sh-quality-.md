@@ -2,7 +2,7 @@
 id: T-043-01
 spec: SPEC-043
 title: Schema referto e motore task.sh: quality_findings, validazione verdetto, retrocompatibilita e retro
-status: in-review
+status: done
 owner: andrea/worker-1@mac
 claimed_at: 2026-12-16T07:54Z
 branch: task/T-043-01-schema-referto-e-motore-task-sh-quality
@@ -59,3 +59,4 @@ Gate obbligatorio pre-implementazione: prima di scrivere codice o consumare toke
 - 2026-12-16T07:54Z — andrea/worker-1@mac — preflight ok
 - 2026-12-16T08:00Z — andrea/worker-1@mac — deliver c867bf55ec7e260dbc8fe88eb643bd68d243dbb0 — owner andrea/worker-1@mac — Schema quality_findings, validazione verdetto, retrocompatibilita e retro — persona=andrea — membro=n/d — modello=n/d
 - 2026-12-16T08:00Z — and5irons@andferriw2 — review approve c867bf55ec7e260dbc8fe88eb643bd68d243dbb0 — giro 1 — revisore andrea/reviewer@mac — reviews/T-043-01/round-1.json — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-16T08:00Z — andrea/worker-1@mac — done

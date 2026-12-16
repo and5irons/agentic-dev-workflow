@@ -1,0 +1,12 @@
+{
+  "task": "T-044-01",
+  "round": 1,
+  "sha": "c0be32795d475a1a4b7f0692b9fb905a443abf8c",
+  "reviewer": "andrea/reviewer@mac",
+  "criteria": [
+    {"id": "AC-1", "outcome": "passato", "evidence": "deliver, review e release --done auto-rilevano il modello da env senza sovrascrivere --model esplicito (test-consumption-tracking.sh PASS)"},
+    {"id": "AC-2", "outcome": "passato", "evidence": "claim salva checkpoint in .git/taskflow-usage/ e deliver/review/release calcolano il delta reale da PI_SESSION_FILE senza doppio conteggio e senza inventare dati (null se assente)"},
+    {"id": "AC-3", "outcome": "passato", "evidence": "board --json espone model, review_model, reviewer, owner e tokens; test-consumption-tracking.sh e test-task-model-tokens.sh verdi"}
+  ],
+  "verdict": "approve"
+}

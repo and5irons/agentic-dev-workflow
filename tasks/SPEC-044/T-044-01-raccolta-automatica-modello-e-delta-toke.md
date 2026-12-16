@@ -7,8 +7,8 @@ owner: andrea/worker-1@mac
 claimed_at: 2026-12-16T08:39Z
 branch: task/T-044-01-raccolta-automatica-modello-e-delta-toke
 delivered_commit: c0be32795d475a1a4b7f0692b9fb905a443abf8c
-approved_commit: 
-review_round:
+approved_commit: c0be32795d475a1a4b7f0692b9fb905a443abf8c
+review_round: 1
 criteria_format: ids
 depends_on: 
 covers:
@@ -22,6 +22,8 @@ created_at: 2026-12-16T08:38Z
 review_mode: report
 delivery_base: 6b6dcc0e8e7ecc98432b57d9657b7569fb8bfff7
 model: gemini-4-neon
+review_report: reviews/T-044-01/round-1.json
+review_model: gemini-4-neon
 ---
 
 # T-044-01 — Raccolta automatica modello e delta token per task e aggregazione board --json
@@ -56,3 +58,4 @@ Gate obbligatorio pre-implementazione: prima di scrivere codice o consumare toke
 - 2026-12-16T08:39Z — andrea/worker-1@mac — claim (era todo)
 - 2026-12-16T08:39Z — andrea/worker-1@mac — preflight ok
 - 2026-12-16T08:42Z — andrea/worker-1@mac — deliver c0be32795d475a1a4b7f0692b9fb905a443abf8c — owner andrea/worker-1@mac — Raccolta automatica modello e delta token da sessione + reviewer — persona=andrea — membro=n/d — modello=gemini-4-neon
+- 2026-12-16T08:42Z — and5irons@andferriw2 — review approve c0be32795d475a1a4b7f0692b9fb905a443abf8c — giro 1 — revisore andrea/reviewer@mac — reviews/T-044-01/round-1.json — persona=andrea — membro=n/d — modello=gemini-4-neon

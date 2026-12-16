@@ -57,3 +57,4 @@ Gate obbligatorio pre-implementazione: prima di scrivere codice o consumare toke
 
 ## Log
 - 2026-12-16T08:03Z — andrea/worker-1@mac — claim (era todo)
+- 2026-12-16T08:04Z — andrea/worker-1@mac — preflight ok

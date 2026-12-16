@@ -1,0 +1,12 @@
+{
+  "task": "T-044-03",
+  "round": 1,
+  "sha": "8b06c0f50eb1b22d87e10f6b3a90beb765712bbb",
+  "reviewer": "andrea/reviewer@mac",
+  "criteria": [
+    {"id": "AC-1", "outcome": "passato", "evidence": "task.sh e avvia.sh confrontano tools/VERSION con ultima release GitHub e stampano avviso non bloccante su stderr quando esiste nuova release"},
+    {"id": "AC-2", "outcome": "passato", "evidence": "Cache TTL 24h in .git/taskflow-update-check, respect TASKFLOW_NO_UPDATE_CHECK=1 e CI, skip su --json e degradazione silenziosa offline"},
+    {"id": "AC-3", "outcome": "passato", "evidence": "tests/test-cli-update-check.sh PASS (6/6 controlli)"}
+  ],
+  "verdict": "approve"
+}

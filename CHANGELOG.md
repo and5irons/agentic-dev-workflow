@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.4
+
+- **Consumi: separazione tra token netti e prompt cache (`SPEC-046`)**:
+  - `_usage_mark_baseline` e `_usage_consume_delta` in `tools/task.sh` separano i **token netti** (`input + output + cacheWrite`, salvati in `tokens`) dai token riletti dalla prompt cache (`cacheRead`, salvati nel campo opzionale `cache_tokens`).
+  - `board --json` espone sia `tokens` sia `cache_tokens`; il tab `Consumi` in `board-view.py` mostra i token netti come misura principale (totale globale, totale per Spec, dettaglio per task e barre percentuali) affiancando la cache letta come informazione separata.
+
 ## 0.7.3
 
 - **Performance dashboard: cambio tab istantaneo e cache non bloccante (`SPEC-045`)**:

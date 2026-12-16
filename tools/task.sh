@@ -3864,6 +3864,7 @@ cmd_claim() {
   [ "$(fm_get "$tf" status)" = in-progress ] ||
     die "$ID: escalation registrata, serve authorize-review prima di prenotare."
   owner="$(fm_get "$tf" owner)"
+  _usage_mark_baseline "$ID"
   ok "$ID prenotato da $owner."
   if [ "$owner" != "$(me)" ]; then
     info "Per i prossimi comandi del task usa TASKFLOW_ME=$(printf '%q' "$owner")."
@@ -3896,10 +3897,16 @@ _release_apply() {
     owner_is_me "$owner" || [ "${FORCE:-0}" = 1 ] ||
       { echo "✗ $ID è di $owner. Usa --force solo se concordato." >&2; return 1; }
   fi
-  if [ "$MODE" = done ]; then
+    if [ "$MODE" = done ]; then
     [ "$AGENTIC" != 1 ] || init_backports "$tf" || return 1
     if [ "${SKIP_HUMAN_TEST:-0}" = 1 ]; then
       log_line "$tf" "skip-human-test: $SKIP_HUMAN_TEST_REASON"
+    fi
+    if [ -z "${RELEASE_MODEL:-}" ] && [ -z "$(fm_get "$tf" model)" ]; then
+      RELEASE_MODEL="$(_detect_runtime_model)"
+    fi
+    if [ -z "${RELEASE_TOKENS:-}" ]; then
+      RELEASE_TOKENS="$(_usage_consume_delta "$ID")"
     fi
     [ -z "${RELEASE_MODEL:-}" ] || fm_set "$tf" model "$RELEASE_MODEL"
     [ -z "${RELEASE_TOKENS:-}" ] || _task_add_tokens "$tf" "$RELEASE_TOKENS"
@@ -4713,7 +4720,9 @@ for tid in sorted(latest):
             reason = "qualita"
         elif has_func_fail:
             reason = "funzionale"
-    print(f"RV\t{tid}\t{reason}\t{q_blocking}\t{q_advisory}")
+    reviewer = data.get("reviewer") if isinstance(data.get("reviewer"), str) else ""
+    reviewer = reviewer.replace("\t", " ").replace("\n", " ").replace("\r", " ").strip()
+    print(f"RV\t{tid}\t{reason}\t{q_blocking}\t{q_advisory}\t{reviewer}")
 PYBREV
 }
 
@@ -5239,7 +5248,7 @@ $1 == "D" {
   next
 }
 $1 == "RV" {
-  RV_reason[$2] = $3; RV_block[$2] = $4 + 0; RV_adv[$2] = $5 + 0
+  RV_reason[$2] = $3; RV_block[$2] = $4 + 0; RV_adv[$2] = $5 + 0; RV_reviewer[$2] = $6
   next
 }
 END {
@@ -5477,8 +5486,9 @@ END {
     printf "%s{\"id\":%s,\"spec\":%s,\"title\":%s,\"status\":%s,\"section\":%s,\"lane\":%s,\"owner\":%s,\"branch\":%s,\"claimed_at\":%s,\"estimate\":%s,\"estimated_end\":%s,\"completed_at\":%s,\"external_spec\":%s,\"external_id\":%s,",
       (k > 1 ? "," : ""), esc(T[k, 2]), esc(T[k, 3]), esc(T[k, 4]), esc(T[k, 5]), esc(T_sec[k]),
       esc(spec_tg[T[k, 3]] == "" ? "corrente" : spec_tg[T[k, 3]]), esc(T[k, 6]), esc(T[k, 7]), esc(T[k, 8]), esc(T_est[k]), esc(T_end[k]), esc(T[k, 27]), esc(T[k, 20]), esc(T[k, 21])
-    printf "\"depends_on\":%s,\"blocked_by\":%s,\"delivered_commit\":%s,\"approved_commit\":%s,\"manual_test_commit\":%s,\"manual_test_by\":%s,\"manual_test_at\":%s,\"review_round\":%s,\"review_changes_reason\":%s,\"quality_blocking\":%d,\"quality_advisory\":%d,\"files\":%s,\"level\":%s,\"skills\":%s,\"repo\":%s,\"backport_pending\":%s,\"model\":%s,\"review_model\":%s,\"tokens\":%s,",
+    printf "\"depends_on\":%s,\"blocked_by\":%s,\"delivered_commit\":%s,\"approved_commit\":%s,\"manual_test_commit\":%s,\"manual_test_by\":%s,\"manual_test_at\":%s,\"review_round\":%s,\"reviewer\":%s,\"review_changes_reason\":%s,\"quality_blocking\":%d,\"quality_advisory\":%d,\"files\":%s,\"level\":%s,\"skills\":%s,\"repo\":%s,\"backport_pending\":%s,\"model\":%s,\"review_model\":%s,\"tokens\":%s,",
       list(T[k, 9]), list(T_why[k]), esc(T[k, 10]), esc(T[k, 11]), esc(T[k, 30]), esc(T[k, 31]), esc(T[k, 32]), esc(T[k, 12]),
+      (RV_reviewer[T[k, 2]] == "" ? "null" : esc(RV_reviewer[T[k, 2]])),
       (RV_reason[T[k, 2]] == "" ? "null" : esc(RV_reason[T[k, 2]])), RV_block[T[k, 2]] + 0, RV_adv[T[k, 2]] + 0,
       list(T[k, 14]), esc((T[k, 19] == "" ? "forte" : T[k, 19])),
       list(task_skills(k)), (T[k, 25] == "" ? "null" : esc(T[k, 25])), list(T[k, 28]),
@@ -6358,6 +6368,162 @@ actor_log_context() {
     printf 'persona=%s — membro=%s — modello=%s' "${person:-n/d}" "${member:-n/d}" "${ACTOR_MODEL:-n/d}"
   fi
 }
+# Rilevamento automatico modello e delta token da sessione (SPEC-044 RF-3).
+_detect_runtime_model() {
+  [ "${TASKFLOW_AUTO_USAGE:-1}" != 0 ] || return 0
+  local m=""
+  for m in "${TASKFLOW_MODEL:-}" "${PI_MODEL:-}" "${CLAUDE_MODEL:-}" "${ANTHROPIC_MODEL:-}" "${CODEX_MODEL:-}" "${OPENAI_MODEL:-}"; do
+    if [ -n "$m" ]; then
+      printf '%s' "$m" | tr -d '\r\n\t'
+      return 0
+    fi
+  done
+  printf ''
+}
+
+_usage_session_file() {
+  [ "${TASKFLOW_AUTO_USAGE:-1}" != 0 ] || return 0
+  local sf="${TASKFLOW_SESSION_FILE:-${PI_SESSION_FILE:-}}"
+  [ -n "$sf" ] && [ -f "$sf" ] && [ -r "$sf" ] && printf '%s' "$sf" || printf ''
+}
+
+_usage_mark_baseline() {
+  local tid="$1" sf gdir
+  sf="$(_usage_session_file)"
+  [ -n "$sf" ] || return 0
+  command -v python3 >/dev/null 2>&1 || return 0
+  gdir="$(git rev-parse --git-common-dir 2>/dev/null || true)"
+  [ -n "$gdir" ] || return 0
+  python3 - "$sf" "$gdir/taskflow-usage" "$tid" <<'PYUMARK' 2>/dev/null || true
+import hashlib, json, os, sys
+
+session_file, store_dir, tid = sys.argv[1], sys.argv[2], sys.argv[3]
+
+def session_total(path):
+    total = 0
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        for line in fh:
+            try:
+                obj = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(obj, dict):
+                continue
+            u = None
+            msg = obj.get("message")
+            if isinstance(msg, dict) and isinstance(msg.get("usage"), dict):
+                u = msg["usage"]
+            elif isinstance(obj.get("usage"), dict):
+                u = obj["usage"]
+            if not isinstance(u, dict):
+                continue
+            t = u.get("totalTokens")
+            if isinstance(t, int) and t >= 0:
+                total += t
+            else:
+                parts = [u.get(k) for k in ("input", "output", "cacheRead", "cacheWrite", "input_tokens", "output_tokens")]
+                s = sum(p for p in parts if isinstance(p, int) and p >= 0)
+                if s > 0:
+                    total += s
+    return total
+
+os.makedirs(store_dir, exist_ok=True)
+cur = session_total(session_file)
+sid = hashlib.sha1(os.path.abspath(session_file).encode("utf-8")).hexdigest()[:16]
+s_path = os.path.join(store_dir, f"session-{sid}.json")
+prev_session = 0
+try:
+    sdata = json.load(open(s_path, encoding="utf-8"))
+    if isinstance(sdata.get("last_total"), int):
+        prev_session = sdata["last_total"]
+except (OSError, ValueError):
+    pass
+base = max(cur, prev_session)
+with open(os.path.join(store_dir, f"{tid}.json"), "w", encoding="utf-8") as fh:
+    json.dump({"session": os.path.abspath(session_file), "baseline": base}, fh)
+with open(s_path, "w", encoding="utf-8") as fh:
+    json.dump({"session": os.path.abspath(session_file), "last_total": base}, fh)
+PYUMARK
+}
+
+_usage_consume_delta() {
+  local tid="$1" sf gdir
+  sf="$(_usage_session_file)"
+  [ -n "$sf" ] || return 0
+  command -v python3 >/dev/null 2>&1 || return 0
+  gdir="$(git rev-parse --git-common-dir 2>/dev/null || true)"
+  [ -n "$gdir" ] || return 0
+  python3 - "$sf" "$gdir/taskflow-usage" "$tid" <<'PYUDELTA' 2>/dev/null || true
+import hashlib, json, os, sys
+
+session_file, store_dir, tid = sys.argv[1], sys.argv[2], sys.argv[3]
+
+def session_total(path):
+    total = 0
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        for line in fh:
+            try:
+                obj = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(obj, dict):
+                continue
+            u = None
+            msg = obj.get("message")
+            if isinstance(msg, dict) and isinstance(msg.get("usage"), dict):
+                u = msg["usage"]
+            elif isinstance(obj.get("usage"), dict):
+                u = obj["usage"]
+            if not isinstance(u, dict):
+                continue
+            t = u.get("totalTokens")
+            if isinstance(t, int) and t >= 0:
+                total += t
+            else:
+                parts = [u.get(k) for k in ("input", "output", "cacheRead", "cacheWrite", "input_tokens", "output_tokens")]
+                s = sum(p for p in parts if isinstance(p, int) and p >= 0)
+                if s > 0:
+                    total += s
+    return total
+
+os.makedirs(store_dir, exist_ok=True)
+abs_sf = os.path.abspath(session_file)
+cur = session_total(abs_sf)
+sid = hashlib.sha1(abs_sf.encode("utf-8")).hexdigest()[:16]
+s_path = os.path.join(store_dir, f"session-{sid}.json")
+t_path = os.path.join(store_dir, f"{tid}.json")
+
+base_candidates = []
+try:
+    tdata = json.load(open(t_path, encoding="utf-8"))
+    if tdata.get("session") == abs_sf and isinstance(tdata.get("baseline"), int):
+        base_candidates.append(tdata["baseline"])
+except (OSError, ValueError):
+    pass
+try:
+    sdata = json.load(open(s_path, encoding="utf-8"))
+    if sdata.get("session") == abs_sf and isinstance(sdata.get("last_total"), int):
+        base_candidates.append(sdata["last_total"])
+except (OSError, ValueError):
+    pass
+
+# Aggiorna sempre i checkpoint per evitare doppio conteggio successivo.
+new_mark = max([cur] + base_candidates) if base_candidates else cur
+with open(t_path, "w", encoding="utf-8") as fh:
+    json.dump({"session": abs_sf, "baseline": new_mark}, fh)
+with open(s_path, "w", encoding="utf-8") as fh:
+    json.dump({"session": abs_sf, "last_total": new_mark}, fh)
+
+if not base_candidates:
+    # Nessun checkpoint precedente in questa sessione: non attribuire l'intero storico al singolo task.
+    sys.exit(0)
+base = max(base_candidates)
+delta = cur - base
+if delta > 0:
+    print(delta)
+PYUDELTA
+}
+
 _task_add_tokens() {
   local file="$1" delta="$2" cur new_total
   [[ "$delta" =~ ^[0-9]+$ ]] || return 0
@@ -6421,6 +6587,8 @@ cmd_deliver() {
     die 'Uso: task.sh deliver T-NNN-NN <SHA completo> <owner> "nota" [--member <membro>] [--model <modello>] [--tokens <N>]'
   shift 4
   parse_actor_metadata "$@"
+  if [ -z "${ACTOR_MODEL:-}" ]; then ACTOR_MODEL="$(_detect_runtime_model)"; fi
+  if [ -z "${ACTOR_TOKENS:-}" ]; then ACTOR_TOKENS="$(_usage_consume_delta "$ID")"; fi
   case "$DELIVER_OWNER$DELIVER_NOTE" in *$'\n'*|*$'\r'*) die "Owner e nota devono stare su una riga." ;; esac
   lock; require_base; require_clean
   transact "task($ID): deliver $DELIVER_SHA" _deliver_apply
@@ -6603,6 +6771,8 @@ cmd_review() {
     case "$REASON" in *$'\n'*|*$'\r'*) die "Riassumi le verifiche o i rilievi su una riga." ;; esac
   fi
   parse_actor_metadata "$@"
+  if [ -z "${ACTOR_MODEL:-}" ]; then ACTOR_MODEL="$(_detect_runtime_model)"; fi
+  if [ -z "${ACTOR_TOKENS:-}" ]; then ACTOR_TOKENS="$(_usage_consume_delta "$ID")"; fi
   lock; require_base; require_clean
   transact "task($ID): review ${VERDICT:-report}" _review_apply
   ok "$ID: revisione ${VERDICT:+$VERDICT }registrata."

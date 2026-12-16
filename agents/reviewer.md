@@ -30,8 +30,20 @@ Restituisci all’orchestratore il JSON via stdout o file temporaneo. Usa
 `review-report.schema.json` nel progetto installato oppure
 `scaffold/common/review-report.schema.json` nel repository della skill. Usa gli ID del task. Per i task storici privi di ID, segui
 l’ordine dei criteri indicato nel brief. Includi task, giro, SHA, identità del
-revisore, criteri e verdetto. Usa `approve` quando tutti gli esiti sono `passato`,
-altrimenti `changes`. Quando il client comunica il modello effettivo, annotalo in
+revisore, criteri, eventuali `quality_findings` e verdetto.
+
+**Gate di qualità del codice (proporzionato al perimetro del diff):**
+Prima del verdetto verifica esplicitamente:
+1. **Proporzionalità e semplicità**: complessità proporzionata al requisito (niente flag mutabili sparsi, coroutine/stati ridondanti o astrazioni inutili).
+2. **Nessuna duplicazione introdotta**: la logica nuova non duplica estrazioni/calcoli già presenti nello stesso file o modulo.
+3. **Nessun dead code**: nessun metodo, proprietà, parametro o import inutilizzato introdotto dal task.
+4. **Coerenza del modello di stato / architettura locale**: unica fonte di verità coerente con i pattern del repository (niente mix reattivo/imperativo incoerente).
+5. **Distinzione `blocking` vs `advisory`**: registra in `quality_findings` oggetti `{severity, category, location, evidence}` con `category` in `qualita|complessita|duplicazione|dead-code|architettura` e `location` `file[:righe]`. Usa `severity: "blocking"` solo per rilievi concreti introdotti dal diff del task; usa `severity: "advisory"` per miglioramenti opzionali o fuori scope (non bloccare mai su codice preesistente non toccato).
+
+Usa `approve` quando tutti gli esiti in `criteria` sono `passato` **e** non ci sono
+`quality_findings` con `severity: "blocking"`, altrimenti usa `changes` (anche se
+tutti gli `AC-*` funzionali sono `passato` ma c’è almeno un rilievo di qualità
+`blocking`). Quando il client comunica il modello effettivo, annotalo in
 `evidence` di un criterio verificato. L’orchestratore
 registra il referto e gestisce l’integrazione.
 

@@ -2,11 +2,11 @@
 id: T-043-04
 spec: SPEC-043
 title: Allineamento scaffold, rigenerazione SKILL.single.md, suite completa e preparazione 0.7.1
-status: in-progress
+status: in-review
 owner: andrea/worker-1@mac
 claimed_at: 2026-12-16T08:08Z
 branch: task/T-043-04-allineamento-scaffold-rigenerazione-skil
-delivered_commit:
+delivered_commit: c77a7b40fdd1e492c78db5355f22660877e40be3
 approved_commit: 
 review_round:
 criteria_format: ids
@@ -19,6 +19,8 @@ external_id:
 walden_feature:
 walden_task:
 created_at: 2026-12-16T07:53Z
+review_mode: report
+delivery_base: 386446257782a93be708209053e74e0be3e3dbca
 ---
 
 # T-043-04 — Allineamento scaffold, rigenerazione SKILL.single.md, suite completa e preparazione 0.7.1
@@ -54,3 +56,4 @@ Gate obbligatorio pre-implementazione: prima di scrivere codice o consumare toke
 ## Log
 - 2026-12-16T08:08Z — andrea/worker-1@mac — claim (era todo)
 - 2026-12-16T08:08Z — andrea/worker-1@mac — preflight ok
+- 2026-12-16T08:21Z — andrea/worker-1@mac — deliver c77a7b40fdd1e492c78db5355f22660877e40be3 — owner andrea/worker-1@mac — Autonomia post-claim, allineamento scaffold, dist/SKILL.single.md e preparazione 0.7.1 — persona=andrea — membro=n/d — modello=n/d

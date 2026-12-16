@@ -1,0 +1,12 @@
+{
+  "task": "T-043-04",
+  "round": 1,
+  "sha": "c77a7b40fdd1e492c78db5355f22660877e40be3",
+  "reviewer": "andrea/reviewer@mac",
+  "criteria": [
+    {"id": "AC-1", "outcome": "passato", "evidence": "VERSION, tools/VERSION e scaffold/common/tools/VERSION allineati a 0.7.1; CHANGELOG.md aggiornato con versione dashboard, gate qualita e autonomia post-claim"},
+    {"id": "AC-2", "outcome": "passato", "evidence": "dist/SKILL.single.md rigenerato (86 blocchi) e profili Codex rigenerati (2 agenti) allineati allo scaffold"},
+    {"id": "AC-3", "outcome": "passato", "evidence": "task.sh check, test-quality-review-gate.sh (11/11), test-board-version-and-quality.sh (4/4), test-agent-profiles-ui-review.sh (90/90), test-board-v064-ui.sh e test-board-sdd.sh (13/13) tutti verdi"}
+  ],
+  "verdict": "approve"
+}

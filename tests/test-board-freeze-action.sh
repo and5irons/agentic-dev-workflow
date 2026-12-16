@@ -52,7 +52,7 @@ with tempfile.TemporaryDirectory() as tmp:
     run('git', 'config', 'user.name', 'Fixture')
     run('git', 'config', 'user.email', 'test@example.invalid')
     run('git', 'config', 'commit.gpgsign', 'false')
-    run('bash', root / 'install.sh', '--local', '--agentic', '--ci', 'none', repo)
+    run('bash', root / 'install.sh', '--local', '--agentic', '--ci', 'none', '--spec-engine', 'legacy', repo)
     run('bash', 'tools/task.sh', 'new-spec', 'Da rivedere')
     run('bash', 'tools/task.sh', 'new-task', 'SPEC-000', 'Primo task')
     run('bash', 'tools/task.sh', 'new-task', 'SPEC-000', 'Secondo task', '--depends', 'T-000-01')

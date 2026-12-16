@@ -17,7 +17,7 @@ git config commit.gpgsign false
 printf 'originale\n' > line.txt
 git add -- line.txt
 git commit -qm init
-bash "$ROOT/install.sh" --local --agentic --ci none . >/dev/null
+bash "$ROOT/install.sh" --local --agentic --ci none --spec-engine legacy . >/dev/null
 git add -- .
 git commit -qm install
 git branch maintenance
@@ -133,7 +133,7 @@ git config user.name Test
 git config user.email test@example.invalid
 git config commit.gpgsign false
 git commit -qm init --allow-empty
-bash "$ROOT/install.sh" --agentic --ci none . >/dev/null
+bash "$ROOT/install.sh" --agentic --ci none --spec-engine legacy . >/dev/null
 git add -- .
 git commit -qm install
 git switch -qc release
@@ -146,7 +146,7 @@ git push -qu origin develop release
 bash tools/task.sh new-spec Remoto --type hotfix --base release --merge-into 'release, develop' >/dev/null
 bash tools/task.sh new-task SPEC-000 'Modifica remota' >/dev/null
 git add -- specs tasks
-git commit -qm 'Spec di prova remota'
+git diff --cached --quiet || git commit -qm 'Spec di prova remota'
 git push -q origin develop
 bash tools/task.sh freeze SPEC-000 >/dev/null
 finish_edit T-000-01 "$TMP/w-online" online.txt 'Da integrare'

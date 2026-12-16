@@ -48,12 +48,12 @@ grep -Fq 'https://github.com/Graphify-Labs/graphify' "$TMP/out"
 
 # con graphify nel PATH ma senza --with-graphify: solo suggerimento
 PATH="$with_mock" bash "$ROOT/install.sh" --upgrade "$up" > "$TMP/out" 2>&1
-grep -Fq 'Knowledge Graph assente: crealo con graphify' "$TMP/out"
+grep -Fq 'Knowledge Graph assente: crealo con «graphify update .»' "$TMP/out"
 [[ ! -e "$up/graphify-out" && "$(log_lines)" = 0 ]]
 
 # con --with-graphify: graphify gira nel target e crea il grafo
 PATH="$with_mock" bash "$ROOT/install.sh" --upgrade --with-graphify "$up" > "$TMP/out" 2>&1
-grep -Fq 'graphify eseguito' "$TMP/out"
+grep -Fq 'graphify update . eseguito' "$TMP/out"
 [[ -f "$up/graphify-out/graph.json" && "$(log_lines)" = 1 ]]
 grep -Fq "$(cd "$up" && pwd -P)" "$GRAPHIFY_LOG"
 
@@ -66,7 +66,7 @@ grep -Fq 'esiste già (aggiornalo con: graphify update .)' "$TMP/out"
 fail="$TMP/failbin"; mkdir -p "$fail"; printf '#!/bin/sh\nexit 3\n' > "$fail/graphify"; chmod +x "$fail/graphify"
 fup="$TMP/fup"; repo "$fup"; PATH="$base_path" bash "$ROOT/install.sh" --agentic --ci none "$fup" > /dev/null 2>&1 || true
 PATH="$fail:$NOGRAPH" bash "$ROOT/install.sh" --upgrade --with-graphify "$fup" > "$TMP/out" 2>&1
-grep -Fq 'graphify è terminato con errore' "$TMP/out"
+grep -Fq 'graphify update . è terminato con errore' "$TMP/out"
 
 # --- init-wizard.sh
 cat > "$TMP/wiz.env" <<'ANSWERS'

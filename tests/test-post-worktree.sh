@@ -15,7 +15,7 @@ cd "$P"
 git config user.name prova
 git config user.email prova@example.invalid
 git config commit.gpgsign false
-bash "$HERE/install.sh" --local --agentic --ci none "$P" >/dev/null 2>&1
+bash "$HERE/install.sh" --local --agentic --ci none --spec-engine legacy "$P" >/dev/null 2>&1
 printf '\nORCHESTRATOR_ID=org@fixture\nHUMAN_ID=andrea@fixture\n' >> .taskflow
 sed -i.bak 's/^MAX_WORKERS=.*/MAX_WORKERS=3/' .taskflow && rm -f .taskflow.bak
 printf 'base\n' > app.txt

@@ -166,7 +166,7 @@ git -C "$e2e_hub" config commit.gpgsign false
 (
   cd "$e2e_hub"
   export TASKFLOW_ME=test/worker@local GIT_TERMINAL_PROMPT=0
-  bash "$ROOT/install.sh" --local --agentic --ci none . >/dev/null
+  bash "$ROOT/install.sh" --local --agentic --ci none --spec-engine legacy . >/dev/null
   cat >> .taskflow <<'CFG'
 
 REPOS="android=../android ios=../ios"

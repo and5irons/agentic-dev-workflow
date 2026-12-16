@@ -12,7 +12,7 @@ git clone -q "$ORIGIN" "$REPO" 2>/dev/null
 cd "$REPO"
 git config user.name "Collaudo blocco"
 git config user.email block-check@example.invalid
-bash "$HERE/install.sh" --agentic --ci none "$REPO" >/dev/null
+bash "$HERE/install.sh" --agentic --ci none --spec-engine legacy "$REPO" >/dev/null
 printf '\nORCHESTRATOR_ID=org@fixture\n' >> .taskflow
 printf 'shared=old\n' > gradle.properties
 cat > gradlew <<'GRADLE'

@@ -24,11 +24,16 @@ created_at: 2026-12-16T15:06Z
 # T-046-01 — Separazione token netti e cache_tokens in task.sh, tab Consumi in board-view.py e SKILL.single.md
 
 ## Obiettivo
-Una frase: cosa esiste/funziona alla fine di questo task.
+Separare i token netti (`input + output + cacheWrite` → `tokens`) dai token letti da cache (`cacheRead` → `cache_tokens`) in `tools/task.sh` e visualizzarli chiaramente (netti in evidenza + cache separata) nel tab `Consumi` di `tools/board-view.py`.
 
 ## File toccati
-Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri task paralleli; test nuovi in file dedicati.
-- `path/del/file`
+- `tools/task.sh`
+- `scaffold/common/tools/task.sh`
+- `tools/board-view.py`
+- `scaffold/common/tools/board-view.py`
+- `dist/SKILL.single.md`
+- `tests/test-consumption-tracking.sh`
+- `tests/test-board-consumption-tab.sh`
 
 ## Ambiente richiesto
 Senza `requires:` il task chiede solo git e shell. Altrimenti una riga per capacità, con il motivo:
@@ -42,8 +47,9 @@ Gate obbligatorio pre-implementazione: prima di scrivere codice o consumare toke
   meccanico e i criteri bastano a guidarlo: costa meno token.
 
 ## Criteri di accettazione
-- [ ] AC-1: Comportamento osservabile da verificare.
-- [ ] AC-2: Build e test passano, nessuna regressione.
+- [ ] AC-1: `_usage_mark_baseline` e `_usage_consume_delta` calcolano separatamente il delta di token netti (`input + output + cacheWrite`, con fallback `totalTokens` solo se `input`/`output` mancano) e `cacheRead`; `deliver`, `review` e `release --done` salvano `tokens` (netti) e `cache_tokens` (cacheRead) senza doppio conteggio.
+- [ ] AC-2: `board --json` espone `tokens` e `cache_tokens` (`null` se assenti), e il tab `Consumi` in `board-view.py` usa i token netti come metrica principale affiancando la cache letta quando presente.
+- [ ] AC-3: `scaffold/common/` e `dist/SKILL.single.md` sono allineati e i test `test-consumption-tracking.sh`, `test-board-consumption-tab.sh` e `task.sh check` passano senza errori.
 
 ## Note
 

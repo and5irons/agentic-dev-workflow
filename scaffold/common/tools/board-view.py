@@ -2033,8 +2033,37 @@ def format_cost_usd(v):
     return "${:,.2f}".format(float(v)).replace(",", "_").replace(".", ",").replace("_", ".")
 
 
-def render_consumption_panel(tasks, specs_list, repo_filter=""):
-    """Tab Consumi: riepilogo per modello e agente/macchina + vista gerarchica Spec -> singoli Task."""
+def _normalize_person(owner):
+    """Estrae la persona normalizzata (case-insensitive) da owner (<persona>[/<agente>][@<macchina>])."""
+    raw = (owner or "").strip()
+    if not raw:
+        return "n/d", "n/d"
+    base = raw.split("/", 1)[0].split("@", 1)[0].strip()
+    if not base:
+        return "n/d", "n/d"
+    key = base.lower()
+    disp = base[0].upper() + base[1:] if base.islower() else base
+    return key, disp
+
+
+def _normalize_agent_key(owner):
+    """Chiave normalizzata (case-insensitive, macOS/macos -> mac) per aggregare identità agente/macchina."""
+    raw = (owner or "").strip()
+    if not raw:
+        return "n/d", "n/d"
+    if "@" in raw:
+        left, host = raw.rsplit("@", 1)
+        host_norm = host.strip().lower()
+        if host_norm == "macos":
+            host_norm = "mac"
+        key = "{}@{}".format(left.strip().lower(), host_norm)
+        disp = "{}@{}".format(left.strip(), host_norm if host.strip().lower() == "macos" else host.strip())
+        return key, disp
+    return raw.lower(), raw
+
+
+def render_consumption_panel(tasks, specs_list, repo_filter="", credit_usd_rate=None):
+    """Tab Consumi: riepilogo per modello, persona e agente/macchina + vista gerarchica Spec -> singoli Task."""
     filtered = [
         t for t in tasks
         if (not repo_filter or repo_matches(t, repo_filter))
@@ -2046,12 +2075,17 @@ def render_consumption_panel(tasks, specs_list, repo_filter=""):
         return '<div class="card"><div class="empty-note">Nessun consumo registrato sui task.</div></div>'
 
     spec_titles = {s.get("id"): s.get("title") or "" for s in (specs_list or [])}
+    rate = float(credit_usd_rate) if isinstance(credit_usd_rate, (int, float)) and credit_usd_rate > 0 else 0.01
     total_tok = 0
     total_cache = 0
     total_credits = 0.0
     total_cost = 0.0
+    total_failed_runs = 0
     measured_tasks = 0
+    credits_measured_tasks = 0
+    credit_sources = set()
     by_model = {}
+    by_person = {}
     by_agent = {}
     by_spec = {}
 
@@ -2070,63 +2104,125 @@ def render_consumption_panel(tasks, specs_list, repo_filter=""):
             if tok_int is not None:
                 total_tok += tok_int
             measured_tasks += 1
+        if cred_f > 0 or cost_f > 0:
+            credits_measured_tasks += 1
+            credit_sources.add((t.get("credit_source") or "estimated").strip() or "estimated")
         total_cache += ctok_int
         total_credits += cred_f
         total_cost += cost_f
 
-        model_name, _inferred = task_model_info(t)
-        m_key = model_name or "n/d"
-        m_acc = by_model.setdefault(m_key, [0, 0, 0.0, 0.0])
-        if tok_int is not None:
-            m_acc[0] += tok_int
-        m_acc[1] += 1
-        m_acc[2] += cred_f
-        m_acc[3] += cost_f
+        ubd = t.get("usage_breakdown") if isinstance(t.get("usage_breakdown"), list) else []
+        task_models_seen = set()
+        if ubd:
+            for item in ubd:
+                if not isinstance(item, dict):
+                    continue
+                m_key = (item.get("model") or "").strip() or "n/d"
+                m_acc = by_model.setdefault(m_key, [0, set(), 0.0, 0.0, 0])
+                m_tok = item.get("tokens") if isinstance(item.get("tokens"), int) and item.get("tokens") > 0 else 0
+                m_cred = float(item.get("credits")) if isinstance(item.get("credits"), (int, float)) and item.get("credits") > 0 else 0.0
+                m_cost = float(item.get("cost_usd")) if isinstance(item.get("cost_usd"), (int, float)) and item.get("cost_usd") > 0 else 0.0
+                m_fail = item.get("failed_runs") if isinstance(item.get("failed_runs"), int) and item.get("failed_runs") > 0 else 0
+                m_acc[0] += m_tok
+                m_acc[1].add(t.get("id") or "")
+                m_acc[2] += m_cred
+                m_acc[3] += m_cost
+                m_acc[4] += m_fail
+                total_failed_runs += m_fail
+                if m_key != "n/d":
+                    task_models_seen.add(m_key)
+        else:
+            model_name, _inferred = task_model_info(t)
+            m_key = model_name or "n/d"
+            m_acc = by_model.setdefault(m_key, [0, set(), 0.0, 0.0, 0])
+            if tok_int is not None:
+                m_acc[0] += tok_int
+            m_acc[1].add(t.get("id") or "")
+            m_acc[2] += cred_f
+            m_acc[3] += cost_f
+            if model_name:
+                task_models_seen.add(model_name)
 
-        owner_key = (t.get("owner") or "").strip() or "n/d"
-        a_acc = by_agent.setdefault(owner_key, [0, 0, set(), 0.0, 0.0])
+        p_key, p_disp = _normalize_person(t.get("owner"))
+        p_acc = by_person.setdefault(p_key, [p_disp, 0, 0, set(), 0.0, 0.0])
         if tok_int is not None:
-            a_acc[0] += tok_int
-        a_acc[1] += 1
-        if model_name:
-            a_acc[2].add(model_name)
-        a_acc[3] += cred_f
-        a_acc[4] += cost_f
+            p_acc[1] += tok_int
+        p_acc[2] += 1
+        p_acc[3].update(task_models_seen)
+        p_acc[4] += cred_f
+        p_acc[5] += cost_f
+
+        a_key, a_disp = _normalize_agent_key(t.get("owner"))
+        a_acc = by_agent.setdefault(a_key, [a_disp, 0, 0, set(), 0.0, 0.0])
+        if tok_int is not None:
+            a_acc[1] += tok_int
+        a_acc[2] += 1
+        a_acc[3].update(task_models_seen)
+        a_acc[4] += cred_f
+        a_acc[5] += cost_f
+
+    missing_credits_tasks = len(filtered) - credits_measured_tasks
+    is_provider_source = (credit_sources == {"provider"})
+    cred_label = "AI credits (provider)" if is_provider_source else "AI credits (stima)"
+    cred_title = (
+        "AI credits misurati direttamente dal provider"
+        if is_provider_source else
+        "Stima derivata dal costo API (1 cr = {}, configurabile con CREDIT_USD in .taskflow) — può differire dal saldo Pi/Copilot".format(
+            format_cost_usd(rate))
+    )
 
     out = ['<div class="card">']
     out.append('<div class="small muted" style="text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px">'
                'Riepilogo consumi</div>')
-    credits_pill = ('<span class="pill mono" title="AI credits derivati dal costo dei token">AI credits: <b>{}</b></span>'.format(
-        e(format_credits(total_credits))) if total_credits > 0 else "")
-    cost_pill = ('<span class="pill mono" title="Costo equivalente stimato a listino">Costo stimato: <b>{}</b></span>'.format(
+    credits_pill = ('<span class="pill mono" title="{}">{}: <b>{}</b></span>'.format(
+        e(cred_title), e(cred_label), e(format_credits(total_credits))) if total_credits > 0 else "")
+    cost_pill = ('<span class="pill mono" title="Costo equivalente stimato a listino API">Costo API stimato: <b>{}</b></span>'.format(
         e(format_cost_usd(total_cost))) if total_cost > 0 else "")
     cache_pill = ('<span class="pill mono muted" title="Token riletti dalla prompt cache (cacheRead)">Cache letta: <b>{}</b></span>'.format(
         e(format_tokens_exact(total_cache))) if total_cache > 0 else "")
+    missing_pill = ('<span class="pill mono muted" title="Task senza dati di costo/crediti (es. storici pre-0.7.5 o senza log sessione): non sommati come 0">'
+                    'Senza stima crediti: <b>{}</b></span>'.format(missing_credits_tasks) if missing_credits_tasks > 0 else "")
+    retry_pill = ('<span class="pill mono" style="border-color:rgba(245,158,11,.45);color:#FCD34D" '
+                  'title="Run subagenti falliti o in timeout comunque inclusi nei totali">Retry/timeout: <b>{}</b></span>'.format(
+                      total_failed_runs) if total_failed_runs > 0 else "")
     out.append('<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:10px">'
                '{}{}'
-               '<span class="pill mono" title="Token netti (input + output + cacheWrite)">Token netti totali: <b>{}</b></span>{}'
+               '<span class="pill mono" title="Token netti (input + output + cacheWrite)">Token netti totali: <b>{}</b></span>{}{}{}'
                '<span class="pill mono">Task misurati: <b>{}</b> / {}</span>'
                '<span class="pill mono">Spec: <b>{}</b></span></div>'.format(
                    credits_pill, cost_pill,
                    e(format_tokens_exact(total_tok) if measured_tasks else "n/d"),
-                   cache_pill, measured_tasks, len(filtered), len(by_spec)))
+                   cache_pill, retry_pill, missing_pill, measured_tasks, len(filtered), len(by_spec)))
 
     model_pills = []
-    for m_key, (m_tok, m_cnt, m_cred, m_cost) in sorted(by_model.items(), key=lambda kv: (-kv[1][2], -kv[1][0], -kv[1][1], kv[0])):
+    for m_key, (m_tok, m_tids, m_cred, m_cost, m_fail) in sorted(
+            by_model.items(), key=lambda kv: (-kv[1][2], -kv[1][0], -len(kv[1][1]), kv[0])):
         tok_txt = format_tokens_exact(m_tok) if m_tok > 0 else "n/d"
         extra_c = (" · {} cr ({})".format(format_credits(m_cred), format_cost_usd(m_cost)) if m_cred > 0 else "")
-        model_pills.append('<span class="pill mono">{} · <b>{}</b>{} ({} task)</span>'.format(
-            e(m_key), e(tok_txt), e(extra_c), m_cnt))
+        fail_h = (" · {} retry".format(m_fail) if m_fail > 0 else "")
+        model_pills.append('<span class="pill mono">{} · <b>{}</b>{}{} ({} task)</span>'.format(
+            e(m_key), e(tok_txt), e(extra_c), e(fail_h), len(m_tids)))
     out.append('<div class="small" style="margin-bottom:8px"><span class="muted">Per modello:</span> {}</div>'.format(
         " ".join(model_pills)))
 
+    person_pills = []
+    for _pk, (p_disp, p_tok, p_cnt, p_models, p_cred, p_cost) in sorted(
+            by_person.items(), key=lambda kv: (-kv[1][4], -kv[1][1], -kv[1][2], kv[0])):
+        tok_txt = format_tokens_exact(p_tok) if p_tok > 0 else "n/d"
+        extra_c = (" · {} cr ({})".format(format_credits(p_cred), format_cost_usd(p_cost)) if p_cred > 0 else "")
+        person_pills.append('<span class="pill mono" title="Totale persona aggregato case-insensitive">{} · <b>{}</b>{} ({} task)</span>'.format(
+            e(p_disp), e(tok_txt), e(extra_c), p_cnt))
+    out.append('<div class="small" style="margin-bottom:8px"><span class="muted">Per persona:</span> {}</div>'.format(
+        " ".join(person_pills)))
+
     agent_pills = []
-    for a_key, (a_tok, a_cnt, a_models, a_cred, a_cost) in sorted(by_agent.items(), key=lambda kv: (-kv[1][3], -kv[1][0], -kv[1][1], kv[0])):
+    for _ak, (a_disp, a_tok, a_cnt, a_models, a_cred, a_cost) in sorted(
+            by_agent.items(), key=lambda kv: (-kv[1][4], -kv[1][1], -kv[1][2], kv[0])):
         tok_txt = format_tokens_exact(a_tok) if a_tok > 0 else "n/d"
         extra_c = (" · {} cr ({})".format(format_credits(a_cred), format_cost_usd(a_cost)) if a_cred > 0 else "")
         m_hint = (" · " + ", ".join(sorted(a_models))) if a_models else ""
         agent_pills.append('<span class="pill mono" title="Agente / macchina">{} · <b>{}</b>{} ({} task{})</span>'.format(
-            e(a_key), e(tok_txt), e(extra_c), a_cnt, e(m_hint)))
+            e(a_disp), e(tok_txt), e(extra_c), a_cnt, e(m_hint)))
     out.append('<div class="small"><span class="muted">Per agente / macchina:</span> {}</div>'.format(
         " ".join(agent_pills)))
     out.append('</div>')
@@ -2149,12 +2245,23 @@ def render_consumption_panel(tasks, specs_list, repo_filter=""):
         s_title = spec_titles.get(sid, "")
         s_models = {}
         for t in tlist:
-            mn, _ = task_model_info(t)
-            if mn:
-                s_models[mn] = s_models.get(mn, 0) + (t["tokens"] if isinstance(t.get("tokens"), int) and t["tokens"] > 0 else 0)
+            ubd = t.get("usage_breakdown") if isinstance(t.get("usage_breakdown"), list) else []
+            if ubd:
+                for item in ubd:
+                    if not isinstance(item, dict):
+                        continue
+                    mn = (item.get("model") or "").strip()
+                    if mn and mn != "n/d":
+                        s_models[mn] = s_models.get(mn, 0) + (
+                            item["tokens"] if isinstance(item.get("tokens"), int) and item["tokens"] > 0 else 0)
+            else:
+                mn, _ = task_model_info(t)
+                if mn:
+                    s_models[mn] = s_models.get(mn, 0) + (
+                        t["tokens"] if isinstance(t.get("tokens"), int) and t["tokens"] > 0 else 0)
         open_attr = " open" if (s_cred > 0 or s_tok > 0) else ""
-        cred_badge = ('<span class="pill mono"><b>{}</b> AI credits ({})</span>'.format(
-            e(format_credits(s_cred)), e(format_cost_usd(s_cost))) if s_cred > 0 else "")
+        cred_badge = ('<span class="pill mono" title="{}"><b>{}</b> AI credits ({})</span>'.format(
+            e(cred_title), e(format_credits(s_cred)), e(format_cost_usd(s_cost))) if s_cred > 0 else "")
         tok_badge = '<span class="pill mono"><b>{}</b> token netti</span>'.format(
             e(format_tokens_exact(s_tok))) if s_tok > 0 else ('' if s_cred > 0 else '<span class="pill mono muted">n/d</span>')
         cache_badge = ('<span class="pill mono muted" title="Prompt cache letta (cacheRead)">cache {}</span>'.format(
@@ -2190,10 +2297,30 @@ def render_consumption_panel(tasks, specs_list, repo_filter=""):
             owner = (t.get("owner") or "").strip() or "n/d"
             reviewer = (t.get("reviewer") or "").strip()
             meta_bits = ['<span class="pill mono" title="Agente / macchina">{}</span>'.format(e(owner))]
-            if mn:
-                meta_bits.append('<span class="pill mono" title="Modello worker">modello {}</span>'.format(e(mn)))
-            if rm and rm != mn:
-                meta_bits.append('<span class="pill mono" title="Modello revisore">rev {}</span>'.format(e(rm)))
+            ubd = t.get("usage_breakdown") if isinstance(t.get("usage_breakdown"), list) else []
+            if ubd:
+                t_failed = 0
+                for item in ubd:
+                    if not isinstance(item, dict):
+                        continue
+                    irole = (item.get("role") or "worker").strip()
+                    imod = (item.get("model") or "n/d").strip()
+                    itok = item.get("tokens") if isinstance(item.get("tokens"), int) else 0
+                    icost = float(item.get("cost_usd")) if isinstance(item.get("cost_usd"), (int, float)) else 0.0
+                    ifail = item.get("failed_runs") if isinstance(item.get("failed_runs"), int) else 0
+                    t_failed += ifail
+                    role_lbl = "rev" if irole == "review" else irole
+                    cost_h = (" · {}".format(format_cost_usd(icost)) if icost > 0 else "")
+                    meta_bits.append('<span class="pill mono" title="Dettaglio ruolo e modello">{} {} · {}{}</span>'.format(
+                        e(role_lbl), e(imod), e(format_tokens_exact(itok)), e(cost_h)))
+                if t_failed > 0:
+                    meta_bits.append('<span class="pill mono" style="border-color:rgba(245,158,11,.45);color:#FCD34D" '
+                                     'title="Tentativi falliti o in timeout inclusi nel totale">{} retry/timeout</span>'.format(t_failed))
+            else:
+                if mn:
+                    meta_bits.append('<span class="pill mono" title="Modello worker">modello {}</span>'.format(e(mn)))
+                if rm and rm != mn:
+                    meta_bits.append('<span class="pill mono" title="Modello revisore">rev {}</span>'.format(e(rm)))
             if reviewer:
                 meta_bits.append('<span class="pill mono muted" title="Revisore">revisore {}</span>'.format(e(reviewer)))
             if t.get("repo"):
@@ -2204,8 +2331,13 @@ def render_consumption_panel(tasks, specs_list, repo_filter=""):
                        'border-radius:3px;overflow:hidden;vertical-align:middle;margin-right:6px">'
                        '<span style="display:block;width:{}%;height:100%;background:var(--accent-hi)"></span></span>'
                        '<span class="small muted mono" style="margin-right:6px">{}%</span>').format(pct, pct)
-            cred_part = ('<b>{} cr</b> <span class="small muted">({})</span> · '.format(
-                e(format_credits(tcred)), e(format_cost_usd(tcost))) if tcred is not None else "")
+            if tcred is not None:
+                cred_part = '<b>{} cr</b> <span class="small muted">({})</span> · '.format(
+                    e(format_credits(tcred)), e(format_cost_usd(tcost)))
+            elif tok is not None:
+                cred_part = '<span class="small muted" title="Stima crediti/costo non disponibile per questo task">crediti n/d</span> · '
+            else:
+                cred_part = ""
             cache_hint = (' <span class="small muted" title="Prompt cache letta">(cache {})</span>'.format(
                 e(format_tokens_exact(ctok))) if ctok else "")
             out.append('<div class="row" style="align-items:center">'
@@ -3646,7 +3778,7 @@ def render_project(entry, query=None, index=0, token=None, known_authors=None, f
 
     # --- Panel Consumi (report gerarchico Spec -> Task, modello e agente/macchina) ---
     out.append('<div class="portal-panel panel-consumi board-stack">')
-    out.append(render_consumption_panel(tasks, specs_list, repo))
+    out.append(render_consumption_panel(tasks, specs_list, repo, d.get("credit_usd_rate")))
     out.append('</div>')
 
     # --- Panel Team & Strumenti ---

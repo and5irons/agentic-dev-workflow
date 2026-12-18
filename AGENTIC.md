@@ -138,7 +138,11 @@ con `--status` per ogni verifica di blocco obbligatoria.
    per `bash tools/task.sh claim <task>` e
    `bash tools/task.sh worktree <task>` apre `../<repo>.worktrees/<task>`.
    Per usare un’altra cartella, passa il percorso dopo l’ID. Fornisce al worker il brief
-   con SHA di partenza e file autorizzati. Per ogni task apre una sessione nuova.
+   con SHA di partenza e file autorizzati. **Avvia sempre il worker (e successivamente il
+   revisore) come subagente asincrono (`subagent` con `async: true` / `pi-subagents`)
+   oppure tramite sessione Herdr dedicata (`tools/task-herdr.sh`)**: la finestra di
+   conversazione principale deve restare **sempre libera** per dare riscontro immediato
+   all’utente senza finire in coda. Per ogni task apre una sessione nuova.
 2. Nella worktree, **prima di scrivere codice o consumare token**, il worker esegue
    il **check iniziale unico (front-load di permessi e verifiche)**: verifica
    `preflight`/`requires`, che build e suite di test richieste siano effettivamente

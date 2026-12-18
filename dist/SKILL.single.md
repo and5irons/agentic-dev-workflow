@@ -77,12 +77,14 @@ approvata per fase da una persona con `approve-phase`) e collega le lezioni pert
 nuovo lavoro; alla chiusura dell’ultimo task `finish` include il riepilogo `trace` nella
 bozza di retrospettiva.
 
-Il worker pubblica con `submit` dalla worktree. L’orchestratore registra con
-`deliver` lo SHA consegnato, prepara una sessione nuova per il revisore e importa
-il referto per criterio. Per il revisore usa anche il profilo [reviewer](agents/reviewer.md).
+Il worker pubblica con `submit` dalla worktree. L’orchestratore delega **sempre**
+worker, revisori e analisi a **subagenti asincroni** (`subagent` con `async: true` /
+`pi-subagents`) o a una sessione **Herdr** (`tools/task-herdr.sh`), mantenendo la
+finestra di conversazione principale sempre libera per eventuali riscontri immediati
+dell’utente senza finire in coda. Registra con `deliver` lo SHA consegnato, prepara una
+sessione nuova per il revisore e importa il referto per criterio. Per il revisore usa
+anche il profilo [reviewer](agents/reviewer.md).
 Quando lo SHA è approvato l’orchestratore integra sul ramo base con `finish <id>`.
-Herdr è facoltativo. Usa `tools/task-herdr.sh` quando serve avviare un client in
-un checkout separato.
 
 ## Problemi comuni
 
@@ -101,7 +103,7 @@ Test della skill: `bash tests/test.sh` (remoto locale, due colleghi, corsa sul c
 
 ## File da creare
 
-Versione 0.7.5. Copia esatta della cartella `scaffold/`: non modificare questa sezione a mano, rigenerala con `tools/build-single.py`.
+Versione 0.7.6. Copia esatta della cartella `scaffold/`: non modificare questa sezione a mano, rigenerala con `tools/build-single.py`.
 
 ### `.taskflow`
 ```bash
@@ -138,6 +140,9 @@ SKIP_CI_META=1
 ATTN_CLAIM_HOURS=4
 ATTN_PUBLISH_HOURS=8
 ATTN_IDLE_HOURS=24
+# Stima AI credits dai log di sessione: costo API equivalente di 1 AI Credit in USD (default 0.01).
+# Configurabile per calibrare la stima rispetto al proprio piano/provider.
+# CREDIT_USD=0.01
 # Identità operative del pilota. Compila entrambe per separare orchestratore e persona.
 # Vuote mantengono compatibilità con le installazioni a identità unica.
 ORCHESTRATOR_ID=""
@@ -412,6 +417,17 @@ _exit_cleanup() {
   if [ -n "$STATE_VIEW" ]; then rm -rf "$STATE_VIEW"; fi
   return 0
 }
+_signal_cleanup() {
+  local sig="$1"
+  _exit_cleanup
+  trap - "$sig" EXIT
+  kill -s "$sig" "$$" 2>/dev/null || exit 130
+}
+_install_cleanup_traps() {
+  trap _exit_cleanup EXIT
+  trap '_signal_cleanup INT' INT
+  trap '_signal_cleanup TERM' TERM
+}
 state_view() {
   [ "${1:-}" = submit ] || state_split || return 0
   [ -z "$STATE_VIEW" ] || return 0
@@ -424,7 +440,7 @@ state_view() {
   # Ramo di stato non ancora creato: lo stato è ancora quello del checkout.
   [ -n "$ref" ] || return 0
   STATE_VIEW="$(mktemp -d "${TMPDIR:-/tmp}/taskflow-state.XXXXXXXX")" || die "Copia del ramo di stato non riuscita."
-  trap _exit_cleanup EXIT
+  _install_cleanup_traps
   for dir in "$SPECS_DIR" "$TASKS_DIR" "$REVIEWS_DIR"; do
     mkdir -p "$STATE_VIEW/$dir"
     if [ -n "$(git ls-tree --name-only "$ref" -- "$dir")" ]; then
@@ -498,7 +514,7 @@ lock() {
     if mkdir "$LOCKDIR" 2>/dev/null; then
       LOCK_HELD=1
       # Il mutex resta alla shell principale anche quando l'operazione usa sostituzioni di comando.
-      trap _exit_cleanup EXIT
+      _install_cleanup_traps
       printf '%s\n' "$$" > "$LOCKDIR/pid" 2>/dev/null || true
       return 0
     fi
@@ -520,9 +536,29 @@ lock() {
   die "Un'altra operazione task.sh è in corso ($LOCKDIR). Se è rimasta appesa: rm -rf $LOCKDIR"
 }
 
+_infer_scope_spec() {
+  local f sp="" cur
+  for f in "$@"; do
+    case "$f" in
+      "$SPECS_DIR"/SPEC-*|"$TASKS_DIR"/SPEC-*)
+        cur="$(printf '%s' "$f" | sed -n 's#^.*/\(SPEC-[0-9][0-9]*\).*#\1#p')"
+        ;;
+      "$REVIEWS_DIR"/T-*)
+        cur="$(printf '%s' "$f" | sed -n 's#^.*/T-\([0-9][0-9]*\)-.*#SPEC-\1#p')"
+        ;;
+      *) return 1 ;;
+    esac
+    [ -n "$cur" ] || return 1
+    if [ -z "$sp" ]; then sp="$cur"
+    elif [ "$sp" != "$cur" ]; then return 1; fi
+  done
+  [ -n "$sp" ] && printf '%s' "$sp"
+}
+
 commit_transition() {
-  local msg="$1"; shift
-  if git add -- "$@" && git commit -q -m "$msg" -- "$@"; then return 0; fi
+  local msg="$1" scope_spec=""; shift
+  scope_spec="$(_infer_scope_spec "$@" || true)"
+  if git add -- "$@" && TASKFLOW_CHECK_SPEC="$scope_spec" git commit -q -m "$msg" -- "$@"; then return 0; fi
   if [ "$AGENTIC" = 1 ]; then
     git restore --source=HEAD --staged --worktree -- "$@" ||
       die "Commit fallito e ripristino dei metadati non riuscito."
@@ -1091,6 +1127,13 @@ task_lane() {
 spec_merge_targets() { fm_get "$1" merge_into | tr -d ' \t'; }
 
 # Risoluzione per-task di base_branch e merge_into (SPEC-035 RF-2):
+# Restituisce il nome del repo fratello del task $1, oppure vuoto se il task è dell'hub (repo vuoto o 'hub').
+task_repo() {
+  local r; r="$(fm_get "$1" repo)"
+  [ "$r" = "$REPO_HUB" ] && r=""
+  printf '%s' "$r"
+}
+
 # override esplicito sul task > politica da spec_type + chiavi _<repo> > campi della spec.
 # Senza repo: mantiene il comportamento esistente della spec.
 task_effective_base_branch() {
@@ -1099,7 +1142,7 @@ task_effective_base_branch() {
   if [ -n "$tbase" ]; then printf '%s\n' "$tbase"; return 0; fi
   sf="$(spec_file "$(fm_get "$tf" spec)")" || return 1
   sbase="$(fm_get "$sf" base_branch)"
-  repo="$(fm_get "$tf" repo)"
+  repo="$(task_repo "$tf")"
   if [ -z "$repo" ]; then
     printf '%s\n' "$sbase"
     return 0
@@ -1132,7 +1175,7 @@ task_effective_merge_targets() {
   if [ -n "$tmerge" ]; then printf '%s\n' "$tmerge"; return 0; fi
   sf="$(spec_file "$(fm_get "$tf" spec)")" || return 1
   smerge="$(spec_merge_targets "$sf")"
-  repo="$(fm_get "$tf" repo)"
+  repo="$(task_repo "$tf")"
   if [ -z "$repo" ]; then
     printf '%s\n' "$smerge"
     return 0
@@ -4020,6 +4063,9 @@ cmd_claim() {
   owner="$(fm_get "$tf" owner)"
   _usage_mark_baseline "$ID"
   ok "$ID prenotato da $owner."
+  if [ "$AGENTIC" = 1 ]; then
+    info "Delega l'esecuzione a un subagente asincrono (o Herdr) nella worktree per mantenere libera la finestra di conversazione principale."
+  fi
   if [ "$owner" != "$(me)" ]; then
     info "Per i prossimi comandi del task usa TASKFLOW_ME=$(printf '%q' "$owner")."
   fi
@@ -4056,19 +4102,26 @@ _release_apply() {
     if [ "${SKIP_HUMAN_TEST:-0}" = 1 ]; then
       log_line "$tf" "skip-human-test: $SKIP_HUMAN_TEST_REASON"
     fi
-    if [ -z "${RELEASE_MODEL:-}" ] && [ -z "$(fm_get "$tf" model)" ]; then
-      RELEASE_MODEL="$(_detect_runtime_model)"
-    fi
     if [ -z "${RELEASE_TOKENS:-}" ]; then
-      local _u_out _u_net _u_cache _u_cost _u_cred
-      _u_out="$(_usage_consume_delta "$ID")"
+      local _u_out _u_net _u_cache _u_cost _u_cred _u_bd _u_mod
+      _u_out="$(_usage_consume_delta "$ID" worker)"
       if [ -n "$_u_out" ]; then
-        IFS=$'\t' read -r _u_net _u_cache _u_cost _u_cred <<< "$_u_out"
+        IFS=$'\x1f' read -r _u_net _u_cache _u_cost _u_cred _u_bd _u_mod <<< "$_u_out"
         [ "${_u_net:-0}" -gt 0 ] 2>/dev/null && RELEASE_TOKENS="$_u_net"
         [ "${_u_cache:-0}" -gt 0 ] 2>/dev/null && _task_add_cache_tokens "$tf" "$_u_cache"
         [ -n "${_u_cost:-}" ] && _task_add_float_field "$tf" cost_usd "$_u_cost" 4
-        [ -n "${_u_cred:-}" ] && _task_add_float_field "$tf" credits "$_u_cred" 2
+        if [ -n "${_u_cred:-}" ]; then
+          _task_add_float_field "$tf" credits "$_u_cred" 2
+          [ -n "$(fm_get "$tf" credit_source)" ] || fm_set "$tf" credit_source "${CREDIT_SOURCE:-estimated}"
+        fi
+        [ -n "${_u_bd:-}" ] && _task_merge_usage_breakdown "$tf" "$_u_bd"
+        if [ -z "${RELEASE_MODEL:-}" ] && [ -z "$(fm_get "$tf" model)" ] && [ -n "${_u_mod:-}" ]; then
+          RELEASE_MODEL="$_u_mod"
+        fi
       fi
+    fi
+    if [ -z "${RELEASE_MODEL:-}" ] && [ -z "$(fm_get "$tf" model)" ]; then
+      RELEASE_MODEL="$(_detect_runtime_model)"
     fi
     [ -z "${RELEASE_MODEL:-}" ] || fm_set "$tf" model "$RELEASE_MODEL"
     [ -z "${RELEASE_TOKENS:-}" ] || _task_add_tokens "$tf" "$RELEASE_TOKENS"
@@ -4394,8 +4447,25 @@ EOF
 }
 
 cmd_check() {
-  local err=0 f mode="${1:-}" ref="${2:-}"
+  local err=0 f mode="" ref="" scope_spec="${TASKFLOW_CHECK_SPEC:-}" scope_task="${TASKFLOW_CHECK_TASK:-}"
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --staged) mode="--staged"; shift ;;
+      --against) mode="--against"; ref="${2:-}"; [ -n "$ref" ] || die "Uso: task.sh check --against <ref>"; shift 2 ;;
+      --spec) scope_spec="${2:-}"; [[ "$scope_spec" =~ ^SPEC-[0-9]+$ ]] || die "Uso: task.sh check --spec SPEC-NNN"; shift 2 ;;
+      --spec=*) scope_spec="${1#--spec=}"; [[ "$scope_spec" =~ ^SPEC-[0-9]+$ ]] || die "Uso: task.sh check --spec SPEC-NNN"; shift ;;
+      --task) scope_task="${2:-}"; [[ "$scope_task" =~ ^T-[0-9]+-[0-9]+$ ]] || die "Uso: task.sh check --task T-NNN-NN"; shift 2 ;;
+      --task=*) scope_task="${1#--task=}"; [[ "$scope_task" =~ ^T-[0-9]+-[0-9]+$ ]] || die "Uso: task.sh check --task T-NNN-NN"; shift ;;
+      *) die "Uso: task.sh check [--staged | --against <ref>] [--spec SPEC-NNN | --task T-NNN-NN]" ;;
+    esac
+  done
+  if [ -n "$scope_task" ] && [ -z "$scope_spec" ]; then
+    local _tnum="${scope_task#T-}"; scope_spec="SPEC-${_tnum%%-*}"
+  fi
+  local scoped=0
+  if [ -n "$scope_spec" ] || [ -n "$scope_task" ]; then scoped=1; fi
   e() { echo "✗ $*" >&2; err=1; }
+  w() { echo "⚠ $*" >&2; }
   case "$REQUIRE_HUMAN_TEST" in 0|1) ;; *) e "REQUIRE_HUMAN_TEST deve essere 0 o 1 (valore: '$REQUIRE_HUMAN_TEST')." ;; esac
   case "$SPEC_ENGINE" in sdd|walden|legacy) ;; *) e "SPEC_ENGINE deve essere sdd, walden o legacy (valore: '$SPEC_ENGINE')." ;; esac
   local tplmsg
@@ -4423,34 +4493,36 @@ DUP
   done
   local has_active_walden_spec=0
   for f in $(all_specs); do
-    local id st; id="$(fm_get "$f" id)"; st="$(fm_get "$f" status)"
-    case "$(basename "$f")" in "$id"-*|"$id".md) ;; *) e "$f: id '$id' non coerente col nome file";; esac
-    in_list "$st" "$SPEC_STATUSES" || e "$f: stato spec non valido '$st'"
+    local id st sp_in_scope=1; id="$(fm_get "$f" id)"; st="$(fm_get "$f" status)"
+    if [ "$scoped" = 1 ] && [ "$id" != "$scope_spec" ]; then sp_in_scope=0; fi
+    if [ "$sp_in_scope" = 1 ]; then report() { e "$@"; }; else report() { w "$@"; }; fi
+    case "$(basename "$f")" in "$id"-*|"$id".md) ;; *) report "$f: id '$id' non coerente col nome file";; esac
+    in_list "$st" "$SPEC_STATUSES" || report "$f: stato spec non valido '$st'"
     local policy_error
     if policy_error="$(spec_branch_policy_error "$(fm_get "$f" spec_type)" "$(fm_get "$f" base_branch)" "$(fm_get "$f" merge_into)")"; then
-      e "$f: $policy_error"
+      report "$f: $policy_error"
     fi
-    spec_is_editable "$st" || [ -n "$(fm_get "$f" frozen_at)" ] || e "$f: manca frozen_at"
+    spec_is_editable "$st" || [ -n "$(fm_get "$f" frozen_at)" ] || report "$f: manca frozen_at"
     local tg lb; tg="$(fm_get "$f" target)"; lb="$(fm_get "$f" lane_branch)"
-    valid_target "$tg" || e "$f: target sconosciuto '$tg' (corrente, futura o un nome di versione)"
-    if ! spec_is_editable "$st" && is_lane_target "$tg" && [ -z "$lb" ]; then e "$f: target '$tg' senza lane_branch"; fi
-    case "$lb" in ""|lane/*) ;; *) e "$f: lane_branch '$lb' deve iniziare con lane/";; esac
-    case "$(fm_get "$f" repo)" in ""|"$REPO_HUB") ;; *) e "$f: repo '$(fm_get "$f" repo)' non valido nella spec (vuoto oppure $REPO_HUB)";; esac
+    valid_target "$tg" || report "$f: target sconosciuto '$tg' (corrente, futura o un nome di versione)"
+    if ! spec_is_editable "$st" && is_lane_target "$tg" && [ -z "$lb" ]; then report "$f: target '$tg' senza lane_branch"; fi
+    case "$lb" in ""|lane/*) ;; *) report "$f: lane_branch '$lb' deve iniziare con lane/";; esac
+    case "$(fm_get "$f" repo)" in ""|"$REPO_HUB") ;; *) report "$f: repo '$(fm_get "$f" repo)' non valido nella spec (vuoto oppure $REPO_HUB)";; esac
     local sp_eng sp_wf
     sp_eng="$(fm_get "$f" spec_engine)"
     sp_wf="$(fm_get "$f" walden_feature)"
-    case "$sp_eng" in ""|sdd|walden|legacy) ;; *) e "$f: spec_engine '$sp_eng' non valido (sdd, walden o legacy)";; esac
+    case "$sp_eng" in ""|sdd|walden|legacy) ;; *) report "$f: spec_engine '$sp_eng' non valido (sdd, walden o legacy)";; esac
     if [ -n "$sp_wf" ]; then
-      _walden_valid_feature_slug "$sp_wf" || e "$f: walden_feature '$sp_wf' non valido"
-      if [ "$st" != done ]; then
+      _walden_valid_feature_slug "$sp_wf" || report "$f: walden_feature '$sp_wf' non valido"
+      if [ "$st" != done ] && [ "$sp_in_scope" = 1 ]; then
         has_active_walden_spec=1
-        [ -d ".walden/specs/$sp_wf" ] || e "$f: directory feature Walden mancante (.walden/specs/$sp_wf/)"
+        [ -d ".walden/specs/$sp_wf" ] || report "$f: directory feature Walden mancante (.walden/specs/$sp_wf/)"
       fi
-    elif [ "$sp_eng" = walden ] && [ "$st" != done ]; then
+    elif [ "$sp_eng" = walden ] && [ "$st" != done ] && [ "$sp_in_scope" = 1 ]; then
       has_active_walden_spec=1
-      e "$f: spec_engine: walden richiede walden_feature:"
+      report "$f: spec_engine: walden richiede walden_feature:"
     fi
-    if spec_is_sdd "$f"; then
+    if [ "$sp_in_scope" = 1 ] && spec_is_sdd "$f"; then
       local sdd_chk
       if ! sdd_chk="$(_sdd_validate_py "$id" "$f" "$SPECS_DIR" "$TASKS_DIR" check text 2>&1)"; then
         printf '%s\n' "$sdd_chk" >&2
@@ -4481,58 +4553,78 @@ DUP
     fi
   fi
   for f in $(all_tasks); do
-    local id st sp; id="$(fm_get "$f" id)"; st="$(fm_get "$f" status)"; sp="$(fm_get "$f" spec)"
-    case "$(basename "$f")" in "$id"-*|"$id".md) ;; *) e "$f: id '$id' non coerente col nome file";; esac
-    in_list "$st" "$TASK_STATUSES" || { e "$f: stato task non valido '$st'"; continue; }
+    local id st sp tk_in_scope=1; id="$(fm_get "$f" id)"; st="$(fm_get "$f" status)"; sp="$(fm_get "$f" spec)"
+    if [ "$scoped" = 1 ]; then
+      if [ -n "$scope_task" ]; then
+        [ "$id" = "$scope_task" ] || tk_in_scope=0
+      elif [ "$sp" != "$scope_spec" ]; then
+        tk_in_scope=0
+      fi
+    fi
+    if [ "$tk_in_scope" = 1 ]; then report() { e "$@"; }; else report() { w "$@"; }; fi
+    case "$(basename "$f")" in "$id"-*|"$id".md) ;; *) report "$f: id '$id' non coerente col nome file";; esac
+    in_list "$st" "$TASK_STATUSES" || { report "$f: stato task non valido '$st'"; continue; }
     local spf; spf="$(find "$SPECS_DIR" -maxdepth 1 -name "$sp-*.md" | head -1)"
-    [ -n "$spf" ] || { e "$f: spec '$sp' inesistente"; continue; }
+    [ -n "$spf" ] || { report "$f: spec '$sp' inesistente"; continue; }
     local sp_st; sp_st="$(fm_get "$spf" status)"
-    [ "$st" = todo ] || ! spec_is_editable "$sp_st" || e "$id è '$st' ma $sp è ancora $sp_st"
-    # Repo del task: uno di REPOS; in un hub, senza repo: solo se la spec indica l'hub (repo: hub).
+    [ "$st" = todo ] || ! spec_is_editable "$sp_st" || report "$id è '$st' ma $sp è ancora $sp_st"
+    # Repo del task: uno di REPOS oppure 'hub'; in un hub con REPOS, senza repo: solo se la spec indica repo: hub.
     local repo; repo="$(fm_get "$f" repo)"
-    if [ -n "$repo" ]; then
-      repo_declared "$repo" || e "$id: repo '$repo' non dichiarato in REPOS (dichiarati: ${repo_names:-nessuno})"
-    elif [ -n "$repo_names" ] && [ "$st" != done ] && [ "$(fm_get "$spf" repo)" != "$REPO_HUB" ]; then
-      e "$id: senza repo: in un hub con REPOS. Indica repo: <nome> ($repo_names) oppure, se il task è dell'hub, repo: $REPO_HUB nella spec $sp"
+    if [ -n "$repo" ] && [ "$repo" != "$REPO_HUB" ]; then
+      repo_declared "$repo" || report "$id: repo '$repo' non dichiarato in REPOS (dichiarati: ${repo_names:-nessuno}, oppure $REPO_HUB)"
+    elif [ -z "$repo" ] && [ -n "$repo_names" ] && [ "$st" != done ] && [ "$(fm_get "$spf" repo)" != "$REPO_HUB" ]; then
+      report "$id: senza repo: in un hub con REPOS. Indica repo: <nome> ($repo_names) oppure repo: $REPO_HUB (sul task o nella spec $sp)"
     fi
     # Politica branch per-task opzionale (SPEC-035 RF-2): stesse regole di sicurezza delle spec.
     local tbase tmerge tpolicy_error
     tbase="$(fm_get "$f" base_branch)"
     tmerge="$(fm_get "$f" merge_into)"
     if tpolicy_error="$(spec_branch_policy_error "" "$tbase" "$tmerge")"; then
-      e "$f: $tpolicy_error"
+      report "$f: $tpolicy_error"
     fi
     # Livello del modello (SPEC-006): base o forte; senza level: vale forte.
-    case "$(fm_get "$f" level)" in ""|base|forte) ;; *) e "$id: level '$(fm_get "$f" level)' non valido (base o forte)" ;; esac
+    case "$(fm_get "$f" level)" in ""|base|forte) ;; *) report "$id: level '$(fm_get "$f" level)' non valido (base o forte)" ;; esac
     # Ambiente richiesto: ogni capacità deve avere una sonda. Senza requires: solo git e shell.
     local cap
     set -f
     for cap in $(fm_get "$f" requires | tr ',' ' '); do
-      known_capability "$cap" || e "$id: capacità sconosciuta '$cap' in requires (catalogo: $CAPABILITIES, network:<host>, jdk<N>, oppure tools/probes.local/${cap%%:*}.sh)"
+      known_capability "$cap" || report "$id: capacità sconosciuta '$cap' in requires (catalogo: $CAPABILITIES, network:<host>, jdk<N>, oppure tools/probes.local/${cap%%:*}.sh)"
     done
     set +f
     # Corsie: un task dipende solo dalla corrente o dalla propria corsia, mai da un'altra corsia.
     local dep df dsp dspf deps
     deps="$(fm_get "$f" depends_on | tr ',' ' ')"
     for dep in $(spec_task_dependencies "$spf" "$id"); do
-      in_list "$dep" "$deps" || e "$id: $dep dichiarata nella tabella di $sp ma assente in depends_on"
+      in_list "$dep" "$deps" || report "$id: $dep dichiarata nella tabella di $sp ma assente in depends_on"
     done
     for dep in $deps; do
       df="$(find "$TASKS_DIR" -mindepth 2 -maxdepth 2 -name "$dep-*.md" 2>/dev/null | head -1)"; [ -n "$df" ] || continue
       dsp="$(fm_get "$df" spec)"; [ "$dsp" = "$sp" ] && continue
       dspf="$(find "$SPECS_DIR" -maxdepth 1 -name "$dsp-*.md" | head -1)"; [ -n "$dspf" ] || continue
       if is_lane_target "$(fm_get "$dspf" target)"; then
-        if is_lane_target "$(fm_get "$spf" target)"; then e "$id dipende da $dep, che è in un'altra corsia ($dsp)"
-        else e "$id è nella corrente ma dipende da $dep, della corsia $(fm_get "$dspf" target) ($dsp)"; fi
+        if is_lane_target "$(fm_get "$spf" target)"; then report "$id dipende da $dep, che è in un'altra corsia ($dsp)"
+        else report "$id è nella corrente ma dipende da $dep, della corsia $(fm_get "$dspf" target) ($dsp)"; fi
       fi
     done
-    check_review_metadata "$f" "$id" "$st"
+    if [ "$tk_in_scope" = 1 ]; then
+      check_review_metadata "$f" "$id" "$st"
+    else
+      local _rm_out; _rm_out="$(e() { echo "⚠ $*" >&2; }; check_review_metadata "$f" "$id" "$st" 2>&1 || true)"
+      [ -z "$_rm_out" ] || printf '%s\n' "$_rm_out" >&2
+    fi
     # Macrostima (SPEC-018): opzionale; se c'è, valida e al massimo 2h. Sui task chiusi non si controlla.
     if [ "$st" != done ] && [ -n "$(fm_get "$f" estimate)" ]; then
       local esterr; esterr="$(estimate_error "$(fm_get "$f" estimate)")"
-      [ -z "$esterr" ] || e "$id: $esterr"
+      [ -z "$esterr" ] || report "$id: $esterr"
     fi
-    if [ "$AGENTIC" = 1 ]; then check_criteria_ids "$f" "$id" || err=1; fi
+    if [ "$AGENTIC" = 1 ]; then
+      if [ "$tk_in_scope" = 1 ]; then
+        check_criteria_ids "$f" "$id" || err=1
+      else
+        local _ci_out; _ci_out="$(check_criteria_ids "$f" "$id" 2>&1 || true)"
+        [ -z "$_ci_out" ] || printf '%s\n' "$_ci_out" | sed 's/^✗ /⚠ /' >&2
+      fi
+    fi
   done
   # Spec congelate: il contenuto non deve cambiare (staged vs HEAD, oppure working tree vs ref)
   if [ "$mode" = --staged ] || [ "$mode" = --against ]; then
@@ -4654,19 +4746,21 @@ END { completed = ""
       f["review_round"], f["target"], files "\t" f["level"] "\t" f["external_spec"] "\t" f["external_id"] \
       "\t" f["pr_url"] "\t" f["integration_commit"] "\t" f["repo"] "\t" f["estimate"] "\t" completed
       if (kind == "S") printf "\t%s\t%s\t%s", f["spec_type"], f["base_branch"], f["merge_into"]
-      else printf "\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s", f["backport_pending"], f["skills"], f["manual_test_commit"], f["manual_test_by"], f["manual_test_at"], mod, f["review_model"], tok, f["cache_tokens"], f["cost_usd"], f["credits"] }'
+      else printf "\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s", f["backport_pending"], f["skills"], f["manual_test_commit"], f["manual_test_by"], f["manual_test_at"], mod, f["review_model"], tok, f["cache_tokens"], f["cost_usd"], f["credits"], f["usage_breakdown"], f["credit_source"] }'
 
 # Una riga per spec (S) e per task (T); i task hanno in coda sha, ora e pubblicazione del ramo,
 # i commit propri del ramo rispetto al ramo di integrazione e, con FINISH_MODE=pr, PR, commit di
 # integrazione e se questo è già nel ramo di integrazione. Poi una riga per corsia (L).
 _board_rows() {
-  local ref="$1" sref="${2:-$1}" path row br head pub own lref level xspec xid pr ic merged trepo gd cref name est completed pending skills mtc mtby mtat tmodel rmodel tok ctok tcost tcred
+  local ref="$1" sref="${2:-$1}" path row br head pub own lref level xspec xid pr ic merged trepo gd cref name est completed pending skills mtc mtby mtat tmodel rmodel tok ctok tcost tcred ubd csrc
   git ls-tree -r --name-only "$sref" -- "$SPECS_DIR" "$TASKS_DIR" 2>/dev/null | while IFS= read -r path; do
     case "$path" in
       "$SPECS_DIR"/SPEC-*/*) ;;
       "$SPECS_DIR"/SPEC-*.md) git show "$sref:$path" | awk -v kind=S "$_BOARD_FM_AWK"; printf '\t\t\t\t\n' ;;
       "$TASKS_DIR"/SPEC-*/T-*.md)
         row="$(git show "$sref:$path" | awk -v kind=T "$_BOARD_FM_AWK")"
+        csrc="${row##*	}"; row="${row%	*}"
+        ubd="${row##*	}"; row="${row%	*}"
         tcred="${row##*	}"; row="${row%	*}"
         tcost="${row##*	}"; row="${row%	*}"
         ctok="${row##*	}"; row="${row%	*}"
@@ -4688,6 +4782,7 @@ _board_rows() {
         level="${row##*	}"; row="${row%	*}"
         br="$(printf '%s' "$row" | cut -f7)"; head=""; pub=""; own=""; lref=""
         # Repo fratello (SPEC-015 RF-4): ramo e integrazione si leggono nel suo checkout, se c'è su questa macchina.
+        [ "$trepo" != "$REPO_HUB" ] || trepo=""
         gd=.; cref="$ref"
         if [ -n "$trepo" ]; then
           gd="$(repo_local_dir "$trepo")"; cref=""
@@ -4706,7 +4801,7 @@ _board_rows() {
         [ -n "$head" ] || head="$(printf '\t')"
         merged=0
         if [ -n "$ic" ] && [ -n "$gd" ] && git -C "$gd" merge-base --is-ancestor "$ic" "$cref" 2>/dev/null; then merged=1; fi
-        printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$row" "$head" "$pub" "$own" "$level" "$xspec" "$xid" "$pr" "$ic" "$merged" "$trepo" "$est" "$completed" "$pending" "$skills" "$mtc" "$mtby" "$mtat" "$tmodel" "$rmodel" "$tok" "$ctok" "$tcost" "$tcred" ;;
+        printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$row" "$head" "$pub" "$own" "$level" "$xspec" "$xid" "$pr" "$ic" "$merged" "$trepo" "$est" "$completed" "$pending" "$skills" "$mtc" "$mtby" "$mtat" "$tmodel" "$rmodel" "$tok" "$ctok" "$tcost" "$tcred" "$ubd" "$csrc" ;;
     esac
   done
   # Repo fratelli dichiarati: nome, ramo base e modalità di finish.
@@ -5421,8 +5516,22 @@ PYBSDD
 }
 
 _BOARD_OUT_AWK='
-BEGIN { FS = "\t"; external_id_url = ENVIRON["BOARD_EXTERNAL_ID_URL"] }
+BEGIN { FS = "\t"; external_id_url = ENVIRON["BOARD_EXTERNAL_ID_URL"]; credit_usd_rate = (ENVIRON["BOARD_CREDIT_USD"] + 0 > 0 ? ENVIRON["BOARD_CREDIT_USD"] + 0 : 0.01) }
 function esc(s) { gsub(/\\/, "\\\\", s); gsub(/"/, "\\\"", s); return "\"" s "\"" }
+function breakdown_json(s,   items, n, i, p, m, o, cost_v, cred_v) {
+  if (s == "") return "[]"
+  n = split(s, items, ";"); o = ""
+  for (i = 1; i <= n; i++) {
+    if (items[i] == "") continue
+    m = split(items[i], p, "|")
+    if (m < 5) continue
+    cost_v = p[5] + 0
+    cred_v = (cost_v > 0 && credit_usd_rate > 0 ? cost_v / credit_usd_rate : 0)
+    o = o (o == "" ? "" : ",") sprintf("{\"role\":%s,\"model\":%s,\"tokens\":%d,\"cache_tokens\":%d,\"cost_usd\":%.4f,\"credits\":%.2f,\"runs\":%d,\"failed_runs\":%d}",
+      esc(p[1]), esc(p[2]), p[3] + 0, p[4] + 0, cost_v, cred_v, (m >= 6 ? p[6] + 0 : 1), (m >= 7 ? p[7] + 0 : 0))
+  }
+  return "[" o "]"
+}
 function repo_lt(a, b) { if (a == b) return 0; if (a == "hub") return 1; if (b == "hub") return 0; return a < b }
 # secondi dal 1970 di un orario ISO 8601 (2026-12-06T10:00Z, ...:00+01:00); -1 se illeggibile
 function epoch(s,   y, m, d, r, sec, off, sg) {
@@ -5489,7 +5598,7 @@ function task_prs(k,   r, n, i, h, s) {
 $1 == "S" { ns++; S_id[ns] = $2; S_title[ns] = $4; S_st[ns] = $5; S_tg[ns] = ($13 == "" ? "corrente" : $13); S_xs[ns] = $16; S_xi[ns] = $17
             S_type[ns] = $23; S_base[ns] = $24; S_merge[ns] = $25
             spec_st[$2] = $5; spec_tg[$2] = S_tg[ns]; spec_xs[$2] = $16; spec_xi[$2] = $17; next }
-$1 == "T" { nt++; for (i = 2; i <= 38; i++) T[nt, i] = $i; task_st[$2] = $5; next }
+$1 == "T" { nt++; for (i = 2; i <= 40; i++) T[nt, i] = $i; task_st[$2] = $5; next }
 $1 == "C" { team_present = 1; team_conf = $2; team_by = $3; team_preset = $4; next }
 $1 == "M" { nm++; for (i = 2; i <= 11; i++) M[nm, i] = $i; next }
 $1 == "R" { nr++; R_name[nr] = $2; R_base[nr] = $3; R_mode[nr] = $4; repo_base[$2] = $3; next }
@@ -5675,7 +5784,7 @@ END {
     exit
   }
   printf "{\"schema\":%d,\"factory_version\":%s,\"spec_engine\":%s,\"source\":{\"ref\":%s,\"kind\":%s,\"commit\":%s,\"commit_time\":%s,\"base_ref\":%s},", schema, (factory_version == "" ? "null" : esc(factory_version)), esc(spec_engine == "" ? "legacy" : spec_engine), esc(ref), esc(kind), esc(commit), esc(ctime), esc(base)
-  printf "\"fetched_at\":%s,\"offline\":%s,\"external_id_url\":%s,", (fetched == "" ? "null" : esc(fetched)), offline, esc(external_id_url)
+  printf "\"fetched_at\":%s,\"offline\":%s,\"external_id_url\":%s,\"credit_usd_rate\":%.4f,", (fetched == "" ? "null" : esc(fetched)), offline, esc(external_id_url), credit_usd_rate
   printf "\"layers\":{\"prs\":{\"available\":%s,\"provider\":%s},\"herdr\":{\"available\":%s,\"scope\":\"locale\"}},",
     (layer["prs"] == "" ? "false" : "true"), (layer["prs"] == "" ? "null" : esc(layer["prs"])),
     (layer["herdr"] == "" ? "false" : "true")
@@ -5750,7 +5859,7 @@ END {
     printf "%s{\"id\":%s,\"spec\":%s,\"title\":%s,\"status\":%s,\"section\":%s,\"lane\":%s,\"owner\":%s,\"branch\":%s,\"claimed_at\":%s,\"estimate\":%s,\"estimated_end\":%s,\"completed_at\":%s,\"external_spec\":%s,\"external_id\":%s,",
       (k > 1 ? "," : ""), esc(T[k, 2]), esc(T[k, 3]), esc(T[k, 4]), esc(T[k, 5]), esc(T_sec[k]),
       esc(spec_tg[T[k, 3]] == "" ? "corrente" : spec_tg[T[k, 3]]), esc(T[k, 6]), esc(T[k, 7]), esc(T[k, 8]), esc(T_est[k]), esc(T_end[k]), esc(T[k, 27]), esc(T[k, 20]), esc(T[k, 21])
-    printf "\"depends_on\":%s,\"blocked_by\":%s,\"delivered_commit\":%s,\"approved_commit\":%s,\"manual_test_commit\":%s,\"manual_test_by\":%s,\"manual_test_at\":%s,\"review_round\":%s,\"reviewer\":%s,\"review_changes_reason\":%s,\"quality_blocking\":%d,\"quality_advisory\":%d,\"files\":%s,\"level\":%s,\"skills\":%s,\"repo\":%s,\"backport_pending\":%s,\"model\":%s,\"review_model\":%s,\"tokens\":%s,\"cache_tokens\":%s,\"cost_usd\":%s,\"credits\":%s,",
+    printf "\"depends_on\":%s,\"blocked_by\":%s,\"delivered_commit\":%s,\"approved_commit\":%s,\"manual_test_commit\":%s,\"manual_test_by\":%s,\"manual_test_at\":%s,\"review_round\":%s,\"reviewer\":%s,\"review_changes_reason\":%s,\"quality_blocking\":%d,\"quality_advisory\":%d,\"files\":%s,\"level\":%s,\"skills\":%s,\"repo\":%s,\"backport_pending\":%s,\"model\":%s,\"review_model\":%s,\"tokens\":%s,\"cache_tokens\":%s,\"cost_usd\":%s,\"credits\":%s,\"usage_breakdown\":%s,\"credit_source\":%s,",
       list(T[k, 9]), list(T_why[k]), esc(T[k, 10]), esc(T[k, 11]), esc(T[k, 30]), esc(T[k, 31]), esc(T[k, 32]), esc(T[k, 12]),
       (RV_reviewer[T[k, 2]] == "" ? "null" : esc(RV_reviewer[T[k, 2]])),
       (RV_reason[T[k, 2]] == "" ? "null" : esc(RV_reason[T[k, 2]])), RV_block[T[k, 2]] + 0, RV_adv[T[k, 2]] + 0,
@@ -5760,7 +5869,9 @@ END {
       (T[k, 35] ~ /^[0-9]+$/ && (T[k, 35] + 0) > 0 ? sprintf("%d", T[k, 35] + 0) : "null"),
       (T[k, 36] ~ /^[0-9]+$/ && (T[k, 36] + 0) > 0 ? sprintf("%d", T[k, 36] + 0) : "null"),
       (T[k, 37] ~ /^[0-9]+(\.[0-9]+)?$/ && (T[k, 37] + 0) > 0 ? sprintf("%.4f", T[k, 37] + 0) : "null"),
-      (T[k, 38] ~ /^[0-9]+(\.[0-9]+)?$/ && (T[k, 38] + 0) > 0 ? sprintf("%.2f", T[k, 38] + 0) : "null")
+      (T[k, 38] ~ /^[0-9]+(\.[0-9]+)?$/ && (T[k, 38] + 0) > 0 ? sprintf("%.2f", T[k, 38] + 0) : "null"),
+      breakdown_json(T[k, 39]),
+      (T[k, 40] == "" ? "null" : esc(T[k, 40]))
     if (T[k, 23] == "") printf "\"integration\":null,"
     else printf "\"integration\":{\"commit\":%s,\"pr_url\":%s,\"merged\":%s},", esc(T[k, 23]), (T[k, 22] == "" ? "null" : esc(T[k, 22])), (T[k, 24] == "1" ? "true" : "false")
     if (T[k, 15] == "") printf "\"branch_head\":null"
@@ -5956,7 +6067,7 @@ cmd_board() {
     ahead="$(git rev-list --count "$main..$ref" 2>/dev/null || echo 0)"
   fi
   { _board_rows "$ref" "$sref" "$ignore_branches"; _board_team "$sref"; _board_layers "$offline"; _board_sdd "$sref"; _board_reviews "$sref"; } | \
-    BOARD_EXTERNAL_ID_URL="$external_id_url" LC_ALL=C awk -v mode="$mode" -v schema="$BOARD_SCHEMA" -v factory_version="$(_factory_version)" -v spec_engine="$spec_engine" -v ref="$sref" -v base="$ref" -v kind="$kind" \
+    BOARD_EXTERNAL_ID_URL="$external_id_url" BOARD_CREDIT_USD="${CREDIT_USD:-0.01}" LC_ALL=C awk -v mode="$mode" -v schema="$BOARD_SCHEMA" -v factory_version="$(_factory_version)" -v spec_engine="$spec_engine" -v ref="$sref" -v base="$ref" -v kind="$kind" \
     -v commit="$(git rev-parse "$sref")" -v ctime="$(git log -1 --format=%cI "$sref")" \
     -v fetched="$fetched" -v offline="$offline" -v agentic="$agentic" -v maxw="$maxw" \
     -v require_human_test="$require_human_test" \
@@ -6071,7 +6182,7 @@ _assert_mine() {
   fi
   st="$(fm_get "$tmp" status)"; owner="$(fm_get "$tmp" owner)"; br="$(fm_get "$tmp" branch)"
   # FINISH_MODE del codice del task: quello del repo fratello (FINISH_MODE_<nome>) se il task ha repo:.
-  mode="$FINISH_MODE"; repo="$(fm_get "$tmp" repo)"; rm -f "$tmp"
+  mode="$FINISH_MODE"; repo="$(task_repo "$tmp")"; rm -f "$tmp"
   [ -z "$repo" ] || mode="$(repo_finish_mode "$repo")"
   if [ "$st" != in-progress ] && [ "$allow_review:$st" != 1:in-review ] &&
      { [ "$allow_review:$st" != 1:integrating ] || [ "$mode" != pr ]; }; then
@@ -6275,7 +6386,7 @@ repo_base_tip() {
 }
 # Cartella in cui girano le sonde del task $1: il checkout del suo repo fratello, o l'hub.
 task_probe_dir() {
-  local repo; repo="$(fm_get "$1" repo)"
+  local repo; repo="$(task_repo "$1")"
   if [ -n "$repo" ]; then repo_checkout "$repo"; else printf '%s\n' "$ROOT"; fi
 }
 # Codice del task $1 (SPEC-015 RF-3): con repo: <nome> rami, SHA, integrazione e PR stanno nel repo fratello.
@@ -6283,7 +6394,7 @@ task_probe_dir() {
 # vuoti e valgono il checkout corrente e BASE_BRANCH. Il chiamante le dichiara local. Lo stato resta nell'hub.
 CODE_REPO=""; CODE_DIR=""; CODE_BASE=""
 task_code_context() {
-  CODE_REPO="$(fm_get "$1" repo)"; CODE_DIR=""; CODE_BASE=""
+  CODE_REPO="$(task_repo "$1")"; CODE_DIR=""; CODE_BASE=""
   [ -n "$CODE_REPO" ] || return 0
   repo_declared "$CODE_REPO" ||
     { echo "✗ $(fm_get "$1" id): repo '$CODE_REPO' non dichiarato in REPOS." >&2; return 1; }
@@ -6488,7 +6599,7 @@ cmd_worktree() {
   [ -z "$spec_base" ] || valid_spec_branch "$spec_base" || die "base_branch non valido: $spec_base"
   lane="$(spec_lane "$sf")" || return 1
   # Repo fratello (SPEC-015 RF-3): checkout, sonde e ramo del task stanno nel repo dichiarato da repo:.
-  repo="$(fm_get "$tf" repo)"
+  repo="$(task_repo "$tf")"
   if [ -n "$repo" ]; then
     repo_declared "$repo" || die "$id: repo '$repo' non dichiarato in REPOS."
     [ -z "$lane" ] || die "$id: le corsie non sono disponibili per i task di un repo fratello (repo: $repo): usa la corsia corrente."
@@ -6536,12 +6647,15 @@ cmd_worktree() {
   fi
   _worktree_apply_symlinks "$dir" "$path" "$repo"
   post_worktree_hook "$id" "$path"
+  if [ "$AGENTIC" = 1 ]; then
+    info "Worktree pronta ($path): avvia sempre un nuovo subagente asincrono (o Herdr) su questa worktree per lasciare libera la finestra di conversazione principale."
+  fi
 }
 # Verifica guidata dei rami per-repo in modalità hub multi-repo (SPEC-038 RF-4).
 _multirepo_branch_guidance() {
   local tf="$1" repo sf stype base dest v rrel tbase sbase id
   [ -n "$REPOS" ] || return 0
-  repo="$(fm_get "$tf" repo)"
+  repo="$(task_repo "$tf")"
   [ -n "$repo" ] || return 0
   sf="$(spec_file "$(fm_get "$tf" spec)")" || return 0
   id="$(fm_get "$tf" id)"
@@ -6723,8 +6837,10 @@ import hashlib, json, os, sys
 
 session_file, store_dir, tid = sys.argv[1], sys.argv[2], sys.argv[3]
 
-def session_totals(path):
+def parse_jsonl(path):
     net, cache, cost = 0, 0, 0.0
+    models = {}
+    cur_model = ""
     with open(path, encoding="utf-8", errors="replace") as fh:
         for line in fh:
             try:
@@ -6733,12 +6849,18 @@ def session_totals(path):
                 continue
             if not isinstance(obj, dict):
                 continue
+            if obj.get("type") == "model_change" and isinstance(obj.get("modelId"), str) and obj["modelId"].strip():
+                cur_model = obj["modelId"].strip()
             if obj.get("type") == "cost-state" and isinstance(obj.get("totalCostUSD"), (int, float)):
                 cost = max(cost, float(obj["totalCostUSD"]))
             u = None
             msg = obj.get("message")
-            if isinstance(msg, dict) and isinstance(msg.get("usage"), dict):
-                u = msg["usage"]
+            mname = cur_model
+            if isinstance(msg, dict):
+                if isinstance(msg.get("model"), str) and msg["model"].strip():
+                    mname = msg["model"].strip()
+                if isinstance(msg.get("usage"), dict):
+                    u = msg["usage"]
             elif isinstance(obj.get("usage"), dict):
                 u = obj["usage"]
             if not isinstance(u, dict):
@@ -6746,24 +6868,49 @@ def session_totals(path):
             net_keys = ("input", "output", "cacheWrite", "input_tokens", "output_tokens", "cache_creation_input_tokens")
             cache_keys = ("cacheRead", "cache_read_input_tokens")
             has_split = any(isinstance(u.get(k), int) for k in net_keys + cache_keys)
+            m_net, m_cache, m_cost = 0, 0, 0.0
             if has_split:
-                net += sum(u[k] for k in net_keys if isinstance(u.get(k), int) and u[k] >= 0)
-                cache += sum(u[k] for k in cache_keys if isinstance(u.get(k), int) and u[k] >= 0)
+                m_net = sum(u[k] for k in net_keys if isinstance(u.get(k), int) and u[k] >= 0)
+                m_cache = sum(u[k] for k in cache_keys if isinstance(u.get(k), int) and u[k] >= 0)
             elif isinstance(u.get("totalTokens"), int) and u["totalTokens"] >= 0:
-                net += u["totalTokens"]
+                m_net = u["totalTokens"]
             c = u.get("cost")
             if isinstance(c, dict) and isinstance(c.get("total"), (int, float)) and c["total"] >= 0:
-                cost += float(c["total"])
+                m_cost = float(c["total"])
             elif isinstance(c, (int, float)) and c >= 0:
-                cost += float(c)
-    return net, cache, cost
+                m_cost = float(c)
+            net += m_net
+            cache += m_cache
+            cost += m_cost
+            mk = mname or "unknown"
+            acc = models.setdefault(mk, [0, 0, 0.0])
+            acc[0] += m_net
+            acc[1] += m_cache
+            acc[2] += m_cost
+    return {"net": net, "cache": cache, "cost": cost, "models": models}
+
+def list_subagent_files(abs_sf):
+    sub_dir = os.path.splitext(abs_sf)[0]
+    if not os.path.isdir(sub_dir):
+        return []
+    found = []
+    for root, dirs, files in os.walk(sub_dir):
+        dirs.sort()
+        for fn in sorted(files):
+            if fn.endswith(".jsonl"):
+                full = os.path.join(root, fn)
+                rel = os.path.relpath(full, sub_dir)
+                found.append((rel, full))
+    return found
 
 os.makedirs(store_dir, exist_ok=True)
 abs_sf = os.path.abspath(session_file)
-cur_net, cur_cache, cur_cost = session_totals(abs_sf)
+cur = parse_jsonl(abs_sf)
 sid = hashlib.sha1(abs_sf.encode("utf-8")).hexdigest()[:16]
 s_path = os.path.join(store_dir, f"session-{sid}.json")
 prev_net, prev_cache, prev_cost = 0, 0, 0.0
+prev_models = {}
+prev_subs = {}
 try:
     sdata = json.load(open(s_path, encoding="utf-8"))
     if sdata.get("session") == abs_sf:
@@ -6773,30 +6920,66 @@ try:
             prev_cache = sdata["last_cache"]
         if isinstance(sdata.get("last_cost"), (int, float)):
             prev_cost = float(sdata["last_cost"])
+        if isinstance(sdata.get("last_models"), dict):
+            prev_models = sdata["last_models"]
+        if isinstance(sdata.get("subagents"), dict):
+            prev_subs = sdata["subagents"]
 except (OSError, ValueError):
     pass
-base_net = max(cur_net, prev_net)
-base_cache = max(cur_cache, prev_cache)
-base_cost = max(cur_cost, prev_cost)
+
+base_net = max(cur["net"], prev_net)
+base_cache = max(cur["cache"], prev_cache)
+base_cost = max(cur["cost"], prev_cost)
+base_models = {}
+for mk in set(cur["models"]) | set(prev_models):
+    cm = cur["models"].get(mk, [0, 0, 0.0])
+    pm = prev_models.get(mk, [0, 0, 0.0])
+    base_models[mk] = [max(int(cm[0]), int(pm[0])), max(int(cm[1]), int(pm[1])), max(float(cm[2]), float(pm[2]))]
+
+base_subs = {}
+for rel, full in list_subagent_files(abs_sf):
+    st = parse_jsonl(full)
+    ps = prev_subs.get(rel, {})
+    base_subs[rel] = {
+        "net": max(st["net"], int(ps.get("net", 0))),
+        "cache": max(st["cache"], int(ps.get("cache", 0))),
+        "cost": max(st["cost"], float(ps.get("cost", 0.0))),
+    }
+
 with open(os.path.join(store_dir, f"{tid}.json"), "w", encoding="utf-8") as fh:
-    json.dump({"session": abs_sf, "active": True, "baseline_net": base_net, "baseline_cache": base_cache, "baseline_cost": base_cost}, fh)
+    json.dump({
+        "session": abs_sf,
+        "active": True,
+        "baseline_net": base_net,
+        "baseline_cache": base_cache,
+        "baseline_cost": base_cost,
+        "baseline_models": base_models,
+        "baseline_subagents": base_subs,
+    }, fh)
 with open(s_path, "w", encoding="utf-8") as fh:
-    json.dump({"session": abs_sf, "last_net": base_net, "last_cache": base_cache, "last_cost": base_cost}, fh)
+    json.dump({
+        "session": abs_sf,
+        "last_net": base_net,
+        "last_cache": base_cache,
+        "last_cost": base_cost,
+        "last_models": base_models,
+        "subagents": prev_subs,
+    }, fh)
 PYUMARK
 }
 
 _usage_consume_delta() {
-  local tid="$1" sf gdir credit_usd
+  local tid="$1" phase="${2:-worker}" sf gdir credit_usd
   sf="$(_usage_session_file)"
   [ -n "$sf" ] || return 0
   command -v python3 >/dev/null 2>&1 || return 0
   gdir="$(git rev-parse --git-common-dir 2>/dev/null || true)"
   [ -n "$gdir" ] || return 0
   credit_usd="${CREDIT_USD:-0.01}"
-  python3 - "$sf" "$gdir/taskflow-usage" "$tid" "$credit_usd" <<'PYUDELTA' 2>/dev/null || true
-import glob, hashlib, json, os, sys
+  python3 - "$sf" "$gdir/taskflow-usage" "$tid" "$credit_usd" "$phase" <<'PYUDELTA' 2>/dev/null || true
+import glob, hashlib, json, os, re, sys
 
-session_file, store_dir, tid, credit_usd_raw = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+session_file, store_dir, tid, credit_usd_raw, phase = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5]
 try:
     credit_usd = float(credit_usd_raw)
     if credit_usd <= 0:
@@ -6804,8 +6987,19 @@ try:
 except ValueError:
     credit_usd = 0.01
 
-def session_totals(path):
+TASK_RE = re.compile(r"\bT-\d+-\d+\b")
+
+def parse_jsonl(path, with_meta=False):
     net, cache, cost = 0, 0, 0.0
+    models = {}
+    cur_model = ""
+    cwd = ""
+    session_name = ""
+    mentioned_tasks = set()
+    user_msgs = 0
+    last_stop = ""
+    has_error = False
+    assistant_turns = 0
     with open(path, encoding="utf-8", errors="replace") as fh:
         for line in fh:
             try:
@@ -6814,12 +7008,43 @@ def session_totals(path):
                 continue
             if not isinstance(obj, dict):
                 continue
-            if obj.get("type") == "cost-state" and isinstance(obj.get("totalCostUSD"), (int, float)):
+            otype = obj.get("type")
+            if with_meta:
+                if otype == "session" and isinstance(obj.get("cwd"), str):
+                    cwd = obj["cwd"]
+                elif otype == "session_info" and isinstance(obj.get("name"), str):
+                    session_name = obj["name"]
+            if otype == "model_change" and isinstance(obj.get("modelId"), str) and obj["modelId"].strip():
+                cur_model = obj["modelId"].strip()
+            if otype == "cost-state" and isinstance(obj.get("totalCostUSD"), (int, float)):
                 cost = max(cost, float(obj["totalCostUSD"]))
             u = None
             msg = obj.get("message")
-            if isinstance(msg, dict) and isinstance(msg.get("usage"), dict):
-                u = msg["usage"]
+            mname = cur_model
+            if isinstance(msg, dict):
+                role = msg.get("role")
+                if with_meta and role == "user" and user_msgs < 5:
+                    user_msgs += 1
+                    content = msg.get("content")
+                    txt = ""
+                    if isinstance(content, str):
+                        txt = content[:4000]
+                    elif isinstance(content, list):
+                        parts = [c.get("text", "")[:2000] for c in content if isinstance(c, dict) and isinstance(c.get("text"), str)]
+                        txt = "\n".join(parts)[:4000]
+                    for m in TASK_RE.findall(txt):
+                        mentioned_tasks.add(m)
+                if with_meta and role == "assistant":
+                    assistant_turns += 1
+                    sr = msg.get("stopReason")
+                    if isinstance(sr, str) and sr:
+                        last_stop = sr
+                    if msg.get("errorMessage"):
+                        has_error = True
+                if isinstance(msg.get("model"), str) and msg["model"].strip():
+                    mname = msg["model"].strip()
+                if isinstance(msg.get("usage"), dict):
+                    u = msg["usage"]
             elif isinstance(obj.get("usage"), dict):
                 u = obj["usage"]
             if not isinstance(u, dict):
@@ -6827,26 +7052,63 @@ def session_totals(path):
             net_keys = ("input", "output", "cacheWrite", "input_tokens", "output_tokens", "cache_creation_input_tokens")
             cache_keys = ("cacheRead", "cache_read_input_tokens")
             has_split = any(isinstance(u.get(k), int) for k in net_keys + cache_keys)
+            m_net, m_cache, m_cost = 0, 0, 0.0
             if has_split:
-                net += sum(u[k] for k in net_keys if isinstance(u.get(k), int) and u[k] >= 0)
-                cache += sum(u[k] for k in cache_keys if isinstance(u.get(k), int) and u[k] >= 0)
+                m_net = sum(u[k] for k in net_keys if isinstance(u.get(k), int) and u[k] >= 0)
+                m_cache = sum(u[k] for k in cache_keys if isinstance(u.get(k), int) and u[k] >= 0)
             elif isinstance(u.get("totalTokens"), int) and u["totalTokens"] >= 0:
-                net += u["totalTokens"]
+                m_net = u["totalTokens"]
             c = u.get("cost")
             if isinstance(c, dict) and isinstance(c.get("total"), (int, float)) and c["total"] >= 0:
-                cost += float(c["total"])
+                m_cost = float(c["total"])
             elif isinstance(c, (int, float)) and c >= 0:
-                cost += float(c)
-    return net, cache, cost
+                m_cost = float(c)
+            net += m_net
+            cache += m_cache
+            cost += m_cost
+            mk = mname or "unknown"
+            acc = models.setdefault(mk, [0, 0, 0.0])
+            acc[0] += m_net
+            acc[1] += m_cache
+            acc[2] += m_cost
+    res = {"net": net, "cache": cache, "cost": cost, "models": models}
+    if with_meta:
+        cwd_tasks = set(TASK_RE.findall(cwd))
+        name_tasks = set(TASK_RE.findall(session_name))
+        is_reviewer = ("review" in session_name.lower())
+        failed = (last_stop in ("error", "aborted")) or (has_error and last_stop != "stop")
+        res.update({
+            "cwd": cwd,
+            "cwd_tasks": cwd_tasks,
+            "name_tasks": name_tasks,
+            "mentioned_tasks": mentioned_tasks,
+            "session_name": session_name,
+            "is_reviewer": is_reviewer,
+            "failed": failed,
+        })
+    return res
+
+def list_subagent_files(abs_sf):
+    sub_dir = os.path.splitext(abs_sf)[0]
+    if not os.path.isdir(sub_dir):
+        return []
+    found = []
+    for root, dirs, files in os.walk(sub_dir):
+        dirs.sort()
+        for fn in sorted(files):
+            if fn.endswith(".jsonl"):
+                full = os.path.join(root, fn)
+                rel = os.path.relpath(full, sub_dir)
+                found.append((rel, full))
+    return found
 
 os.makedirs(store_dir, exist_ok=True)
 abs_sf = os.path.abspath(session_file)
-cur_net, cur_cache, cur_cost = session_totals(abs_sf)
+cur = parse_jsonl(abs_sf, with_meta=False)
 sid = hashlib.sha1(abs_sf.encode("utf-8")).hexdigest()[:16]
 s_path = os.path.join(store_dir, f"session-{sid}.json")
 t_path = os.path.join(store_dir, f"{tid}.json")
 
-# Conta quanti task condividono attivamente la stessa sessione in parallelo (ripartizione proporzionale).
 parallel_active = 0
 for p in glob.glob(os.path.join(store_dir, "T-*.json")):
     try:
@@ -6858,6 +7120,8 @@ for p in glob.glob(os.path.join(store_dir, "T-*.json")):
 divisor = max(1, parallel_active)
 
 net_bases, cache_bases, cost_bases = [], [], []
+model_bases = {}
+task_base_subs = {}
 try:
     tdata = json.load(open(t_path, encoding="utf-8"))
     if tdata.get("session") == abs_sf:
@@ -6867,8 +7131,16 @@ try:
             cache_bases.append(tdata["baseline_cache"])
         if isinstance(tdata.get("baseline_cost"), (int, float)):
             cost_bases.append(float(tdata["baseline_cost"]))
+        if isinstance(tdata.get("baseline_models"), dict):
+            for mk, mv in tdata["baseline_models"].items():
+                cur_mb = model_bases.get(mk, [0, 0, 0.0])
+                model_bases[mk] = [max(cur_mb[0], int(mv[0])), max(cur_mb[1], int(mv[1])), max(cur_mb[2], float(mv[2]))]
+        if isinstance(tdata.get("baseline_subagents"), dict):
+            task_base_subs = tdata["baseline_subagents"]
 except (OSError, ValueError):
     pass
+
+sess_subs = {}
 try:
     sdata = json.load(open(s_path, encoding="utf-8"))
     if sdata.get("session") == abs_sf:
@@ -6878,28 +7150,180 @@ try:
             cache_bases.append(sdata["last_cache"])
         if isinstance(sdata.get("last_cost"), (int, float)):
             cost_bases.append(float(sdata["last_cost"]))
+        if isinstance(sdata.get("last_models"), dict):
+            for mk, mv in sdata["last_models"].items():
+                cur_mb = model_bases.get(mk, [0, 0, 0.0])
+                model_bases[mk] = [max(cur_mb[0], int(mv[0])), max(cur_mb[1], int(mv[1])), max(cur_mb[2], float(mv[2]))]
+        if isinstance(sdata.get("subagents"), dict):
+            sess_subs = dict(sdata["subagents"])
 except (OSError, ValueError):
     pass
 
-new_net = max([cur_net] + net_bases) if net_bases else cur_net
-new_cache = max([cur_cache] + cache_bases) if cache_bases else cur_cache
-new_cost = max([cur_cost] + cost_bases) if cost_bases else cur_cost
-with open(t_path, "w", encoding="utf-8") as fh:
-    json.dump({"session": abs_sf, "active": False, "baseline_net": new_net, "baseline_cache": new_cache, "baseline_cost": new_cost}, fh)
-with open(s_path, "w", encoding="utf-8") as fh:
-    json.dump({"session": abs_sf, "last_net": new_net, "last_cache": new_cache, "last_cost": new_cost}, fh)
+new_net = max([cur["net"]] + net_bases) if net_bases else cur["net"]
+new_cache = max([cur["cache"]] + cache_bases) if cache_bases else cur["cache"]
+new_cost = max([cur["cost"]] + cost_bases) if cost_bases else cur["cost"]
+new_models = {}
+for mk in set(cur["models"]) | set(model_bases):
+    cm = cur["models"].get(mk, [0, 0, 0.0])
+    bm = model_bases.get(mk, [0, 0, 0.0])
+    new_models[mk] = [max(int(cm[0]), int(bm[0])), max(int(cm[1]), int(bm[1])), max(float(cm[2]), float(bm[2]))]
 
-if not net_bases and not cache_bases and not cost_bases:
+d_net = int(round(max(0, cur["net"] - max(net_bases)) / divisor)) if net_bases else 0
+d_cache = int(round(max(0, cur["cache"] - max(cache_bases)) / divisor)) if cache_bases else 0
+d_cost = max(0.0, cur["cost"] - max(cost_bases)) / divisor if cost_bases else 0.0
+
+# Breakdown per (role, model): [net, cache, cost, runs, failed_runs]
+breakdown = {}
+parent_role = "review" if phase == "review" else "worker"
+if net_bases or cache_bases or cost_bases:
+    for mk, cm in cur["models"].items():
+        bm = model_bases.get(mk, [0, 0, 0.0])
+        mn = int(round(max(0, int(cm[0]) - int(bm[0])) / divisor))
+        mc = int(round(max(0, int(cm[1]) - int(bm[1])) / divisor))
+        mo = max(0.0, float(cm[2]) - float(bm[2])) / divisor
+        if mn > 0 or mc > 0 or mo > 0:
+            acc = breakdown.setdefault((parent_role, mk), [0, 0, 0.0, 0, 0])
+            acc[0] += mn
+            acc[1] += mc
+            acc[2] += mo
+            if acc[3] == 0:
+                acc[3] = 1
+
+# Raccolta ricorsiva dei subagenti Pi (<session-stem>/**/*.jsonl)
+sub_model_weights = {}
+for rel, full in list_subagent_files(abs_sf):
+    st = parse_jsonl(full, with_meta=True)
+    bs = task_base_subs.get(rel, {})
+    ps = sess_subs.get(rel, {})
+    base_sn = max(int(bs.get("net", 0)), int(ps.get("net", 0)))
+    base_sc = max(int(bs.get("cache", 0)), int(ps.get("cache", 0)))
+    base_so = max(float(bs.get("cost", 0.0)), float(ps.get("cost", 0.0)))
+    sn = max(0, st["net"] - base_sn)
+    sc = max(0, st["cache"] - base_sc)
+    so = max(0.0, st["cost"] - base_so)
+    if sn <= 0 and sc <= 0 and so <= 0.0:
+        continue
+    # Separazione fasi: un subagente reviewer non viene consumato da deliver, resta per review
+    if phase == "worker" and st["is_reviewer"]:
+        continue
+    # Attribuzione al task
+    matched = False
+    if st["cwd_tasks"]:
+        matched = (tid in st["cwd_tasks"])
+    elif st["name_tasks"]:
+        matched = (tid in st["name_tasks"])
+    elif st["mentioned_tasks"]:
+        matched = (tid in st["mentioned_tasks"])
+    else:
+        matched = (parallel_active <= 1)
+    if not matched:
+        continue
+
+    d_net += sn
+    d_cache += sc
+    d_cost += so
+    sub_role = "review" if (phase == "review" or st["is_reviewer"]) else "worker"
+    ps_models = ps.get("models", {}) if isinstance(ps.get("models"), dict) else {}
+    sub_has_model_delta = False
+    for mk, cm in st["models"].items():
+        pm = ps_models.get(mk, [0, 0, 0.0])
+        mn = max(0, int(cm[0]) - int(pm[0]))
+        mc = max(0, int(cm[1]) - int(pm[1]))
+        mo = max(0.0, float(cm[2]) - float(pm[2]))
+        if mn > 0 or mc > 0 or mo > 0:
+            sub_has_model_delta = True
+            acc = breakdown.setdefault((sub_role, mk), [0, 0, 0.0, 0, 0])
+            acc[0] += mn
+            acc[1] += mc
+            acc[2] += mo
+            acc[3] += 1
+            if st["failed"]:
+                acc[4] += 1
+            if mk != "unknown":
+                sub_model_weights[mk] = sub_model_weights.get(mk, 0.0) + (mo * 1000.0 + mn)
+    if not sub_has_model_delta:
+        acc = breakdown.setdefault((sub_role, "unknown"), [0, 0, 0.0, 0, 0])
+        acc[0] += sn
+        acc[1] += sc
+        acc[2] += so
+        acc[3] += 1
+        if st["failed"]:
+            acc[4] += 1
+
+    sess_subs[rel] = {
+        "net": max(st["net"], base_sn),
+        "cache": max(st["cache"], base_sc),
+        "cost": max(st["cost"], base_so),
+        "models": st["models"],
+    }
+
+with open(t_path, "w", encoding="utf-8") as fh:
+    json.dump({
+        "session": abs_sf,
+        "active": False,
+        "baseline_net": new_net,
+        "baseline_cache": new_cache,
+        "baseline_cost": new_cost,
+        "baseline_models": new_models,
+        "baseline_subagents": task_base_subs,
+    }, fh)
+with open(s_path, "w", encoding="utf-8") as fh:
+    json.dump({
+        "session": abs_sf,
+        "last_net": new_net,
+        "last_cache": new_cache,
+        "last_cost": new_cost,
+        "last_models": new_models,
+        "subagents": sess_subs,
+    }, fh)
+
+if not net_bases and not cache_bases and not cost_bases and d_net <= 0 and d_cache <= 0 and d_cost <= 0:
     sys.exit(0)
-d_net = int(round(max(0, cur_net - max(net_bases)) / divisor)) if net_bases else 0
-d_cache = int(round(max(0, cur_cache - max(cache_bases)) / divisor)) if cache_bases else 0
-d_cost = max(0.0, cur_cost - max(cost_bases)) / divisor if cost_bases else 0.0
+
 d_cred = round(d_cost / credit_usd, 2) if d_cost > 0 else 0.0
+bd_parts = []
+for (role, mk), vals in sorted(breakdown.items()):
+    clean_mk = mk.replace("|", "_").replace(";", "_").replace("\t", "_")
+    bd_parts.append(f"{role}|{clean_mk}|{vals[0]}|{vals[1]}|{vals[2]:.4f}|{vals[3]}|{vals[4]}")
+bd_str = ";".join(bd_parts)
+det_model = ""
+if sub_model_weights:
+    det_model = max(sub_model_weights.items(), key=lambda kv: (kv[1], kv[0]))[0]
 if d_net > 0 or d_cache > 0 or d_cost > 0:
     cost_s = f"{d_cost:.4f}" if d_cost > 0 else ""
     cred_s = f"{d_cred:.2f}" if d_cred > 0 else ""
-    print(f"{d_net}\t{d_cache}\t{cost_s}\t{cred_s}")
+    print(f"{d_net}\x1f{d_cache}\x1f{cost_s}\x1f{cred_s}\x1f{bd_str}\x1f{det_model}")
 PYUDELTA
+}
+
+_task_merge_usage_breakdown() {
+  local file="$1" delta="$2" cur merged
+  [ -n "$delta" ] || return 0
+  command -v python3 >/dev/null 2>&1 || return 0
+  cur="$(fm_get "$file" usage_breakdown)"
+  merged="$(python3 - "$cur" "$delta" <<'PYBDM' 2>/dev/null || true
+import sys
+acc = {}
+for raw in (sys.argv[1], sys.argv[2]):
+    for item in raw.split(";"):
+        item = item.strip()
+        if not item:
+            continue
+        p = item.split("|")
+        if len(p) < 5:
+            continue
+        key = (p[0], p[1])
+        cur_v = acc.setdefault(key, [0, 0, 0.0, 0, 0])
+        cur_v[0] += int(p[2])
+        cur_v[1] += int(p[3])
+        cur_v[2] += float(p[4])
+        cur_v[3] += int(p[5]) if len(p) >= 6 else 1
+        cur_v[4] += int(p[6]) if len(p) >= 7 else 0
+out = [f"{r}|{m}|{v[0]}|{v[1]}|{v[2]:.4f}|{v[3]}|{v[4]}" for (r, m), v in sorted(acc.items())]
+print(";".join(out))
+PYBDM
+)"
+  [ -z "$merged" ] || fm_set "$file" usage_breakdown "$merged"
 }
 
 _task_add_tokens() {
@@ -6973,30 +7397,36 @@ _deliver_apply() {
   [ -z "${ACTOR_TOKENS:-}" ] || _task_add_tokens "$tf" "$ACTOR_TOKENS"
   [ -z "${ACTOR_CACHE_TOKENS:-}" ] || _task_add_cache_tokens "$tf" "$ACTOR_CACHE_TOKENS"
   [ -z "${ACTOR_COST_USD:-}" ] || _task_add_float_field "$tf" cost_usd "$ACTOR_COST_USD" 4
-  [ -z "${ACTOR_CREDITS:-}" ] || _task_add_float_field "$tf" credits "$ACTOR_CREDITS" 2
+  if [ -n "${ACTOR_CREDITS:-}" ]; then
+    _task_add_float_field "$tf" credits "$ACTOR_CREDITS" 2
+    [ -n "$(fm_get "$tf" credit_source)" ] || fm_set "$tf" credit_source "${CREDIT_SOURCE:-estimated}"
+  fi
+  [ -z "${ACTOR_BREAKDOWN:-}" ] || _task_merge_usage_breakdown "$tf" "$ACTOR_BREAKDOWN"
   log_line "$tf" "deliver $DELIVER_SHA — owner $DELIVER_OWNER — $DELIVER_NOTE — $(actor_log_context "$DELIVER_OWNER")"
   echo "$tf"
 }
 cmd_deliver() {
   require_agentic
   local ID="${1:-}" DELIVER_SHA="${2:-}" DELIVER_OWNER="${3:-}" DELIVER_NOTE="${4:-}"
-  local ACTOR_MEMBER="" ACTOR_MODEL="" ACTOR_TOKENS="" ACTOR_CACHE_TOKENS="" ACTOR_COST_USD="" ACTOR_CREDITS="" _u_out="" _u_net="" _u_cache="" _u_cost="" _u_cred=""
+  local ACTOR_MEMBER="" ACTOR_MODEL="" ACTOR_TOKENS="" ACTOR_CACHE_TOKENS="" ACTOR_COST_USD="" ACTOR_CREDITS="" ACTOR_BREAKDOWN="" _u_out="" _u_net="" _u_cache="" _u_cost="" _u_cred="" _u_bd="" _u_mod=""
   [ "$#" -ge 4 ] && [ -n "$ID" ] && is_commit_id "$DELIVER_SHA" &&
     [ -n "$DELIVER_OWNER" ] && [ -n "$DELIVER_NOTE" ] ||
     die 'Uso: task.sh deliver T-NNN-NN <SHA completo> <owner> "nota" [--member <membro>] [--model <modello>] [--tokens <N>]'
   shift 4
   parse_actor_metadata "$@"
-  if [ -z "${ACTOR_MODEL:-}" ]; then ACTOR_MODEL="$(_detect_runtime_model)"; fi
   if [ -z "${ACTOR_TOKENS:-}" ]; then
-    _u_out="$(_usage_consume_delta "$ID")"
+    _u_out="$(_usage_consume_delta "$ID" worker)"
     if [ -n "$_u_out" ]; then
-      IFS=$'\t' read -r _u_net _u_cache _u_cost _u_cred <<< "$_u_out"
+      IFS=$'\x1f' read -r _u_net _u_cache _u_cost _u_cred _u_bd _u_mod <<< "$_u_out"
       [ "${_u_net:-0}" -gt 0 ] 2>/dev/null && ACTOR_TOKENS="$_u_net"
       [ "${_u_cache:-0}" -gt 0 ] 2>/dev/null && ACTOR_CACHE_TOKENS="$_u_cache"
       [ -n "${_u_cost:-}" ] && ACTOR_COST_USD="$_u_cost"
       [ -n "${_u_cred:-}" ] && ACTOR_CREDITS="$_u_cred"
+      [ -n "${_u_bd:-}" ] && ACTOR_BREAKDOWN="$_u_bd"
+      if [ -z "${ACTOR_MODEL:-}" ] && [ -n "${_u_mod:-}" ]; then ACTOR_MODEL="$_u_mod"; fi
     fi
   fi
+  if [ -z "${ACTOR_MODEL:-}" ]; then ACTOR_MODEL="$(_detect_runtime_model)"; fi
   case "$DELIVER_OWNER$DELIVER_NOTE" in *$'\n'*|*$'\r'*) die "Owner e nota devono stare su una riga." ;; esac
   lock; require_base; require_clean
   transact "task($ID): deliver $DELIVER_SHA" _deliver_apply
@@ -7156,7 +7586,11 @@ _review_apply() {
   [ -z "${ACTOR_TOKENS:-}" ] || _task_add_tokens "$tf" "$ACTOR_TOKENS"
   [ -z "${ACTOR_CACHE_TOKENS:-}" ] || _task_add_cache_tokens "$tf" "$ACTOR_CACHE_TOKENS"
   [ -z "${ACTOR_COST_USD:-}" ] || _task_add_float_field "$tf" cost_usd "$ACTOR_COST_USD" 4
-  [ -z "${ACTOR_CREDITS:-}" ] || _task_add_float_field "$tf" credits "$ACTOR_CREDITS" 2
+  if [ -n "${ACTOR_CREDITS:-}" ]; then
+    _task_add_float_field "$tf" credits "$ACTOR_CREDITS" 2
+    [ -n "$(fm_get "$tf" credit_source)" ] || fm_set "$tf" credit_source "${CREDIT_SOURCE:-estimated}"
+  fi
+  [ -z "${ACTOR_BREAKDOWN:-}" ] || _task_merge_usage_breakdown "$tf" "$ACTOR_BREAKDOWN"
   fm_set "$tf" approved_commit ""
   if [ "$verdict" = approve ]; then
     fm_set "$tf" approved_commit "$sha"
@@ -7168,7 +7602,7 @@ _review_apply() {
 }
 cmd_review() {
   require_agentic
-  local ID="${1:-}" CANDIDATE="" VERDICT="" REASON="" REPORT_JSON="" ACTOR_MEMBER="" ACTOR_MODEL="" ACTOR_TOKENS="" ACTOR_CACHE_TOKENS="" ACTOR_COST_USD="" ACTOR_CREDITS="" _u_out="" _u_net="" _u_cache="" _u_cost="" _u_cred=""
+  local ID="${1:-}" CANDIDATE="" VERDICT="" REASON="" REPORT_JSON="" ACTOR_MEMBER="" ACTOR_MODEL="" ACTOR_TOKENS="" ACTOR_CACHE_TOKENS="" ACTOR_COST_USD="" ACTOR_CREDITS="" ACTOR_BREAKDOWN="" _u_out="" _u_net="" _u_cache="" _u_cost="" _u_cred="" _u_bd="" _u_mod=""
   [[ "$ID" =~ ^T-[0-9]+-[0-9]+$ ]] || die "Indica un task valido."
   if [ "${2:-}" = --report ]; then
     [ "$#" -ge 3 ] && [ -f "$3" ] || die "Uso: task.sh review T-NNN-NN --report <file JSON> [--member <membro>] [--model <modello>] [--tokens <N>]"
@@ -7182,17 +7616,19 @@ cmd_review() {
     case "$REASON" in *$'\n'*|*$'\r'*) die "Riassumi le verifiche o i rilievi su una riga." ;; esac
   fi
   parse_actor_metadata "$@"
-  if [ -z "${ACTOR_MODEL:-}" ]; then ACTOR_MODEL="$(_detect_runtime_model)"; fi
   if [ -z "${ACTOR_TOKENS:-}" ]; then
-    _u_out="$(_usage_consume_delta "$ID")"
+    _u_out="$(_usage_consume_delta "$ID" review)"
     if [ -n "$_u_out" ]; then
-      IFS=$'\t' read -r _u_net _u_cache _u_cost _u_cred <<< "$_u_out"
+      IFS=$'\x1f' read -r _u_net _u_cache _u_cost _u_cred _u_bd _u_mod <<< "$_u_out"
       [ "${_u_net:-0}" -gt 0 ] 2>/dev/null && ACTOR_TOKENS="$_u_net"
       [ "${_u_cache:-0}" -gt 0 ] 2>/dev/null && ACTOR_CACHE_TOKENS="$_u_cache"
       [ -n "${_u_cost:-}" ] && ACTOR_COST_USD="$_u_cost"
       [ -n "${_u_cred:-}" ] && ACTOR_CREDITS="$_u_cred"
+      [ -n "${_u_bd:-}" ] && ACTOR_BREAKDOWN="$_u_bd"
+      if [ -z "${ACTOR_MODEL:-}" ] && [ -n "${_u_mod:-}" ]; then ACTOR_MODEL="$_u_mod"; fi
     fi
   fi
+  if [ -z "${ACTOR_MODEL:-}" ]; then ACTOR_MODEL="$(_detect_runtime_model)"; fi
   lock; require_base; require_clean
   transact "task($ID): review ${VERDICT:-report}" _review_apply
   ok "$ID: revisione ${VERDICT:+$VERDICT }registrata."
@@ -9261,6 +9697,56 @@ case "$cmd" in
     esac
     ;;
 esac
+_want_subcmd_help() {
+  local a
+  for a in "$@"; do
+    case "$a" in --) return 1 ;; -h|--help) return 0 ;; esac
+  done
+  return 1
+}
+_subcmd_usage() {
+  case "$1" in
+    new-spec) echo 'Uso: task.sh new-spec "Titolo" [--type standard|hotfix|standalone|custom] [--base <ramo>] [--merge-into <rami|none>] [--legacy] [--walden-feature <slug>] [--wizard]' ;;
+    new-task) echo 'Uso: task.sh new-task SPEC-NNN "Titolo" [--depends T-..,T-..] [--covers "R1.AC1, R1.AC2"] [--walden-task <leaf-id>]' ;;
+    approve-phase) echo 'Uso: task.sh approve-phase SPEC-NNN requirements|design|tasks' ;;
+    freeze) echo 'Uso: task.sh freeze SPEC-NNN [--target corrente|futura|<versione>] [--skip-sdd-check "<motivo>"] [--skip-walden-check "<motivo>"]' ;;
+    validate-spec) echo 'Uso: task.sh validate-spec SPEC-NNN [--json]' ;;
+    trace) echo 'Uso: task.sh trace SPEC-NNN [--json|--markdown]' ;;
+    sync-walden-tasks) echo 'Uso: task.sh sync-walden-tasks SPEC-NNN' ;;
+    claim) echo 'Uso: task.sh claim T-NNN-NN [--member <membro>] [--no-branch]' ;;
+    worktree) echo 'Uso: task.sh worktree T-NNN-NN [<percorso>] [--skip-preflight "<motivo>"]' ;;
+    preflight) echo 'Uso: task.sh preflight T-NNN-NN' ;;
+    submit) echo 'Uso: task.sh submit T-NNN-NN [-- <file...>]' ;;
+    deliver) echo 'Uso: task.sh deliver T-NNN-NN <SHA completo> <owner> "nota" [--member <membro>] [--model <modello>] [--tokens <N>]' ;;
+    review) echo 'Uso: task.sh review T-NNN-NN --report <file JSON> [--member <membro>] [--model <modello>] [--tokens <N>]' ;;
+    authorize-review) echo 'Uso: task.sh authorize-review T-NNN-NN "<motivo>"' ;;
+    confirm-test) echo 'Uso: task.sh confirm-test T-NNN-NN [<SHA>]' ;;
+    finish) echo 'Uso: task.sh finish T-NNN-NN [--skip-human-test "<motivo>"] [-- <file...>]' ;;
+    pause) echo 'Uso: task.sh pause T-NNN-NN "<nota>"' ;;
+    release) echo 'Uso: task.sh release T-NNN-NN [--done | --todo] [--force]' ;;
+    check) echo 'Uso: task.sh check [--staged | --against <ref>] [--spec SPEC-NNN | --task T-NNN-NN]' ;;
+    board) echo 'Uso: task.sh board [--json] [--local]' ;;
+    list) echo 'Uso: task.sh list [--spec SPEC-NNN] [--status <stato>]' ;;
+    available) echo 'Uso: task.sh available' ;;
+    mine) echo 'Uso: task.sh mine' ;;
+    brief) echo 'Uso: task.sh brief T-NNN-NN [worker|revisore]' ;;
+    adopt) echo 'Uso: task.sh adopt T-NNN-NN <ramo>' ;;
+    who-can) echo 'Uso: task.sh who-can T-NNN-NN' ;;
+    sync) echo 'Uso: task.sh sync' ;;
+    backport) echo 'Uso: task.sh backport T-NNN-NN <ramo>' ;;
+    promote) echo 'Uso: task.sh promote SPEC-NNN' ;;
+    lane-sync) echo 'Uso: task.sh lane-sync SPEC-NNN' ;;
+    prune-branches) echo 'Uso: task.sh prune-branches [--dry-run]' ;;
+    retro) echo 'Uso: task.sh retro SPEC-NNN' ;;
+    block-check) echo 'Uso: task.sh block-check T-NNN-NN [--status | --abandon | --env <env> -- <cmd>]' ;;
+    install-hooks) echo 'Uso: task.sh install-hooks [--force | --append]' ;;
+    check-update) echo 'Uso: task.sh check-update' ;;
+    *) return 1 ;;
+  esac
+}
+if _want_subcmd_help "$@" && _subcmd_usage "$cmd"; then
+  exit 0
+fi
 case "$cmd" in
   check-update) _check_factory_update ;;
   block-check)
@@ -10103,7 +10589,11 @@ con `--status` per ogni verifica di blocco obbligatoria.
    per `bash tools/task.sh claim <task>` e
    `bash tools/task.sh worktree <task>` apre `../<repo>.worktrees/<task>`.
    Per usare un’altra cartella, passa il percorso dopo l’ID. Fornisce al worker il brief
-   con SHA di partenza e file autorizzati. Per ogni task apre una sessione nuova.
+   con SHA di partenza e file autorizzati. **Avvia sempre il worker (e successivamente il
+   revisore) come subagente asincrono (`subagent` con `async: true` / `pi-subagents`)
+   oppure tramite sessione Herdr dedicata (`tools/task-herdr.sh`)**: la finestra di
+   conversazione principale deve restare **sempre libera** per dare riscontro immediato
+   all’utente senza finire in coda. Per ogni task apre una sessione nuova.
 2. Nella worktree, **prima di scrivere codice o consumare token**, il worker esegue
    il **check iniziale unico (front-load di permessi e verifiche)**: verifica
    `preflight`/`requires`, che build e suite di test richieste siano effettivamente
@@ -10418,6 +10908,14 @@ merge/push* spettano all'umano tramite `bash tools/task.sh confirm-test <task>`
 prima di `finish`. Il bypass `--skip-human-test` è consentito solo su istruzione
 esplicita dell'utente.
 
+**Delega sempre a subagenti asincroni (o Herdr) — finestra principale sempre libera:**
+quando prendi in carico un task (implementazione, revisione o analisi), avvia **sempre**
+un subagente asincrono (`subagent` con `async: true` / `pi-subagents`) oppure una
+sessione dedicata con **Herdr** (`tools/task-herdr.sh`) nella worktree del task. Non
+eseguire lavori lunghi nella finestra di conversazione principale: la sessione principale
+deve restare **sempre libera e reattiva** affinché eventuali riscontri o richieste
+immediate dell'utente non finiscano mai in coda.
+
 **Autonomia del task dopo il check iniziale:** una volta approvata e congelata la
 spec e preso in carico un task, concentra tutti i check e gli eventuali permessi o
 chiarimenti bloccanti **all'inizio** (preflight, fattibilità build/test, policy rami);
@@ -10432,6 +10930,7 @@ budget esaurito o gate finale `REQUIRE_HUMAN_TEST=1`).
 
 Il flusso di lavoro è in `WORKFLOW.md` ed è vincolante anche per te.
 Con `AGENTIC=1` in `.taskflow`, segui le istruzioni di `AGENTIC.md` per il tuo ruolo.
+**Regola obbligatoria (subagenti asincroni):** per ogni task preso in carico (implementazione, revisione o analisi) fai partire **sempre** un nuovo **subagente asincrono** (`async: true` / `pi-subagents`) oppure una sessione dedicata **Herdr** (`tools/task-herdr.sh`) nella worktree del task. La finestra di conversazione principale deve rimanere **sempre libera** così che eventuali riscontri immediati dell'utente non vadano mai in coda.
 
 Prima di scrivere codice:
 1. `bash tools/task.sh mine` — lavora solo su un task in-progress dell'utente corrente.
@@ -10452,6 +10951,7 @@ Scrivere spec/task: `new-spec` / `new-task`, compilare tutte le sezioni, task at
 Progetto Godot 4, GDScript, renderer `gl_compatibility`, target Web + Android + iOS.
 Il flusso è in `WORKFLOW.md` ed è vincolante anche per te.
 Con `AGENTIC=1` in `.taskflow`, segui le istruzioni di `AGENTIC.md` per il tuo ruolo.
+**Regola obbligatoria (subagenti asincroni):** per ogni task preso in carico (implementazione, revisione o analisi) fai partire **sempre** un nuovo **subagente asincrono** (`async: true` / `pi-subagents`) oppure una sessione dedicata **Herdr** (`tools/task-herdr.sh`) nella worktree del task. La finestra di conversazione principale deve rimanere **sempre libera** così che eventuali riscontri immediati dell'utente non vadano mai in coda.
 
 Prima di scrivere codice:
 1. `bash tools/task.sh mine` — lavora solo su un task in-progress dell'utente corrente.

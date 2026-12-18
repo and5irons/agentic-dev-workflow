@@ -201,4 +201,193 @@ assert t3["reviewer"] == "bob/rev@mac-b", t3
 PY
 ok "board --json espone model, review_model, reviewer, owner e tokens esatti (null se assenti)"
 
+# --- SPEC-003: regressione subagenti Pi (<session>/<run-id>/run-0/session.jsonl), retry/timeout e reviewer Opus ---
+mkdir -p "$REPO/tasks/SPEC-003"
+cat > "$REPO/specs/SPEC-003-subagenti.md" <<'EOF'
+---
+id: SPEC-003
+title: Consumi subagenti Pi
+status: draft
+author: dev@mac
+created_at: 2026-12-18T14:00Z
+frozen_at:
+amends:
+target: corrente
+lane_branch:
+---
+# SPEC-003 — Consumi subagenti Pi
+EOF
+for idx in 01 02; do
+  cat > "$REPO/tasks/SPEC-003/T-003-${idx}-sub.md" <<EOF
+---
+id: T-003-${idx}
+spec: SPEC-003
+title: Sub task ${idx}
+status: todo
+owner:
+branch:
+delivered_commit:
+approved_commit:
+review_round:
+criteria_format: ids
+depends_on:
+---
+# T-003-${idx} — Sub task ${idx}
+## File toccati
+- \`src/sub-${idx}.txt\`
+## Criteri di accettazione
+- [ ] AC-1: ok
+## Log
+EOF
+done
+git -C "$REPO" add -- specs/ tasks/
+git -C "$REPO" commit -qm 'spec: SPEC-003'
+(cd "$REPO" && TASKFLOW_ME="dev@mac" bash tools/task.sh freeze SPEC-003 >/dev/null)
+
+SESS2="$TMP/pi-session-2026-12-18.jsonl"
+SUBDIR="$TMP/pi-session-2026-12-18"
+printf '{"type":"session","cwd":"%s"}\n' "$REPO" > "$SESS2"
+printf '{"type":"message","message":{"role":"assistant","model":"gemini-4-neon","usage":{"input":500,"output":100,"cacheRead":1000,"cost":{"total":0.01}}}}\n' >> "$SESS2"
+
+# Subagente pre-claim: NON deve essere attribuito a T-003-01
+mkdir -p "$SUBDIR/pre-claim-run/run-0"
+cat > "$SUBDIR/pre-claim-run/run-0/session.jsonl" <<EOF
+{"type":"session","cwd":"$TMP/repo.worktrees/T-003-01"}
+{"type":"session_info","name":"subagent-worker-pre"}
+{"type":"message","message":{"role":"assistant","model":"gemini-4-neon","stopReason":"stop","usage":{"input":90000,"output":9999,"cacheRead":500000,"cost":{"total":5.00}}}}
+EOF
+
+CLAIM_OUT="$(cd "$REPO" && PI_MODEL="gemini-4-neon" PI_SESSION_FILE="$SESS2" TASKFLOW_ME="Andrea/worker@andferriw2" bash tools/task.sh claim T-003-01 2>&1)"
+printf '%s' "$CLAIM_OUT" | grep -q "subagente asincrono" || { echo "ERRORE: claim non ricorda subagente asincrono: $CLAIM_OUT" >&2; exit 1; }
+(cd "$REPO" && PI_MODEL="gemini-4-neon" PI_SESSION_FILE="$SESS2" TASKFLOW_ME="Andrea/worker@andferriw2" bash tools/task.sh worktree T-003-01 >/dev/null)
+WT31="$TMP/repo.worktrees/T-003-01"
+printf 'sub1\n' > "$WT31/src/sub-01.txt"
+git -C "$WT31" add -- src/sub-01.txt
+git -C "$WT31" commit -qm "T-003-01: sub1"
+SHA31="$(git -C "$WT31" rev-parse HEAD)"
+
+# 1) Subagente worker fallito/timeout (deve essere incluso + failed_runs=1)
+mkdir -p "$SUBDIR/run-fail/run-0"
+cat > "$SUBDIR/run-fail/run-0/session.jsonl" <<EOF
+{"type":"session","cwd":"$WT31"}
+{"type":"model_change","modelId":"gemini-4-neon"}
+{"type":"session_info","name":"subagent-worker-fail"}
+{"type":"message","message":{"role":"assistant","model":"gemini-4-neon","stopReason":"error","errorMessage":"timeout","usage":{"input":18000,"output":2000,"cacheRead":100000,"cost":{"total":1.15}}}}
+EOF
+
+# 2) Subagente worker riuscito
+mkdir -p "$SUBDIR/run-ok/run-0"
+cat > "$SUBDIR/run-ok/run-0/session.jsonl" <<EOF
+{"type":"session","cwd":"$WT31"}
+{"type":"model_change","modelId":"gemini-4-neon"}
+{"type":"session_info","name":"subagent-worker-ok"}
+{"type":"message","message":{"role":"assistant","model":"gemini-4-neon","stopReason":"stop","usage":{"input":9000,"output":1000,"cacheRead":50000,"cost":{"total":0.85}}}}
+EOF
+
+# 3) Subagente reviewer Opus (presente prima/dopo deliver: deliver DEVE lasciarlo a review!)
+mkdir -p "$SUBDIR/run-rev/run-0"
+cat > "$SUBDIR/run-rev/run-0/session.jsonl" <<EOF
+{"type":"session","cwd":"$WT31"}
+{"type":"model_change","modelId":"claude-opus-5.5"}
+{"type":"session_info","name":"subagent-irt-reviewer-52d1"}
+{"type":"message","message":{"role":"assistant","model":"claude-opus-5.5","stopReason":"stop","usage":{"input":4000,"output":1000,"cacheRead":40000,"cost":{"total":0.40}}}}
+EOF
+
+# 4) Subagente di un altro task (T-003-02): NON deve finire su T-003-01
+mkdir -p "$SUBDIR/run-t2/run-0"
+cat > "$SUBDIR/run-t2/run-0/session.jsonl" <<EOF
+{"type":"session","cwd":"$TMP/repo.worktrees/T-003-02"}
+{"type":"model_change","modelId":"gpt-5.4"}
+{"type":"session_info","name":"subagent-worker-t2"}
+{"type":"message","message":{"role":"assistant","model":"gpt-5.4","stopReason":"stop","usage":{"input":7000,"output":1000,"cacheRead":10000,"cost":{"total":0.50}}}}
+EOF
+
+# Padre aggiunge 1000 net + $0.05 durante coordinamento worker
+printf '{"type":"message","message":{"role":"assistant","model":"gemini-4-neon","usage":{"input":800,"output":200,"cacheRead":5000,"cost":{"total":0.05}}}}\n' >> "$SESS2"
+
+(
+  cd "$REPO"
+  PI_MODEL="gemini-4-neon" PI_SESSION_FILE="$SESS2" TASKFLOW_ME="Andrea/worker@andferriw2" \
+    bash tools/task.sh deliver T-003-01 "$SHA31" "Andrea/worker@andferriw2" "consegna T-003-01" >/dev/null
+)
+
+cat > "$TMP/r31.json" <<EOF
+{"task":"T-003-01","round":1,"sha":"$SHA31","reviewer":"bob/rev@mac-b","criteria":[{"id":"AC-1","outcome":"passato","evidence":"ok"}],"verdict":"approve"}
+EOF
+(
+  cd "$REPO"
+  # Anche con PI_MODEL=gemini-4-neon sul padre, review deve rilevare claude-opus-5.5 dal subagente reviewer!
+  PI_MODEL="gemini-4-neon" PI_SESSION_FILE="$SESS2" TASKFLOW_ME="dev@mac" \
+    bash tools/task.sh review T-003-01 --report "$TMP/r31.json" >/dev/null
+  PI_MODEL="gemini-4-neon" PI_SESSION_FILE="$SESS2" TASKFLOW_ME="Andrea/worker@andferriw2" \
+    bash tools/task.sh finish T-003-01 >/dev/null
+)
+
+# Ora lavoriamo T-003-02: il subagente run-t2 creato prima del claim NON era stato consumato,
+# creiamo un nuovo run dopo il claim di T-003-02 per verificare isolamento tra task.
+(
+  cd "$REPO"
+  PI_MODEL="gemini-4-neon" PI_SESSION_FILE="$SESS2" TASKFLOW_ME="andrea/worker@mac" bash tools/task.sh claim T-003-02 >/dev/null
+  PI_MODEL="gemini-4-neon" PI_SESSION_FILE="$SESS2" TASKFLOW_ME="andrea/worker@mac" bash tools/task.sh worktree T-003-02 >/dev/null
+)
+WT32="$TMP/repo.worktrees/T-003-02"
+printf 'sub2\n' > "$WT32/src/sub-02.txt"
+git -C "$WT32" add -- src/sub-02.txt
+git -C "$WT32" commit -qm "T-003-02: sub2"
+SHA32="$(git -C "$WT32" rev-parse HEAD)"
+mkdir -p "$SUBDIR/run-t2-after/run-0"
+cat > "$SUBDIR/run-t2-after/run-0/session.jsonl" <<EOF
+{"type":"session","cwd":"$WT32"}
+{"type":"model_change","modelId":"gpt-5.4"}
+{"type":"session_info","name":"subagent-worker-t2-after"}
+{"type":"message","message":{"role":"assistant","model":"gpt-5.4","stopReason":"stop","usage":{"input":7000,"output":1000,"cacheRead":10000,"cost":{"total":0.50}}}}
+EOF
+(
+  cd "$REPO"
+  PI_MODEL="gemini-4-neon" PI_SESSION_FILE="$SESS2" TASKFLOW_ME="andrea/worker@mac" \
+    bash tools/task.sh deliver T-003-02 "$SHA32" "andrea/worker@mac" "consegna T-003-02" >/dev/null
+)
+cat > "$TMP/r32.json" <<EOF
+{"task":"T-003-02","round":1,"sha":"$SHA32","reviewer":"bob/rev@mac-b","criteria":[{"id":"AC-1","outcome":"passato","evidence":"ok"}],"verdict":"approve"}
+EOF
+(
+  cd "$REPO"
+  PI_MODEL="gemini-4-neon" PI_SESSION_FILE="$SESS2" TASKFLOW_ME="dev@mac" \
+    bash tools/task.sh review T-003-02 --report "$TMP/r32.json" >/dev/null
+  PI_MODEL="gemini-4-neon" PI_SESSION_FILE="$SESS2" TASKFLOW_ME="andrea/worker@mac" \
+    bash tools/task.sh finish T-003-02 >/dev/null
+)
+
+(cd "$REPO" && bash tools/task.sh board --json) > "$TMP/board3.json"
+python3 - "$TMP/board3.json" <<'PY'
+import json, sys
+data = json.load(open(sys.argv[1], encoding="utf-8"))
+assert abs(data["credit_usd_rate"] - 0.01) < 1e-6, data.get("credit_usd_rate")
+by_id = {t["id"]: t for t in data["tasks"]}
+
+t31 = by_id["T-003-01"]
+# Padre (1000, $0.05) + fail (20000, $1.15) + ok (10000, $0.85) + rev (5000, $0.40) = 36000 net, 195000 cache, $2.45, 245 cr
+assert t31["tokens"] == 36000, t31
+assert t31["cache_tokens"] == 195000, t31
+assert abs(t31["cost_usd"] - 2.45) < 0.001, t31
+assert abs(t31["credits"] - 245.0) < 0.05, t31
+assert t31["model"] == "gemini-4-neon", t31
+assert t31["review_model"] == "claude-opus-5.5", t31
+assert t31["credit_source"] == "estimated", t31
+bd = {(x["role"], x["model"]): x for x in t31["usage_breakdown"]}
+assert ("worker", "gemini-4-neon") in bd, bd
+assert ("review", "claude-opus-5.5") in bd, bd
+assert bd[("worker", "gemini-4-neon")]["tokens"] == 31000, bd
+assert bd[("worker", "gemini-4-neon")]["failed_runs"] == 1, bd
+assert bd[("review", "claude-opus-5.5")]["tokens"] == 5000, bd
+assert bd[("review", "claude-opus-5.5")]["failed_runs"] == 0, bd
+
+t32 = by_id["T-003-02"]
+assert t32["tokens"] == 8000, t32
+assert t32["cache_tokens"] == 10000, t32
+assert abs(t32["cost_usd"] - 0.50) < 0.001, t32
+assert t32["model"] == "gpt-5.4", t32
+PY
+ok "SPEC-003: raccolta ricorsiva subagenti Pi (worker + retry/timeout + reviewer Opus + isolamento task)"
+
 echo "PASS ($PASS controlli)"

@@ -2,6 +2,7 @@
 
 Il flusso di lavoro è in `WORKFLOW.md` ed è vincolante anche per te.
 Con `AGENTIC=1` in `.taskflow`, segui le istruzioni di `AGENTIC.md` per il tuo ruolo.
+**Regola obbligatoria (subagenti asincroni):** per ogni task preso in carico (implementazione, revisione o analisi) fai partire **sempre** un nuovo **subagente asincrono** (`async: true` / `pi-subagents`) oppure una sessione dedicata **Herdr** (`tools/task-herdr.sh`) nella worktree del task. La finestra di conversazione principale deve rimanere **sempre libera** così che eventuali riscontri immediati dell'utente non vadano mai in coda.
 
 Prima di scrivere codice:
 1. `bash tools/task.sh mine` — lavora solo su un task in-progress dell'utente corrente.

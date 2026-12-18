@@ -31,6 +31,9 @@ SKIP_CI_META=1
 ATTN_CLAIM_HOURS=4
 ATTN_PUBLISH_HOURS=8
 ATTN_IDLE_HOURS=24
+# Stima AI credits dai log di sessione: costo API equivalente di 1 AI Credit in USD (default 0.01).
+# Configurabile per calibrare la stima rispetto al proprio piano/provider.
+# CREDIT_USD=0.01
 # Identità operative del pilota. Compila entrambe per separare orchestratore e persona.
 # Vuote mantengono compatibilità con le installazioni a identità unica.
 ORCHESTRATOR_ID=""

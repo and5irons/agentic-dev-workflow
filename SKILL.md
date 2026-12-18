@@ -75,12 +75,14 @@ approvata per fase da una persona con `approve-phase`) e collega le lezioni pert
 nuovo lavoro; alla chiusura dell’ultimo task `finish` include il riepilogo `trace` nella
 bozza di retrospettiva.
 
-Il worker pubblica con `submit` dalla worktree. L’orchestratore registra con
-`deliver` lo SHA consegnato, prepara una sessione nuova per il revisore e importa
-il referto per criterio. Per il revisore usa anche il profilo [reviewer](agents/reviewer.md).
+Il worker pubblica con `submit` dalla worktree. L’orchestratore delega **sempre**
+worker, revisori e analisi a **subagenti asincroni** (`subagent` con `async: true` /
+`pi-subagents`) o a una sessione **Herdr** (`tools/task-herdr.sh`), mantenendo la
+finestra di conversazione principale sempre libera per eventuali riscontri immediati
+dell’utente senza finire in coda. Registra con `deliver` lo SHA consegnato, prepara una
+sessione nuova per il revisore e importa il referto per criterio. Per il revisore usa
+anche il profilo [reviewer](agents/reviewer.md).
 Quando lo SHA è approvato l’orchestratore integra sul ramo base con `finish <id>`.
-Herdr è facoltativo. Usa `tools/task-herdr.sh` quando serve avviare un client in
-un checkout separato.
 
 ## Problemi comuni
 

@@ -31,6 +31,14 @@ merge/push* spettano all'umano tramite `bash tools/task.sh confirm-test <task>`
 prima di `finish`. Il bypass `--skip-human-test` è consentito solo su istruzione
 esplicita dell'utente.
 
+**Delega sempre a subagenti asincroni (o Herdr) — finestra principale sempre libera:**
+quando prendi in carico un task (implementazione, revisione o analisi), avvia **sempre**
+un subagente asincrono (`subagent` con `async: true` / `pi-subagents`) oppure una
+sessione dedicata con **Herdr** (`tools/task-herdr.sh`) nella worktree del task. Non
+eseguire lavori lunghi nella finestra di conversazione principale: la sessione principale
+deve restare **sempre libera e reattiva** affinché eventuali riscontri o richieste
+immediate dell'utente non finiscano mai in coda.
+
 **Autonomia del task dopo il check iniziale:** una volta approvata e congelata la
 spec e preso in carico un task, concentra tutti i check e gli eventuali permessi o
 chiarimenti bloccanti **all'inizio** (preflight, fattibilità build/test, policy rami);

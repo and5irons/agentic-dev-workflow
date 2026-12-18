@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.7.6
+
+- **Consumi subagenti Pi, modelli reali e chiarezza AI credits**:
+  - `_usage_mark_baseline` e `_usage_consume_delta` in `tools/task.sh` scansionano ricorsivamente anche i log dei subagenti `pi-subagents` (`<session>/<run-id>/run-*/session.jsonl`), attribuendoli al task per `cwd`/ID, includendo tentativi falliti/in timeout (`failed_runs`) e separando fase `worker` e `review` (rilevando il modello reale del revisore, es. Opus).
+  - Salvati nel frontmatter `usage_breakdown:` (per `(ruolo, modello)`) e `credit_source:` (`estimated`/`provider`), esposti in `board --json` con `credit_usd_rate`.
+  - Il tab **`Consumi`** in `board-view.py` aggrega i modelli reali da `usage_breakdown`, aggiunge il riepilogo **Per persona** case-insensitive (`Andrea`/`andrea`) con normalizzazione `macOS`→`mac`, mostra i badge `retry/timeout`, etichetta `AI credits (stima)` (configurabile via `CREDIT_USD`) e segnala i task senza stima crediti senza sommarli come `0`.
+- **Subagenti asincroni obbligatori e finestra principale sempre libera**:
+  - `AGENTS.md`, `AGENTIC.md`, `SKILL.md`, `CLAUDE.md` (inclusi gli scaffold) e i promemoria di `task.sh claim`/`worktree` impongono di delegare sempre worker, revisori e analisi a un nuovo subagente asincrono (`async: true` / `pi-subagents`) o a Herdr, lasciando la finestra di conversazione principale sempre libera per riscontri immediati.
+- **Isolamento validazioni multi-operatore, supporto `repo: hub` nei task, `-h`/`--help` e lock cleanup**:
+  - `tools/task.sh` accetta `repo: hub` esplicitamente nel frontmatter di qualsiasi task anche su hub con `REPOS` configurati (`task_repo()`).
+  - Aggiunti `check --spec SPEC-NNN` e `check --task T-NNN-NN`: `commit_transition` isola automaticamente le transazioni sulla singola spec (errori su altre spec/task emessi solo come warning `⚠`), mantenendo `task.sh check` globale rigoroso.
+  - Gestione uniforme di `-h`/`--help` su tutti i sottocomandi senza creare file né avviare `transact`, e `trap` su `EXIT`/`INT`/`TERM` per rimuovere sempre `.git/taskflow.lock`.
+
 ## 0.7.5
 
 - **Consumi: AI credits e costo stimato ($) derivati dai token (`SPEC-047`)**:

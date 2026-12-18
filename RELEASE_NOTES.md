@@ -2,6 +2,15 @@
 
 Elenco sintetico di ciò che è stato migliorato in ogni release, con una frase per ogni novità (per il dettaglio tecnico completo vedi [CHANGELOG.md](CHANGELOG.md)).
 
+## v0.7.6
+
+- **Raccolta ricorsiva consumi subagenti Pi**: `task.sh` somma i log dei subagenti `pi-subagents` (worker, reviewer con modelli diversi e tentativi falliti/in timeout) senza doppi conteggi ed espone `usage_breakdown` in `board --json`.
+- **Tab `Consumi` con persone case-insensitive e stima crediti trasparente**: la dashboard aggrega per modello reale e per persona case-insensitive (`macOS`→`mac`), evidenzia i `retry/timeout`, etichetta `AI credits (stima)` e segnala i task senza stima crediti invece di sommarli come `0`.
+- **Subagente asincrono sempre obbligatorio**: guide, template e `task.sh claim`/`worktree` impongono l'avvio di un nuovo subagente asincrono (o Herdr) per ogni task, mantenendo la finestra di conversazione principale sempre libera.
+- **Supporto esplicito `repo: hub` nei task**: i task dell'hub possono dichiarare `repo: hub` direttamente nel proprio frontmatter senza errori di validazione anche nei progetti multirepo con `REPOS`.
+- **Isolamento validazioni multi-operatore (`check --spec`/`--task`)**: `transact` valida in modo bloccante solo la spec/task corrente (declassando a warning gli errori su altre spec) e ripulisce `.git/taskflow.lock` anche su `INT`/`TERM`.
+- **Help uniforme `-h`/`--help` su tutti i sottocomandi**: `task.sh <comando> --help` stampa l'uso ed esce con codice `0` senza creare file né modificare lo stato.
+
 ## v0.7.5
 
 - **AI credits e costo stimato ($) dai token**: `task.sh` calcola `cost_usd` e `credits` (`CREDIT_USD=0.01`) dai log di sessione per ogni task, ripartendo i consumi quando più task condividono in parallelo la stessa sessione.

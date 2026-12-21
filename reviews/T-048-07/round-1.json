@@ -1,13 +1,13 @@
 {
   "task": "T-048-07",
   "round": 1,
-  "sha": "1499ec91d7210046ff10fa90d6ce0ee10b0abb36",
+  "sha": "9c71994ed8e9df846a61c14a5452b2cdc7cd4727",
   "reviewer": "and5irons/reviewer04807@andferriw2",
   "criteria": [
     {
       "id": "AC-1",
       "outcome": "fallito",
-      "evidence": "Replica del supervisore su git archive dello SHA consegnato: bash tests/test-impact-summary.sh e cmp tools/impact_summary.py scaffold/common/tools/impact_summary.py, entrambi exit 0. La fixture verifica correttamente obiettivo versionato, configurazione integrata, lavoro residuo, cautela e assenza di obiettivo. L'ispezione indipendente del diff 9d098e2d672ac6eff4ac6e6b15ec7d6124e87a31..1499ec91d7210046ff10fa90d6ce0ee10b0abb36 rileva però un caso non coperto: con il template Godot non compilato, _paragraph accetta il testo istruttivo come obiettivo documentato e _objective lo presenta come risultato atteso anziché n/d."
+      "evidence": "Replica del supervisore su git archive dello SHA consegnato: bash tests/test-impact-summary.sh e cmp tools/impact_summary.py scaffold/common/tools/impact_summary.py, entrambi exit 0. La fixture verifica correttamente obiettivo versionato, configurazione integrata, lavoro residuo, cautela e assenza di obiettivo. L'ispezione indipendente del diff 9d098e2d672ac6eff4ac6e6b15ec7d6124e87a31..9c71994ed8e9df846a61c14a5452b2cdc7cd4727 rileva però un caso non coperto: con il template Godot non compilato, _paragraph accetta il testo istruttivo come obiettivo documentato e _objective lo presenta come risultato atteso anziché n/d."
     },
     {
       "id": "AC-2",

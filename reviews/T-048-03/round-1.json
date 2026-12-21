@@ -1,0 +1,33 @@
+{
+  "task": "T-048-03",
+  "round": 1,
+  "sha": "a5b14f1c10b1e5ccdf9d5ef1a9d8bcc539841640",
+  "reviewer": "and5irons/reviewer04803@andferriw2",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "fallito",
+      "evidence": "Replica del supervisore su git archive: bash tests/test-impact-diff.sh, exit 0, inclusi merge concorrente, ramo eliminato, A/M/D/R, estremi e fonte. HEAD del checkout e consegna registrata coincidono con a5b14f1c10b1e5ccdf9d5ef1a9d8bcc539841640; verificato il diff completo dalla base 3bef0a2fa7f881ceaa443a9b57b322d408905e96. L'ispezione indipendente rileva tuttavia due casi non coperti: destinazione primaria errata per hotfix multi-repo e perdita degli estremi e dei task precedenti quando un delta intermedio si annulla. Entrambi contrastano con R2.AC3 e con il design, sezione Lettura, attribuzione e aggregazione, punto 3. Modello effettivo: GPT-6.3 Astra."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Replica del supervisore su git archive: bash tests/test-impact-diff.sh, exit 0, e cmp tools/impact_diff.py scaffold/common/tools/impact_diff.py, exit 0. Le fixture verificano fratello remoto non clonato, SHA inesistente, approvazione senza consegna, PR, stato separato, timeout e assenza di scritture. Ispezionati read_diff e gli helper di impact_sources: gli errori sono registrati per task, il repository mancante non viene sostituito dall'hub e le letture Git disabilitano lazy fetch e protocolli. Nessuna esecuzione shell diretta da parte del revisore. Verifica di blocco T-048-21 rinviata al codice integrato, non eseguita in questo giro."
+    }
+  ],
+  "quality_findings": [
+    {
+      "severity": "blocking",
+      "category": "architettura",
+      "location": "tools/impact_diff.py:79-98",
+      "evidence": "categoria=destinazione-integrazione. _target sceglie merge_into del task o della spec, lane_branch oppure repo.base, ignorando la politica per repository di task_effective_merge_targets (tools/task.sh:1013-1074), usata da finish per determinare CODE_BASE (tools/task.sh:8348-8354). Il caso già documentato in tests/test-hub-multirepo-branches.sh:172-196,264-274 integra gli hotfix Android su release e iOS su develop-4.0.n, mentre entrambi hanno BASE_BRANCH=develop. Il nuovo lettore cerca invece l'integrazione su develop, dove la fixture dimostra che il codice non è ancora presente. Risolvere la destinazione primaria secondo la politica Taskflow con dati locali letti in sicurezza, oppure dichiarare esplicitamente indisponibile una politica non risolvibile, senza scambiare il ramo base per destinazione dimostrata. Aggiungere una fixture hotfix multi-repo e mantenere identica la copia scaffold."
+    },
+    {
+      "severity": "blocking",
+      "category": "qualita",
+      "location": "tools/impact_diff.py:186-212",
+      "evidence": "categoria=netto-provenienza. _combine elimina la voce precedente alla riga 199 e non la reinserisce quando old == new alle righe 210-211. Per tre task integrati consecutivamente sullo stesso file con contenuti x→y, y→x, x→z, dopo il secondo task il dizionario net è vuoto: il risultato finale contiene soltanto il terzo task e la sua base, invece degli estremi complessivi e di tutti e tre gli ID richiesti dal design. Inoltre un intervento estraneo fra annullamento e terzo task non viene più confrontato con l'estremo precedente. Conservare internamente la catena anche quando il netto intermedio è nullo, filtrando i delta nulli soltanto alla produzione del risultato. Aggiungere una fixture con tre merge e una variante con discontinuità concorrente, anche per la copia scaffold."
+    }
+  ],
+  "verdict": "changes"
+}

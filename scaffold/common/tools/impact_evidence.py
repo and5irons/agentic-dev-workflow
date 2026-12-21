@@ -95,7 +95,10 @@ def _gates(read):
     return flags['AGENTIC'], flags['REQUIRE_HUMAN_TEST']
 
 
-def _requirements(text):
+def _requirements(text, engine):
+    # validate-spec e trace richiedono un elemento di elenco per ogni AC SDD.
+    marker = r'(?:[-*+]\s+)?' if engine == 'walden' else r'[-*+]\s+'
+    ac_line = re.compile(marker + r'(?:\*\*|`)?(R\d+\.AC\d+)(?:(?:\*\*|`)?\s*[:—–-]|:\*\*)')
     fence = ''
     for line in text.splitlines():
         stripped = line.strip()
@@ -105,7 +108,7 @@ def _requirements(text):
             elif stripped[0] == fence:
                 fence = ''
         elif not fence:
-            match = re.match(r'^(?:[-*+]\s+)?(?:\*\*|`)?(R\d+\.AC\d+)(?:\*\*|`)?\s*[:—–-]', stripped)
+            match = ac_line.match(stripped)
             if match:
                 yield match[1]
 
@@ -117,7 +120,7 @@ def _coverage(version, add):
         return
     path = (f".walden/specs/{spec['walden_feature']}/requirements.md" if spec['engine'] == 'walden'
             else f"specs/{spec['id']}/requirements.md")
-    ids = list(_requirements(version.documents.get(path, '')))
+    ids = list(_requirements(version.documents.get(path, ''), spec['engine']))
     if not ids or len(ids) != len(set(ids)):
         add('coverage', None, path, 'AC assenti o ambigui alla revisione')
         return
@@ -282,6 +285,7 @@ def collect_evidence(sources: src.Sources, *, version=None, period='current', de
         review_round = _round(task)
         delivered = _sha(task.get('delivered_commit'))
         approved = _sha(task.get('approved_commit'))
+        integration = _sha(task.get('integration_commit'))
 
         def check(kind, value, reason, *, source=task['document'], sha=delivered, **refs):
             add(kind, value, source, reason, tasks=(tid,), ac=ac, round=review_round, sha=sha, **refs)
@@ -290,9 +294,9 @@ def collect_evidence(sources: src.Sources, *, version=None, period='current', de
         if status == 'done':
             check('task', 'done', 'task chiuso')
         elif status == 'integrating':
-            check('pr', 'pending', 'PR in attesa di integrazione')
+            check('pr', 'pending', 'PR in attesa di integrazione', sha=integration)
         elif status == 'in-review' and task.get('integration_commit'):
-            check('pr', 'failed', 'PR chiusa senza merge')
+            check('pr', 'failed', 'PR chiusa senza merge', sha=integration)
         elif status in ('todo', 'in-progress', 'in-review', 'changes-requested', 'suspended', 'approved'):
             check('task', 'pending', 'task non chiuso')
         else:

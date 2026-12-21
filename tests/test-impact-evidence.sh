@@ -16,7 +16,7 @@ from tools.impact_sources import load_sources, MAX_DOCUMENT
 
 SID = 'SPEC-001'
 TASK, BLOCK = 'T-001-01', 'T-001-02'
-SHA, OLD = 'a' * 40, 'b' * 40
+SHA, OLD, INTEGRATION = 'a' * 40, 'b' * 40, 'c' * 40
 REQ = f'specs/{SID}/requirements.md'
 REPORT = f'reviews/{TASK}/round-2.json'
 
@@ -68,11 +68,11 @@ with TemporaryDirectory() as tmp:
     write('tools/task.sh', 'touch EXECUTED; exit 1\n')
     write(f'specs/{SID}-sample.md', f'---\nid: {SID}\nspec_engine: sdd\n---\n')
     write(REQ, '- **R1.AC1**: primo\n- `R1.AC2`: secondo\n- R1.AC3: scoperto\n'
-          '```\n- R2.AC1: esempio\n```\n> - R2.AC2: citazione\n')
+          'R1.AC1: chiarimento in prosa\n```\n- R2.AC1: esempio\n```\n> - R2.AC2: citazione\n')
     write(f'specs/{SID}/design.md', 'design')
     normal = dict(status='integrating', owner='writer', covers='R1.AC1', delivered_commit=SHA,
                   approved_commit=SHA, review_round=2, review_report=REPORT, criteria_format='ids',
-                  integration_commit=OLD, pr_url='https://example.invalid/pr')
+                  integration_commit=INTEGRATION, pr_url='https://example.invalid/pr')
     block = dict(status='todo', covers='R1.AC2', block_profile='suite', block_check_commit=SHA,
                  block_check_status='failed', block_check_exit=1, block_check_command='touch EXECUTED')
     report = dict(task=TASK, round=2, sha=OLD, reviewer='reviewer', verdict='approve', criteria=[
@@ -94,10 +94,19 @@ with TemporaryDirectory() as tmp:
     stale = one(gaps, 'review', 'stale')
     assert (stale.sha, stale.round, stale.source, stale.tasks, stale.ac) == (OLD, 2, REPORT, (TASK,), ('R1.AC1',))
     assert not any(f.kind == 'criterion' for f in result.facts)
-    assert one(gaps, 'pr', 'pending').tasks == (TASK,)
+    pending = one(gaps, 'pr', 'pending')
+    assert (pending.tasks, pending.sha) == ((TASK,), INTEGRATION)
     assert one(gaps, 'block_check', 'failed').tasks == (BLOCK,)
     assert one(gaps, 'manual_test', 'missing').sha == SHA
-    print('AC-1 OK: AC scoperto, SHA superato, PR pendente, blocco fallito e conferma assente distinti')
+    normal['status'] = 'in-review'
+    assert one(collect_evidence(snapshot()).obstacles, 'pr', 'failed').sha == INTEGRATION
+    normal['integration_commit'] = 'non valido'
+    assert one(collect_evidence(snapshot()).obstacles, 'pr', 'failed').sha == ''
+    normal['status'] = 'integrating'
+    del normal['integration_commit']
+    assert one(collect_evidence(snapshot()).obstacles, 'pr', 'pending').sha == ''
+    normal['integration_commit'] = INTEGRATION
+    print('AC-1 OK: AC scoperto anche con prosa, SHA superato, SHA PR pendente/chiusa, blocco fallito e conferma assente')
 
     normal.update(status='done', manual_test_commit=OLD)
     block.update(status='done', block_check_status='passed', block_check_exit=0)

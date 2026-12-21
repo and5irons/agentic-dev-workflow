@@ -155,19 +155,27 @@ with TemporaryDirectory() as folder:
     git('checkout', '-q', 'develop')
     task(A, [APP], 'approved', approved_commit=tip, delivery_base=base, delivered_commit=tip)
     task(B, [APP], 'in-review', delivery_base=base, delivered_commit=tip)
-    commit()
+    destination = commit()
     stages = snapshot(A, B)
     assert {r.stage for r in rows(stages, 'file')} == {'approved', 'delivered'}
-    assert total(stages, 'file').observed.value == 0
+    integrated = total(stages, 'file')
+    assert integrated.observed.value == 0
+    # Nessuna consegna raggiunge la destinazione: la punta osservata resta
+    # quella dello stato, distinta dallo SHA di consegna dei due stadi.
+    assert integrated.observed.source == 'git diff-tree' and integrated.observed.revision == destination
+    assert destination != tip
     for stage in ('delivered', 'approved'):
         t = total(stages, 'file', stage)
         assert t.observed.value == 1 and t.planned.quality == 'partial' and t.delta is None
+        # La fonte del totale intermedio è lo SHA della consegna, non la punta di develop.
+        assert t.observed.source == 'git diff-tree' and t.observed.revision == tip
     assert rows(stages, 'directory')[0].status == 'not_comparable'
     task(C, ['lost.py'], 'done', delivered_commit='a' * 40)
     commit()
     partial = snapshot(A, B, C)
     assert total(partial, 'file').observed.value is None
-    assert total(partial, 'file', 'approved').observed.quality == 'partial'
+    approved = total(partial, 'file', 'approved')
+    assert approved.observed.quality == 'partial' and approved.observed.revision == tip
     assert all(t.delta is None and t.reason for t in partial.comparison.totals)
     print('AC-2: stadi distinti, directory, copertura parziale e n/d non diventano zero o scarto')
 

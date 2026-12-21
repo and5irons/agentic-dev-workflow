@@ -232,7 +232,10 @@ def _observations(period):
             yield change.fact, change.delta.stage, change.previous
 
 
-def _count(identity, kind, period, count, reason, proofs=None):
+_STAGE_PROOF = {'delivered': 'delivered', 'approved': 'approved', 'integrated': 'revision'}
+
+
+def _count(identity, kind, period, count, reason, proofs=None, stage=''):
     unit = 'file' if kind == 'configuration' else kind
     quality = 'planned' if period.name == 'freeze' else 'observed'
     if reason:
@@ -241,7 +244,10 @@ def _count(identity, kind, period, count, reason, proofs=None):
     source, revision = period.version.spec['document'], period.version.commit
     tasks = ()
     if proofs is not None:
-        revisions = {proof.revision for proof in proofs.values() if proof.revision}
+        # Lo stadio sceglie l'estremo del confronto: la consegna per delivered
+        # e approved, la punta della destinazione solo per integrated.
+        field = _STAGE_PROOF.get(stage, 'revision')
+        revisions = {getattr(proof, field) for proof in proofs.values() if getattr(proof, field)}
         if len(revisions) == 1:
             source, revision = 'git diff-tree', revisions.pop()
         else:
@@ -353,7 +359,7 @@ def _totals(freeze, period, planned, actual, gaps, missing, class_limits):
             left = 'classi non dichiarate dal piano dei file'
             right = right or class_limits.get((repo, stage), '')
         plan = _count(identity, kind, freeze, counts[repo, kind], left) if freeze else None
-        found = _count(identity, kind, period, len(actual[repo, kind, stage]), right, proofs[repo])
+        found = _count(identity, kind, period, len(actual[repo, kind, stage]), right, proofs[repo], stage)
         reason = left or right
         if not reason and stage != 'integrated':
             reason = 'stadio intermedio, non il netto integrato'

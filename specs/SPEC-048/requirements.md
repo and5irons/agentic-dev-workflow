@@ -68,8 +68,8 @@ Un PM vuole capire cosa cambia per chi usa il prodotto, che cosa è pronto e che
   - Acceptance check: Confrontare VERSION, copie tools, dist rigenerata e note con il diff da v0.7.6; distinguere esplicitamente il prototipo preesistente.
 - **R7.AC2**: The system SHALL superare la verifica di blocco su codice integrato prima della promozione umana.
   - Acceptance check: T-048-21 passato e `block-check --status` valido per gli stessi input; riscontro UI reale allegato a T-048-17.
-- **R7.AC3**: WHEN v0.7.7 è pubblicata, the system SHALL consentire il collaudo in sola lettura della SPEC-NNN progetto osservato senza modificare progetto osservato.
-  - Acceptance check: Solo dopo la pubblicazione, T-048-22 documenta versione, fonti, risultati e limiti anonimizzati, con confronto prima/dopo immutato; accesso mancante non vale come successo.
+- **R7.AC3**: WHEN v0.7.7 è pubblicata, the system SHALL documentare la consultazione in sola lettura di un progetto osservato, senza modificarlo.
+  - Acceptance check: La guida descrive isolamento, fonti, confronto prima/dopo immutato e limiti; l'accesso mancante non vale come successo.
 
 ## Requisiti non funzionali
 
@@ -82,4 +82,4 @@ Un PM vuole capire cosa cambia per chi usa il prodotto, che cosa è pronto e che
 
 ## Fuori scopo
 
-- Scritture su progetti osservati, migrazioni, generazione grafi, scansione remota, inferenza AI obbligatoria, previsioni di costo o durata, modifiche a task-auto, automazione della pubblicazione e personalizzazioni progetto osservato nel prodotto.
+- Scritture su progetti osservati, migrazioni, generazione grafi, scansione remota, inferenza AI obbligatoria, previsioni di costo o durata, modifiche a task-auto, automazione della pubblicazione e personalizzazioni specifiche di un progetto nel prodotto.

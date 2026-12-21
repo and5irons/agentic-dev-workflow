@@ -40,7 +40,7 @@ Dalla postazione, aprire per ogni specifica una pagina isometrica interattiva ch
 
 ## 4. Fuori scopo e gate
 
-Nessuna scrittura dell'Explorer sui repository osservati, nessuna modifica al motore o al prototipo `tools/task-auto.sh`. Prima dello sviluppo: approvazioni umane requirements → design → tasks, poi freeze umano. Review indipendente sugli SHA; `confirm-test` se attivato. Prima del merge umano su main: T-048-21 valido. Decisione del responsabile: mantenere lo sviluppo parallelo `tools/task-auto.sh` nei sorgenti di main e nel tag v0.7.7. T-048-22 è **successivo** alla pubblicazione, non è un prerequisito per il tag. Nessuna modifica a progetto osservato.
+Nessuna scrittura dell'Explorer sui repository osservati, nessuna modifica al motore o al prototipo `tools/task-auto.sh`. Prima dello sviluppo: approvazioni umane requirements → design → tasks, poi freeze umano. Review indipendente sugli SHA; `confirm-test` se attivato. Prima del merge umano su main: T-048-21 valido. Decisione del responsabile: mantenere lo sviluppo parallelo `tools/task-auto.sh` nei sorgenti di main e nel tag v0.7.7. Nessuna scrittura sui progetti osservati.
 
 ## 5. Task
 

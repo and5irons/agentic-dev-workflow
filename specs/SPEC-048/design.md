@@ -22,7 +22,7 @@ Moduli Python standard locali `tools/impact_*.py`, specchiati in `scaffold/commo
 
 ### Concept C e uscite
 
-Riferimento di composizione: le cinque anteprime locali `~/Desktop/spec-3d-previews/SPEC-NNN/`, non da distribuire. Replica funzionale generica, non una pagina dedicata a progetto osservato:
+Riferimento di composizione: cinque anteprime locali di composizione, non da distribuire. Replica funzionale generica, non una pagina dedicata a un progetto:
 
 | Riferimento | Esperienza da verificare |
 |---|---|
@@ -53,7 +53,7 @@ Riferimento di composizione: le cinque anteprime locali `~/Desktop/spec-3d-previ
 - Test mirati nei task, fixture Git temporanee mono e multi con due ID uguali, ramo di stato separato, task post-freeze, storia incompleta, omonimi, prove obsolete e dati mancanti. Per UI distinguere controlli statici e collaudo browser reale T-048-17, verificare download offline. Allineare develop e ripetere prove prima di deliver, revisore indipendente per SHA e `categoria=nome` nei rilievi ([SPEC-000](../../docs/retrospettive/SPEC-000.md), F3/F7). Separare prerequisiti fisici e test sintetici (F4/A-5).
 - Dopo install e upgrade temporanei, verificare uguaglianza copie e assenza di task-auto nei progetti installati. `python3 tools/build-single.py` rigenera la distribuzione secondo il suo elenco reale (oggi non incorpora la dashboard); non promettere installazione della UI dal solo Markdown.
 - T-048-21 obbligatorio su develop integrato: `bash tools/task.sh block-check T-048-21 --env git-python3-bash -- bash -ec 'for t in tests/test-impact-*.sh tests/test-board-performance.sh tests/test-board-sdd.sh tests/test-board-in-progress-specs.sh tests/test.sh; do bash "$t"; done'`. Ripetere con `--status` dopo l'ID prima di main. Non fare claim ordinario del blocco. Se cambiano input o ambiente, ripetere la prova. La registrazione di blocco non è un referto di review: leggere il risultato con `--status` anche se `trace` non lo conta tra gli AC verificati. Verificare note, diff, gate e tag con persona abilitata; niente pubblicazione automatica.
-- **Solo dopo pubblicazione verificata di v0.7.7**, T-048-22, non prerequisito del tag. Usare strumenti del tag in ambiente temporaneo e copia isolata da sorgente progetto osservato in sola lettura (hub e fratelli autorizzati, preservare storia e mappature relative, impedire accesso in scrittura e rete). Non avviare la dashboard normale direttamente su progetto osservato: anche il refresh può sincronizzare stato. Niente install/upgrade, fetch, grafi, hook, modifiche o export in progetto osservato. Identificare la un progetto osservato, non quella della factory. Verificare i cinque percorsi contro fonti reali, non i numeri dei PNG; confrontare prima/dopo riferimenti, indice e contenuti inclusi non tracciati. Conservare soltanto esiti minimizzati nella factory, distinguendo dati di prova e reali, comandi, versioni, SHA autorizzati e limiti ([SPEC-003](../../docs/retrospettive/SPEC-003.md), T-003-07 giri 1–3 e [decisioni](../../docs/decisioni.md) del 10 dicembre). Se accesso, isolamento o release mancano, fermarsi. La spec si chiude dopo il riscontro, non si attende la sua chiusura per il tag.
+- Consultazione di un progetto osservato: la guida descrive come usare gli strumenti in ambiente temporaneo e su copia isolata in sola lettura, senza accesso in scrittura né rete, senza avviare la dashboard normale sul progetto osservato (anche il refresh può sincronizzare stato) e senza install, upgrade, fetch, grafi, hook, modifiche o export nel progetto. Richiede il confronto prima/dopo di riferimenti, indice e contenuti inclusi non tracciati e la distinzione tra dati di prova e reali. Se accesso, isolamento o release mancano, fermarsi.
 
 ## Copertura requisiti
 
@@ -77,4 +77,4 @@ Riferimento di composizione: le cinque anteprime locali `~/Desktop/spec-3d-previ
 | R6.AC3, NFR1, C1 | installer e scaffold | 16, ambienti temporanei |
 | R7.AC1 | documentazione e bundle | 18–20, diff e rigenerazione |
 | R7.AC2 | prove integrate | 21, block-check |
-| R7.AC3 | procedura e prova esterna | 18, 22, evidenze distinte |
+| R7.AC3 | procedura documentata | 18 |

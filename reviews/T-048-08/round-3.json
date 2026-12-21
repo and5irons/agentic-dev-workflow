@@ -1,0 +1,20 @@
+{
+  "task": "T-048-08",
+  "round": 3,
+  "sha": "27e2ebcafa07d6298cfdef768c003b36b2027d31",
+  "reviewer": "and5irons/reviewer04808r3@andferriw2",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Replica del supervisore in git archive dello SHA consegnato, documentata in /tmp/review04808r3.sigqkZSM/prove.txt: bash tests/test-impact-snapshot.sh exit 0; cmp tools/impact_snapshot.py scaffold/common/tools/impact_snapshot.py exit 0 (file identici, confermato anche per lettura diretta). fix.diff confinato a tools/impact_snapshot.py e tests/test-impact-snapshot.sh, nessun'altra modifica di codice nel range. tests/test-impact-snapshot.sh:101-145,192-216,285-296 (comportamento ready/residui/chiusura) invariato rispetto al giro 2 e ancora verificato dall'esecuzione. Nessuna regressione introdotta sull'ancoraggio allo SHA storico."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Rilievo bloccante di round-2.json (tools/impact_snapshot.py:235-249,336-356, categoria=provenienza-revisione) chiuso correttamente. tools/impact_snapshot.py:235 introduce _STAGE_PROOF = {'delivered':'delivered','approved':'approved','integrated':'revision'}; _count (righe 238-254) ora riceve il parametro stage e seleziona getattr(proof, field) invece di usare sempre proof.revision, così delivered/approved usano l'SHA di consegna effettivo (TaskDiff.delivered/approved) e solo integrated continua a usare la punta della destinazione (TaskDiff.revision), come richiesto dal rilievo. L'unico sito di chiamata in tools/impact_snapshot.py:362 passa stage coerentemente (found = _count(..., proofs[repo], stage)); il sito 'plan' (riga 361) non passa proofs quindi non è interessato. La fixture 'stages' preesistente (tests/test-impact-snapshot.sh, blocco con fixture(folder,'stages')) è la stessa citata nel rilievo (app/Main.py presente solo sul tip del ramo work, non nel commit develop che registra i due task): le nuove asserzioni richiedono esplicitamente destination != tip e poi t.observed.source=='git diff-tree' and t.observed.revision==tip per gli stadi delivered/approved, e integrated.observed.revision==destination per lo stadio integrato; con l'implementazione pre-fix (sempre proof.revision) queste nuove asserzioni su delivered/approved fallirebbero (restituirebbero destination anziché tip), dimostrando che il test è un guardrail di regressione reale e non un semplice replay. Una seconda asserzione aggiunta (approved.observed.revision == tip nello scenario 'partial' con task C non valido) copre anche il caso con copertura parziale. Nessuna asserzione preesistente di round-1/round-2 è stata rimossa o indebolita: il fix.diff solo aggiunge asserzioni (destination = commit() sostituisce commit() mantenendo invariato il resto, e le righe su value/quality/delta restano identiche). cmp e test exit 0 confermano l'allineamento scaffold/tools. Nessun impatto sul comportamento verificato per 'integrated', 'split', 'repeated/crlf', 'rename', 'mobile/hub multipli', tutti invariati nel diff."
+    }
+  ],
+  "quality_findings": [],
+  "verdict": "approve"
+}

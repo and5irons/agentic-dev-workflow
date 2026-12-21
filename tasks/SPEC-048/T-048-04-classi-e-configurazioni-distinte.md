@@ -2,11 +2,11 @@
 id: T-048-04
 spec: SPEC-048
 title: Classi e configurazioni distinte
-status: in-progress
+status: in-review
 owner: and5irons/worker04804@andferriw2
 claimed_at: 2026-12-21T17:15Z
 branch: task/T-048-04-classi-e-configurazioni-distinte
-delivered_commit: 
+delivered_commit: 64085b708ad009695b667b8285e71c3e593beb6c
 approved_commit: 
 review_round: 3
 criteria_format: ids
@@ -21,14 +21,14 @@ walden_feature:
 walden_task:
 created_at: 2026-12-21T14:58Z
 review_mode: report
-delivery_base: f6f7c6fc3e8806edbff0942f86781003b8fc1ce0
+delivery_base: 5d6865b730444e32767f316690293c47d9b998c1
 model: gpt-6.3-astra
-tokens: 303197
-cache_tokens: 4321678
-cost_usd: 5.7587
-credits: 575.87
+tokens: 337404
+cache_tokens: 5110992
+cost_usd: 6.5794
+credits: 657.94
 credit_source: estimated
-usage_breakdown: review|gpt-6.3-astra|165267|1970914|2.7421|6|0;worker|gpt-6.3-astra|137930|2350764|3.0166|6|0
+usage_breakdown: review|gpt-6.3-astra|165267|1970914|2.7421|6|0;worker|gpt-6.3-astra|172137|3140078|3.8373|8|0
 review_report: reviews/T-048-04/round-3.json
 review_model: gpt-6.3-astra
 authorized_review_round: 4
@@ -86,3 +86,4 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 - 2026-12-21T17:15Z — and5irons@andferriw2 — decisione umana: autorizzato giro 4 — Decisione utente: autorizzato giro 4 T-048-04 per validazione integrale identificatori e regressioni Java/Kotlin/Swift. Per il resto di SPEC-048 autorizzati fino a quattro giri per task, senza bypass dei controlli.
 - 2026-12-21T17:15Z — and5irons/worker04804@andferriw2 — claim (era changes-requested)
 - 2026-12-21T17:16Z — and5irons/worker04804@andferriw2 — preflight ok: git python3
+- 2026-12-21T17:18Z — and5irons@andferriw2 — deliver 64085b708ad009695b667b8285e71c3e593beb6c — owner and5irons/worker04804@andferriw2 — Giro 4: worker bash tests/test-impact-symbols.sh AC-1 e AC-2 OK, regressione Swift e 8322 casi Unicode supplementari, cmp scaffold e git diff --check OK — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=34207

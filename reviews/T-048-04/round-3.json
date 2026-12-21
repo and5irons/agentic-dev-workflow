@@ -1,0 +1,27 @@
+{
+  "task": "T-048-04",
+  "round": 3,
+  "sha": "173f76552e45d8ebde313e4729010869d2782c7f",
+  "reviewer": "and5irons/reviewer04804r3@andferriw2",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "fallito",
+      "evidence": "Replica del supervisore su git archive dello SHA: bash tests/test-impact-symbols.sh, exit 0; cmp tools/impact_symbols.py scaffold/common/tools/impact_symbols.py, exit 0. Verificati HEAD, range.diff dalla base f6f7c6fc3e8806edbff0942f86781003b8fc1ce0, fix.diff, file integrali e helper impact_diff e impact_sources. Entrambi i rilievi del giro 2 sono chiusi: tools/impact_symbols.py:165-169 rifiuta identificatori Java troncati e :185-189 distingue gli estremi vuoti dalla sintassi non riconosciuta. Le regressioni bidirezionali Java, Kotlin e Swift verificano eliminazioni e aggiunte con delta M (tests/test-impact-symbols.sh:73-81,151-162). Rimane un falso positivo analogo sugli identificatori Swift con caratteri combinanti, dimostrabile staticamente e non coperto dalla replica. Modello: gpt-6.3-astra."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "fallito",
+      "evidence": "Replica del supervisore su git archive: bash tests/test-impact-symbols.sh e cmp tools/impact_symbols.py scaffold/common/tools/impact_symbols.py entrambi con exit 0. Confermati il conteggio JSON per repository e percorso senza lettura dei valori, la conservazione delle rinomine, i limiti distinti per stadio e la gestione dei nomi Java non supportati (tests/test-impact-symbols.sh:116-123,165-206). Tuttavia una continuazione Unicode valida in Swift ma non riconosciuta dal tokenizzatore genera un fatto modified sul nome troncato anziché un limite esplicito. La verifica integrata T-048-21 resta separata."
+    }
+  ],
+  "quality_findings": [
+    {
+      "severity": "blocking",
+      "category": "qualita",
+      "location": "tools/impact_symbols.py:87-88,163-185,199-201",
+      "evidence": "categoria=identificatore-troncato. La verifica del separatore introdotta nel giro 3 è limitata a Java, ma il tokenizzatore è condiviso. In Swift U+0301 è ammesso come continuazione di un identificatore. Con le stringhe Python `class Cafe\\u0301Bar {}` prima e `class Cafe\\u0301Baz {}` dopo, [\\w$]+ riconosce soltanto Cafe; _braces accetta il prefisso e incorpora il carattere combinante e Bar/Baz nel corpo. _compare restituisce quindi modified per il simbolo inesistente Cafe anziché tracciare la rinomina o dichiarare il limite. Il generico partial non elimina il falso positivo dal subtotale. Estendere a Swift il controllo conservativo del confine del nome, rispettando i separatori propri del linguaggio come ':', aggiungere la regressione alle fixture e sincronizzare lo scaffold."
+    }
+  ],
+  "verdict": "changes"
+}

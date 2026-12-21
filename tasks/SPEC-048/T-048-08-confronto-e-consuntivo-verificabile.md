@@ -72,3 +72,4 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 - 2026-12-21T17:28Z — and5irons@andferriw2 — deliver 8fc9241e48652777191a16992b195b741d2c74b6 — owner and5irons/worker04808@andferriw2 — Worker: bash tests/test-impact-snapshot.sh AC-1 e AC-2 superati su fixture Git, parità scaffold. — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=91480
 - 2026-12-21T17:31Z — and5irons@andferriw2 — review changes 8fc9241e48652777191a16992b195b741d2c74b6 — giro 1 — revisore and5irons/reviewer04808@andferriw2 — reviews/T-048-08/round-1.json — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=78323
 - 2026-12-21T17:31Z — and5irons/worker04808@andferriw2 — claim (era changes-requested)
+- 2026-12-21T17:31Z — and5irons/worker04808@andferriw2 — preflight ok: git python3

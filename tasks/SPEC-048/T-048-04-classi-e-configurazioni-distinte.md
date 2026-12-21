@@ -85,3 +85,4 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 - 2026-12-21T17:14Z — and5irons@andferriw2 — escalation: serve una decisione umana per un nuovo giro
 - 2026-12-21T17:15Z — and5irons@andferriw2 — decisione umana: autorizzato giro 4 — Decisione utente: autorizzato giro 4 T-048-04 per validazione integrale identificatori e regressioni Java/Kotlin/Swift. Per il resto di SPEC-048 autorizzati fino a quattro giri per task, senza bypass dei controlli.
 - 2026-12-21T17:15Z — and5irons/worker04804@andferriw2 — claim (era changes-requested)
+- 2026-12-21T17:16Z — and5irons/worker04804@andferriw2 — preflight ok: git python3

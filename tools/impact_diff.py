@@ -76,16 +76,60 @@ def read_blob(sources: src.Sources, delta: FileDelta, side: str, *, deadline=Non
     return src._git(repo.root, deadline, src.MAX_DOCUMENT, 'cat-file', 'blob', version.blob)
 
 
-def _target(sources, task, repo):
-    spec = sources.version.spec
-    policy = task.get('merge_into') or spec.get('merge_into') or spec.get('lane_branch') or ''
+def _branch_settings(sources):
+    """Solo assegnazioni letterali dell'hub, senza eseguire .taskflow."""
+    if len(sources.repos) == 1 or sources.version.spec.get('spec_type') not in ('hotfix', 'standard'):
+        return {}
+    try:
+        text = src.read_local(sources.repos['hub'].root, '.taskflow')
+    except src.SourceError:
+        return None
+    settings = {}
+    for line in text.splitlines():
+        assignment = re.fullmatch(r'(?:export\s+)?((?:HOTFIX_MERGE_INTO|BRANCH_RELEASE|BRANCH_DEV|BASE_BRANCH)\w*)(.*)',
+                                  line.strip())
+        if not assignment:
+            continue
+        key, value = assignment.groups()
+        literal = re.fullmatch(r'''=([\w.,/-]*|"[\w.,/ \t-]*"|'[\w.,/ \t-]*')(?:[ \t]+#.*)?''', value)
+        # Una chiave dinamica invalida solo i task che ne dipendono.
+        settings[key] = literal[1].strip('"\'') if literal else None
+    return settings
+
+
+def _merge_policy(spec, task, settings):
+    # task_effective_merge_targets in task.sh: interessa solo il primo ramo, non i backport.
+    if task.get('merge_into'):
+        return task['merge_into']
+    default = spec.get('merge_into') or ''
+    name = task['repo']
+    if name == 'hub':
+        return default or spec.get('lane_branch') or ''
+    if spec.get('spec_type') == 'hotfix':
+        keys = ('HOTFIX_MERGE_INTO_' + name, 'BRANCH_RELEASE_' + name,
+                'HOTFIX_MERGE_INTO', 'BRANCH_RELEASE')
+    elif spec.get('spec_type') == 'standard' and not default:
+        keys = ('BRANCH_DEV_' + name, 'BASE_BRANCH_' + name, 'BRANCH_DEV')
+    else:
+        return default
+    for key in keys:
+        value = settings.get(key, '') if settings is not None else None
+        if value is None:
+            raise src.SourceError('politica di destinazione non verificabile')
+        if value.strip():
+            return value
+    return default
+
+
+def _target(sources, task, repo, settings):
+    policy = _merge_policy(sources.version.spec, task, settings)
     base = sources.source.get('base_ref') or ''
     if not all(isinstance(value, str) for value in (policy, repo.base, base)):
         raise src.SourceError('destinazione non valida')
     # La board distingue ad esempio origin/develop da develop. Non cercare
     # mai un tag omonimo, né ripiegare su HEAD o sullo SHA dell'hub per un fratello.
     remote = base.partition('/')[0] if sources.source.get('kind') == 'remote' else ''
-    branch = policy.split(',')[0].strip() or repo.base
+    branch = policy.partition(',')[0].strip() if policy else repo.base
     if remote and branch.startswith(remote + '/'):
         branch = branch[len(remote) + 1:]
     if (branch == 'none' or not re.fullmatch(r'[\w][\w./-]{0,255}', branch)
@@ -207,9 +251,10 @@ def _combine(result, ordered):
             for item in (delta, net.pop(key, None), net.pop(dest, None)):
                 if item:
                     result.issues.update(dict.fromkeys(item.tasks, 'sovrapposizione senza estremi continui'))
-        elif delta.old != delta.new:
+        else:
+            # Anche un annullamento conserva estremi e provenienza per il merge successivo.
             net[dest] = delta
-    result.deltas.extend(net.values())
+    result.deltas.extend(delta for delta in net.values() if delta.old != delta.new)
 
 
 def read_diff(sources: src.Sources, *, deadline=None) -> ImpactDiff:
@@ -218,6 +263,7 @@ def read_diff(sources: src.Sources, *, deadline=None) -> ImpactDiff:
         deadline = monotonic() + src.DEFAULT_TIMEOUT
     result = ImpactDiff({}, [], {})
     groups = {}
+    settings = _branch_settings(sources)
     for tid, task in sources.version.tasks.items():
         name = task.get('repo')
         proof = result.tasks[tid] = TaskDiff(name, task.get('delivered_commit') or '',
@@ -232,7 +278,7 @@ def read_diff(sources: src.Sources, *, deadline=None) -> ImpactDiff:
             result.issues[tid] = 'SHA di consegna mancante, non valido o discordante'
             continue
         try:
-            target, revision = _target(sources, task, sources.repos[name])
+            target, revision = _target(sources, task, sources.repos[name], settings)
             groups.setdefault((name, target, revision), []).append(tid)
         except src.SourceError as exc:
             result.issues[tid] = str(exc)

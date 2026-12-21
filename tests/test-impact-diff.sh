@@ -35,8 +35,8 @@ def commit(root):
     return git(root, 'rev-parse', 'HEAD')
 
 
-def snapshot(root, rows, branch='develop'):
-    write(root, f'specs/{SID}-demo.md', f'---\nid: {SID}\nstatus: frozen\n---\n')
+def snapshot(root, rows, branch='develop', policy=''):
+    write(root, f'specs/{SID}-demo.md', f'---\nid: {SID}\nstatus: frozen\n{policy}---\n')
     board = []
     for tid, fields in rows.items():
         data = ''.join(f'{key}: {value}\n' for key, value in fields.items())
@@ -50,12 +50,83 @@ def delivered(base, tip, **extra):
     return dict(status='done', delivery_base=base, delivered_commit=tip, approved_commit=tip, **extra)
 
 
+def merge_change(root, branch, value):
+    base = git(root, 'rev-parse', 'HEAD')
+    git(root, 'checkout', '-q', '--detach')
+    write(root, 'shared', value)
+    tip = commit(root)
+    git(root, 'checkout', '-q', branch)
+    git(root, 'merge', '-q', '--no-ff', '-m', 'integration', tip)
+    return delivered(base, tip)
+
+
 def fingerprint(root):
     return {p: sha256(p.read_bytes()).digest() for p in root.rglob('*') if p.is_file()}
 
 
 with TemporaryDirectory() as tmp:
     folder = Path(tmp).resolve()
+    for concurrent in (False, True):
+        root = folder / ('gap' if concurrent else 'chain')
+        git(folder, 'init', '-q', '-b', 'develop', root.name)
+        write(root, 'shared', 'x')
+        start = commit(root)
+        rows = {A: merge_change(root, 'develop', 'y'), B: merge_change(root, 'develop', 'x')}
+        cancelled = read_diff(snapshot(root, rows))
+        assert not cancelled.deltas and not cancelled.issues, cancelled
+        if concurrent:
+            write(root, 'shared', 'foreign')
+            commit(root)
+        rows[C] = merge_change(root, 'develop', 'z')
+        data = snapshot(root, rows)
+        chain = read_diff(data)
+        assert all(task.integrated for task in chain.tasks.values()), chain
+        if concurrent:
+            assert not chain.deltas and set(chain.issues) == {A, B, C}, chain
+        else:
+            assert not chain.issues, chain
+            delta, = chain.deltas
+            assert (delta.before, delta.after, delta.tasks) == (start, rows[C]['delivered_commit'], (A, B, C))
+            assert (read_blob(data, delta, 'old'), read_blob(data, delta, 'new')) == ('x', 'z')
+    print('AC-1 OK: tre merge, annullamento intermedio, provenienza e discontinuità concorrente')
+
+    git(folder, 'init', '-q', '-b', 'develop', 'hotfix')
+    hotfix = folder / 'hotfix'
+    rows = {}
+    for tid, name, branch in ((A, 'android', 'release'), (B, 'ios', 'develop-4.0.n')):
+        root = folder / name
+        git(folder, 'init', '-q', '-b', 'develop', name)
+        write(root, 'shared', 'base')
+        commit(root)
+        git(root, 'checkout', '-qb', branch)
+        rows[tid] = dict(merge_change(root, branch, name), repo=name)
+        git(root, 'checkout', '-q', 'develop')
+    config = ('BASE_BRANCH=develop\nREPOS="android=../android ios=../ios"\n'
+              'HOTFIX_MERGE_INTO="global, develop"\nBRANCH_RELEASE_android=other\n'
+              'HOTFIX_MERGE_INTO_android="release, develop"\nBRANCH_RELEASE_ios=develop-4.0.n\n')
+    write(hotfix, '.taskflow', config)
+    data = snapshot(hotfix, rows, policy='spec_type: hotfix\nmerge_into: develop\n')
+    diff = read_diff(data)
+    assert not diff.issues and len(diff.deltas) == 2, diff
+    assert diff.tasks[A].target == 'refs/heads/release'
+    assert diff.tasks[B].target == 'refs/heads/develop-4.0.n'
+    assert all(d.stage == 'integrated' and read_blob(data, d, 'new') == d.identity.repo for d in diff.deltas)
+    # Una politica dinamica non è una prova e non deve essere eseguita o sostituita dalla base.
+    write(hotfix, '.taskflow', config + f'HOTFIX_MERGE_INTO_android=$(touch "{folder}/unsafe")\n')
+    before = fingerprint(folder)
+    unknown = read_diff(data)
+    assert set(unknown.issues) == {A} and not unknown.tasks[A].target and unknown.tasks[B].integrated, unknown
+    assert fingerprint(folder) == before
+    data.version.tasks[A]['merge_into'] = 'release, develop'
+    assert not read_diff(data).issues
+    # Senza override locali, la politica hotfix globale precede merge_into della spec.
+    write(hotfix, '.taskflow', config + 'BRANCH_RELEASE_ios=\nHOTFIX_MERGE_INTO="develop-4.0.n, develop"\n')
+    assert not read_diff(data).issues
+    data.version.spec.update(spec_type='standard', merge_into='')
+    write(hotfix, '.taskflow', config + 'BRANCH_DEV_ios=develop-4.0.n\n')
+    assert not read_diff(data).issues
+    print('AC-1 OK: hotfix multirepo, precedenza per task e repo, politica non letterale')
+
     hub = folder / 'hub'
     git(folder, 'init', '-q', '-b', 'develop', 'hub')
     write(hub, 'old name.py', 'class Before: pass\n')

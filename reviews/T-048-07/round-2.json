@@ -1,0 +1,27 @@
+{
+  "task": "T-048-07",
+  "round": 2,
+  "sha": "7404808425d35424687460265194a2cfda41b112",
+  "reviewer": "and5irons/reviewer04807r2@andferriw2",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Replica del supervisore su git archive dello SHA consegnato: bash tests/test-impact-summary.sh, exit 0, AC-1 OK; cmp tools/impact_summary.py scaffold/common/tools/impact_summary.py, exit 0. Ispezionati il diff 234b41738928dc98f6e61a3b2b624cb84d14fa2d..7404808425d35424687460265194a2cfda41b112, la correzione e i relativi helper. Chiuso il rilievo bloccante del giro 1: tools/impact_summary.py:97-98 esclude il segnaposto Godot esatto. La regressione in tests/test-impact-summary.sh:101-119 verifica i template distribuiti common e Godot in modalità legacy e fallback SDD, con valore nullo, qualità unavailable, motivo e n/d, preservando un obiettivo Godot compilato con lo stesso incipit. Confermati obiettivo previsto con provenienza, configurazione realmente integrata, attività residue e cautela senza dedurre attivazione o rilascio."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Replica del supervisore su git archive dello SHA consegnato: bash tests/test-impact-summary.sh, exit 0, AC-2 OK; confronto delle copie con cmp, exit 0. Verificati collect_evidence, validazione del referto, _open_review e Summary.criticality. Il rilievo richiede stato changes-requested, referto negativo pertinente, giro, SHA e percorso canonico coerenti. La criticità conserva motivo e fonte e distingue task, repository, percorso e simbolo qualificato. Le fixture in tests/test-impact-summary.sh:126-169 escludono propagazione a simboli estranei, rilievi advisory, consegne superate e deduzioni da eliminazione o avanzamento. Nessuna regressione introdotta dalla correzione del giro 2."
+    }
+  ],
+  "quality_findings": [
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "tools/impact_summary.py:97-101",
+      "evidence": "Il segnaposto Godot è confrontato per uguaglianza, mentre quello generico usa startswith. Di conseguenza un obiettivo compilato come «Cosa deve poter fare l'utente / il sistema. Consentire il recupero della password.» viene scartato, diversamente dal caso Godot analogo coperto dal nuovo test. Suggerimento non bloccante: uniformare il confronto dei segnaposto completi nelle due copie e aggiungere il caso positivo equivalente per il template common."
+    }
+  ],
+  "verdict": "approve"
+}

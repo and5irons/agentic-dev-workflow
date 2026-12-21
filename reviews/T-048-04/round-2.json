@@ -1,0 +1,33 @@
+{
+  "task": "T-048-04",
+  "round": 2,
+  "sha": "466516b2e5389103bbd47de17291d22694e3f099",
+  "reviewer": "and5irons/reviewer04804r2@andferriw2",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "fallito",
+      "evidence": "Replica del supervisore su git archive dello SHA: bash tests/test-impact-symbols.sh, exit 0; cmp tools/impact_symbols.py scaffold/common/tools/impact_symbols.py, exit 0. Verificati staticamente range.diff dalla base 234b41738928dc98f6e61a3b2b624cb84d14fa2d, fix.diff, file integrali e helper impact_diff e impact_sources. Le regressioni del giro 1 per typealias e modificatori Kotlin e identificatori Java con $ sono coperte e corrette. Restano due casi non coperti: il tokenizzatore tronca ancora identificatori Java validi contenenti altri simboli monetari e il confronto perde tutte le eliminazioni quando un file Java, Kotlin o Swift viene svuotato senza essere cancellato. Modello: gpt-6.3-astra."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "fallito",
+      "evidence": "Replica del supervisore su git archive: bash tests/test-impact-symbols.sh e cmp tools/impact_symbols.py scaffold/common/tools/impact_symbols.py entrambi con exit 0. Confermati il raggruppamento JSON per repo e percorso, l'assenza di lettura dei valori e la correzione del limite per stadio mediante unclassified e relativo FileDelta (tools/impact_symbols.py:31-48; tests/test-impact-symbols.sh:170-179). Rimane però una forma di identificatore Java non riconosciuta che genera un fatto modified su un nome troncato anziché un limite esplicito. La verifica integrata T-048-21 resta separata, non assegnata a questo giro."
+    }
+  ],
+  "quality_findings": [
+    {
+      "severity": "blocking",
+      "category": "qualita",
+      "location": "tools/impact_symbols.py:87,132-134,162-180",
+      "evidence": "categoria=identificatore-troncato. Il fix del giro 1 estende il token a [\\w$]+, ma non verifica che il token riconosciuto esaurisca l'identificatore. In Java i simboli monetari sono ammessi negli identificatori: `class Foo€Bar {}` → `class Foo€Baz {}` viene tokenizzato come Foo, €, Bar/Baz. _braces accetta Foo e incorpora il resto nel corpo; _compare produce modified per il simbolo inesistente Foo. Il motivo generico partial non corregge il falso positivo. Riconoscere l'identificatore completo oppure rifiutare conservativamente la continuazione non riconosciuta immediatamente adiacente al nome. Aggiungere la regressione e sincronizzare lo scaffold."
+    },
+    {
+      "severity": "blocking",
+      "category": "qualita",
+      "location": "tools/impact_symbols.py:181-182,259-277",
+      "evidence": "categoria=estremo-vuoto. Con un file Java contenente `class A {} class B {}` prima e un blob di zero byte dopo, read_blob restituisce la stringa vuota, non None. _top_level produce una lista vuota e _braces solleva SourceError perché out è vuoto; collect_symbols scarta quindi entrambe le eliminazioni dimostrate. Lo stesso accade per Kotlin e Swift e, invertendo gli estremi, per le aggiunte a un file precedentemente vuoto. Distinguere almeno il sorgente effettivamente vuoto dalla sintassi non classificabile, restituendo un inventario vuoto nel primo caso. Aggiungere fixture bidirezionali e aggiornare entrambe le copie."
+    }
+  ],
+  "verdict": "changes"
+}

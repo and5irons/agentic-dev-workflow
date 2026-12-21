@@ -2,12 +2,12 @@
 id: T-048-04
 spec: SPEC-048
 title: Classi e configurazioni distinte
-status: in-review
+status: done
 owner: and5irons/worker04804@andferriw2
 claimed_at: 2026-12-21T17:15Z
 branch: task/T-048-04-classi-e-configurazioni-distinte
-delivered_commit: 64085b708ad009695b667b8285e71c3e593beb6c
-approved_commit: 64085b708ad009695b667b8285e71c3e593beb6c
+delivered_commit: 8f57ffd4d0359d5c90ede627db59d01cd140ebb3
+approved_commit: 8f57ffd4d0359d5c90ede627db59d01cd140ebb3
 review_round: 4
 criteria_format: ids
 depends_on: T-048-03
@@ -70,21 +70,22 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 ## Log
 - 2026-12-21T16:41Z — and5irons/worker04804@andferriw2 — claim (era todo)
 - 2026-12-21T16:41Z — and5irons/worker04804@andferriw2 — preflight ok: git python3
-- 2026-12-21T16:48Z — and5irons@andferriw2 — deliver 23251221c9b5553daacc8e7c0fa162d6dbd9878a — owner and5irons/worker04804@andferriw2 — Worker: bash tests/test-impact-symbols.sh AC-1 e AC-2 superati, copie scaffold identiche. — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=60975
-- 2026-12-21T16:50Z — and5irons@andferriw2 — review changes 23251221c9b5553daacc8e7c0fa162d6dbd9878a — giro 1 — revisore and5irons/reviewer04804@andferriw2 — reviews/T-048-04/round-1.json — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=45356
+- 2026-12-21T16:48Z — and5irons@andferriw2 — deliver b48e9838af0ec18c163c5d349e708162fce9d118 — owner and5irons/worker04804@andferriw2 — Worker: bash tests/test-impact-symbols.sh AC-1 e AC-2 superati, copie scaffold identiche. — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=60975
+- 2026-12-21T16:50Z — and5irons@andferriw2 — review changes b48e9838af0ec18c163c5d349e708162fce9d118 — giro 1 — revisore and5irons/reviewer04804@andferriw2 — reviews/T-048-04/round-1.json — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=45356
 - 2026-12-21T16:50Z — and5irons/worker04804@andferriw2 — claim (era changes-requested)
 - 2026-12-21T16:51Z — and5irons/worker04804@andferriw2 — preflight ok: git python3
-- 2026-12-21T16:53Z — and5irons@andferriw2 — deliver f3f0b5948cd78cb203b54094259a0e011509bb51 — owner and5irons/worker04804@andferriw2 — Giro 2: worker bash tests/test-impact-symbols.sh AC-1 e AC-2 OK, cmp scaffold e git diff --check OK — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=37604
-- 2026-12-21T16:56Z — and5irons@andferriw2 — review changes f3f0b5948cd78cb203b54094259a0e011509bb51 — giro 2 — revisore and5irons/reviewer04804r2@andferriw2 — reviews/T-048-04/round-2.json — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=59764
+- 2026-12-21T16:53Z — and5irons@andferriw2 — deliver 466516b2e5389103bbd47de17291d22694e3f099 — owner and5irons/worker04804@andferriw2 — Giro 2: worker bash tests/test-impact-symbols.sh AC-1 e AC-2 OK, cmp scaffold e git diff --check OK — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=37604
+- 2026-12-21T16:56Z — and5irons@andferriw2 — review changes 466516b2e5389103bbd47de17291d22694e3f099 — giro 2 — revisore and5irons/reviewer04804r2@andferriw2 — reviews/T-048-04/round-2.json — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=59764
 - 2026-12-21T16:56Z — and5irons@andferriw2 — escalation: serve una decisione umana per un nuovo giro
 - 2026-12-21T17:08Z — and5irons@andferriw2 — decisione umana: autorizzato giro 3 — Autorizzazione esplicita utente al terzo giro: correggere gli identificatori Java troncati e le eliminazioni nei file svuotati, con test di regressione e revisione indipendente.
 - 2026-12-21T17:09Z — and5irons/worker04804@andferriw2 — claim (era changes-requested)
 - 2026-12-21T17:09Z — and5irons/worker04804@andferriw2 — preflight ok: git python3
-- 2026-12-21T17:12Z — and5irons@andferriw2 — deliver 173f76552e45d8ebde313e4729010869d2782c7f — owner and5irons/worker04804@andferriw2 — Giro 3: worker bash tests/test-impact-symbols.sh AC-1 e AC-2 OK, 192 casi simboli monetari Java, regressioni file svuotati e aggiunte inverse, cmp scaffold e git diff --check OK — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=39351
-- 2026-12-21T17:14Z — and5irons@andferriw2 — review changes 173f76552e45d8ebde313e4729010869d2782c7f — giro 3 — revisore and5irons/reviewer04804r3@andferriw2 — reviews/T-048-04/round-3.json — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=60147
+- 2026-12-21T17:12Z — and5irons@andferriw2 — deliver 7a0e6dd6774bcf523c78191c6c649386b7b55a0f — owner and5irons/worker04804@andferriw2 — Giro 3: worker bash tests/test-impact-symbols.sh AC-1 e AC-2 OK, 192 casi simboli monetari Java, regressioni file svuotati e aggiunte inverse, cmp scaffold e git diff --check OK — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=39351
+- 2026-12-21T17:14Z — and5irons@andferriw2 — review changes 7a0e6dd6774bcf523c78191c6c649386b7b55a0f — giro 3 — revisore and5irons/reviewer04804r3@andferriw2 — reviews/T-048-04/round-3.json — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=60147
 - 2026-12-21T17:14Z — and5irons@andferriw2 — escalation: serve una decisione umana per un nuovo giro
 - 2026-12-21T17:15Z — and5irons@andferriw2 — decisione umana: autorizzato giro 4 — Decisione utente: autorizzato giro 4 T-048-04 per validazione integrale identificatori e regressioni Java/Kotlin/Swift. Per il resto di SPEC-048 autorizzati fino a quattro giri per task, senza bypass dei controlli.
 - 2026-12-21T17:15Z — and5irons/worker04804@andferriw2 — claim (era changes-requested)
 - 2026-12-21T17:16Z — and5irons/worker04804@andferriw2 — preflight ok: git python3
-- 2026-12-21T17:18Z — and5irons@andferriw2 — deliver 64085b708ad009695b667b8285e71c3e593beb6c — owner and5irons/worker04804@andferriw2 — Giro 4: worker bash tests/test-impact-symbols.sh AC-1 e AC-2 OK, regressione Swift e 8322 casi Unicode supplementari, cmp scaffold e git diff --check OK — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=34207
-- 2026-12-21T17:20Z — and5irons@andferriw2 — review approve 64085b708ad009695b667b8285e71c3e593beb6c — giro 4 — revisore and5irons/reviewer04804r4@andferriw2 — reviews/T-048-04/round-4.json — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=56417
+- 2026-12-21T17:18Z — and5irons@andferriw2 — deliver 8f57ffd4d0359d5c90ede627db59d01cd140ebb3 — owner and5irons/worker04804@andferriw2 — Giro 4: worker bash tests/test-impact-symbols.sh AC-1 e AC-2 OK, regressione Swift e 8322 casi Unicode supplementari, cmp scaffold e git diff --check OK — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=34207
+- 2026-12-21T17:20Z — and5irons@andferriw2 — review approve 8f57ffd4d0359d5c90ede627db59d01cd140ebb3 — giro 4 — revisore and5irons/reviewer04804r4@andferriw2 — reviews/T-048-04/round-4.json — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=56417
+- 2026-12-21T17:21Z — and5irons/worker04804@andferriw2 — done

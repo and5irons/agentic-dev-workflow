@@ -2,13 +2,13 @@
 id: T-048-01
 spec: SPEC-048
 title: Contratto di impatto e fonti locali
-status: in-review
+status: changes-requested
 owner: and5irons/worker04801@andferriw2
 claimed_at: 2026-12-21T15:28Z
 branch: task/T-048-01-contratto-di-impatto-e-fonti-locali
 delivered_commit: fe09d692e507f5dd3282af228add65326b46bf15
 approved_commit: 
-review_round: 1
+review_round: 2
 criteria_format: ids
 depends_on: 
 covers: R2.AC1, R3.AC1
@@ -23,13 +23,13 @@ created_at: 2026-12-21T14:58Z
 review_mode: report
 delivery_base: 73aa00df1babbd7b8f294c335ac28c4d77ed9621
 model: gpt-6.3-astra
-tokens: 206348
-cache_tokens: 3426911
-cost_usd: 4.2832
-credits: 428.32
+tokens: 281148
+cache_tokens: 4757384
+cost_usd: 5.7214
+credits: 572.14
 credit_source: estimated
-usage_breakdown: review|gpt-6.3-astra|68929|1014642|1.2440|2|0;worker|gpt-6.3-astra|137419|2412269|3.0392|4|0
-review_report: reviews/T-048-01/round-1.json
+usage_breakdown: review|gpt-6.3-astra|143729|2345115|2.6822|4|0;worker|gpt-6.3-astra|137419|2412269|3.0392|4|0
+review_report: reviews/T-048-01/round-2.json
 review_model: gpt-6.3-astra
 ---
 
@@ -74,3 +74,5 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 - 2026-12-21T15:28Z — and5irons/worker04801@andferriw2 — claim (era changes-requested)
 - 2026-12-21T15:28Z — and5irons/worker04801@andferriw2 — preflight ok: git python3
 - 2026-12-21T15:31Z — and5irons@andferriw2 — deliver fe09d692e507f5dd3282af228add65326b46bf15 — owner and5irons/worker04801@andferriw2 — Round 2: worker conferma bash tests/test-impact-sources.sh, cmp copie, git diff --check superati incluse regressioni sui 4 rilievi. — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=43793
+- 2026-12-21T15:55Z — and5irons@andferriw2 — review changes fe09d692e507f5dd3282af228add65326b46bf15 — giro 2 — revisore and5irons/reviewer04801r2@andferriw2 — reviews/T-048-01/round-2.json — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=74800
+- 2026-12-21T15:55Z — and5irons@andferriw2 — escalation: serve una decisione umana per un nuovo giro

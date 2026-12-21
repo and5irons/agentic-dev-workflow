@@ -2,12 +2,12 @@
 id: T-048-08
 spec: SPEC-048
 title: Confronto e consuntivo verificabile
-status: in-review
+status: done
 owner: and5irons/worker04808@andferriw2
 claimed_at: 2026-12-21T17:44Z
 branch: task/T-048-08-confronto-e-consuntivo-verificabile
-delivered_commit: 27e2ebcafa07d6298cfdef768c003b36b2027d31
-approved_commit: 27e2ebcafa07d6298cfdef768c003b36b2027d31
+delivered_commit: 5c62c984f8847eed11657fb12b0bf903915611c5
+approved_commit: 5c62c984f8847eed11657fb12b0bf903915611c5
 review_round: 3
 criteria_format: ids
 depends_on: T-048-02,T-048-04,T-048-05,T-048-07
@@ -70,15 +70,16 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 ## Log
 - 2026-12-21T17:21Z — and5irons/worker04808@andferriw2 — claim (era todo)
 - 2026-12-21T17:21Z — and5irons/worker04808@andferriw2 — preflight ok: git python3
-- 2026-12-21T17:28Z — and5irons@andferriw2 — deliver 8fc9241e48652777191a16992b195b741d2c74b6 — owner and5irons/worker04808@andferriw2 — Worker: bash tests/test-impact-snapshot.sh AC-1 e AC-2 superati su fixture Git, parità scaffold. — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=91480
-- 2026-12-21T17:31Z — and5irons@andferriw2 — review changes 8fc9241e48652777191a16992b195b741d2c74b6 — giro 1 — revisore and5irons/reviewer04808@andferriw2 — reviews/T-048-08/round-1.json — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=78323
+- 2026-12-21T17:28Z — and5irons@andferriw2 — deliver 84125dda6027ce4890e90aec108e1f6936d23104 — owner and5irons/worker04808@andferriw2 — Worker: bash tests/test-impact-snapshot.sh AC-1 e AC-2 superati su fixture Git, parità scaffold. — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=91480
+- 2026-12-21T17:31Z — and5irons@andferriw2 — review changes 84125dda6027ce4890e90aec108e1f6936d23104 — giro 1 — revisore and5irons/reviewer04808@andferriw2 — reviews/T-048-08/round-1.json — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=78323
 - 2026-12-21T17:31Z — and5irons/worker04808@andferriw2 — claim (era changes-requested)
 - 2026-12-21T17:31Z — and5irons/worker04808@andferriw2 — preflight ok: git python3
-- 2026-12-21T17:35Z — and5irons@andferriw2 — deliver 2afbe1d1a943dd7c9fb489479eb51e5f4810e590 — owner and5irons/worker04808@andferriw2 — Giro 2: worker test-impact-snapshot.sh OK inclusi piano incerto, provenienza e rinomina; cmp scaffold e git diff --check OK — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=52948
-- 2026-12-21T17:43Z — and5irons@andferriw2 — review changes 2afbe1d1a943dd7c9fb489479eb51e5f4810e590 — giro 2 — revisore and5irons/reviewer04808r2@andferriw2 — reviews/T-048-08/round-2.json — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=387279
+- 2026-12-21T17:35Z — and5irons@andferriw2 — deliver 30c2ea35227febb7979fda18551c22e9d7aa92f5 — owner and5irons/worker04808@andferriw2 — Giro 2: worker test-impact-snapshot.sh OK inclusi piano incerto, provenienza e rinomina; cmp scaffold e git diff --check OK — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=52948
+- 2026-12-21T17:43Z — and5irons@andferriw2 — review changes 30c2ea35227febb7979fda18551c22e9d7aa92f5 — giro 2 — revisore and5irons/reviewer04808r2@andferriw2 — reviews/T-048-08/round-2.json — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=387279
 - 2026-12-21T17:43Z — and5irons@andferriw2 — escalation: serve una decisione umana per un nuovo giro
 - 2026-12-21T17:43Z — and5irons@andferriw2 — decisione umana: autorizzato giro 3 — Giro 3 coperto dall approvazione utente preventiva fino a quattro giri per task SPEC-048; controlli invariati.
 - 2026-12-21T17:44Z — and5irons/worker04808@andferriw2 — claim (era changes-requested)
 - 2026-12-21T17:44Z — and5irons/worker04808@andferriw2 — preflight ok: git python3
-- 2026-12-21T17:50Z — and5irons@andferriw2 — deliver 27e2ebcafa07d6298cfdef768c003b36b2027d31 — owner and5irons/worker04808@andferriw2 — Giro 3: provenienza per stadio, test snapshot OK, cmp scaffold OK — persona=and5irons — membro=n/d — modello=claude-sonnet-5 — token=416374
-- 2026-12-21T17:55Z — and5irons@andferriw2 — review approve 27e2ebcafa07d6298cfdef768c003b36b2027d31 — giro 3 — revisore and5irons/reviewer04808r3@andferriw2 — reviews/T-048-08/round-3.json — persona=and5irons — membro=n/d — modello=claude-sonnet-5 — token=104466
+- 2026-12-21T17:50Z — and5irons@andferriw2 — deliver 5c62c984f8847eed11657fb12b0bf903915611c5 — owner and5irons/worker04808@andferriw2 — Giro 3: provenienza per stadio, test snapshot OK, cmp scaffold OK — persona=and5irons — membro=n/d — modello=claude-sonnet-5 — token=416374
+- 2026-12-21T17:55Z — and5irons@andferriw2 — review approve 5c62c984f8847eed11657fb12b0bf903915611c5 — giro 3 — revisore and5irons/reviewer04808r3@andferriw2 — reviews/T-048-08/round-3.json — persona=and5irons — membro=n/d — modello=claude-sonnet-5 — token=104466
+- 2026-12-21T17:56Z — and5irons/worker04808@andferriw2 — done

@@ -2,11 +2,11 @@
 id: T-048-06
 spec: SPEC-048
 title: Evidenze e gate di chiusura
-status: in-progress
+status: in-review
 owner: and5irons/worker04806@andferriw2
 claimed_at: 2026-12-21T16:31Z
 branch: task/T-048-06-evidenze-e-gate-di-chiusura
-delivered_commit: 
+delivered_commit: c9655a4641e7a98a5cca86fec85d3546432c6239
 approved_commit: 
 review_round: 1
 criteria_format: ids
@@ -21,14 +21,14 @@ walden_feature:
 walden_task:
 created_at: 2026-12-21T14:58Z
 review_mode: report
-delivery_base: 3bef0a2fa7f881ceaa443a9b57b322d408905e96
+delivery_base: 8b0447d25f2117f615fe80dedc4cfa62a15db2fa
 model: gpt-6.3-astra
-tokens: 146104
-cache_tokens: 1350567
-cost_usd: 2.4673
-credits: 246.73
+tokens: 176958
+cache_tokens: 1661170
+cost_usd: 2.9891
+credits: 298.91
 credit_source: estimated
-usage_breakdown: review|gpt-6.3-astra|70281|413525|0.9871|1|0;worker|gpt-6.3-astra|75823|937042|1.4802|1|0
+usage_breakdown: review|gpt-6.3-astra|70281|413525|0.9871|1|0;worker|gpt-6.3-astra|106677|1247645|2.0020|2|0
 review_report: reviews/T-048-06/round-1.json
 review_model: gpt-6.3-astra
 ---
@@ -74,3 +74,4 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 - 2026-12-21T16:30Z — and5irons@andferriw2 — review changes d6cf6a08ff17eefe668b9b58f9eba0ccfa4a32e6 — giro 1 — revisore and5irons/reviewer04806@andferriw2 — reviews/T-048-06/round-1.json — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=70281
 - 2026-12-21T16:31Z — and5irons/worker04806@andferriw2 — claim (era changes-requested)
 - 2026-12-21T16:31Z — and5irons/worker04806@andferriw2 — preflight ok: git python3
+- 2026-12-21T16:36Z — and5irons@andferriw2 — deliver c9655a4641e7a98a5cca86fec85d3546432c6239 — owner and5irons/worker04806@andferriw2 — Giro 2, regressioni round 1: worker bash tests/test-impact-evidence.sh AC-1 e AC-2 OK, cmp scaffold e git diff --check OK — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=30854

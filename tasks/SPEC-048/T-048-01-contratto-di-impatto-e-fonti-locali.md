@@ -2,12 +2,12 @@
 id: T-048-01
 spec: SPEC-048
 title: Contratto di impatto e fonti locali
-status: in-review
+status: done
 owner: and5irons/worker04801@andferriw2
 claimed_at: 2026-12-21T16:11Z
 branch: task/T-048-01-contratto-di-impatto-e-fonti-locali
-delivered_commit: e2be8947143fd68bdb5c722651ffd0c2f29ce36c
-approved_commit: e2be8947143fd68bdb5c722651ffd0c2f29ce36c
+delivered_commit: c693aa409b0f08f1a41fe9932c9537ae5a1731bd
+approved_commit: c693aa409b0f08f1a41fe9932c9537ae5a1731bd
 review_round: 3
 criteria_format: ids
 depends_on: 
@@ -23,12 +23,12 @@ created_at: 2026-12-21T14:58Z
 review_mode: report
 delivery_base: 4c232861fd654e72f8572f3fde4f67de99c3e211
 model: gpt-6.3-astra
-tokens: 363321
-cache_tokens: 5702726
-cost_usd: 7.1029
-credits: 710.29
+tokens: 363668
+cache_tokens: 5810709
+cost_usd: 7.1523
+credits: 715.23
 credit_source: estimated
-usage_breakdown: review|gpt-6.3-astra|197531|2824339|3.4949|6|0;worker|gpt-6.3-astra|165790|2878387|3.6080|6|0
+usage_breakdown: review|gpt-6.3-astra|197531|2824339|3.4949|6|0;worker|gpt-6.3-astra|166137|2986370|3.6574|7|0
 review_report: reviews/T-048-01/round-3.json
 review_model: gpt-6.3-astra
 authorized_review_round: 
@@ -70,15 +70,16 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 ## Log
 - 2026-12-21T15:17Z — and5irons/worker04801@andferriw2 — claim (era todo)
 - 2026-12-21T15:17Z — and5irons/worker04801@andferriw2 — preflight ok: git python3
-- 2026-12-21T15:24Z — and5irons@andferriw2 — deliver 59ab2221e6b7a71212c3b1c8c104878b7266bc6e — owner and5irons/worker04801@andferriw2 — Worker: bash tests/test-impact-sources.sh e cmp tools/impact_sources.py scaffold/common/tools/impact_sources.py superati (AC-1, AC-2). — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=93626
-- 2026-12-21T15:28Z — and5irons@andferriw2 — review changes 59ab2221e6b7a71212c3b1c8c104878b7266bc6e — giro 1 — revisore and5irons/reviewer04801@andferriw2 — reviews/T-048-01/round-1.json — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=68929
+- 2026-12-21T15:24Z — and5irons@andferriw2 — deliver 6cb2570cb04303cc751a92fa52709231b67346aa — owner and5irons/worker04801@andferriw2 — Worker: bash tests/test-impact-sources.sh e cmp tools/impact_sources.py scaffold/common/tools/impact_sources.py superati (AC-1, AC-2). — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=93626
+- 2026-12-21T15:28Z — and5irons@andferriw2 — review changes 6cb2570cb04303cc751a92fa52709231b67346aa — giro 1 — revisore and5irons/reviewer04801@andferriw2 — reviews/T-048-01/round-1.json — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=68929
 - 2026-12-21T15:28Z — and5irons/worker04801@andferriw2 — claim (era changes-requested)
 - 2026-12-21T15:28Z — and5irons/worker04801@andferriw2 — preflight ok: git python3
-- 2026-12-21T15:31Z — and5irons@andferriw2 — deliver fe09d692e507f5dd3282af228add65326b46bf15 — owner and5irons/worker04801@andferriw2 — Round 2: worker conferma bash tests/test-impact-sources.sh, cmp copie, git diff --check superati incluse regressioni sui 4 rilievi. — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=43793
-- 2026-12-21T15:55Z — and5irons@andferriw2 — review changes fe09d692e507f5dd3282af228add65326b46bf15 — giro 2 — revisore and5irons/reviewer04801r2@andferriw2 — reviews/T-048-01/round-2.json — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=74800
+- 2026-12-21T15:31Z — and5irons@andferriw2 — deliver 0566530c322431399c0005d461aac4fadc04b803 — owner and5irons/worker04801@andferriw2 — Round 2: worker conferma bash tests/test-impact-sources.sh, cmp copie, git diff --check superati incluse regressioni sui 4 rilievi. — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=43793
+- 2026-12-21T15:55Z — and5irons@andferriw2 — review changes 0566530c322431399c0005d461aac4fadc04b803 — giro 2 — revisore and5irons/reviewer04801r2@andferriw2 — reviews/T-048-01/round-2.json — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=74800
 - 2026-12-21T15:55Z — and5irons@andferriw2 — escalation: serve una decisione umana per un nuovo giro
 - 2026-12-21T16:11Z — and5irons@andferriw2 — decisione umana: autorizzato giro 3 — Autorizzazione esplicita utente per il terzo giro: correggere il falso zero con tasks non directory, aggiungere test di regressione e rieseguire la revisione indipendente.
 - 2026-12-21T16:11Z — and5irons/worker04801@andferriw2 — claim (era changes-requested)
 - 2026-12-21T16:11Z — and5irons/worker04801@andferriw2 — preflight ok: git python3
-- 2026-12-21T16:13Z — and5irons@andferriw2 — deliver e2be8947143fd68bdb5c722651ffd0c2f29ce36c — owner and5irons/worker04801@andferriw2 — Giro 3: regressione AC-2 riprodotta e corretta. Worker: bash tests/test-impact-sources.sh, cmp copie, git diff --check OK. — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=28371
-- 2026-12-21T16:15Z — and5irons@andferriw2 — review approve e2be8947143fd68bdb5c722651ffd0c2f29ce36c — giro 3 — revisore and5irons/reviewer04801r3@andferriw2 — reviews/T-048-01/round-3.json — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=53802
+- 2026-12-21T16:13Z — and5irons@andferriw2 — deliver c693aa409b0f08f1a41fe9932c9537ae5a1731bd — owner and5irons/worker04801@andferriw2 — Giro 3: regressione AC-2 riprodotta e corretta. Worker: bash tests/test-impact-sources.sh, cmp copie, git diff --check OK. — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=28371
+- 2026-12-21T16:15Z — and5irons@andferriw2 — review approve c693aa409b0f08f1a41fe9932c9537ae5a1731bd — giro 3 — revisore and5irons/reviewer04801r3@andferriw2 — reviews/T-048-01/round-3.json — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=53802
+- 2026-12-21T16:16Z — and5irons/worker04801@andferriw2 — done — token=347

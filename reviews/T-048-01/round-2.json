@@ -1,13 +1,13 @@
 {
   "task": "T-048-01",
   "round": 2,
-  "sha": "fe09d692e507f5dd3282af228add65326b46bf15",
+  "sha": "0566530c322431399c0005d461aac4fadc04b803",
   "reviewer": "and5irons/reviewer04801r2@andferriw2",
   "criteria": [
     {
       "id": "AC-1",
       "outcome": "passato",
-      "evidence": "Il supervisore ha replicato su git archive dello SHA consegnato, in spazio temporaneo, bash tests/test-impact-sources.sh e cmp tools/impact_sources.py scaffold/common/tools/impact_sources.py: entrambi exit 0. Esaminati integralmente i tre file del diff 73aa00df1babbd7b8f294c335ac28c4d77ed9621..fe09d692e507f5dd3282af228add65326b46bf15 e confrontati i parser e la risoluzione delle radici con tools/task.sh. Chiusi i primi tre rilievi del giro 1: tools/impact_sources.py:271 accetta Demo.v1 conservando il rifiuto dei punti consecutivi; le righe 175-201 e 299 normalizzano covers inline, multilinea e separati da spazi, nonché depends_on multipli; le righe 307-317 e 343-362 ancorano percorsi relativi e cache al checkout principale dell'hub. Le fixture in tests/test-impact-sources.sh:81-163 verificano identità distinte fra progetti, repository, moduli e simboli omonimi, riferimenti ai task, worktree secondaria con directory omonime, compatibilità legacy/SDD/Walden locale, immutabilità della board e assenza di invocazioni Walden."
+      "evidence": "Il supervisore ha replicato su git archive dello SHA consegnato, in spazio temporaneo, bash tests/test-impact-sources.sh e cmp tools/impact_sources.py scaffold/common/tools/impact_sources.py: entrambi exit 0. Esaminati integralmente i tre file del diff 73aa00df1babbd7b8f294c335ac28c4d77ed9621..0566530c322431399c0005d461aac4fadc04b803 e confrontati i parser e la risoluzione delle radici con tools/task.sh. Chiusi i primi tre rilievi del giro 1: tools/impact_sources.py:271 accetta Demo.v1 conservando il rifiuto dei punti consecutivi; le righe 175-201 e 299 normalizzano covers inline, multilinea e separati da spazi, nonché depends_on multipli; le righe 307-317 e 343-362 ancorano percorsi relativi e cache al checkout principale dell'hub. Le fixture in tests/test-impact-sources.sh:81-163 verificano identità distinte fra progetti, repository, moduli e simboli omonimi, riferimenti ai task, worktree secondaria con directory omonime, compatibilità legacy/SDD/Walden locale, immutabilità della board e assenza di invocazioni Walden."
     },
     {
       "id": "AC-2",

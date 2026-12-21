@@ -1,13 +1,13 @@
 {
   "task": "T-048-01",
   "round": 1,
-  "sha": "59ab2221e6b7a71212c3b1c8c104878b7266bc6e",
+  "sha": "6cb2570cb04303cc751a92fa52709231b67346aa",
   "reviewer": "and5irons/reviewer04801@andferriw2",
   "criteria": [
     {
       "id": "AC-1",
       "outcome": "fallito",
-      "evidence": "Il supervisore ha rieseguito su mia richiesta bash tests/test-impact-sources.sh e cmp tools/impact_sources.py scaffold/common/tools/impact_sources.py su git archive dello SHA consegnato, in spazio temporaneo: entrambi exit 0. Le fixture confermano separazione di progetti, repository, moduli e simboli, isolamento dalla cache e assenza di invocazioni Walden. La revisione integrale del diff 945d20d62531eb4e0041cd4b7f02c4d2c54715dd..59ab2221e6b7a71212c3b1c8c104878b7266bc6e evidenzia però incompatibilità non coperte: tools/impact_sources.py:249-250 rifiuta feature Walden come Demo.v1, ammesse da tools/task.sh:2602-2606, impedendo anche la lettura del manifest e dei task. Inoltre tools/impact_sources.py:274-276 non riconosce le forme di covers già accettate dal validatore SDD e dalla board. In una worktree secondaria dell'hub, la risoluzione dei fratelli relativa alla cartella corrente anziché al checkout principale può individuare un repository diverso da quello configurato."
+      "evidence": "Il supervisore ha rieseguito su mia richiesta bash tests/test-impact-sources.sh e cmp tools/impact_sources.py scaffold/common/tools/impact_sources.py su git archive dello SHA consegnato, in spazio temporaneo: entrambi exit 0. Le fixture confermano separazione di progetti, repository, moduli e simboli, isolamento dalla cache e assenza di invocazioni Walden. La revisione integrale del diff 945d20d62531eb4e0041cd4b7f02c4d2c54715dd..6cb2570cb04303cc751a92fa52709231b67346aa evidenzia però incompatibilità non coperte: tools/impact_sources.py:249-250 rifiuta feature Walden come Demo.v1, ammesse da tools/task.sh:2602-2606, impedendo anche la lettura del manifest e dei task. Inoltre tools/impact_sources.py:274-276 non riconosce le forme di covers già accettate dal validatore SDD e dalla board. In una worktree secondaria dell'hub, la risoluzione dei fratelli relativa alla cartella corrente anziché al checkout principale può individuare un repository diverso da quello configurato."
     },
     {
       "id": "AC-2",

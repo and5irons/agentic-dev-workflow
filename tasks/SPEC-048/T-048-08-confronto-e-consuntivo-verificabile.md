@@ -31,6 +31,7 @@ credit_source: estimated
 usage_breakdown: review|claude-sonnet-5.5|300446|2038311|0.9973|1|0;review|gpt-6.3-astra|165156|2057690|2.7347|4|0;worker|gpt-6.3-astra|144428|3726955|3.6378|4|0
 review_report: reviews/T-048-08/round-2.json
 review_model: gpt-6.3-astra
+authorized_review_round: 3
 ---
 
 # T-048-08 — Confronto e consuntivo verificabile
@@ -76,3 +77,4 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 - 2026-12-21T17:35Z — and5irons@andferriw2 — deliver 2afbe1d1a943dd7c9fb489479eb51e5f4810e590 — owner and5irons/worker04808@andferriw2 — Giro 2: worker test-impact-snapshot.sh OK inclusi piano incerto, provenienza e rinomina; cmp scaffold e git diff --check OK — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=52948
 - 2026-12-21T17:43Z — and5irons@andferriw2 — review changes 2afbe1d1a943dd7c9fb489479eb51e5f4810e590 — giro 2 — revisore and5irons/reviewer04808r2@andferriw2 — reviews/T-048-08/round-2.json — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=387279
 - 2026-12-21T17:43Z — and5irons@andferriw2 — escalation: serve una decisione umana per un nuovo giro
+- 2026-12-21T17:43Z — and5irons@andferriw2 — decisione umana: autorizzato giro 3 — Giro 3 coperto dall approvazione utente preventiva fino a quattro giri per task SPEC-048; controlli invariati.

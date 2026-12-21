@@ -1,10 +1,10 @@
 ---
 id: SPEC-048
 title: Impact Explorer 3D v0.7.7
-status: draft
+status: frozen
 author: and5irons/specialista@andferriw2
 created_at: 2026-12-21T14:57Z
-frozen_at:
+frozen_at: 2026-12-21T15:16Z
 amends:
 target: corrente
 lane_branch:

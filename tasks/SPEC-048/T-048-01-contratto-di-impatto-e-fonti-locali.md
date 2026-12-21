@@ -2,11 +2,11 @@
 id: T-048-01
 spec: SPEC-048
 title: Contratto di impatto e fonti locali
-status: changes-requested
+status: in-progress
 owner: and5irons/worker04801@andferriw2
-claimed_at: 2026-12-21T15:28Z
+claimed_at: 2026-12-21T16:11Z
 branch: task/T-048-01-contratto-di-impatto-e-fonti-locali
-delivered_commit: fe09d692e507f5dd3282af228add65326b46bf15
+delivered_commit: 
 approved_commit: 
 review_round: 2
 criteria_format: ids
@@ -78,3 +78,4 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 - 2026-12-21T15:55Z — and5irons@andferriw2 — review changes fe09d692e507f5dd3282af228add65326b46bf15 — giro 2 — revisore and5irons/reviewer04801r2@andferriw2 — reviews/T-048-01/round-2.json — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=74800
 - 2026-12-21T15:55Z — and5irons@andferriw2 — escalation: serve una decisione umana per un nuovo giro
 - 2026-12-21T16:11Z — and5irons@andferriw2 — decisione umana: autorizzato giro 3 — Autorizzazione esplicita utente per il terzo giro: correggere il falso zero con tasks non directory, aggiungere test di regressione e rieseguire la revisione indipendente.
+- 2026-12-21T16:11Z — and5irons/worker04801@andferriw2 — claim (era changes-requested)

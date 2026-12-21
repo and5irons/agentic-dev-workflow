@@ -79,3 +79,4 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 - 2026-12-21T17:43Z — and5irons@andferriw2 — escalation: serve una decisione umana per un nuovo giro
 - 2026-12-21T17:43Z — and5irons@andferriw2 — decisione umana: autorizzato giro 3 — Giro 3 coperto dall approvazione utente preventiva fino a quattro giri per task SPEC-048; controlli invariati.
 - 2026-12-21T17:44Z — and5irons/worker04808@andferriw2 — claim (era changes-requested)
+- 2026-12-21T17:44Z — and5irons/worker04808@andferriw2 — preflight ok: git python3

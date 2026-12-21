@@ -7,8 +7,8 @@ owner: and5irons/worker04801@andferriw2
 claimed_at: 2026-12-21T16:11Z
 branch: task/T-048-01-contratto-di-impatto-e-fonti-locali
 delivered_commit: e2be8947143fd68bdb5c722651ffd0c2f29ce36c
-approved_commit: 
-review_round: 2
+approved_commit: e2be8947143fd68bdb5c722651ffd0c2f29ce36c
+review_round: 3
 criteria_format: ids
 depends_on: 
 covers: R2.AC1, R3.AC1
@@ -23,15 +23,15 @@ created_at: 2026-12-21T14:58Z
 review_mode: report
 delivery_base: 4c232861fd654e72f8572f3fde4f67de99c3e211
 model: gpt-6.3-astra
-tokens: 309519
-cache_tokens: 5223502
-cost_usd: 6.2902
-credits: 629.02
+tokens: 363321
+cache_tokens: 5702726
+cost_usd: 7.1029
+credits: 710.29
 credit_source: estimated
-usage_breakdown: review|gpt-6.3-astra|143729|2345115|2.6822|4|0;worker|gpt-6.3-astra|165790|2878387|3.6080|6|0
-review_report: reviews/T-048-01/round-2.json
+usage_breakdown: review|gpt-6.3-astra|197531|2824339|3.4949|6|0;worker|gpt-6.3-astra|165790|2878387|3.6080|6|0
+review_report: reviews/T-048-01/round-3.json
 review_model: gpt-6.3-astra
-authorized_review_round: 3
+authorized_review_round: 
 ---
 
 # T-048-01 — Contratto di impatto e fonti locali
@@ -81,3 +81,4 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 - 2026-12-21T16:11Z — and5irons/worker04801@andferriw2 — claim (era changes-requested)
 - 2026-12-21T16:11Z — and5irons/worker04801@andferriw2 — preflight ok: git python3
 - 2026-12-21T16:13Z — and5irons@andferriw2 — deliver e2be8947143fd68bdb5c722651ffd0c2f29ce36c — owner and5irons/worker04801@andferriw2 — Giro 3: regressione AC-2 riprodotta e corretta. Worker: bash tests/test-impact-sources.sh, cmp copie, git diff --check OK. — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=28371
+- 2026-12-21T16:15Z — and5irons@andferriw2 — review approve e2be8947143fd68bdb5c722651ffd0c2f29ce36c — giro 3 — revisore and5irons/reviewer04801r3@andferriw2 — reviews/T-048-01/round-3.json — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=53802

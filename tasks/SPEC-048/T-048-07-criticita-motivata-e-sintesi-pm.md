@@ -2,13 +2,13 @@
 id: T-048-07
 spec: SPEC-048
 title: Criticità motivata e sintesi PM
-status: in-review
+status: changes-requested
 owner: and5irons/worker04807@andferriw2
 claimed_at: 2026-12-21T16:42Z
 branch: task/T-048-07-criticita-motivata-e-sintesi-pm
 delivered_commit: 1499ec91d7210046ff10fa90d6ce0ee10b0abb36
 approved_commit: 
-review_round:
+review_round: 1
 criteria_format: ids
 depends_on: T-048-06
 covers: R1.AC2, R4.AC2
@@ -23,12 +23,14 @@ created_at: 2026-12-21T14:58Z
 review_mode: report
 delivery_base: 9d098e2d672ac6eff4ac6e6b15ec7d6124e87a31
 model: gpt-6.3-astra
-tokens: 74775
-cache_tokens: 1095953
-cost_usd: 1.5798
-credits: 157.98
+tokens: 133721
+cache_tokens: 1274838
+cost_usd: 2.3044
+credits: 230.44
 credit_source: estimated
-usage_breakdown: worker|gpt-6.3-astra|74775|1095953|1.5798|1|0
+usage_breakdown: review|gpt-6.3-astra|58946|178885|0.7246|1|0;worker|gpt-6.3-astra|74775|1095953|1.5798|1|0
+review_report: reviews/T-048-07/round-1.json
+review_model: gpt-6.3-astra
 ---
 
 # T-048-07 — Criticità motivata e sintesi PM
@@ -68,3 +70,4 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 - 2026-12-21T16:42Z — and5irons/worker04807@andferriw2 — claim (era todo)
 - 2026-12-21T16:42Z — and5irons/worker04807@andferriw2 — preflight ok: git python3
 - 2026-12-21T16:48Z — and5irons@andferriw2 — deliver 1499ec91d7210046ff10fa90d6ce0ee10b0abb36 — owner and5irons/worker04807@andferriw2 — Worker: bash tests/test-impact-summary.sh AC-1 e AC-2 superati, copie scaffold identiche. — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=74775
+- 2026-12-21T16:50Z — and5irons@andferriw2 — review changes 1499ec91d7210046ff10fa90d6ce0ee10b0abb36 — giro 1 — revisore and5irons/reviewer04807@andferriw2 — reviews/T-048-07/round-1.json — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=58946

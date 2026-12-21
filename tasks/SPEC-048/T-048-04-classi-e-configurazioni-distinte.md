@@ -31,6 +31,7 @@ credit_source: estimated
 usage_breakdown: review|gpt-6.3-astra|105120|1173287|1.7189|4|0;worker|gpt-6.3-astra|98579|1433817|2.0841|4|0
 review_report: reviews/T-048-04/round-2.json
 review_model: gpt-6.3-astra
+authorized_review_round: 3
 ---
 
 # T-048-04 — Classi e configurazioni distinte
@@ -76,3 +77,4 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 - 2026-12-21T16:53Z — and5irons@andferriw2 — deliver f3f0b5948cd78cb203b54094259a0e011509bb51 — owner and5irons/worker04804@andferriw2 — Giro 2: worker bash tests/test-impact-symbols.sh AC-1 e AC-2 OK, cmp scaffold e git diff --check OK — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=37604
 - 2026-12-21T16:56Z — and5irons@andferriw2 — review changes f3f0b5948cd78cb203b54094259a0e011509bb51 — giro 2 — revisore and5irons/reviewer04804r2@andferriw2 — reviews/T-048-04/round-2.json — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=59764
 - 2026-12-21T16:56Z — and5irons@andferriw2 — escalation: serve una decisione umana per un nuovo giro
+- 2026-12-21T17:08Z — and5irons@andferriw2 — decisione umana: autorizzato giro 3 — Autorizzazione esplicita utente al terzo giro: correggere gli identificatori Java troncati e le eliminazioni nei file svuotati, con test di regressione e revisione indipendente.

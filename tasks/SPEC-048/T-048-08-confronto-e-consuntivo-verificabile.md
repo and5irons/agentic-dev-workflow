@@ -2,11 +2,11 @@
 id: T-048-08
 spec: SPEC-048
 title: Confronto e consuntivo verificabile
-status: in-progress
+status: in-review
 owner: and5irons/worker04808@andferriw2
 claimed_at: 2026-12-21T17:44Z
 branch: task/T-048-08-confronto-e-consuntivo-verificabile
-delivered_commit: 
+delivered_commit: 27e2ebcafa07d6298cfdef768c003b36b2027d31
 approved_commit: 
 review_round: 2
 criteria_format: ids
@@ -21,14 +21,14 @@ walden_feature:
 walden_task:
 created_at: 2026-12-21T14:58Z
 review_mode: report
-delivery_base: 2b6002bff5a90dab8776249adbb18ef4ef622129
-model: gpt-6.3-astra
-tokens: 610030
-cache_tokens: 7822956
-cost_usd: 7.3698
-credits: 736.98
+delivery_base: 85410d24ac7994e89aeacdee3902583f41eb7e23
+model: claude-sonnet-5
+tokens: 1026404
+cache_tokens: 10634106
+cost_usd: 9.0807
+credits: 908.07
 credit_source: estimated
-usage_breakdown: review|claude-sonnet-5.5|300446|2038311|0.9973|1|0;review|gpt-6.3-astra|165156|2057690|2.7347|4|0;worker|gpt-6.3-astra|144428|3726955|3.6378|4|0
+usage_breakdown: review|claude-sonnet-5.5|300446|2038311|0.9973|1|0;review|gpt-6.3-astra|165156|2057690|2.7347|4|0;worker|claude-sonnet-5|87371|1917062|0.7793|1|0;worker|claude-sonnet-5.5|329003|894088|0.9316|1|0;worker|gpt-6.3-astra|144428|3726955|3.6378|4|0
 review_report: reviews/T-048-08/round-2.json
 review_model: gpt-6.3-astra
 authorized_review_round: 3
@@ -80,3 +80,4 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 - 2026-12-21T17:43Z — and5irons@andferriw2 — decisione umana: autorizzato giro 3 — Giro 3 coperto dall approvazione utente preventiva fino a quattro giri per task SPEC-048; controlli invariati.
 - 2026-12-21T17:44Z — and5irons/worker04808@andferriw2 — claim (era changes-requested)
 - 2026-12-21T17:44Z — and5irons/worker04808@andferriw2 — preflight ok: git python3
+- 2026-12-21T17:50Z — and5irons@andferriw2 — deliver 27e2ebcafa07d6298cfdef768c003b36b2027d31 — owner and5irons/worker04808@andferriw2 — Giro 3: provenienza per stadio, test snapshot OK, cmp scaffold OK — persona=and5irons — membro=n/d — modello=claude-sonnet-5 — token=416374

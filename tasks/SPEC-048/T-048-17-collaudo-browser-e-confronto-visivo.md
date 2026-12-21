@@ -32,7 +32,7 @@ Eseguire su fixture sintetiche il confronto visivo Concept C e la prova delle us
 
 ## Ambiente richiesto
 - `git`: checkout e revisioni di riferimento.
-- `python3`: postazione e verifiche Taskflow. Browser locale con strumenti di sviluppo, salvataggio PNG e stampa PDF; usare fixture temporanee, non progetto osservato.
+- `python3`: postazione e verifiche Taskflow. Browser locale con strumenti di sviluppo, salvataggio PNG e stampa PDF; usare solo fixture temporanee.
 
 ## Verifica preliminare fattibilità
 Prima di modificare file verificare spec congelata, dipendenze, checkout, policy rami, gate umani e disponibilità dell'ambiente di prova. Se manca un prerequisito obbligatorio fermarsi e segnalare il blocco.

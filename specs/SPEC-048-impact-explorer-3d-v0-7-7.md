@@ -15,7 +15,7 @@ spec_type: standard
 base_branch: develop
 merge_into: develop
 spec_engine: sdd
-phase_requirements: draft
+phase_requirements: approved
 phase_design: draft
 phase_tasks: draft
 ---

@@ -2,13 +2,13 @@
 id: T-048-08
 spec: SPEC-048
 title: Confronto e consuntivo verificabile
-status: in-review
+status: changes-requested
 owner: and5irons/worker04808@andferriw2
 claimed_at: 2026-12-21T17:31Z
 branch: task/T-048-08-confronto-e-consuntivo-verificabile
 delivered_commit: 2afbe1d1a943dd7c9fb489479eb51e5f4810e590
 approved_commit: 
-review_round: 1
+review_round: 2
 criteria_format: ids
 depends_on: T-048-02,T-048-04,T-048-05,T-048-07
 covers: R2.AC4
@@ -23,13 +23,13 @@ created_at: 2026-12-21T14:58Z
 review_mode: report
 delivery_base: 2b6002bff5a90dab8776249adbb18ef4ef622129
 model: gpt-6.3-astra
-tokens: 222751
-cache_tokens: 4793704
-cost_usd: 4.9772
-credits: 497.72
+tokens: 610030
+cache_tokens: 7822956
+cost_usd: 7.3698
+credits: 736.98
 credit_source: estimated
-usage_breakdown: review|gpt-6.3-astra|78323|1066749|1.3394|2|0;worker|gpt-6.3-astra|144428|3726955|3.6378|4|0
-review_report: reviews/T-048-08/round-1.json
+usage_breakdown: review|claude-sonnet-5.5|300446|2038311|0.9973|1|0;review|gpt-6.3-astra|165156|2057690|2.7347|4|0;worker|gpt-6.3-astra|144428|3726955|3.6378|4|0
+review_report: reviews/T-048-08/round-2.json
 review_model: gpt-6.3-astra
 ---
 
@@ -74,3 +74,5 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 - 2026-12-21T17:31Z — and5irons/worker04808@andferriw2 — claim (era changes-requested)
 - 2026-12-21T17:31Z — and5irons/worker04808@andferriw2 — preflight ok: git python3
 - 2026-12-21T17:35Z — and5irons@andferriw2 — deliver 2afbe1d1a943dd7c9fb489479eb51e5f4810e590 — owner and5irons/worker04808@andferriw2 — Giro 2: worker test-impact-snapshot.sh OK inclusi piano incerto, provenienza e rinomina; cmp scaffold e git diff --check OK — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=52948
+- 2026-12-21T17:43Z — and5irons@andferriw2 — review changes 2afbe1d1a943dd7c9fb489479eb51e5f4810e590 — giro 2 — revisore and5irons/reviewer04808r2@andferriw2 — reviews/T-048-08/round-2.json — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=387279
+- 2026-12-21T17:43Z — and5irons@andferriw2 — escalation: serve una decisione umana per un nuovo giro

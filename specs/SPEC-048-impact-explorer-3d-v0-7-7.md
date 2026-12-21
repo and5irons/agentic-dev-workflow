@@ -17,7 +17,7 @@ merge_into: develop
 spec_engine: sdd
 phase_requirements: approved
 phase_design: approved
-phase_tasks: draft
+phase_tasks: approved
 ---
 
 # SPEC-048 — Impact Explorer 3D v0.7.7

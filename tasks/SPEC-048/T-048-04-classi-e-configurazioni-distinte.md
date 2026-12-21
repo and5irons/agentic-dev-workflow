@@ -2,11 +2,11 @@
 id: T-048-04
 spec: SPEC-048
 title: Classi e configurazioni distinte
-status: changes-requested
+status: in-progress
 owner: and5irons/worker04804@andferriw2
-claimed_at: 2026-12-21T16:41Z
+claimed_at: 2026-12-21T16:50Z
 branch: task/T-048-04-classi-e-configurazioni-distinte
-delivered_commit: 23251221c9b5553daacc8e7c0fa162d6dbd9878a
+delivered_commit: 
 approved_commit: 
 review_round: 1
 criteria_format: ids
@@ -71,3 +71,4 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 - 2026-12-21T16:41Z — and5irons/worker04804@andferriw2 — preflight ok: git python3
 - 2026-12-21T16:48Z — and5irons@andferriw2 — deliver 23251221c9b5553daacc8e7c0fa162d6dbd9878a — owner and5irons/worker04804@andferriw2 — Worker: bash tests/test-impact-symbols.sh AC-1 e AC-2 superati, copie scaffold identiche. — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=60975
 - 2026-12-21T16:50Z — and5irons@andferriw2 — review changes 23251221c9b5553daacc8e7c0fa162d6dbd9878a — giro 1 — revisore and5irons/reviewer04804@andferriw2 — reviews/T-048-04/round-1.json — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=45356
+- 2026-12-21T16:50Z — and5irons/worker04804@andferriw2 — claim (era changes-requested)

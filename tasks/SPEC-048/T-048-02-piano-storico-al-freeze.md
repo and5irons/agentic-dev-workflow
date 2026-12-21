@@ -2,12 +2,12 @@
 id: T-048-02
 spec: SPEC-048
 title: Piano storico al freeze
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: and5irons/worker04802@andferriw2
+claimed_at: 2026-12-21T16:16Z
+branch: task/T-048-02-piano-storico-al-freeze
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-048-01
@@ -56,3 +56,4 @@ Esito atteso: codice 0 e riscontro documentato di entrambi i criteri.
 Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due copie. Verifica di blocco comune: T-048-21. Prima di deliver riallineare develop e ripetere le prove mirate. Registrare SHA, comandi, esiti ed eventuali limiti.
 
 ## Log
+- 2026-12-21T16:16Z — and5irons/worker04802@andferriw2 — claim (era todo)

@@ -85,6 +85,7 @@ def _python(text):
 
 
 _TOKEN = re.compile(r'''\s+|//[^\r\n]*|/\*|"""|"(?:\\.|[^"\\\r\n])*"|'(?:\\.|[^'\\\r\n])*'|[\w$]+|.''')
+_JAVA_NAME_END = (' ', '\t', '\n', '\r', '\f', '/*', '//', '<', '{')
 _MODIFIERS = set('public private protected internal open final abstract sealed data static strictfp'.split())
 _UNSUPPORTED = 'sintassi o dichiarazione non supportata'
 _LOCAL = 'riconoscimento locale di classi di primo livello, non inventario compilato'
@@ -162,6 +163,10 @@ def _braces(text, language):
         if i + 1 >= len(words) or words[i] != 'class' or not _identifier(words[i+1], language):
             raise src.SourceError(_UNSUPPORTED)
         name, left, right = tokens[i+1]
+        # Il token può essere solo un prefisso Java (es. Foo in Foo€Bar).
+        # Esigere un separatore reale prima di attribuire il resto al corpo.
+        if language == 'java' and not text.startswith(_JAVA_NAME_END, right):
+            raise src.SourceError(_UNSUPPORTED)
         i += 2
         while i < len(words) and words[i] not in ('{}', ';', 'class') and words[i] not in _MODIFIERS:
             # Senza blocco Kotlin, non annettere alla classe una dichiarazione
@@ -178,7 +183,8 @@ def _braces(text, language):
         elif language != 'kt':  # Kotlin ammette anche classi senza blocco
             raise src.SourceError('corpo di classe non riconosciuto')
         _declare(out, package + name, (text[start:left], text[right:tokens[i-1][2]]))
-    if not out:
+    # Un blob vuoto o di soli spazi/commenti dimostra l'assenza di classi.
+    if tokens and not out:
         raise src.SourceError('nessuna dichiarazione riconoscibile con il parser locale')
     return out
 

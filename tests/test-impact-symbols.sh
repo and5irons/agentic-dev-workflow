@@ -70,6 +70,18 @@ class {name} {{ {body % 42} }}
 with TemporaryDirectory() as folder:
     root, peer = Path(folder) / 'hub', Path(folder) / 'peer'
     before, after = fixture(False), fixture(True)
+    for ext in ('java', 'kt', 'swift'):
+        before['cleared.' + ext], after['cleared.' + ext] = 'class A {} class B {}', ''
+        before['filled.' + ext], after['filled.' + ext] = '', 'class A {} class B {}'
+    unsupported_names = {'currency.java': '€', 'combining.java': '\u0301', 'connector.java': '\u203f'}
+    for path, char in unsupported_names.items():
+        before[path] = f'class Foo{char}Bar {{}}'
+        after[path] = f'class Foo{char}Baz {{}}'
+    before['comments.java'] = 'class Generic<T>{} class Stable/* note */{}'
+    after['comments.java'] = '  /* class Generic<T>{} */\n// class Stable{}\n'
+    for path in ('broken.java', 'unsupported.kt', 'unsupported.swift', 'invalid.java'):
+        before[path] = 'class NotADeletion {}'
+    after['invalid.java'] = 'import ;'
     before.update({'old/a.py': 'class Move: pass\n', 'removed.py': 'class A: pass\nclass B: pass\n',
                    'config/app.json': '{"private_key":"oldSecret"}',
                    'alias.kt': 'class A\ntypealias Id = Int\nclass B',
@@ -136,7 +148,17 @@ with TemporaryDirectory() as folder:
     renamed = rows['hub', 'dollar.java', 'app$demo.Foo$Baz']
     assert renamed.previous.symbol == 'app$demo.Foo$Bar' and renamed.fact.value == 'renamed'
     assert rows['hub', 'dollar.java', 'app$demo.$Stable'].fact.value == 'unchanged'
-    assert result.counts('integrated') == dict(added=12, modified=4, unchanged=6, deleted=6,
+    for path in unsupported_names:
+        assert not any(p == path for r, p, s in rows), path
+    for ext in ('java', 'kt', 'swift'):
+        for path, status in (('cleared.' + ext, 'deleted'), ('filled.' + ext, 'added')):
+            for name in ('A', 'B'):
+                change = rows['hub', path, name]
+                assert change.delta.status == 'M' and change.fact.value == status
+                assert change.previous == (change.fact.identity if status == 'deleted' else None)
+    for name in ('Generic', 'Stable'):
+        assert rows['hub', 'comments.java', name].fact.value == 'deleted'
+    assert result.counts('integrated') == dict(added=18, modified=4, unchanged=6, deleted=14,
                                                renamed=5, configurations=3), result.counts('integrated')
     print('AC-1 OK: quattro linguaggi, corpi e identità qualificate, rinomine, omonimi, lato eliminato')
 
@@ -151,7 +173,8 @@ with TemporaryDirectory() as folder:
     assert not any(s in repr(result) for s in ('Secret', 'private_key', 'same payload', 'NotCommitted'))
     assert {f.identity.path for f in result.limits} == {'bad.py', 'opaque.xyz', 'local.py', 'duplicate.py',
                                                         'broken.java', 'unsupported.kt', 'unsupported.swift',
-                                                        'json', 'ambiguous.py', 'alias.kt', 'modifier.kt'}
+                                                        'json', 'ambiguous.py', 'alias.kt', 'modifier.kt',
+                                                        'invalid.java', *unsupported_names}
     assert all(f.value is None and f.quality == 'unavailable' and f.reason for f in result.limits)
     assert not {f.identity.path for f in result.limits}.intersection(p for r, p, s in rows)
 

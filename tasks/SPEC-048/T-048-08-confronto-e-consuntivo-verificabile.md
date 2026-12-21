@@ -2,11 +2,11 @@
 id: T-048-08
 spec: SPEC-048
 title: Confronto e consuntivo verificabile
-status: in-progress
+status: in-review
 owner: and5irons/worker04808@andferriw2
 claimed_at: 2026-12-21T17:31Z
 branch: task/T-048-08-confronto-e-consuntivo-verificabile
-delivered_commit: 
+delivered_commit: 2afbe1d1a943dd7c9fb489479eb51e5f4810e590
 approved_commit: 
 review_round: 1
 criteria_format: ids
@@ -21,14 +21,14 @@ walden_feature:
 walden_task:
 created_at: 2026-12-21T14:58Z
 review_mode: report
-delivery_base: d8b0198fd0dff8bd9aef4ccf668e3d7869c8aefd
+delivery_base: 2b6002bff5a90dab8776249adbb18ef4ef622129
 model: gpt-6.3-astra
-tokens: 169803
-cache_tokens: 2882196
-cost_usd: 3.4584
-credits: 345.84
+tokens: 222751
+cache_tokens: 4793704
+cost_usd: 4.9772
+credits: 497.72
 credit_source: estimated
-usage_breakdown: review|gpt-6.3-astra|78323|1066749|1.3394|2|0;worker|gpt-6.3-astra|91480|1815447|2.1190|2|0
+usage_breakdown: review|gpt-6.3-astra|78323|1066749|1.3394|2|0;worker|gpt-6.3-astra|144428|3726955|3.6378|4|0
 review_report: reviews/T-048-08/round-1.json
 review_model: gpt-6.3-astra
 ---
@@ -73,3 +73,4 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 - 2026-12-21T17:31Z — and5irons@andferriw2 — review changes 8fc9241e48652777191a16992b195b741d2c74b6 — giro 1 — revisore and5irons/reviewer04808@andferriw2 — reviews/T-048-08/round-1.json — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=78323
 - 2026-12-21T17:31Z — and5irons/worker04808@andferriw2 — claim (era changes-requested)
 - 2026-12-21T17:31Z — and5irons/worker04808@andferriw2 — preflight ok: git python3
+- 2026-12-21T17:35Z — and5irons@andferriw2 — deliver 2afbe1d1a943dd7c9fb489479eb51e5f4810e590 — owner and5irons/worker04808@andferriw2 — Giro 2: worker test-impact-snapshot.sh OK inclusi piano incerto, provenienza e rinomina; cmp scaffold e git diff --check OK — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=52948

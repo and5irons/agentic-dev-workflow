@@ -1,0 +1,27 @@
+{
+  "task": "T-048-03",
+  "round": 2,
+  "sha": "230790132617a6111557888ba411d9c9817f21e7",
+  "reviewer": "and5irons/reviewer04803r2@andferriw2",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "HEAD del checkout separato, punta del ramo e consegna registrata coincidono con 230790132617a6111557888ba411d9c9817f21e7. Esaminati range.diff completo dalla base 8b0447d25f2117f615fe80dedc4cfa62a15db2fa, fix.diff, i tre file modificati integrali, gli helper e la spec congelata R2.AC3. Replica del supervisore su git archive: bash tests/test-impact-diff.sh, exit 0. Confermati merge concorrente, eliminazione del ramo task, A/M/D/R, estremi, fonte ed esclusione delle modifiche estranee. Chiusi entrambi i rilievi bloccanti del giro 1: _merge_policy applica la precedenza delle destinazioni hotfix per repository e dichiara le politiche non verificabili; _combine conserva la catena dopo un annullamento intermedio e filtra soltanto il netto finale. Le nuove fixture verificano Android/iOS, override, tre merge consecutivi e discontinuità concorrente. Modello effettivo: GPT-6.3 Astra."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Replica del supervisore su git archive: bash tests/test-impact-diff.sh, exit 0; cmp tools/impact_diff.py scaffold/common/tools/impact_diff.py, exit 0. Le fixture confermano copertura parziale per fratello remoto non clonato e SHA indisponibile, distinzione fra consegna, approvazione e integrazione, stato separato, PR, timeout e sola lettura. L'ispezione di read_diff, _interval, read_blob e degli helper di impact_sources conferma che il repository mancante non viene sostituito dall'hub, che l'approvazione da sola non dimostra il merge e che le letture Git disabilitano lazy fetch e protocolli. Nessuna esecuzione shell diretta del revisore. Verifica comune T-048-21 riservata al codice integrato, non eseguita in questo giro."
+    }
+  ],
+  "quality_findings": [
+    {
+      "severity": "advisory",
+      "category": "architettura",
+      "location": "tools/impact_diff.py:125-142",
+      "evidence": "categoria=politica-push-separata. _target ricava la scelta fra riferimento locale e remoto esclusivamente da source.kind della board. Con STATE_BRANCH separato, PUSH_META=1 e PUSH_CODE=0, tools/task.sh:7641-7646 aggiorna invece il ramo di codice locale e pubblica soltanto lo stato; tests/test-push-policy.sh:252-276 documenta che origin/develop rimane invariato. In tale configurazione il lettore può segnalare integrazione non dimostrata nonostante il merge sia disponibile localmente. La lacuna rimane esplicita e non genera un'attribuzione positiva indebita. Consigliata una fixture dedicata e la risoluzione della politica PUSH_CODE per le destinazioni separate, mantenendo distinta la revisione osservata dello stato."
+    }
+  ],
+  "verdict": "approve"
+}

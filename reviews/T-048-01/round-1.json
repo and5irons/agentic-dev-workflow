@@ -1,0 +1,45 @@
+{
+  "task": "T-048-01",
+  "round": 1,
+  "sha": "6cb2570cb04303cc751a92fa52709231b67346aa",
+  "reviewer": "and5irons/reviewer04801@andferriw2",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "fallito",
+      "evidence": "Il supervisore ha rieseguito su mia richiesta bash tests/test-impact-sources.sh e cmp tools/impact_sources.py scaffold/common/tools/impact_sources.py su git archive dello SHA consegnato, in spazio temporaneo: entrambi exit 0. Le fixture confermano separazione di progetti, repository, moduli e simboli, isolamento dalla cache e assenza di invocazioni Walden. La revisione integrale del diff 945d20d62531eb4e0041cd4b7f02c4d2c54715dd..6cb2570cb04303cc751a92fa52709231b67346aa evidenzia però incompatibilità non coperte: tools/impact_sources.py:249-250 rifiuta feature Walden come Demo.v1, ammesse da tools/task.sh:2602-2606, impedendo anche la lettura del manifest e dei task. Inoltre tools/impact_sources.py:274-276 non riconosce le forme di covers già accettate dal validatore SDD e dalla board. In una worktree secondaria dell'hub, la risoluzione dei fratelli relativa alla cartella corrente anziché al checkout principale può individuare un repository diverso da quello configurato."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "fallito",
+      "evidence": "Replica eseguita dal supervisore su mia richiesta nello stesso archivio temporaneo: bash tests/test-impact-sources.sh exit 0, cmp tools/impact_sources.py scaffold/common/tools/impact_sources.py exit 0. Verificati nelle fixture il rifiuto di traversal, symlink locali, documenti e snapshot eccessivi, SHA non valido e deadline scaduta, oltre alla distinzione fra zero osservato, parziale e null motivato. Rimane un caso di falso zero: tools/impact_sources.py:209-220,232,262-264,386-387 registra come None un oggetto Git non regolare al percorso tasks/SPEC-001, ma poi lo ignora perché non corrisponde al pattern dei documenti task. Con una revisione contenente un collegamento simbolico al posto della directory della spec e una board con tasks_total=0 e tasks=[], il codice produce task_count=0 observed senza segnalare la fonte non utilizzabile, in contrasto con R2.AC1."
+    }
+  ],
+  "quality_findings": [
+    {
+      "severity": "blocking",
+      "category": "architettura",
+      "location": "tools/impact_sources.py:241-252",
+      "evidence": "La regex della feature Walden è più restrittiva del contratto di creazione e validazione di tools/task.sh:2602-2606, che ammette maiuscole e punti singoli. Una feature valida come Demo.v1 provoca SourceError e rende indisponibile l'intera spec. Allineare la validazione al contratto Taskflow conservando i controlli sui percorsi, oppure isolare l'indisponibilità dei soli allegati senza perdere manifest e task. Aggiungere una fixture con slug valido contenente maiuscole e punto."
+    },
+    {
+      "severity": "blocking",
+      "category": "architettura",
+      "location": "tools/impact_sources.py:174-184,274-276,402-412",
+      "evidence": "La normalizzazione CSV diverge dai parser autoritativi di tools/task.sh:1376-1395 e 4993-5011. Per esempio covers: [R1.AC1, R2.AC1] produce identificatori con parentesi, mentre una lista multilinea produce covers vuoto. Anche depends_on con due ID separati da spazio diventa un unico riferimento, diversamente da tools/task.sh:3828 e 5427-5428. Il merge alla riga 402 sovrascrive perfino le dipendenze già normalizzate dalla board. Riprodurre le forme supportate dal motore e aggiungere fixture che controllino gli identificatori effettivamente riportati nei fatti."
+    },
+    {
+      "severity": "blocking",
+      "category": "architettura",
+      "location": "tools/impact_sources.py:318-328,368-377",
+      "evidence": "I percorsi relativi REPOS e la cache dei cloni remoti sono costruiti rispetto a folder, mentre tools/task.sh:6118-6123 e 6192-6196 li ancora al checkout principale dell'hub. Per un hub /p/hub aperto dalla worktree /p/hub.worktrees/task con mobile=../mobile, il lettore cerca /p/hub.worktrees/mobile anziché /p/mobile. Se la prima directory contiene un altro repository, i fatti vengono associati alla radice sbagliata. Risolvere l'ancora principale in sola lettura oppure dichiarare il fratello non risolvibile quando non è possibile determinarla. Coprire il caso con una worktree secondaria e due directory omonime."
+    },
+    {
+      "severity": "blocking",
+      "category": "qualita",
+      "location": "tools/impact_sources.py:209-232,262-264,386-387",
+      "evidence": "Un oggetto Git non regolare al percorso esatto tasks/<spec> viene ignorato durante l'enumerazione dei task. La conseguente lista vuota è trattata come insieme completo e genera zero osservato. Distinguere la directory realmente assente o vuota dall'oggetto non utilizzabile, rifiutando quest'ultimo con SourceError oppure producendo un fatto unavailable motivato. Aggiungere una fixture Git con symlink versionato al posto della directory dei task e snapshot senza righe."
+    }
+  ],
+  "verdict": "changes"
+}

@@ -2,11 +2,11 @@
 id: T-048-08
 spec: SPEC-048
 title: Confronto e consuntivo verificabile
-status: changes-requested
+status: in-progress
 owner: and5irons/worker04808@andferriw2
-claimed_at: 2026-12-21T17:31Z
+claimed_at: 2026-12-21T17:44Z
 branch: task/T-048-08-confronto-e-consuntivo-verificabile
-delivered_commit: 2afbe1d1a943dd7c9fb489479eb51e5f4810e590
+delivered_commit: 
 approved_commit: 
 review_round: 2
 criteria_format: ids
@@ -78,3 +78,4 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 - 2026-12-21T17:43Z — and5irons@andferriw2 — review changes 2afbe1d1a943dd7c9fb489479eb51e5f4810e590 — giro 2 — revisore and5irons/reviewer04808r2@andferriw2 — reviews/T-048-08/round-2.json — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=387279
 - 2026-12-21T17:43Z — and5irons@andferriw2 — escalation: serve una decisione umana per un nuovo giro
 - 2026-12-21T17:43Z — and5irons@andferriw2 — decisione umana: autorizzato giro 3 — Giro 3 coperto dall approvazione utente preventiva fino a quattro giri per task SPEC-048; controlli invariati.
+- 2026-12-21T17:44Z — and5irons/worker04808@andferriw2 — claim (era changes-requested)

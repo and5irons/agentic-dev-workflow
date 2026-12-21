@@ -170,6 +170,27 @@ with TemporaryDirectory() as temp:
     wboard['source']['commit'] = git(wal, 'rev-parse', 'HEAD')
     missing = load_sources(wal, wboard, SID).facts[1]
     assert missing.value is None and missing.quality == 'unavailable' and missing.reason
+    empty, empty_board = fixture(tmp / 'empty', 'sdd', [])
+    parent = write(empty, 'tasks', 'non è una directory')
+    git(empty, 'add', '--', 'tasks')
+    git(empty, 'commit', '-qm', 'tasks file ordinario')
+    file_commit = git(empty, 'rev-parse', 'HEAD')
+    parent.unlink()
+    parent.symlink_to('specs', target_is_directory=True)
+    git(empty, 'commit', '-qm', 'tasks symlink', '--', 'tasks')
+    link_commit = git(empty, 'rev-parse', 'HEAD')
+    parent.unlink()
+    write(empty, 'tasks/SPEC-002/other.md', 'altra spec')
+    git(empty, 'add', '--', 'tasks')
+    git(empty, 'commit', '-qm', 'solo task di altra spec')
+    for revision in (empty_board['source']['commit'], git(empty, 'rev-parse', 'HEAD')):
+        empty_board['source']['commit'] = revision
+        count = load_sources(empty, empty_board, SID).facts[0]
+        assert (count.kind, count.value, count.quality) == ('task_count', 0, 'observed')
+    for revision in (file_commit, link_commit):
+        empty_board['source']['commit'] = revision
+        reject(load_sources, empty, empty_board, SID)
+
     invalid_board = deepcopy(wboard)
     (wal / 'tasks').mkdir()
     (wal / 'tasks' / SID).symlink_to('../specs', target_is_directory=True)

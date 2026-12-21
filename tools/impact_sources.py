@@ -247,6 +247,10 @@ def read_version(root, commit: str, spec_id: str, *, deadline=None) -> Version:
         documents[path] = text
         return text
 
+    # Il filtro tasks/<spec> non mostra un eventuale blob al posto del padre.
+    parent = _git(root, deadline, 128, 'ls-tree', '-z', commit, '--', 'tasks')
+    if parent and not parent.startswith('040000 tree '):
+        raise SourceError('directory tasks non regolare')
     task_dir = 'tasks/' + spec_id
     objects = tree('specs', task_dir)
     # ls-tree -r elenca le foglie, non le directory.

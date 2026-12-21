@@ -15,6 +15,8 @@ else:
     import impact_sources as src
 
 GRAPH = 'graphify-out/graph.json'
+_LITERAL_ASSIGNMENT = re.compile(
+    r'''([A-Za-z_][A-Za-z_0-9]*)=([\w./@:+,-]*|'[^']*'|"[^"$`\\]*")(?:[ \t]+#.*)?''')
 
 
 class Node(NamedTuple):
@@ -166,6 +168,29 @@ def _graph_edges(data, repo, revision, scope, period, deadline, row_limit):
     return edges, omitted, len(nodes) + len(rows)
 
 
+def _historical_mono(root, commit, deadline):
+    """Solo il blob regolare di stato può dimostrare il default senza REPOS."""
+    if root is None or (root / '.git').is_symlink() or not src.SHA.fullmatch(commit):
+        return False
+    try:
+        entry = src._git(root, deadline, 128, 'ls-tree', '-z', commit, '--', '.taskflow')
+        if not entry.startswith(('100644 blob ', '100755 blob ')):
+            return False
+        config = src._git(root, deadline, src.MAX_DOCUMENT, 'cat-file', 'blob', commit + ':.taskflow')
+    except src.SourceError:
+        return False
+    # Accettare solo assegnazioni letterali, senza eseguire la configurazione
+    # né usare i suoi percorsi per accedere ad altri checkout.
+    for line in config.split('\n'):
+        line = line.strip(' \t')
+        if not line or line.startswith('#'):
+            continue
+        match = _LITERAL_ASSIGNMENT.fullmatch(line)
+        if not match or (match[1] == 'REPOS' and match[2] not in ('', "''", '""')):
+            return False
+    return True
+
+
 def collect_links(sources: src.Sources, *, version: Optional[src.Version] = None,
                   period='current', revisions: Optional[Mapping[str, str]] = None,
                   deadline=None) -> Links:
@@ -185,7 +210,18 @@ def collect_links(sources: src.Sources, *, version: Optional[src.Version] = None
         raise src.SourceError('specifica discordante')
     hub = sources.identity('hub')
     current = period == 'current' and version.commit == sources.version.commit
-    mono = not version.spec.get('repo') and not any(t.get('repo') for t in version.tasks.values())
+
+    def repo_field(record):
+        # load_sources può aver completato i campi con board e config correnti.
+        if not current:
+            record = src._fields(version.documents[record['document']])
+        return record.get('repo')
+
+    spec_repo = repo_field(version.spec)
+    task_repos = {tid: repo_field(task) for tid, task in version.tasks.items()}
+    default_hub = spec_repo == 'hub' or (
+        not current and not spec_repo and bool(task_repos) and not any(task_repos.values())
+        and _historical_mono(sources.repos['hub'].root, version.commit, deadline))
     nodes, edges, limits, scopes = {}, {}, [], {}
     for tid, task in version.tasks.items():
         start = Node(hub, tid)
@@ -198,9 +234,8 @@ def collect_links(sources: src.Sources, *, version: Optional[src.Version] = None
             fact = src.Fact(hub, period, 'depends_on', dep, 'relation', 'planned',
                             task['document'], version.commit, tasks=(tid, dep))
             edges[Link(start, Node(hub, dep), fact, 'declared')] = None
-        name = task.get('repo')
-        # Per lo storico non ricavare i nomi dei repository dalla configurazione odierna.
-        if not name and (version.spec.get('repo') == 'hub' or (not current and mono)):
+        name = task_repos[tid]
+        if not name and default_hub:
             name = 'hub'
         if (not isinstance(name, str) or not src.REPO.fullmatch(name)
                 or (current and name not in sources.repos)):

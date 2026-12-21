@@ -189,6 +189,50 @@ with TemporaryDirectory() as tmp:
     graph.parent.rmdir()
     graph.parent.symlink_to(target.parent, target_is_directory=True)
     unavailable(collect())
+    # Senza repo sui task, solo la spec esplicita o il mono-repo provato allo SHA
+    # consentono di attribuire i percorsi all'hub, anche cambiando checkout.
+    def plan(message):
+        git(hub, 'add', '--', '.taskflow', 'specs', 'tasks')
+        git(hub, 'commit', '-qm', message)
+        return read_version(hub, git(hub, 'rev-parse', 'HEAD'), SID)
+
+    for task in later.version.tasks.values():
+        path = task['document']
+        write(hub, path, ''.join(line for line in (hub / path).read_text().splitlines(True)
+                                 if not line.startswith('repo:')))
+    explicit = plan('repo hub sul manifest')
+    write(hub, f'specs/{SID}-demo.md', f'---\nid: {SID}\nstatus: frozen\n---\n')
+    ambiguous = plan('hub senza attribuzione')
+    board['source']['commit'] = ambiguous.commit
+    unresolved = load_sources(hub, board, SID)
+    assert set(unresolved.version.issues) == set(ambiguous.tasks)
+    write(hub, '.taskflow', 'BASE_BRANCH=develop\n# REPOS="mobile=../mobile"\n')
+    mono = plan('mono-repo')
+    today = load_sources(hub, board, SID)
+    assert today.version.tasks[A]['repo'] == 'hub'
+    write(hub, '.taskflow', 'REPOS=$(touch invoked)\n')
+    dynamic = plan('configurazione non letterale')
+    (hub / '.taskflow').unlink()
+    missing = plan('configurazione assente')
+    (hub / '.taskflow').symlink_to('BASE_BRANCH=develop')
+    symlink = plan('configurazione non regolare')
+    (hub / '.taskflow').unlink()
+    write(hub, '.taskflow', 'REPOS="mobile=../mobile"\n')
+
+    for period in ('freeze', 'closure'):
+        for version in (ambiguous, today.version, dynamic, missing, symlink):
+            result = links.collect_links(today, version=version, period=period)
+            assert {n.task for n in result.nodes} == set(version.tasks)
+            assert [e.fact.kind for e in result.edges] == ['depends_on']
+            assert {f.tasks for f in result.limits} == {(tid,) for tid in version.tasks}
+            assert all(f.kind == 'declared_path' and f.quality == 'unavailable' and f.reason
+                       and f.revision == version.commit and f.period == period for f in result.limits)
+        for version in (mono, explicit):
+            result = links.collect_links(unresolved, version=version, period=period)
+            paths = [e for e in result.edges if e.fact.kind == 'declared_path']
+            assert len(paths) == 3 and all(e.target.identity.repo == 'hub' for e in paths)
+            assert all(e.fact.revision == version.commit and e.fact.quality == 'planned' for e in paths)
+    assert not (hub / 'invoked').exists()
     assert sources == original and not (parent / 'invoked').exists()
-    print('AC-2 OK: piano intatto; grafi assenti, malformati, obsoleti, ambigui, non datati e storici; limiti, symlink e sola lettura')
+    print('AC-2 OK: piano intatto; attribuzione storica hub/mono-repo; grafi assenti, malformati, obsoleti, ambigui, non datati e storici; limiti, symlink e sola lettura')
 PY

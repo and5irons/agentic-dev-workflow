@@ -73,10 +73,19 @@ with TemporaryDirectory() as folder:
     for ext in ('java', 'kt', 'swift'):
         before['cleared.' + ext], after['cleared.' + ext] = 'class A {} class B {}', ''
         before['filled.' + ext], after['filled.' + ext] = '', 'class A {} class B {}'
-    unsupported_names = {'currency.java': '€', 'combining.java': '\u0301', 'connector.java': '\u203f'}
+    unsupported_names = {'currency.java': '€', 'connector.java': '\u203f', 'emoji.swift': '🚀',
+                         'format.swift': '\u200d', 'punctuation.kt': '-', 'ignorable.java': '\u0085',
+                         'colon.java': ':', 'constructor.swift': '()'}
+    for ext in ('java', 'kt', 'swift'):
+        unsupported_names['combining.' + ext] = '\u0301'
     for path, char in unsupported_names.items():
-        before[path] = f'class Foo{char}Bar {{}}'
-        after[path] = f'class Foo{char}Baz {{}}'
+        before[path] = f'class Cafe{char}Bar {{}}'
+        after[path] = f'class Cafe{char}Baz {{}}'
+    for ext, classes in (
+            ('java', 'class Café<T>{} class Next{}'),
+            ('kt', 'class Café(val id: Int):Base()\nclass Next:Base()\nclass Bare; class Last'),
+            ('swift', 'class Café:Base{}\nclass Next<T>{}')):
+        after['boundaries.' + ext] = 'class Block/* note */{}\nclass Line// note\n{}\n' + classes
     before['comments.java'] = 'class Generic<T>{} class Stable/* note */{}'
     after['comments.java'] = '  /* class Generic<T>{} */\n// class Stable{}\n'
     for path in ('broken.java', 'unsupported.kt', 'unsupported.swift', 'invalid.java'):
@@ -151,6 +160,11 @@ with TemporaryDirectory() as folder:
     for path in unsupported_names:
         assert not any(p == path for r, p, s in rows), path
     for ext in ('java', 'kt', 'swift'):
+        names = {'Block', 'Line', 'Café', 'Next'}
+        if ext == 'kt':
+            names.update({'Bare', 'Last'})
+        actual = {s: c.fact.value for (r, p, s), c in rows.items() if p == 'boundaries.' + ext}
+        assert actual == dict.fromkeys(names, 'added'), actual
         for path, status in (('cleared.' + ext, 'deleted'), ('filled.' + ext, 'added')):
             for name in ('A', 'B'):
                 change = rows['hub', path, name]
@@ -158,7 +172,7 @@ with TemporaryDirectory() as folder:
                 assert change.previous == (change.fact.identity if status == 'deleted' else None)
     for name in ('Generic', 'Stable'):
         assert rows['hub', 'comments.java', name].fact.value == 'deleted'
-    assert result.counts('integrated') == dict(added=18, modified=4, unchanged=6, deleted=14,
+    assert result.counts('integrated') == dict(added=32, modified=4, unchanged=6, deleted=14,
                                                renamed=5, configurations=3), result.counts('integrated')
     print('AC-1 OK: quattro linguaggi, corpi e identità qualificate, rinomine, omonimi, lato eliminato')
 
@@ -180,6 +194,10 @@ with TemporaryDirectory() as folder:
 
     def only(path):
         return replace(result.diff, deltas=[d for d in result.diff.deltas if d.identity.path == path])
+
+    for path in unsupported_names:
+        limited = collect_symbols(sources, only(path))
+        assert limited.counts('integrated')['modified'] is None and limited.limits, path
 
     repeated = only('config/app.json')
     repeated.deltas.append(replace(repeated.deltas[0], stage='approved'))

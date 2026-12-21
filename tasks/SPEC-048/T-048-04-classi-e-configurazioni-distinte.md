@@ -31,7 +31,7 @@ credit_source: estimated
 usage_breakdown: review|gpt-6.3-astra|165267|1970914|2.7421|6|0;worker|gpt-6.3-astra|137930|2350764|3.0166|6|0
 review_report: reviews/T-048-04/round-3.json
 review_model: gpt-6.3-astra
-authorized_review_round: 
+authorized_review_round: 4
 ---
 
 # T-048-04 — Classi e configurazioni distinte
@@ -83,3 +83,4 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 - 2026-12-21T17:12Z — and5irons@andferriw2 — deliver 173f76552e45d8ebde313e4729010869d2782c7f — owner and5irons/worker04804@andferriw2 — Giro 3: worker bash tests/test-impact-symbols.sh AC-1 e AC-2 OK, 192 casi simboli monetari Java, regressioni file svuotati e aggiunte inverse, cmp scaffold e git diff --check OK — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=39351
 - 2026-12-21T17:14Z — and5irons@andferriw2 — review changes 173f76552e45d8ebde313e4729010869d2782c7f — giro 3 — revisore and5irons/reviewer04804r3@andferriw2 — reviews/T-048-04/round-3.json — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=60147
 - 2026-12-21T17:14Z — and5irons@andferriw2 — escalation: serve una decisione umana per un nuovo giro
+- 2026-12-21T17:15Z — and5irons@andferriw2 — decisione umana: autorizzato giro 4 — Decisione utente: autorizzato giro 4 T-048-04 per validazione integrale identificatori e regressioni Java/Kotlin/Swift. Per il resto di SPEC-048 autorizzati fino a quattro giri per task, senza bypass dei controlli.

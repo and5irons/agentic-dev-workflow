@@ -2,11 +2,11 @@
 id: T-048-04
 spec: SPEC-048
 title: Classi e configurazioni distinte
-status: in-progress
+status: in-review
 owner: and5irons/worker04804@andferriw2
 claimed_at: 2026-12-21T16:50Z
 branch: task/T-048-04-classi-e-configurazioni-distinte
-delivered_commit: 
+delivered_commit: f3f0b5948cd78cb203b54094259a0e011509bb51
 approved_commit: 
 review_round: 1
 criteria_format: ids
@@ -21,14 +21,14 @@ walden_feature:
 walden_task:
 created_at: 2026-12-21T14:58Z
 review_mode: report
-delivery_base: 9d098e2d672ac6eff4ac6e6b15ec7d6124e87a31
+delivery_base: 234b41738928dc98f6e61a3b2b624cb84d14fa2d
 model: gpt-6.3-astra
-tokens: 106331
-cache_tokens: 1488285
-cost_usd: 2.1331
-credits: 213.31
+tokens: 143935
+cache_tokens: 1946325
+cost_usd: 2.8379
+credits: 283.79
 credit_source: estimated
-usage_breakdown: review|gpt-6.3-astra|45356|512508|0.7538|2|0;worker|gpt-6.3-astra|60975|975777|1.3793|2|0
+usage_breakdown: review|gpt-6.3-astra|45356|512508|0.7538|2|0;worker|gpt-6.3-astra|98579|1433817|2.0841|4|0
 review_report: reviews/T-048-04/round-1.json
 review_model: gpt-6.3-astra
 ---
@@ -73,3 +73,4 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 - 2026-12-21T16:50Z — and5irons@andferriw2 — review changes 23251221c9b5553daacc8e7c0fa162d6dbd9878a — giro 1 — revisore and5irons/reviewer04804@andferriw2 — reviews/T-048-04/round-1.json — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=45356
 - 2026-12-21T16:50Z — and5irons/worker04804@andferriw2 — claim (era changes-requested)
 - 2026-12-21T16:51Z — and5irons/worker04804@andferriw2 — preflight ok: git python3
+- 2026-12-21T16:53Z — and5irons@andferriw2 — deliver f3f0b5948cd78cb203b54094259a0e011509bb51 — owner and5irons/worker04804@andferriw2 — Giro 2: worker bash tests/test-impact-symbols.sh AC-1 e AC-2 OK, cmp scaffold e git diff --check OK — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=37604

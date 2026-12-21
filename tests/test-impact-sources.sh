@@ -58,8 +58,8 @@ def fixture(folder, engine, names):
         write(root, f'specs/{SID}/requirements.md', 'R1.AC1: <b>dato</b>')
         write(root, f'specs/{SID}/design.md', 'design originale')
     elif engine == 'walden':
-        extra = 'walden_feature: demo\nexternal_spec: .walden/specs/demo/\n'
-        write(root, '.walden/specs/demo/design.md', 'design Walden')
+        extra = 'walden_feature: Demo.v1\nexternal_spec: .walden/specs/Demo.v1/\n'
+        write(root, '.walden/specs/Demo.v1/design.md', 'design Walden')
     write(root, f'specs/{SID}-example.md', f'---\nid: {SID}\nstatus: frozen\n{extra}---\n')
     rows = []
     for i, name in enumerate(names, 1):
@@ -115,14 +115,42 @@ with TemporaryDirectory() as temp:
         assert board == original
         assert load_sources(root, board, SID).identity('mobile', 'shared', FILE, 'pkg.Same') == symbol
 
+    hub, snapshot = fixture(tmp / 'linked', 'sdd', ['hub', 'mobile', 'remote'])
+    dependencies = ['T-001-01', 'T-001-02']
+    snapshot['tasks'][2]['depends_on'] = dependencies
+    for i, value in enumerate(("[R1.AC1, 'R2.AC1']", '\n  - "R1.AC1"\n  - R2.AC1',
+                               'R1.AC1 R2.AC1 R1.AC1'), 1):
+        path = hub / f'tasks/{SID}/T-001-{i:02}-example.md'
+        fields = 'covers: ' + value
+        if i == 3:
+            fields += '\ndepends_on: T-001-01 T-001-02'
+        path.write_text(path.read_text().replace('covers: R1.AC1, R2.AC1', fields))
+    git(hub, 'commit', '-qm', 'forme Taskflow', '--', 'tasks')
+    snapshot['source']['commit'] = git(hub, 'rev-parse', 'HEAD')
+    linked = hub.parent / 'project.worktrees' / 'task'
+    git(hub, 'worktree', 'add', '-q', '--detach', str(linked))
+    cache = linked.parent / '.repos' / 'remote'
+    for repo in (cache, linked.parent / 'mobile', Path(str(linked) + '.worktrees') / '.repos' / 'remote'):
+        git(hub, 'init', '-q', str(repo))
+    before = fingerprint(hub.parent)
+    version = read_version(linked, snapshot['source']['commit'], SID)
+    assert version.tasks['T-001-03']['depends_on'] == dependencies
+    observed = load_sources(linked, snapshot, SID)
+    assert fingerprint(hub.parent) == before
+    assert observed.repos['hub'].root == linked
+    assert observed.repos['mobile'].root == hub.parent / 'mobile'
+    assert observed.repos['remote'].root == cache
+    assert observed.version.tasks['T-001-03']['depends_on'] == dependencies
+    assert [f.ac for f in observed.facts if f.unit == 'file'] == [('R1.AC1', 'R2.AC1')] * 3
+
     mono, legacy = fixture(tmp / 'legacy', 'legacy', [''])
     old = load_sources(mono, legacy, SID)
     assert old.version.spec['engine'] == 'legacy' and old.version.tasks[TASK]['repo'] == 'hub'
     assert old.repos['hub'].root == mono and len(old.version.documents) == 2
     wal, wboard = fixture(tmp / 'wal', 'walden', [])
-    local = '.walden/specs/demo/tasks.md'
+    local = '.walden/specs/Demo.v1/tasks.md'
     write(wal, local, 'solo locale')
-    (wal / '.walden/specs/demo/requirements.md').symlink_to(mono / f'specs/{SID}-example.md')
+    (wal / '.walden/specs/Demo.v1/requirements.md').symlink_to(mono / f'specs/{SID}-example.md')
     stub = write(tmp, 'walden', '#!/bin/sh\ntouch "' + str(tmp / 'invoked') + '"\nexit 1\n')
     stub.chmod(0o755)
     os.environ['PATH'] = str(tmp) + os.pathsep + os.environ['PATH']
@@ -130,18 +158,31 @@ with TemporaryDirectory() as temp:
     w = load_sources(wal, wboard, SID)
     assert w.version.spec['engine'] == 'walden' and w.local_documents == {local: 'solo locale'}
     assert local not in w.version.documents and local in w.version.issues and w.observed_at
-    assert w.version.documents['.walden/specs/demo/design.md'] == 'design Walden'
+    assert w.version.documents['.walden/specs/Demo.v1/design.md'] == 'design Walden'
     assert before == fingerprint(tmp) and not (tmp / 'invoked').exists()
     print('AC-1 OK: progetti e repo omonimi, hub, moduli, simboli, riferimenti, legacy/SDD/Walden, sola lettura')
 
     zero, partial = w.facts
     assert zero.value == 0 and zero.quality == 'observed' and zero.unit == 'task'
     assert partial.value == 1 and partial.quality == 'partial' and partial.reason and partial.unit == 'document'
-    git(wal, 'rm', '-q', '.walden/specs/demo/design.md')
+    git(wal, 'rm', '-q', '.walden/specs/Demo.v1/design.md')
     git(wal, 'commit', '-qm', 'allegati mancanti')
     wboard['source']['commit'] = git(wal, 'rev-parse', 'HEAD')
     missing = load_sources(wal, wboard, SID).facts[1]
     assert missing.value is None and missing.quality == 'unavailable' and missing.reason
+    invalid_board = deepcopy(wboard)
+    (wal / 'tasks').mkdir()
+    (wal / 'tasks' / SID).symlink_to('../specs', target_is_directory=True)
+    git(wal, 'add', '--', f'tasks/{SID}')
+    git(wal, 'commit', '-qm', 'symlink invece della directory task')
+    invalid_board['source']['commit'] = git(wal, 'rev-parse', 'HEAD')
+    reject(load_sources, wal, invalid_board, SID)
+    git(wal, 'rm', '-q', f'tasks/{SID}')
+    manifest = wal / f'specs/{SID}-example.md'
+    manifest.write_text(manifest.read_text().replace('Demo.v1', 'Demo..v1'))
+    git(wal, 'add', '--', 'specs')
+    git(wal, 'commit', '-qm', 'slug Walden non valido')
+    reject(read_version, wal, git(wal, 'rev-parse', 'HEAD'), SID)
     reject(replace, missing, reason='')
     reject(replace, zero, revision='')
     reject(replace, partial, value=0)

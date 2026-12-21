@@ -24,6 +24,7 @@ MAX_TOTAL = 8 * 1024 * 1024
 MAX_TASKS = 256
 MAX_ROWS = 20000
 MAX_REPOS = 128
+DEFAULT_TIMEOUT = 8
 SPEC = re.compile(r"SPEC-[0-9]{1,8}")
 SHA = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 REPO = re.compile(r"[a-zA-Z0-9_]{1,128}")
@@ -140,7 +141,7 @@ def read_local(root, path: str) -> str:
 
 
 def _git(root, deadline, limit, *args):
-    # Solo ls-tree e cat-file con argomenti costruiti qui. Non ereditare GIT_DIR,
+    # Solo letture Git con argomenti costruiti qui. Non ereditare GIT_DIR,
     # alternates, trace su file o configurazioni della sessione del chiamante.
     env = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
     env.update(GIT_OPTIONAL_LOCKS='0', GIT_NO_LAZY_FETCH='1', GIT_ALLOW_PROTOCOL='',
@@ -173,14 +174,31 @@ def _git(root, deadline, limit, *args):
 
 def _fields(text):
     fields = {}
+    covers = []
+    multiline = False
     lines = iter(text.splitlines())
-    if next(lines, '').rstrip() == '---':
+    if next(lines, '').strip() == '---':
         for line in lines:
-            if line.rstrip() == '---':
+            if line.strip() == '---':
+                if 'covers' in fields:
+                    fields['covers'] = list(dict.fromkeys(token for token in covers if token))
                 return fields
+            if multiline:
+                item = re.match(r'^\s+-\s+(.+)', line)
+                if item:
+                    covers.append(item.group(1).strip().strip("'\""))
+                    continue
+                multiline = False
             key, sep, value = line.partition(':')
-            if sep:
-                fields.setdefault(key, value.strip())
+            if not sep or line[0].isspace():
+                continue
+            key, value = key.strip(), value.strip()
+            fields.setdefault(key, value)
+            if key == 'covers':
+                multiline = not value
+                if value.startswith('[') and value.endswith(']'):
+                    value = value[1:-1]
+                covers.extend(part.strip("'\"") for part in re.split(r'[,\s]+', value))
     raise SourceError('front matter incompleto')
 
 
@@ -202,7 +220,7 @@ def read_version(root, commit: str, spec_id: str, *, deadline=None) -> Version:
     if (Path(root) / '.git').is_symlink():
         raise SourceError('directory Git non consentita')
     if deadline is None:
-        deadline = monotonic() + 8
+        deadline = monotonic() + DEFAULT_TIMEOUT
     documents, issues, tasks = {}, {}, {}
     remaining = MAX_TOTAL
 
@@ -229,7 +247,11 @@ def read_version(root, commit: str, spec_id: str, *, deadline=None) -> Version:
         documents[path] = text
         return text
 
-    objects = tree('specs', 'tasks/' + spec_id)
+    task_dir = 'tasks/' + spec_id
+    objects = tree('specs', task_dir)
+    # ls-tree -r elenca le foglie, non le directory.
+    if task_dir in objects:
+        raise SourceError('directory task non regolare')
     manifests = [p for p in objects if re.fullmatch(rf'specs/{spec_id}(?:-[^/]+)?\.md', p)]
     if len(manifests) != 1:
         raise SourceError('manifest assente o ambiguo')
@@ -246,9 +268,10 @@ def read_version(root, commit: str, spec_id: str, *, deadline=None) -> Version:
     if engine == 'sdd':
         paths = [f'specs/{spec_id}/{name}.md' for name in ('requirements', 'design')]
     elif engine == 'walden':
-        if not feature or not re.fullmatch('[a-z0-9][a-z0-9_-]{0,63}', feature):
+        if not feature or '..' in feature or not re.fullmatch('[A-Za-z0-9][A-Za-z0-9._-]*', feature):
             raise SourceError('feature Walden non valida')
-        paths = [f'.walden/specs/{feature}/{name}.md' for name in ('requirements', 'design', 'tasks')]
+        paths = [relative_path(f'.walden/specs/{feature}/{name}.md')
+                 for name in ('requirements', 'design', 'tasks')]
         objects.update(tree(*paths))
     else:
         paths = []
@@ -272,8 +295,8 @@ def read_version(root, commit: str, spec_id: str, *, deadline=None) -> Version:
             raise SourceError('task ambiguo o incoerente')
         task['document'] = path
         task['files'] = list(_files(text))
-        for key in ('covers', 'depends_on'):
-            task[key] = [s.strip() for s in task.get(key, '').split(',') if s.strip()]
+        task.setdefault('covers', [])
+        task['depends_on'] = task.get('depends_on', '').replace(',', ' ').split()
         items += sum(len(task[k]) for k in ('files', 'covers', 'depends_on'))
         if items > MAX_ROWS:
             raise SourceError('troppi riferimenti')
@@ -281,7 +304,20 @@ def read_version(root, commit: str, spec_id: str, *, deadline=None) -> Version:
     return Version(commit, spec, tasks, documents, issues)
 
 
-def _repos(root, board_repos, base):
+def _main_checkout(root, deadline):
+    # Come main_checkout in task.sh: la prima worktree ancora REPOS e la cache.
+    try:
+        listing = _git(root, deadline, MAX_DOCUMENT, 'worktree', 'list', '--porcelain', '-z')
+        key, _, path = listing.split('\0', 1)[0].partition(' ')
+        main = Path(path)
+        if key == 'worktree' and main.is_absolute() and main.resolve(strict=True) == main:
+            return main
+    except (SourceError, OSError, RuntimeError, ValueError):
+        pass
+    return None
+
+
+def _repos(root, board_repos, base, deadline):
     # Solo il checkout configurato può autorizzare altre radici, mai uno SHA
     # storico, un campo del task, un URL esterno o uno script della dashboard.
     config = {}
@@ -304,6 +340,7 @@ def _repos(root, board_repos, base):
         if not src or name in locations or len(locations) >= MAX_REPOS:
             raise SourceError('mappatura REPOS non valida')
         locations[name] = src
+    main = _main_checkout(root, deadline) if locations else None
     bases = {}
     for item in board_repos:
         name = item.get('name')
@@ -316,14 +353,17 @@ def _repos(root, board_repos, base):
         branch = bases.get(name) or config.get('BASE_BRANCH_' + name) or config.get('BASE_BRANCH', '')
         src = locations.get(name)
         target = None
-        if src:
-            if not Path(src).is_absolute() and (re.match(r'^[^/]+:', src) or '://' in src):
-                candidate = Path(str(root) + '.worktrees') / '.repos' / name
+        if src and (main is not None or Path(src).is_absolute()):
+            if Path(src).is_absolute():
+                candidate = Path(os.path.abspath(src))
+            elif re.match(r'^[^/]+:', src) or '://' in src:
+                candidate = Path(str(main) + '.worktrees') / '.repos' / name
             else:
-                candidate = Path(os.path.abspath(root / src))
+                candidate = Path(os.path.abspath(main / src))
             try:
                 git_dir = candidate / '.git'
                 if (candidate.resolve(strict=True) == candidate and not candidate.samefile(root)
+                        and (main is None or not candidate.samefile(main))
                         and not git_dir.is_symlink() and git_dir.is_dir()):
                     target = candidate
             except (OSError, RuntimeError, ValueError):
@@ -367,6 +407,8 @@ def load_sources(folder, board: dict, spec_id: str, *, deadline=None) -> Sources
         raise SourceError('riferimento di stato assente')
     root = Path(folder).resolve()
     project = hashlib.sha256(os.fsencode(root)).hexdigest()
+    if deadline is None:
+        deadline = monotonic() + DEFAULT_TIMEOUT
     version = read_version(root, source.get('commit'), spec_id, deadline=deadline)
     version.spec = {**copy(specs[0]), **version.spec}
     if (len(tasks) != len(version.tasks) or specs[0].get('tasks_total', len(tasks)) != len(tasks)
@@ -374,7 +416,7 @@ def load_sources(folder, board: dict, spec_id: str, *, deadline=None) -> Sources
             or set(version.tasks) != {t['id'] for t in tasks}):
         raise SourceError('task discordanti tra board e revisione')
     repos = _repos(root, copy(_rows(board, 'repos', MAX_REPOS)) if 'repos' in board else [],
-                   source.get('base_ref'))
+                   source.get('base_ref'), deadline)
     result = Sources(project, source, version, repos, [], {}, datetime.now(timezone.utc).isoformat())
     # Gli allegati mancanti allo SHA restano tali anche se presenti nel checkout.
     if version.spec['engine'] == 'walden':

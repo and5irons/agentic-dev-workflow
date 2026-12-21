@@ -31,6 +31,7 @@ credit_source: estimated
 usage_breakdown: review|gpt-6.3-astra|143729|2345115|2.6822|4|0;worker|gpt-6.3-astra|137419|2412269|3.0392|4|0
 review_report: reviews/T-048-01/round-2.json
 review_model: gpt-6.3-astra
+authorized_review_round: 3
 ---
 
 # T-048-01 — Contratto di impatto e fonti locali
@@ -76,3 +77,4 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 - 2026-12-21T15:31Z — and5irons@andferriw2 — deliver fe09d692e507f5dd3282af228add65326b46bf15 — owner and5irons/worker04801@andferriw2 — Round 2: worker conferma bash tests/test-impact-sources.sh, cmp copie, git diff --check superati incluse regressioni sui 4 rilievi. — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=43793
 - 2026-12-21T15:55Z — and5irons@andferriw2 — review changes fe09d692e507f5dd3282af228add65326b46bf15 — giro 2 — revisore and5irons/reviewer04801r2@andferriw2 — reviews/T-048-01/round-2.json — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=74800
 - 2026-12-21T15:55Z — and5irons@andferriw2 — escalation: serve una decisione umana per un nuovo giro
+- 2026-12-21T16:11Z — and5irons@andferriw2 — decisione umana: autorizzato giro 3 — Autorizzazione esplicita utente per il terzo giro: correggere il falso zero con tasks non directory, aggiungere test di regressione e rieseguire la revisione indipendente.

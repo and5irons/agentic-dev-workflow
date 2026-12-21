@@ -4,11 +4,11 @@ spec: SPEC-048
 title: Classi e configurazioni distinte
 status: in-progress
 owner: and5irons/worker04804@andferriw2
-claimed_at: 2026-12-21T17:09Z
+claimed_at: 2026-12-21T17:15Z
 branch: task/T-048-04-classi-e-configurazioni-distinte
 delivered_commit: 
 approved_commit: 
-review_round: 2
+review_round: 3
 criteria_format: ids
 depends_on: T-048-03
 covers: R3.AC2
@@ -21,17 +21,17 @@ walden_feature:
 walden_task:
 created_at: 2026-12-21T14:58Z
 review_mode: report
-delivery_base: 234b41738928dc98f6e61a3b2b624cb84d14fa2d
+delivery_base: f6f7c6fc3e8806edbff0942f86781003b8fc1ce0
 model: gpt-6.3-astra
-tokens: 203699
-cache_tokens: 2607104
-cost_usd: 3.8030
-credits: 380.30
+tokens: 303197
+cache_tokens: 4321678
+cost_usd: 5.7587
+credits: 575.87
 credit_source: estimated
-usage_breakdown: review|gpt-6.3-astra|105120|1173287|1.7189|4|0;worker|gpt-6.3-astra|98579|1433817|2.0841|4|0
-review_report: reviews/T-048-04/round-2.json
+usage_breakdown: review|gpt-6.3-astra|165267|1970914|2.7421|6|0;worker|gpt-6.3-astra|137930|2350764|3.0166|6|0
+review_report: reviews/T-048-04/round-3.json
 review_model: gpt-6.3-astra
-authorized_review_round: 3
+authorized_review_round: 4
 ---
 
 # T-048-04 — Classi e configurazioni distinte
@@ -80,3 +80,9 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 - 2026-12-21T17:08Z — and5irons@andferriw2 — decisione umana: autorizzato giro 3 — Autorizzazione esplicita utente al terzo giro: correggere gli identificatori Java troncati e le eliminazioni nei file svuotati, con test di regressione e revisione indipendente.
 - 2026-12-21T17:09Z — and5irons/worker04804@andferriw2 — claim (era changes-requested)
 - 2026-12-21T17:09Z — and5irons/worker04804@andferriw2 — preflight ok: git python3
+- 2026-12-21T17:12Z — and5irons@andferriw2 — deliver 7a0e6dd6774bcf523c78191c6c649386b7b55a0f — owner and5irons/worker04804@andferriw2 — Giro 3: worker bash tests/test-impact-symbols.sh AC-1 e AC-2 OK, 192 casi simboli monetari Java, regressioni file svuotati e aggiunte inverse, cmp scaffold e git diff --check OK — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=39351
+- 2026-12-21T17:14Z — and5irons@andferriw2 — review changes 7a0e6dd6774bcf523c78191c6c649386b7b55a0f — giro 3 — revisore and5irons/reviewer04804r3@andferriw2 — reviews/T-048-04/round-3.json — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=60147
+- 2026-12-21T17:14Z — and5irons@andferriw2 — escalation: serve una decisione umana per un nuovo giro
+- 2026-12-21T17:15Z — and5irons@andferriw2 — decisione umana: autorizzato giro 4 — Decisione utente: autorizzato giro 4 T-048-04 per validazione integrale identificatori e regressioni Java/Kotlin/Swift. Per il resto di SPEC-048 autorizzati fino a quattro giri per task, senza bypass dei controlli.
+- 2026-12-21T17:15Z — and5irons/worker04804@andferriw2 — claim (era changes-requested)
+- 2026-12-21T17:16Z — and5irons/worker04804@andferriw2 — preflight ok: git python3

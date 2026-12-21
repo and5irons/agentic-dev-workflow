@@ -1,13 +1,13 @@
 {
   "task": "T-048-06",
   "round": 2,
-  "sha": "c9655a4641e7a98a5cca86fec85d3546432c6239",
+  "sha": "91201879877a5afece95c51d7452f55f36222d7f",
   "reviewer": "and5irons/reviewer04806r2@andferriw2",
   "criteria": [
     {
       "id": "AC-1",
       "outcome": "passato",
-      "evidence": "Verificati HEAD del checkout separato, SPEC-048 frozen, dipendenza T-048-01 done e intervallo 8b0447d25f2117f615fe80dedc4cfa62a15db2fa..c9655a4641e7a98a5cca86fec85d3546432c6239. Esaminati integralmente i tre file modificati tramite range.diff, la correzione in fix.diff, tools/impact_sources.py e i contratti pertinenti di tools/task.sh. Replica del supervisore su git archive dello SHA consegnato, documentata in /tmp/review048r2.2uPJxHcz/06/prove.txt: bash tests/test-impact-evidence.sh exit 0, AC-1 OK; cmp tools/impact_evidence.py scaffold/common/tools/impact_evidence.py exit 0. Chiusi entrambi i rilievi bloccanti del giro 1: tools/impact_evidence.py:98-125 richiede il marcatore di elenco per gli AC SDD, coerentemente con tools/task.sh:1329-1331,1896-1898, mantenendo separato Walden; alle righe 288-299 entrambe le emissioni PR usano integration_commit validato senza ripiegare sullo SHA consegnato. Le regressioni in tests/test-impact-evidence.sh:70-109 verificano AC scoperto anche in presenza di prosa, referto obsoleto con ID, giro e fonte, SHA distinto della PR pendente o chiusa e SHA assente o invalido, blocco fallito e conferma obbligatoria assente. Modello effettivo: gpt-6.3-astra."
+      "evidence": "Verificati HEAD del checkout separato, SPEC-048 frozen, dipendenza T-048-01 done e intervallo 8b0447d25f2117f615fe80dedc4cfa62a15db2fa..91201879877a5afece95c51d7452f55f36222d7f. Esaminati integralmente i tre file modificati tramite range.diff, la correzione in fix.diff, tools/impact_sources.py e i contratti pertinenti di tools/task.sh. Replica del supervisore su git archive dello SHA consegnato, documentata in /tmp/review048r2.2uPJxHcz/06/prove.txt: bash tests/test-impact-evidence.sh exit 0, AC-1 OK; cmp tools/impact_evidence.py scaffold/common/tools/impact_evidence.py exit 0. Chiusi entrambi i rilievi bloccanti del giro 1: tools/impact_evidence.py:98-125 richiede il marcatore di elenco per gli AC SDD, coerentemente con tools/task.sh:1329-1331,1896-1898, mantenendo separato Walden; alle righe 288-299 entrambe le emissioni PR usano integration_commit validato senza ripiegare sullo SHA consegnato. Le regressioni in tests/test-impact-evidence.sh:70-109 verificano AC scoperto anche in presenza di prosa, referto obsoleto con ID, giro e fonte, SHA distinto della PR pendente o chiusa e SHA assente o invalido, blocco fallito e conferma obbligatoria assente. Modello effettivo: gpt-6.3-astra."
     },
     {
       "id": "AC-2",

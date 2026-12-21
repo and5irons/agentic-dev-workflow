@@ -7,8 +7,8 @@ owner: and5irons/worker04806@andferriw2
 claimed_at: 2026-12-21T16:31Z
 branch: task/T-048-06-evidenze-e-gate-di-chiusura
 delivered_commit: c9655a4641e7a98a5cca86fec85d3546432c6239
-approved_commit: 
-review_round: 1
+approved_commit: c9655a4641e7a98a5cca86fec85d3546432c6239
+review_round: 2
 criteria_format: ids
 depends_on: T-048-01
 covers: R4.AC1
@@ -23,13 +23,13 @@ created_at: 2026-12-21T14:58Z
 review_mode: report
 delivery_base: 8b0447d25f2117f615fe80dedc4cfa62a15db2fa
 model: gpt-6.3-astra
-tokens: 176958
-cache_tokens: 1661170
-cost_usd: 2.9891
-credits: 298.91
+tokens: 232830
+cache_tokens: 2140870
+cost_usd: 3.8215
+credits: 382.15
 credit_source: estimated
-usage_breakdown: review|gpt-6.3-astra|70281|413525|0.9871|1|0;worker|gpt-6.3-astra|106677|1247645|2.0020|2|0
-review_report: reviews/T-048-06/round-1.json
+usage_breakdown: review|gpt-6.3-astra|126153|893225|1.8195|3|0;worker|gpt-6.3-astra|106677|1247645|2.0020|2|0
+review_report: reviews/T-048-06/round-2.json
 review_model: gpt-6.3-astra
 ---
 
@@ -75,3 +75,4 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 - 2026-12-21T16:31Z — and5irons/worker04806@andferriw2 — claim (era changes-requested)
 - 2026-12-21T16:31Z — and5irons/worker04806@andferriw2 — preflight ok: git python3
 - 2026-12-21T16:36Z — and5irons@andferriw2 — deliver c9655a4641e7a98a5cca86fec85d3546432c6239 — owner and5irons/worker04806@andferriw2 — Giro 2, regressioni round 1: worker bash tests/test-impact-evidence.sh AC-1 e AC-2 OK, cmp scaffold e git diff --check OK — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=30854
+- 2026-12-21T16:40Z — and5irons@andferriw2 — review approve c9655a4641e7a98a5cca86fec85d3546432c6239 — giro 2 — revisore and5irons/reviewer04806r2@andferriw2 — reviews/T-048-06/round-2.json — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=55872

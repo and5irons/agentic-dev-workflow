@@ -28,7 +28,11 @@ class Symbols(NamedTuple):
     diff: git.ImpactDiff
     classes: Tuple[Change, ...]
     configurations: dict[src.Identity, Tuple[Change, ...]]
-    limits: Tuple[src.Fact, ...]
+    unclassified: Tuple[Change, ...]
+
+    @property
+    def limits(self) -> Tuple[src.Fact, ...]:
+        return tuple(c.fact for c in self.unclassified)
 
     def counts(self, stage: str):
         """Subtotali osservati per stadio, mai uno zero da copertura incompleta."""
@@ -36,7 +40,8 @@ class Symbols(NamedTuple):
             raise src.SourceError('stadio del diff non valido')
         rows = [c.fact for c in self.classes if c.delta.stage == stage]
         counts = Counter(f.value for f in rows)
-        partial = self.diff.issues or self.limits or any(f.quality == 'partial' for f in rows)
+        limited = any(c.delta.stage == stage for c in self.unclassified)
+        partial = self.diff.issues or limited or any(f.quality == 'partial' for f in rows)
         result = {key: counts[key] or (None if partial else 0)
                   for key in ('added', 'modified', 'unchanged', 'deleted', 'renamed')}
         files = sum(any(c.delta.stage == stage for c in items) for items in self.configurations.values())
@@ -79,7 +84,7 @@ def _python(text):
     return out
 
 
-_TOKEN = re.compile(r'''\s+|//[^\r\n]*|/\*|"""|"(?:\\.|[^"\\\r\n])*"|'(?:\\.|[^'\\\r\n])*'|\w+|.''')
+_TOKEN = re.compile(r'''\s+|//[^\r\n]*|/\*|"""|"(?:\\.|[^"\\\r\n])*"|'(?:\\.|[^'\\\r\n])*'|[\w$]+|.''')
 _MODIFIERS = set('public private protected internal open final abstract sealed data static strictfp'.split())
 _UNSUPPORTED = 'sintassi o dichiarazione non supportata'
 _LOCAL = 'riconoscimento locale di classi di primo livello, non inventario compilato'
@@ -124,6 +129,11 @@ def _top_level(text, language):
     return tokens
 
 
+def _identifier(word, language):
+    # Il dollaro è valido anche all'inizio di un identificatore Java.
+    return (word.replace('$', '_') if language == 'java' else word).isidentifier()
+
+
 def _braces(text, language):
     tokens = _top_level(text, language)
     words = [token[0] for token in tokens]
@@ -141,7 +151,7 @@ def _braces(text, language):
                 i += 1
             if kind == 'package':
                 parts = words[start:i]
-                if len(parts) % 2 == 0 or not all(p.isidentifier() if k % 2 == 0 else p == '.'
+                if len(parts) % 2 == 0 or not all(_identifier(p, language) if k % 2 == 0 else p == '.'
                                                  for k, p in enumerate(parts)):
                     raise src.SourceError(_UNSUPPORTED)
                 package = ''.join(parts) + '.'
@@ -149,11 +159,17 @@ def _braces(text, language):
         start = tokens[i][1]
         while i < len(words) and words[i] in _MODIFIERS:
             i += 1
-        if i + 1 >= len(words) or words[i] != 'class' or not words[i+1].isidentifier():
+        if i + 1 >= len(words) or words[i] != 'class' or not _identifier(words[i+1], language):
             raise src.SourceError(_UNSUPPORTED)
         name, left, right = tokens[i+1]
         i += 2
         while i < len(words) and words[i] not in ('{}', ';', 'class') and words[i] not in _MODIFIERS:
+            # Senza blocco Kotlin, non annettere alla classe una dichiarazione
+            # successiva (es. typealias) o il suo modificatore non riconosciuto.
+            if (language == 'kt' and words[i] not in ('()', ':', '<', 'where')
+                    and words[i-1] not in (':', ',', '<')
+                    and re.search(r'[\r\n]', text[tokens[i-1][2]:tokens[i][1]])):
+                break
             if words[i] in ('object', 'interface', 'enum', 'struct', 'extension', 'fun', 'val', 'var', '@'):
                 raise src.SourceError(_UNSUPPORTED)
             i += 1
@@ -222,7 +238,7 @@ def collect_symbols(sources: src.Sources, diff: Optional[git.ImpactDiff] = None,
         deadline = monotonic() + src.DEFAULT_TIMEOUT
     if diff is None:
         diff = git.read_diff(sources, deadline=deadline)
-    classes, configs, limits = [], defaultdict(list), []
+    classes, configs, unclassified = [], defaultdict(list), []
     remaining = src.MAX_TOTAL
     for delta in diff.deltas:
         if delta.identity != sources.identity(delta.identity.repo, path=(delta.new or delta.old).path):
@@ -255,8 +271,9 @@ def collect_symbols(sources: src.Sources, diff: Optional[git.ImpactDiff] = None,
                 raise src.SourceError('budget di analisi esaurito')
         except (ValueError, SyntaxError, RecursionError, OverflowError) as exc:
             reason = str(exc) if isinstance(exc, src.SourceError) else 'sintassi non analizzabile'
-            limits.append(src.Fact(identity, period, 'unclassified', None, 'class', 'unavailable',
-                                   delta.source, delta.after, reason, delta.tasks))
+            fact = src.Fact(identity, period, 'unclassified', None, 'class', 'unavailable',
+                            delta.source, delta.after, reason, delta.tasks)
+            unclassified.append(Change(fact, delta, _identity(delta, delta.old) if delta.old else None))
             continue
         for old_name, new_name, status, reason in changes:
             previous = _identity(delta, delta.old, old_name) if old_name else None
@@ -266,4 +283,4 @@ def collect_symbols(sources: src.Sources, diff: Optional[git.ImpactDiff] = None,
             fact = src.Fact(key, period, 'class', status, 'class', 'partial' if reason else 'observed',
                             'ast' if language == 'py' else language, delta.after, reason, delta.tasks)
             classes.append(Change(fact, delta, previous))
-    return Symbols(diff, tuple(classes), {k: tuple(v) for k, v in configs.items()}, tuple(limits))
+    return Symbols(diff, tuple(classes), {k: tuple(v) for k, v in configs.items()}, tuple(unclassified))

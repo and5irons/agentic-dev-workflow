@@ -72,6 +72,9 @@ with TemporaryDirectory() as folder:
     before, after = fixture(False), fixture(True)
     before.update({'old/a.py': 'class Move: pass\n', 'removed.py': 'class A: pass\nclass B: pass\n',
                    'config/app.json': '{"private_key":"oldSecret"}',
+                   'alias.kt': 'class A\ntypealias Id = Int\nclass B',
+                   'modifier.kt': 'class A\nvalue class Id(val raw: Int)',
+                   'dollar.java': 'package app$demo; class Foo$Bar {} class $Stable {}',
                    'ambiguous.py': 'class One: pass\nclass Two: pass\n',
                    'bad.py': 'class Broken(:\n', 'old.json': '{"private_key":"movedSecret"}'})
     after.update({'old/a.py': None, 'new/a.py': before['old/a.py'], 'removed.py': None,
@@ -83,6 +86,9 @@ with TemporaryDirectory() as folder:
                   'unsupported.swift': 'struct Record {}', 'unsupported.kt': 'object Singleton {}',
                   'fake.java': 'class Real { String x = "} class Fake {"; }',
                   'data.kt': 'data class Row(val id: Int)\nclass Empty\n',
+                  'alias.kt': 'class A\ntypealias Id = String\nclass B',
+                  'modifier.kt': 'class A\nclass Id(val raw: Int)',
+                  'dollar.java': 'package app$demo; class Foo$Baz {} class $Stable {}',
                   'ambiguous.py': 'class Three: pass\nclass Four: pass\n',
                   'json': 'nessun suffisso', 'plain.py': 'flag = True\n'})
     hub = delta(root, before, after)
@@ -126,8 +132,12 @@ with TemporaryDirectory() as folder:
         assert rows['hub', 'extra.py', name + '.Inner'].fact.value == 'added'
     assert {s for r, p, s in rows if p == 'data.kt'} == {'Row', 'Empty'}
     assert {s for r, p, s in rows if p == 'fake.java'} == {'Real'}
-    assert result.counts('integrated') == dict(added=12, modified=4, unchanged=5, deleted=6,
-                                               renamed=4, configurations=3), result.counts('integrated')
+    assert not {p for r, p, s in rows}.intersection({'alias.kt', 'modifier.kt'})
+    renamed = rows['hub', 'dollar.java', 'app$demo.Foo$Baz']
+    assert renamed.previous.symbol == 'app$demo.Foo$Bar' and renamed.fact.value == 'renamed'
+    assert rows['hub', 'dollar.java', 'app$demo.$Stable'].fact.value == 'unchanged'
+    assert result.counts('integrated') == dict(added=12, modified=4, unchanged=6, deleted=6,
+                                               renamed=5, configurations=3), result.counts('integrated')
     print('AC-1 OK: quattro linguaggi, corpi e identità qualificate, rinomine, omonimi, lato eliminato')
 
     assert {(i.repo, i.path) for i in result.configurations} == {
@@ -141,7 +151,7 @@ with TemporaryDirectory() as folder:
     assert not any(s in repr(result) for s in ('Secret', 'private_key', 'same payload', 'NotCommitted'))
     assert {f.identity.path for f in result.limits} == {'bad.py', 'opaque.xyz', 'local.py', 'duplicate.py',
                                                         'broken.java', 'unsupported.kt', 'unsupported.swift',
-                                                        'json', 'ambiguous.py'}
+                                                        'json', 'ambiguous.py', 'alias.kt', 'modifier.kt'}
     assert all(f.value is None and f.quality == 'unavailable' and f.reason for f in result.limits)
     assert not {f.identity.path for f in result.limits}.intersection(p for r, p, s in rows)
 
@@ -154,10 +164,19 @@ with TemporaryDirectory() as folder:
     assert len(grouped.configurations) == 2 and grouped.counts('approved')['configurations'] == 1
     assert grouped.counts('integrated')['configurations'] == 2
     assert all(c.fact.period == 'closure' for group in grouped.configurations.values() for c in group)
-    for path in ('bad.py', 'unsupported.kt', 'opaque.xyz', 'ambiguous.py'):
+    for path in ('bad.py', 'unsupported.kt', 'opaque.xyz', 'ambiguous.py', 'alias.kt', 'modifier.kt'):
         limited = collect_symbols(sources, only(path))
         assert limited.counts('integrated')['added'] is None and limited.limits
-    assert collect_symbols(sources, only('plain.py')).counts('integrated')['added'] == 0
+    mixed = only('plain.py')
+    opaque = replace(only('opaque.xyz').deltas[0], stage='delivered')
+    mixed.deltas.append(opaque)
+    staged = collect_symbols(sources, mixed)
+    assert staged.counts('integrated') == dict(added=0, modified=0, unchanged=0, deleted=0,
+                                               renamed=0, configurations=0)
+    assert staged.counts('delivered') == dict(added=None, modified=None, unchanged=None, deleted=None,
+                                              renamed=None, configurations=0)
+    limit, = staged.unclassified
+    assert limit.delta == opaque and staged.limits == (limit.fact,) and limit.fact.reason
     expired = collect_symbols(sources, only('extra.py'), deadline=0)
     assert expired.limits and not expired.classes
     missing = collect_symbols(sources, git.ImpactDiff({}, [], {'T-001-03': 'fonte assente'}))

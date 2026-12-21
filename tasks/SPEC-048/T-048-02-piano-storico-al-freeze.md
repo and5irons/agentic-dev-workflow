@@ -7,8 +7,8 @@ owner: and5irons/worker04802@andferriw2
 claimed_at: 2026-12-21T16:16Z
 branch: task/T-048-02-piano-storico-al-freeze
 delivered_commit: 497b2cfd2fcf689833e71370bd32e944fa4a9370
-approved_commit: 
-review_round:
+approved_commit: 497b2cfd2fcf689833e71370bd32e944fa4a9370
+review_round: 1
 criteria_format: ids
 depends_on: T-048-01
 covers: R2.AC2
@@ -23,12 +23,14 @@ created_at: 2026-12-21T14:58Z
 review_mode: report
 delivery_base: 3bef0a2fa7f881ceaa443a9b57b322d408905e96
 model: gpt-6.3-astra
-tokens: 58776
-cache_tokens: 1025562
-cost_usd: 1.2869
-credits: 128.69
+tokens: 124052
+cache_tokens: 1516291
+cost_usd: 2.2524
+credits: 225.24
 credit_source: estimated
-usage_breakdown: worker|gpt-6.3-astra|58776|1025562|1.2869|2|0
+usage_breakdown: review|gpt-6.3-astra|65276|490729|0.9655|2|0;worker|gpt-6.3-astra|58776|1025562|1.2869|2|0
+review_report: reviews/T-048-02/round-1.json
+review_model: gpt-6.3-astra
 ---
 
 # T-048-02 — Piano storico al freeze
@@ -68,3 +70,4 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 - 2026-12-21T16:16Z — and5irons/worker04802@andferriw2 — claim (era todo)
 - 2026-12-21T16:16Z — and5irons/worker04802@andferriw2 — preflight ok: git python3
 - 2026-12-21T16:26Z — and5irons@andferriw2 — deliver 497b2cfd2fcf689833e71370bd32e944fa4a9370 — owner and5irons/worker04802@andferriw2 — Worker: bash tests/test-impact-history.sh AC-1 e AC-2 OK, cmp scaffold OK, git diff --check OK — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=58776
+- 2026-12-21T16:29Z — and5irons@andferriw2 — review approve 497b2cfd2fcf689833e71370bd32e944fa4a9370 — giro 1 — revisore and5irons/reviewer04802@andferriw2 — reviews/T-048-02/round-1.json — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=65276

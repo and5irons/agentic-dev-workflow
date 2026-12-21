@@ -1,0 +1,33 @@
+{
+  "task": "T-048-01",
+  "round": 2,
+  "sha": "0566530c322431399c0005d461aac4fadc04b803",
+  "reviewer": "and5irons/reviewer04801r2@andferriw2",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Il supervisore ha replicato su git archive dello SHA consegnato, in spazio temporaneo, bash tests/test-impact-sources.sh e cmp tools/impact_sources.py scaffold/common/tools/impact_sources.py: entrambi exit 0. Esaminati integralmente i tre file del diff 73aa00df1babbd7b8f294c335ac28c4d77ed9621..0566530c322431399c0005d461aac4fadc04b803 e confrontati i parser e la risoluzione delle radici con tools/task.sh. Chiusi i primi tre rilievi del giro 1: tools/impact_sources.py:271 accetta Demo.v1 conservando il rifiuto dei punti consecutivi; le righe 175-201 e 299 normalizzano covers inline, multilinea e separati da spazi, nonché depends_on multipli; le righe 307-317 e 343-362 ancorano percorsi relativi e cache al checkout principale dell'hub. Le fixture in tests/test-impact-sources.sh:81-163 verificano identità distinte fra progetti, repository, moduli e simboli omonimi, riferimenti ai task, worktree secondaria con directory omonime, compatibilità legacy/SDD/Walden locale, immutabilità della board e assenza di invocazioni Walden."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "fallito",
+      "evidence": "Replica del supervisore nello stesso archivio temporaneo: bash tests/test-impact-sources.sh exit 0 e cmp tools/impact_sources.py scaffold/common/tools/impact_sources.py exit 0. Le fixture confermano limiti, rifiuto di traversal e symlink locali, revisione di stato, zero completo, parziale e null motivato. Il quarto rilievo del giro 1 è risolto per il percorso esatto tasks/SPEC-001, ma non per la sua directory padre. Nella prova integrativa richiesta al supervisore, documentata in /tmp/review04801r2.0naGem0C/tasks-file.txt, con fixture SDD alla revisione 35d15a721fc9ff82d4bfeff95a6dd3efb6ea724e e board tasks_total=0, tasks=[], git ls-tree HEAD -- tasks conferma un blob 100644 al posto della directory tasks. git ls-tree -r HEAD -- specs tasks/SPEC-001 restituisce soltanto i tre documenti della spec. load_sources produce comunque task_count con value=0, quality=observed e reason vuoto. La fonte non utilizzabile viene quindi ancora confusa con un insieme completo vuoto, in contrasto con R2.AC1."
+    }
+  ],
+  "quality_findings": [
+    {
+      "severity": "blocking",
+      "category": "qualita",
+      "location": "tools/impact_sources.py:250-254,428-429",
+      "evidence": "Il controllo introdotto per il quarto rilievo verifica esclusivamente task_dir in objects. La query ricorsiva limitata a tasks/<spec> non restituisce un blob al percorso padre tasks, come confermato dalla replica integrativa del supervisore. Ne consegue un falso zero osservato. Verificare esplicitamente anche il tipo dell'oggetto tasks alla revisione richiesta con una lettura Git non ricorsiva e limitata, distinguendo l'assenza legittima da un oggetto presente che non sia una directory. In quest'ultimo caso rifiutare la fonte con SourceError oppure produrre un fatto unavailable motivato. Aggiungere la fixture con blob versionato al posto di tasks, mantenere il caso valido senza task e aggiornare identicamente la copia scaffold."
+    },
+    {
+      "severity": "advisory",
+      "category": "architettura",
+      "location": "tools/impact_sources.py:364-369",
+      "evidence": "La risoluzione dei fratelli richiede che .git sia una directory. Un fratello configurato come worktree Git collegata ha invece un file .git regolare ed è riconosciuto da repo_local_dir in tools/task.sh:4683-4686. Il lettore lo segnala come checkout non disponibile, senza attribuirlo erroneamente all'hub. Valutare una fixture dedicata e il riconoscimento controllato delle worktree collegate anche per i fratelli, preservando i vincoli di sola lettura e di autorizzazione delle radici."
+    }
+  ],
+  "verdict": "changes"
+}

@@ -2,11 +2,11 @@
 id: T-048-03
 spec: SPEC-048
 title: Diff Git attribuibili per repository
-status: in-progress
+status: in-review
 owner: and5irons/worker04803@andferriw2
 claimed_at: 2026-12-21T16:17Z
 branch: task/T-048-03-diff-git-attribuibili-per-repository
-delivered_commit:
+delivered_commit: a5b14f1c10b1e5ccdf9d5ef1a9d8bcc539841640
 approved_commit: 
 review_round:
 criteria_format: ids
@@ -20,6 +20,15 @@ external_id:
 walden_feature:
 walden_task:
 created_at: 2026-12-21T14:58Z
+review_mode: report
+delivery_base: 3bef0a2fa7f881ceaa443a9b57b322d408905e96
+model: gpt-6.3-astra
+tokens: 80740
+cache_tokens: 1030107
+cost_usd: 1.6679
+credits: 166.79
+credit_source: estimated
+usage_breakdown: worker|gpt-6.3-astra|80740|1030107|1.6679|1|0
 ---
 
 # T-048-03 — Diff Git attribuibili per repository
@@ -58,3 +67,4 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 ## Log
 - 2026-12-21T16:17Z — and5irons/worker04803@andferriw2 — claim (era todo)
 - 2026-12-21T16:17Z — and5irons/worker04803@andferriw2 — preflight ok: git python3
+- 2026-12-21T16:26Z — and5irons@andferriw2 — deliver a5b14f1c10b1e5ccdf9d5ef1a9d8bcc539841640 — owner and5irons/worker04803@andferriw2 — Worker: bash tests/test-impact-diff.sh AC-1 e AC-2 OK, cmp scaffold OK, git diff --check OK — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=80740

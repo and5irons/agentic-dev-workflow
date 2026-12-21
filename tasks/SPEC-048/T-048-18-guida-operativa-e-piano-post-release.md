@@ -25,11 +25,11 @@ created_at: 2026-12-21T14:59Z
 # T-048-18 — Guida operativa e piano post release
 
 ## Obiettivo
-Documentare utilizzo, fonti e limiti e preparare il protocollo per la prova successiva alla release, senza eseguirla.
+Documentare utilizzo, fonti e limiti di Impact Explorer, in forma generica e indipendente da qualunque progetto osservato.
 
 ## File toccati
 - `README.md`
-- `docs/collaudi/SPEC-048-procedura.md`
+- `docs/impact-explorer.md`
 
 ## Ambiente richiesto
 - `git`: checkout e revisioni di riferimento.
@@ -43,7 +43,7 @@ Prima di modificare file verificare spec congelata, dipendenze, checkout, policy
 
 ## Criteri di accettazione
 - [ ] AC-1: La guida illustra ingresso, periodi, distinzione config/classi, criticità, dati mancanti ed export a uso interno, con esempio sintetico.
-- [ ] AC-2: Il protocollo distingue SPEC-NNN esterna e factory, richiede tag pubblicato, isolamento verificato, confronto prima/dopo e rendiconto minimizzato; nessuna operazione su progetto osservato.
+- [ ] AC-2: La guida descrive la consultazione in sola lettura di un progetto osservato in modo generico, con isolamento, confronto prima/dopo e limiti; nessun riferimento a progetti specifici.
 
 ## Verifica
 ```bash

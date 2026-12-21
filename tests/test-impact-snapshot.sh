@@ -207,11 +207,80 @@ with TemporaryDirectory() as folder:
     for repo in ('hub', 'mobile'):
         t = total(split, 'file', repo=repo)
         assert t.planned.value == 1 and t.delta is t.observed.value is None
+        assert t.observed.source != 'git diff-tree' and t.observed.revision == split.comparison.revision
+        assert t.observed.tasks == ((A,) if repo == 'hub' else (B,))
     git('branch', '-f', 'develop', tip)
     after = snapshot(A, B, ref='state')
     assert after.current.symbols.diff.deltas and after.closing == split.closing
     assert after.comparison == split.comparison
     print('AC-1/2: stato separato e fratello assente, nessuna attribuzione da base mobile o SHA hub')
+
+    for name, config in [('repeated', 'REPOS="mobile=../mobile"\nREPOS=""\n'),
+                         ('crlf', 'BASE_BRANCH=develop\r\nREPOS=""\r\n')]:
+        fixture(folder, name, config)
+        task(A, [CONFIG])
+        manifest('frozen')
+        base = commit()
+        write(CONFIG, '{}\n')
+        tip = commit()
+        task(A, [CONFIG], 'done', delivered_commit=tip, delivery_base=base)
+        commit()
+        uncertain = snapshot(A)
+        limit, = [f for f in uncertain.freeze.links.limits if f.kind == 'declared_path']
+        for kind in ('file', 'configuration'):
+            row, = rows(uncertain, kind)
+            assert row.status == 'not_comparable' and limit.reason in row.reason and row.observed
+            t = total(uncertain, kind)
+            assert t.planned.quality == 'unavailable' and t.planned.value is t.delta is None
+        assert not uncertain.freeze.version.tasks[A]['repo']
+    print('AC-2: REPOS ripetuto e CRLF, attribuzione storica incerta non equivale a piano vuoto')
+
+    fixture(folder, 'mobile')
+    mobile_base = git('rev-parse', 'HEAD')
+    write(APP, 'class Mobile: pass\n')
+    mobile_tip = commit()
+    write('extra.txt', 'estraneo')
+    mobile_revision = commit()
+    fixture(folder, 'hub', 'BASE_BRANCH=develop\nSTATE_BRANCH=state\nREPOS="mobile=../mobile"\n')
+    hub_base = git('rev-parse', 'HEAD')
+    write(APP, 'class Hub: pass\n')
+    hub_revision = commit()
+    git('checkout', '-qb', 'state', hub_base)
+    task(A, [APP], repo='hub')
+    task(B, [APP], repo='mobile')
+    manifest('frozen')
+    frozen = commit()
+    task(A, [APP], 'done', repo='hub', delivered_commit=hub_revision, delivery_base=hub_base)
+    task(B, [APP], 'done', repo='mobile', delivered_commit=mobile_tip, delivery_base=mobile_base)
+    state = commit()
+    multi = snapshot(A, B, ref='state')
+    assert multi.comparison.revision == state and len({state, hub_revision, mobile_revision, mobile_tip}) == 4
+    for repo, revision in [('hub', hub_revision), ('mobile', mobile_revision)]:
+        for kind in ('file', 'configuration', 'class'):
+            t = total(multi, kind, repo=repo)
+            assert t.observed.source == 'git diff-tree' and t.observed.revision == revision
+            assert t.planned.revision == frozen
+        assert total(multi, 'file', repo=repo).delta == 0
+    print('AC-2: totali osservati alle revisioni del codice di hub e fratello, distinte dallo stato')
+
+    fixture(folder, 'rename')
+    old, new = 'app/old.json', 'app/new.txt'
+    task(A, [old])
+    write(old, '{}\n')
+    manifest('frozen')
+    base = commit()
+    git('mv', old, new)
+    tip = commit()
+    task(A, [new], 'done', delivered_commit=tip, delivery_base=base)
+    commit()
+    renamed = snapshot(A)
+    file, = rows(renamed, 'file')
+    config, = rows(renamed, 'configuration')
+    assert file.observed.identity.path == new and file.observed.value == 'R'
+    assert config.observed.identity.path == old and config.observed.value == 'deleted'
+    assert [s.proof.identity.path for s in renamed.summary.ready if s.proof.kind == 'configuration'] == [old]
+    assert [s.proof.identity.path for s in renamed.summary.ready if s.proof.kind == 'file'] == [new]
+    print('AC-2: rinomina JSON in TXT, la configurazione resta sul percorso storico anche in sintesi')
 
     fixture(folder, 'unknown')
     base = git('rev-parse', 'HEAD')

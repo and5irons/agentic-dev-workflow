@@ -8,6 +8,8 @@ Per le prove seguire Period.version, links, evidence e symbols.diff (per task e
 stadio). Le rows allineano identità, non presenze cumulative: un file può avere
 più stadi. I totals contano identità distinte per stadio, non commit; solo il
 netto integrato è confrontato numericamente col piano. Un valore None è n/d.
+Per i totali osservati senza revisione unica, seguire Fact.tasks nelle prove
+symbols.diff.tasks; la revisione dell'aggregazione è quella dello stato hub.
 Non serializzare documenti o metadati grezzi; fare escape nella vista.
 """
 from __future__ import annotations
@@ -112,7 +114,7 @@ def _historical(data, version, deadline):
     spec = version.spec
     default_hub = spec.get('repo') == 'hub' or (
         not spec.get('repo') and not any(t.get('repo') for t in version.tasks.values())
-        and config is not None and not config.get('REPOS'))
+        and impact_links._historical_mono(root, version.commit, deadline))
     tasks = {tid: dict(task, repo=task.get('repo') or ('hub' if default_hub else ''))
              for tid, task in version.tasks.items()}
     # Nemmeno una radice, un allegato locale o un campo della board odierna
@@ -155,8 +157,14 @@ def _period(data, name, at, deadline):
     if name != 'freeze':
         diff = _diff(data, name, deadline)
         symbols = impact_symbols.collect_symbols(data, diff, period=name, deadline=deadline)
-        # La sintesi usa le identità del diff (senza modulo derivato).
-        configs = {c.delta.identity for group in symbols.configurations.values() for c in group}
+        # La sintesi legge solo delta.identity. Se una rinomina perde il tipo
+        # JSON, darle anche il lato rimosso senza alterare il netto in symbols.
+        configs = {i._replace(module='') for i in symbols.configurations}
+        removed = [replace(c.delta, identity=i._replace(module=''), new=None)
+                   for i, group in symbols.configurations.items() for c in group
+                   if c.fact.value == 'deleted' and c.delta.status == 'R']
+        if removed:
+            diff = replace(diff, deltas=diff.deltas + removed)
         for proof in diff.tasks.values():
             if proof.revision:
                 revisions[proof.repo].add(proof.revision)
@@ -182,6 +190,10 @@ def _plan(freeze):
             gaps[''] = f'{tid}: repository del piano non identificato'
         elif not task['files'] and not task.get('block_profile'):
             gaps[task['repo']] = f'{tid}: perimetro dei file non dichiarato'
+    # Il limite è sul documento del task (hub), non su un repo di codice noto.
+    for limit in freeze.links.limits:
+        if limit.kind == 'declared_path':
+            gaps[''] = f'{", ".join(limit.tasks)}: {limit.reason}'
     for link in freeze.links.edges:
         fact = link.fact
         if fact.kind != 'declared_path':
@@ -220,15 +232,21 @@ def _observations(period):
             yield change.fact, change.delta.stage, change.previous
 
 
-def _count(identity, kind, period, count, reason):
+def _count(identity, kind, period, count, reason, proofs=None):
     unit = 'file' if kind == 'configuration' else kind
     quality = 'planned' if period.name == 'freeze' else 'observed'
     if reason:
         quality = 'partial' if count else 'unavailable'
         count = count or None
-    return src.Fact(identity, period.name, kind, count, unit, quality,
-                    period.version.spec['document'] if period.name == 'freeze' else 'git diff-tree',
-                    period.version.commit, reason)
+    source, revision = period.version.spec['document'], period.version.commit
+    tasks = ()
+    if proofs is not None:
+        revisions = {proof.revision for proof in proofs.values() if proof.revision}
+        if len(revisions) == 1:
+            source, revision = 'git diff-tree', revisions.pop()
+        else:
+            source, tasks = 'aggregazione per task (stato hub)', tuple(proofs)
+    return src.Fact(identity, period.name, kind, count, unit, quality, source, revision, reason, tasks)
 
 
 def _coverage(freeze, period):
@@ -288,7 +306,7 @@ def _compare(freeze, period, issues):
             missing[identity.repo] = reason
             tasks = tuple(dict.fromkeys(old.observed.tasks + fact.tasks))
             combined = replace(fact, tasks=tasks, value=None, quality='unavailable', reason=reason,
-                               revision=period.version.commit, source='git diff-tree')
+                               revision=period.version.commit, source='aggregazione per task (stato hub)')
             rows[pos] = Row(old.planned, combined, stage, 'not_comparable', reason)
             continue
         group[identity] = len(rows)
@@ -316,6 +334,10 @@ def _compare(freeze, period, issues):
 
 
 def _totals(freeze, period, planned, actual, gaps, missing, class_limits):
+    proofs = defaultdict(dict)
+    for tid, proof in period.symbols.diff.tasks.items():
+        if isinstance(proof.repo, str):
+            proofs[proof.repo][tid] = proof
     counts = defaultdict(int)
     for identity, kind in planned:
         counts[identity.repo, kind] += 1
@@ -331,7 +353,7 @@ def _totals(freeze, period, planned, actual, gaps, missing, class_limits):
             left = 'classi non dichiarate dal piano dei file'
             right = right or class_limits.get((repo, stage), '')
         plan = _count(identity, kind, freeze, counts[repo, kind], left) if freeze else None
-        found = _count(identity, kind, period, len(actual[repo, kind, stage]), right)
+        found = _count(identity, kind, period, len(actual[repo, kind, stage]), right, proofs[repo])
         reason = left or right
         if not reason and stage != 'integrated':
             reason = 'stadio intermedio, non il netto integrato'

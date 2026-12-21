@@ -2,11 +2,11 @@
 id: T-048-03
 spec: SPEC-048
 title: Diff Git attribuibili per repository
-status: changes-requested
+status: in-progress
 owner: and5irons/worker04803@andferriw2
-claimed_at: 2026-12-21T16:17Z
+claimed_at: 2026-12-21T16:31Z
 branch: task/T-048-03-diff-git-attribuibili-per-repository
-delivered_commit: a5b14f1c10b1e5ccdf9d5ef1a9d8bcc539841640
+delivered_commit: 
 approved_commit: 
 review_round: 1
 criteria_format: ids
@@ -71,3 +71,4 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 - 2026-12-21T16:17Z — and5irons/worker04803@andferriw2 — preflight ok: git python3
 - 2026-12-21T16:26Z — and5irons@andferriw2 — deliver a5b14f1c10b1e5ccdf9d5ef1a9d8bcc539841640 — owner and5irons/worker04803@andferriw2 — Worker: bash tests/test-impact-diff.sh AC-1 e AC-2 OK, cmp scaffold OK, git diff --check OK — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=80740
 - 2026-12-21T16:29Z — and5irons@andferriw2 — review changes a5b14f1c10b1e5ccdf9d5ef1a9d8bcc539841640 — giro 1 — revisore and5irons/reviewer04803@andferriw2 — reviews/T-048-03/round-1.json — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=75852
+- 2026-12-21T16:31Z — and5irons/worker04803@andferriw2 — claim (era changes-requested)

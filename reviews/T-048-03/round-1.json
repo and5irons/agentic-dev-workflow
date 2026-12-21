@@ -1,13 +1,13 @@
 {
   "task": "T-048-03",
   "round": 1,
-  "sha": "a5b14f1c10b1e5ccdf9d5ef1a9d8bcc539841640",
+  "sha": "066d9fb98982b1134d7872471bf9fbc41e462519",
   "reviewer": "and5irons/reviewer04803@andferriw2",
   "criteria": [
     {
       "id": "AC-1",
       "outcome": "fallito",
-      "evidence": "Replica del supervisore su git archive: bash tests/test-impact-diff.sh, exit 0, inclusi merge concorrente, ramo eliminato, A/M/D/R, estremi e fonte. HEAD del checkout e consegna registrata coincidono con a5b14f1c10b1e5ccdf9d5ef1a9d8bcc539841640; verificato il diff completo dalla base 3bef0a2fa7f881ceaa443a9b57b322d408905e96. L'ispezione indipendente rileva tuttavia due casi non coperti: destinazione primaria errata per hotfix multi-repo e perdita degli estremi e dei task precedenti quando un delta intermedio si annulla. Entrambi contrastano con R2.AC3 e con il design, sezione Lettura, attribuzione e aggregazione, punto 3. Modello effettivo: GPT-6.3 Astra."
+      "evidence": "Replica del supervisore su git archive: bash tests/test-impact-diff.sh, exit 0, inclusi merge concorrente, ramo eliminato, A/M/D/R, estremi e fonte. HEAD del checkout e consegna registrata coincidono con 066d9fb98982b1134d7872471bf9fbc41e462519; verificato il diff completo dalla base 3bef0a2fa7f881ceaa443a9b57b322d408905e96. L'ispezione indipendente rileva tuttavia due casi non coperti: destinazione primaria errata per hotfix multi-repo e perdita degli estremi e dei task precedenti quando un delta intermedio si annulla. Entrambi contrastano con R2.AC3 e con il design, sezione Lettura, attribuzione e aggregazione, punto 3. Modello effettivo: GPT-6.3 Astra."
     },
     {
       "id": "AC-2",

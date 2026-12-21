@@ -73,3 +73,4 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 - 2026-12-21T16:26Z — and5irons@andferriw2 — deliver d6cf6a08ff17eefe668b9b58f9eba0ccfa4a32e6 — owner and5irons/worker04806@andferriw2 — Worker: bash tests/test-impact-evidence.sh AC-1 e AC-2 OK, cmp scaffold OK, git diff --check OK — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=75823
 - 2026-12-21T16:30Z — and5irons@andferriw2 — review changes d6cf6a08ff17eefe668b9b58f9eba0ccfa4a32e6 — giro 1 — revisore and5irons/reviewer04806@andferriw2 — reviews/T-048-06/round-1.json — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=70281
 - 2026-12-21T16:31Z — and5irons/worker04806@andferriw2 — claim (era changes-requested)
+- 2026-12-21T16:31Z — and5irons/worker04806@andferriw2 — preflight ok: git python3

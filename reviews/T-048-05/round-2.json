@@ -1,13 +1,13 @@
 {
   "task": "T-048-05",
   "round": 2,
-  "sha": "0408c74c166312b5ffd2046d57e037c0ee6afff7",
+  "sha": "06ebb23beb352097ad79526302431de845497a30",
   "reviewer": "and5irons/reviewer04805r2@andferriw2",
   "criteria": [
     {
       "id": "AC-1",
       "outcome": "passato",
-      "evidence": "Verificati HEAD del checkout separato, SPEC-048 congelata, R3.AC3 e dipendenza T-048-01 conclusa. Esaminati range.diff per 8b0447d25f2117f615fe80dedc4cfa62a15db2fa..0408c74c166312b5ffd2046d57e037c0ee6afff7, fix.diff, i tre file modificati integralmente e gli helper di impact_sources. Replica del supervisore su git archive dello SHA consegnato, documentata in /tmp/review048r2.2uPJxHcz/05/prove.txt: bash tests/test-impact-links.sh exit 0, AC-1 OK; cmp tools/impact_links.py scaffold/common/tools/impact_links.py exit 0. Le fixture in tests/test-impact-links.sh:76-128,163-170 confermano deduplicazione di nodi e archi, distinzione tra depends_on e relazioni tecniche, direzione dei cicli, provenienza e separazione dei repository omonimi. La raccolta in tools/impact_links.py:108-168,225-251,285-287 mantiene distinti task, repository, moduli e percorsi senza attraversamento ricorsivo. Modello di revisione: gpt-6.3-astra."
+      "evidence": "Verificati HEAD del checkout separato, SPEC-048 congelata, R3.AC3 e dipendenza T-048-01 conclusa. Esaminati range.diff per 8b0447d25f2117f615fe80dedc4cfa62a15db2fa..06ebb23beb352097ad79526302431de845497a30, fix.diff, i tre file modificati integralmente e gli helper di impact_sources. Replica del supervisore su git archive dello SHA consegnato, documentata in /tmp/review048r2.2uPJxHcz/05/prove.txt: bash tests/test-impact-links.sh exit 0, AC-1 OK; cmp tools/impact_links.py scaffold/common/tools/impact_links.py exit 0. Le fixture in tests/test-impact-links.sh:76-128,163-170 confermano deduplicazione di nodi e archi, distinzione tra depends_on e relazioni tecniche, direzione dei cicli, provenienza e separazione dei repository omonimi. La raccolta in tools/impact_links.py:108-168,225-251,285-287 mantiene distinti task, repository, moduli e percorsi senza attraversamento ricorsivo. Modello di revisione: gpt-6.3-astra."
     },
     {
       "id": "AC-2",

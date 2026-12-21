@@ -79,3 +79,4 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 - 2026-12-21T16:56Z — and5irons@andferriw2 — escalation: serve una decisione umana per un nuovo giro
 - 2026-12-21T17:08Z — and5irons@andferriw2 — decisione umana: autorizzato giro 3 — Autorizzazione esplicita utente al terzo giro: correggere gli identificatori Java troncati e le eliminazioni nei file svuotati, con test di regressione e revisione indipendente.
 - 2026-12-21T17:09Z — and5irons/worker04804@andferriw2 — claim (era changes-requested)
+- 2026-12-21T17:09Z — and5irons/worker04804@andferriw2 — preflight ok: git python3

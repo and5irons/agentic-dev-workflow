@@ -2,11 +2,11 @@
 id: T-048-04
 spec: SPEC-048
 title: Classi e configurazioni distinte
-status: changes-requested
+status: in-progress
 owner: and5irons/worker04804@andferriw2
-claimed_at: 2026-12-21T16:50Z
+claimed_at: 2026-12-21T17:09Z
 branch: task/T-048-04-classi-e-configurazioni-distinte
-delivered_commit: f3f0b5948cd78cb203b54094259a0e011509bb51
+delivered_commit: 
 approved_commit: 
 review_round: 2
 criteria_format: ids
@@ -78,3 +78,4 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 - 2026-12-21T16:56Z — and5irons@andferriw2 — review changes f3f0b5948cd78cb203b54094259a0e011509bb51 — giro 2 — revisore and5irons/reviewer04804r2@andferriw2 — reviews/T-048-04/round-2.json — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=59764
 - 2026-12-21T16:56Z — and5irons@andferriw2 — escalation: serve una decisione umana per un nuovo giro
 - 2026-12-21T17:08Z — and5irons@andferriw2 — decisione umana: autorizzato giro 3 — Autorizzazione esplicita utente al terzo giro: correggere gli identificatori Java troncati e le eliminazioni nei file svuotati, con test di regressione e revisione indipendente.
+- 2026-12-21T17:09Z — and5irons/worker04804@andferriw2 — claim (era changes-requested)

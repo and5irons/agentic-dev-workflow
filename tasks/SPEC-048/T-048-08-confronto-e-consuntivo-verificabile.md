@@ -4,11 +4,11 @@ spec: SPEC-048
 title: Confronto e consuntivo verificabile
 status: in-progress
 owner: and5irons/worker04808@andferriw2
-claimed_at: 2026-12-21T17:31Z
+claimed_at: 2026-12-21T17:44Z
 branch: task/T-048-08-confronto-e-consuntivo-verificabile
 delivered_commit: 
 approved_commit: 
-review_round: 1
+review_round: 2
 criteria_format: ids
 depends_on: T-048-02,T-048-04,T-048-05,T-048-07
 covers: R2.AC4
@@ -21,16 +21,17 @@ walden_feature:
 walden_task:
 created_at: 2026-12-21T14:58Z
 review_mode: report
-delivery_base: d8b0198fd0dff8bd9aef4ccf668e3d7869c8aefd
+delivery_base: 2b6002bff5a90dab8776249adbb18ef4ef622129
 model: gpt-6.3-astra
-tokens: 169803
-cache_tokens: 2882196
-cost_usd: 3.4584
-credits: 345.84
+tokens: 610030
+cache_tokens: 7822956
+cost_usd: 7.3698
+credits: 736.98
 credit_source: estimated
-usage_breakdown: review|gpt-6.3-astra|78323|1066749|1.3394|2|0;worker|gpt-6.3-astra|91480|1815447|2.1190|2|0
-review_report: reviews/T-048-08/round-1.json
+usage_breakdown: review|claude-sonnet-5.5|300446|2038311|0.9973|1|0;review|gpt-6.3-astra|165156|2057690|2.7347|4|0;worker|gpt-6.3-astra|144428|3726955|3.6378|4|0
+review_report: reviews/T-048-08/round-2.json
 review_model: gpt-6.3-astra
+authorized_review_round: 3
 ---
 
 # T-048-08 — Confronto e consuntivo verificabile
@@ -73,3 +74,9 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 - 2026-12-21T17:31Z — and5irons@andferriw2 — review changes 84125dda6027ce4890e90aec108e1f6936d23104 — giro 1 — revisore and5irons/reviewer04808@andferriw2 — reviews/T-048-08/round-1.json — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=78323
 - 2026-12-21T17:31Z — and5irons/worker04808@andferriw2 — claim (era changes-requested)
 - 2026-12-21T17:31Z — and5irons/worker04808@andferriw2 — preflight ok: git python3
+- 2026-12-21T17:35Z — and5irons@andferriw2 — deliver 30c2ea35227febb7979fda18551c22e9d7aa92f5 — owner and5irons/worker04808@andferriw2 — Giro 2: worker test-impact-snapshot.sh OK inclusi piano incerto, provenienza e rinomina; cmp scaffold e git diff --check OK — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=52948
+- 2026-12-21T17:43Z — and5irons@andferriw2 — review changes 30c2ea35227febb7979fda18551c22e9d7aa92f5 — giro 2 — revisore and5irons/reviewer04808r2@andferriw2 — reviews/T-048-08/round-2.json — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=387279
+- 2026-12-21T17:43Z — and5irons@andferriw2 — escalation: serve una decisione umana per un nuovo giro
+- 2026-12-21T17:43Z — and5irons@andferriw2 — decisione umana: autorizzato giro 3 — Giro 3 coperto dall approvazione utente preventiva fino a quattro giri per task SPEC-048; controlli invariati.
+- 2026-12-21T17:44Z — and5irons/worker04808@andferriw2 — claim (era changes-requested)
+- 2026-12-21T17:44Z — and5irons/worker04808@andferriw2 — preflight ok: git python3

@@ -1,0 +1,27 @@
+{
+  "task": "T-048-05",
+  "round": 1,
+  "sha": "9093b6ae43bc70ba0681eab5f833a309817cec51",
+  "reviewer": "and5irons/reviewer04805@andferriw2",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Verificati HEAD del checkout separato, SPEC-048 congelata, R3.AC3 e dipendenza T-048-01 conclusa. Esaminati integralmente i tre file del diff 3bef0a2fa7f881ceaa443a9b57b322d408905e96..9093b6ae43bc70ba0681eab5f833a309817cec51 e gli helper di impact_sources. Replica del supervisore su git archive dello SHA consegnato, documentata in /tmp/review048.PADAcLjB/05/prove.txt: bash tests/test-impact-links.sh exit 0, AC-1 OK; cmp tools/impact_links.py scaffold/common/tools/impact_links.py exit 0. Le fixture in tests/test-impact-links.sh:76-128,163-170 verificano deduplicazione, distinzione tra depends_on e relazioni tecniche, ciclo tra moduli, direzione ricostruita per Graphify, provenienza e separazione dei repository omonimi per percorso. Coerente la raccolta degli archi senza attraversamento ricorsivo in tools/impact_links.py:106-166,190-216,250-252. Modello di revisione: gpt-6.3-astra."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "fallito",
+      "evidence": "Replica del supervisore sul medesimo archivio: bash tests/test-impact-links.sh exit 0, AC-2 OK; cmp tools/impact_links.py scaffold/common/tools/impact_links.py exit 0. Le prove in tests/test-impact-links.sh:130-193 confermano la degradazione con grafi assenti, malformati, obsoleti o non datati, il rispetto dei limiti, il rifiuto dei symlink e la mancata consultazione del grafo corrente nello storico. Resta però un caso storico non coperto: categoria=attribuzione-repository-storico. In tools/impact_links.py:188,201-215 l'assenza di repo nella spec e in tutti i task viene considerata prova di mono-repo. Con la fixture delle righe 55-60 mantenendo REPOS ma rimuovendo le dichiarazioni repo dal manifest e dai task, load_sources segnala il repository non identificato, mentre collect_links con la Version letta allo stesso SHA e period='freeze' attribuisce i percorsi all'hub come relazioni pianificate. La configurazione storica non è verificata da read_version. È quindi possibile presentare un'attribuzione incerta come parte del piano storico, in contrasto con AC-2 e il design della SPEC-048. Nessuna verifica di blocco assegnata a questo task; T-048-21 resta separato."
+    }
+  ],
+  "quality_findings": [
+    {
+      "severity": "blocking",
+      "category": "architettura",
+      "location": "tools/impact_links.py:188,201-215; scaffold/common/tools/impact_links.py:188,201-215",
+      "evidence": "categoria=attribuzione-repository-storico. Il predicato mono deduce la topologia del progetto dalla sola assenza di metadati repo, ma tools/impact_sources.py:250-308 legge manifest e task senza accertare REPOS a quella revisione. tools/task.sh:4412-4417 richiede invece in un hub un repository esplicito sul task o repo: hub nella spec; tools/impact_sources.py:449-455 conserva l'indisponibilità quando tale attribuzione manca. Il nuovo fallback storico sostituisce questa incertezza con un arco verso un file dell'hub. Usare il default hub solo con dichiarazione esplicita o mono-repo dimostrato alla revisione storica; altrimenti conservare il nodo task e un limite motivato senza attribuire il percorso. Aggiungere una regressione con REPOS storico e metadati repo mancanti, affiancata dal caso mono-repo legittimo, senza applicare la configurazione odierna allo storico."
+  }
+  ],
+  "verdict": "changes"
+}

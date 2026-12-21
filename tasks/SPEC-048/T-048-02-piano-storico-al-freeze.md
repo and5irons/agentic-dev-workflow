@@ -2,13 +2,13 @@
 id: T-048-02
 spec: SPEC-048
 title: Piano storico al freeze
-status: in-progress
+status: done
 owner: and5irons/worker04802@andferriw2
 claimed_at: 2026-12-21T16:16Z
 branch: task/T-048-02-piano-storico-al-freeze
-delivered_commit:
-approved_commit: 
-review_round:
+delivered_commit: 47405bcfef5f6ecd480bee4fa36cd0d73893e0fd
+approved_commit: 47405bcfef5f6ecd480bee4fa36cd0d73893e0fd
+review_round: 1
 criteria_format: ids
 depends_on: T-048-01
 covers: R2.AC2
@@ -20,6 +20,17 @@ external_id:
 walden_feature:
 walden_task:
 created_at: 2026-12-21T14:58Z
+review_mode: report
+delivery_base: 3bef0a2fa7f881ceaa443a9b57b322d408905e96
+model: gpt-6.3-astra
+tokens: 124852
+cache_tokens: 1642953
+cost_usd: 2.3173
+credits: 231.73
+credit_source: estimated
+usage_breakdown: review|gpt-6.3-astra|65276|490729|0.9655|2|0;worker|gpt-6.3-astra|59576|1152224|1.3518|3|0
+review_report: reviews/T-048-02/round-1.json
+review_model: gpt-6.3-astra
 ---
 
 # T-048-02 — Piano storico al freeze
@@ -58,3 +69,6 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 ## Log
 - 2026-12-21T16:16Z — and5irons/worker04802@andferriw2 — claim (era todo)
 - 2026-12-21T16:16Z — and5irons/worker04802@andferriw2 — preflight ok: git python3
+- 2026-12-21T16:26Z — and5irons@andferriw2 — deliver 47405bcfef5f6ecd480bee4fa36cd0d73893e0fd — owner and5irons/worker04802@andferriw2 — Worker: bash tests/test-impact-history.sh AC-1 e AC-2 OK, cmp scaffold OK, git diff --check OK — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=58776
+- 2026-12-21T16:29Z — and5irons@andferriw2 — review approve 47405bcfef5f6ecd480bee4fa36cd0d73893e0fd — giro 1 — revisore and5irons/reviewer04802@andferriw2 — reviews/T-048-02/round-1.json — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=65276
+- 2026-12-21T16:30Z — and5irons/worker04802@andferriw2 — done — token=800

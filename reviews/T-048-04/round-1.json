@@ -1,0 +1,39 @@
+{
+  "task": "T-048-04",
+  "round": 1,
+  "sha": "23251221c9b5553daacc8e7c0fa162d6dbd9878a",
+  "reviewer": "and5irons/reviewer04804@andferriw2",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "fallito",
+      "evidence": "Replica del supervisore su git archive dello SHA: bash tests/test-impact-symbols.sh, exit 0; cmp tools/impact_symbols.py scaffold/common/tools/impact_symbols.py, exit 0. Le fixture verificano i quattro linguaggi, omonimi, rinomine e lato eliminato. La revisione statica del diff 9d098e2d672ac6eff4ac6e6b15ec7d6124e87a31..23251221c9b5553daacc8e7c0fa162d6dbd9878a evidenzia però classificazioni errate su dichiarazioni valide: in Kotlin una modifica alla typealias successiva viene attribuita alla classe invariata; in Java un identificatore contenente $ viene troncato, perdendo l'identità della classe. Casi non coperti dalla prova replicata."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "fallito",
+      "evidence": "Replica del supervisore su git archive: bash tests/test-impact-symbols.sh e cmp tools/impact_symbols.py scaffold/common/tools/impact_symbols.py entrambi con exit 0. Confermati dal codice il raggruppamento JSON per repository e percorso, l'assenza di lettura dei valori e la gestione dei limiti per le fixture previste. Tuttavia tools/impact_symbols.py:33-44,258-259 applica tutti i limiti a ogni stadio, quindi un file non classificabile soltanto consegnato rende n/d anche uno zero dimostrato nello stadio integrato. Inoltre il parser assorbe alcuni costrutti non supportati nella dichiarazione precedente senza segnalare il limite."
+    }
+  ],
+  "quality_findings": [
+    {
+      "severity": "blocking",
+      "category": "qualita",
+      "location": "tools/impact_symbols.py:154-164",
+      "evidence": "In Kotlin, con `class A\\ntypealias Id = Int\\nclass B` prima e `class A\\ntypealias Id = String\\nclass B` dopo, il ciclo non riconosce typealias come inizio di una dichiarazione separata e include tutto fino alla seconda class nel corpo di A. _compare restituisce modified per A anziché unchanged, pur non essendo cambiata alcuna classe. La qualità partial non corregge il falso positivo nel subtotale. Delimitare conservativamente le classi Kotlin senza blocco oppure produrre un limite esplicito quando segue una dichiarazione non supportata; aggiungere la regressione in tests/test-impact-symbols.sh e sincronizzare lo scaffold."
+    },
+    {
+      "severity": "blocking",
+      "category": "qualita",
+      "location": "tools/impact_symbols.py:82,150-164",
+      "evidence": "Il tokenizzatore divide l'identificatore Java valido `Foo$Bar` in `Foo`, `$`, `Bar`. _braces accetta Foo come nome e incorpora $Bar nel corpo. Il confronto `class Foo$Bar {}` → `class Foo$Baz {}` produce quindi modified sul simbolo inesistente Foo, anziché tracciare la rinomina o dichiarare il limite. Riconoscere gli identificatori Java contenenti $ oppure rifiutare esplicitamente il caso prima di emettere fatti; coprire il caso nelle fixture e nella copia scaffold."
+    },
+    {
+      "severity": "blocking",
+      "category": "architettura",
+      "location": "tools/impact_symbols.py:33-44,256-259",
+      "evidence": "counts(stage) filtra le classi per stadio ma usa self.limits globalmente e i limiti non conservano il relativo FileDelta. Con diff senza issues, plain.py integrato contenente soltanto `flag = True` e opaque.xyz nello stadio delivered, counts('integrated')['added'] restituisce None invece dello zero dimostrato dal solo insieme integrato. La distinzione tra zero e n/d richiesta da R2.AC1 e AC-2 viene persa tra stadi indipendenti. Conservare lo stadio dei limiti e applicarli al relativo subtotale; aggiungere una prova mista delivered/integrated e aggiornare entrambe le copie."
+    }
+  ],
+  "verdict": "changes"
+}

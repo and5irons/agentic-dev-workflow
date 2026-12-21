@@ -2,11 +2,11 @@
 id: T-048-04
 spec: SPEC-048
 title: Classi e configurazioni distinte
-status: in-progress
+status: in-review
 owner: and5irons/worker04804@andferriw2
 claimed_at: 2026-12-21T17:09Z
 branch: task/T-048-04-classi-e-configurazioni-distinte
-delivered_commit: 
+delivered_commit: 173f76552e45d8ebde313e4729010869d2782c7f
 approved_commit: 
 review_round: 2
 criteria_format: ids
@@ -21,14 +21,14 @@ walden_feature:
 walden_task:
 created_at: 2026-12-21T14:58Z
 review_mode: report
-delivery_base: 234b41738928dc98f6e61a3b2b624cb84d14fa2d
+delivery_base: f6f7c6fc3e8806edbff0942f86781003b8fc1ce0
 model: gpt-6.3-astra
-tokens: 203699
-cache_tokens: 2607104
-cost_usd: 3.8030
-credits: 380.30
+tokens: 243050
+cache_tokens: 3524051
+cost_usd: 4.7355
+credits: 473.55
 credit_source: estimated
-usage_breakdown: review|gpt-6.3-astra|105120|1173287|1.7189|4|0;worker|gpt-6.3-astra|98579|1433817|2.0841|4|0
+usage_breakdown: review|gpt-6.3-astra|105120|1173287|1.7189|4|0;worker|gpt-6.3-astra|137930|2350764|3.0166|6|0
 review_report: reviews/T-048-04/round-2.json
 review_model: gpt-6.3-astra
 authorized_review_round: 3
@@ -80,3 +80,4 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 - 2026-12-21T17:08Z — and5irons@andferriw2 — decisione umana: autorizzato giro 3 — Autorizzazione esplicita utente al terzo giro: correggere gli identificatori Java troncati e le eliminazioni nei file svuotati, con test di regressione e revisione indipendente.
 - 2026-12-21T17:09Z — and5irons/worker04804@andferriw2 — claim (era changes-requested)
 - 2026-12-21T17:09Z — and5irons/worker04804@andferriw2 — preflight ok: git python3
+- 2026-12-21T17:12Z — and5irons@andferriw2 — deliver 173f76552e45d8ebde313e4729010869d2782c7f — owner and5irons/worker04804@andferriw2 — Giro 3: worker bash tests/test-impact-symbols.sh AC-1 e AC-2 OK, 192 casi simboli monetari Java, regressioni file svuotati e aggiunte inverse, cmp scaffold e git diff --check OK — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=39351

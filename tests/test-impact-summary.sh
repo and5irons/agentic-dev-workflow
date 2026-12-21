@@ -98,6 +98,25 @@ with TemporaryDirectory() as tmp:
     absent = snapshot()
     unknown = build_summary(absent, collect_evidence(absent)).change
     assert unknown.proof.value is None and unknown.proof.reason and 'n/d' in unknown.text
+    # Template distribuiti: né il manifest legacy né il fallback SDD sono obiettivi.
+    write(REQ, Path('scaffold/common/specs/_TEMPLATE_REQUIREMENTS.md').read_text(encoding='utf-8'))
+    for stack in ('common', 'stacks/godot'):
+        template = Path('scaffold', stack, 'specs/_TEMPLATE.md').read_text(encoding='utf-8')
+        body = template.split('---\n', 2)[2]
+        for engine in ('legacy', 'sdd'):
+            manifest = f'---\nid: {SID}\nspec_engine: {engine}\n---\n' + body
+            write(MANIFEST, manifest)
+            blank = snapshot()
+            assert blank.version.spec['engine'] == engine
+            change = build_summary(blank, collect_evidence(blank)).change
+            assert change.proof.quality == 'unavailable' and change.proof.value is None, (stack, engine, change)
+            assert change.proof.reason and change.text == 'n/d — ' + change.proof.reason
+    # Un obiettivo compilato nel manifest Godot rimane valido anche con lo stesso incipit.
+    game_goal = 'Cosa deve poter fare il giocatore / il sistema. Riprendere la partita dal salvataggio.'
+    write(MANIFEST, f'---\nid: {SID}\nspec_engine: sdd\n---\n## 1. Requisito funzionale\n{game_goal}\n')
+    game = snapshot()
+    change = build_summary(game, collect_evidence(game)).change
+    assert (change.proof.quality, change.proof.source, change.proof.value) == ('planned', MANIFEST, game_goal)
     write(MANIFEST, f'---\nid: {SID}\nspec_engine: legacy\n---\n## 1. Requisito funzionale\n{GOAL}\n')
     legacy = snapshot()
     fallback = build_summary(legacy, collect_evidence(legacy)).change

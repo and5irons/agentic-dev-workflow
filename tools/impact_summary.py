@@ -94,6 +94,8 @@ def _paragraph(text):
             elif line:
                 lines.append(line)
     value = ' '.join(lines)
+    if value == 'Cosa deve poter fare il giocatore / il sistema. Comportamenti osservabili, casi limite.':
+        return ''
     if value.startswith(('Descrivi brevemente il problema da risolvere',
                          "Cosa deve poter fare l'utente / il sistema.", 'TODO')):
         return ''

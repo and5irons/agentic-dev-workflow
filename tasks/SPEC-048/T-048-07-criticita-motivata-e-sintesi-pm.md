@@ -1,7 +1,7 @@
 ---
 id: T-048-07
 spec: SPEC-048
-title: Criticita motivata e sintesi PM
+title: Criticità motivata e sintesi PM
 status: todo
 owner:
 claimed_at:
@@ -13,7 +13,8 @@ criteria_format: ids
 depends_on: T-048-06
 covers: R1.AC2, R4.AC2
 level: forte
-requires:
+estimate: 40m
+requires: git, python3
 external_spec:
 external_id:
 walden_feature:
@@ -21,30 +22,37 @@ walden_task:
 created_at: 2026-12-21T14:58Z
 ---
 
-# T-048-07 — Criticita motivata e sintesi PM
+# T-048-07 — Criticità motivata e sintesi PM
 
 ## Obiettivo
-Una frase: cosa esiste/funziona alla fine di questo task.
+Comporre la lettura PM da obiettivo documentato, esiti e lacune, mantenendo indipendente la criticità.
 
 ## File toccati
-Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri task paralleli; test nuovi in file dedicati.
-- `path/del/file`
+- `tools/impact_summary.py`
+- `scaffold/common/tools/impact_summary.py`
+- `tests/test-impact-summary.sh`
 
 ## Ambiente richiesto
-Senza `requires:` il task chiede solo git e shell. Altrimenti una riga per capacità, con il motivo:
-- `android-emulator`: es. i test strumentali girano su un AVD.
+- `git`: checkout e revisioni di riferimento.
+- `python3`: postazione e verifiche Taskflow.
 
 ## Verifica preliminare fattibilità
-Gate obbligatorio pre-implementazione: prima di scrivere codice o consumare token, il worker verifica che build e suite di test richieste dal task siano effettivamente eseguibili nell'ambiente corrente. Se manca la toolchain o un prerequisito bloccante (es. Xcode non aggiornato o SDK assente), si ferma subito e segnala il blocco senza modificare file.
+Prima di modificare file verificare spec congelata, dipendenze, checkout, policy rami, gate umani e disponibilità dell'ambiente di prova. Se manca un prerequisito obbligatorio fermarsi e segnalare il blocco.
 
 ## Livello del modello
-- `forte`: perché serve un modello forte (es. area nuova, scelte di progetto). Scrivi `level: base` se il lavoro è
-  meccanico e i criteri bastano a guidarlo: costa meno token.
+`forte` — valutare casi limite e attendibilità delle prove per R1.AC2, R4.AC2.
 
 ## Criteri di accettazione
-- [ ] AC-1: Comportamento osservabile da verificare.
-- [ ] AC-2: Build e test passano, nessuna regressione.
+- [ ] AC-1: Con sole configurazioni integrate riportare cosa cambia, pronto, mancante e cautela senza dedurre attivazione; obiettivo mancante dichiarato.
+- [ ] AC-2: Rilievo bloccante pertinente e aperto ha motivo e fonte; non propagare a simboli estranei né derivare criticità da eliminazione o avanzamento.
+
+## Verifica
+```bash
+bash tests/test-impact-summary.sh && cmp tools/impact_summary.py scaffold/common/tools/impact_summary.py
+```
+Esito atteso: codice 0 e riscontro documentato di entrambi i criteri.
 
 ## Note
+Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due copie. Verifica di blocco comune: T-048-21. Prima di deliver riallineare develop e ripetere le prove mirate. Registrare SHA, comandi, esiti ed eventuali limiti.
 
 ## Log

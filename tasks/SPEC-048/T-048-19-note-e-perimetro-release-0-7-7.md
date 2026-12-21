@@ -12,8 +12,9 @@ review_round:
 criteria_format: ids
 depends_on: T-048-18
 covers: R7.AC1
-level: forte
-requires:
+level: base
+estimate: 20m
+requires: git, python3
 external_spec:
 external_id:
 walden_feature:
@@ -24,27 +25,33 @@ created_at: 2026-12-21T14:59Z
 # T-048-19 — Note e perimetro release 0.7.7
 
 ## Obiettivo
-Una frase: cosa esiste/funziona alla fine di questo task.
+Preparare note sintetiche e dettaglio tecnico v0.7.7 rispetto alla precedente versione.
 
 ## File toccati
-Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri task paralleli; test nuovi in file dedicati.
-- `path/del/file`
+- `RELEASE_NOTES.md`
+- `CHANGELOG.md`
 
 ## Ambiente richiesto
-Senza `requires:` il task chiede solo git e shell. Altrimenti una riga per capacità, con il motivo:
-- `android-emulator`: es. i test strumentali girano su un AVD.
+- `git`: checkout e revisioni di riferimento.
+- `python3`: postazione e verifiche Taskflow. Tag v0.7.6 disponibile localmente.
 
 ## Verifica preliminare fattibilità
-Gate obbligatorio pre-implementazione: prima di scrivere codice o consumare token, il worker verifica che build e suite di test richieste dal task siano effettivamente eseguibili nell'ambiente corrente. Se manca la toolchain o un prerequisito bloccante (es. Xcode non aggiornato o SDK assente), si ferma subito e segnala il blocco senza modificare file.
+Prima di modificare file verificare spec congelata, dipendenze, checkout, policy rami, gate umani e disponibilità dell'ambiente di prova. Se manca un prerequisito obbligatorio fermarsi e segnalare il blocco.
 
 ## Livello del modello
-- `forte`: perché serve un modello forte (es. area nuova, scelte di progetto). Scrivi `level: base` se il lavoro è
-  meccanico e i criteri bastano a guidarlo: costa meno token.
+`base` — verifica meccanica su fonti e formato già definiti.
 
 ## Criteri di accettazione
-- [ ] AC-1: Comportamento osservabile da verificare.
-- [ ] AC-2: Build e test passano, nessuna regressione.
+- [ ] AC-1: Note coerenti con quanto verificato: Concept C, periodi, limiti, install/upgrade, uso interno e dipendenze; non anticipare esiti post release.
+- [ ] AC-2: Riconciliare il diff da v0.7.6 con i commit del prototipo, non annunciarlo come parte della funzione e segnalare al responsabile la decisione di perimetro prima del tag.
+
+## Verifica
+```bash
+git diff --stat v0.7.6..HEAD && grep -nF 0.7.7 RELEASE_NOTES.md CHANGELOG.md
+```
+Esito atteso: codice 0 e riscontro documentato di entrambi i criteri.
 
 ## Note
+Verifica di blocco comune: T-048-21. Prima di deliver riallineare develop e ripetere le prove mirate. Registrare SHA, comandi, esiti ed eventuali limiti.
 
 ## Log

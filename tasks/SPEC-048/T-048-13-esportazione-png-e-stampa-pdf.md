@@ -13,7 +13,8 @@ criteria_format: ids
 depends_on: T-048-12
 covers: R5.AC2
 level: forte
-requires:
+estimate: 40m
+requires: git, python3
 external_spec:
 external_id:
 walden_feature:
@@ -24,27 +25,34 @@ created_at: 2026-12-21T14:59Z
 # T-048-13 — Esportazione PNG e stampa PDF
 
 ## Obiettivo
-Una frase: cosa esiste/funziona alla fine di questo task.
+Aggiungere al percorso di export immagine PNG locale e foglio di stampa per PDF.
 
 ## File toccati
-Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri task paralleli; test nuovi in file dedicati.
-- `path/del/file`
+- `tools/impact_export.py`
+- `scaffold/common/tools/impact_export.py`
+- `tests/test-impact-print.sh`
 
 ## Ambiente richiesto
-Senza `requires:` il task chiede solo git e shell. Altrimenti una riga per capacità, con il motivo:
-- `android-emulator`: es. i test strumentali girano su un AVD.
+- `git`: checkout e revisioni di riferimento.
+- `python3`: postazione e verifiche Taskflow. Per la prova interattiva usare un browser locale e una fixture sintetica; distinguere controlli statici da runtime. Collaudo completo: T-048-17.
 
 ## Verifica preliminare fattibilità
-Gate obbligatorio pre-implementazione: prima di scrivere codice o consumare token, il worker verifica che build e suite di test richieste dal task siano effettivamente eseguibili nell'ambiente corrente. Se manca la toolchain o un prerequisito bloccante (es. Xcode non aggiornato o SDK assente), si ferma subito e segnala il blocco senza modificare file.
+Prima di modificare file verificare spec congelata, dipendenze, checkout, policy rami, gate umani e disponibilità dell'ambiente di prova. Se manca un prerequisito obbligatorio fermarsi e segnalare il blocco.
 
 ## Livello del modello
-- `forte`: perché serve un modello forte (es. area nuova, scelte di progetto). Scrivi `level: base` se il lavoro è
-  meccanico e i criteri bastano a guidarlo: costa meno token.
+`forte` — valutare casi limite e attendibilità delle prove per R5.AC2.
 
 ## Criteri di accettazione
-- [ ] AC-1: Comportamento osservabile da verificare.
-- [ ] AC-2: Build e test passano, nessuna regressione.
+- [ ] AC-1: PNG da scena selezionata con titolo, filtri, legenda e fonti; gestire assenza del canvas con messaggio e tabella disponibile.
+- [ ] AC-2: Stampa PDF leggibile senza controlli o tagli, con periodo, provenienza e avvisi anche con tabella lunga.
+
+## Verifica
+```bash
+bash tests/test-impact-print.sh && cmp tools/impact_export.py scaffold/common/tools/impact_export.py
+```
+Esito atteso: codice 0 e riscontro documentato di entrambi i criteri.
 
 ## Note
+Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due copie. Verifica di blocco comune: T-048-21. Prima di deliver riallineare develop e ripetere le prove mirate. Registrare SHA, comandi, esiti ed eventuali limiti.
 
 ## Log

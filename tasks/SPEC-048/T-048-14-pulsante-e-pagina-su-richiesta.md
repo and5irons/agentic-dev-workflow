@@ -13,7 +13,8 @@ criteria_format: ids
 depends_on: T-048-13
 covers: R1.AC1, R6.AC1
 level: forte
-requires:
+estimate: 60m
+requires: git, python3
 external_spec:
 external_id:
 walden_feature:
@@ -24,27 +25,34 @@ created_at: 2026-12-21T14:59Z
 # T-048-14 — Pulsante e pagina su richiesta
 
 ## Obiettivo
-Una frase: cosa esiste/funziona alla fine di questo task.
+Collegare il pulsante per ogni spec alla pagina separata e comporre i moduli solo su GET valido.
 
 ## File toccati
-Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri task paralleli; test nuovi in file dedicati.
-- `path/del/file`
+- `tools/board-view.py`
+- `scaffold/common/tools/board-view.py`
+- `tests/test-impact-route.sh`
 
 ## Ambiente richiesto
-Senza `requires:` il task chiede solo git e shell. Altrimenti una riga per capacità, con il motivo:
-- `android-emulator`: es. i test strumentali girano su un AVD.
+- `git`: checkout e revisioni di riferimento.
+- `python3`: postazione e verifiche Taskflow. Per la prova interattiva usare un browser locale e una fixture sintetica; distinguere controlli statici da runtime. Collaudo completo: T-048-17.
 
 ## Verifica preliminare fattibilità
-Gate obbligatorio pre-implementazione: prima di scrivere codice o consumare token, il worker verifica che build e suite di test richieste dal task siano effettivamente eseguibili nell'ambiente corrente. Se manca la toolchain o un prerequisito bloccante (es. Xcode non aggiornato o SDK assente), si ferma subito e segnala il blocco senza modificare file.
+Prima di modificare file verificare spec congelata, dipendenze, checkout, policy rami, gate umani e disponibilità dell'ambiente di prova. Se manca un prerequisito obbligatorio fermarsi e segnalare il blocco.
 
 ## Livello del modello
-- `forte`: perché serve un modello forte (es. area nuova, scelte di progetto). Scrivi `level: base` se il lavoro è
-  meccanico e i criteri bastano a guidarlo: costa meno token.
+`forte` — valutare casi limite e attendibilità delle prove per R1.AC1, R6.AC1.
 
 ## Criteri di accettazione
-- [ ] AC-1: Comportamento osservabile da verificare.
-- [ ] AC-2: Build e test passano, nessuna regressione.
+- [ ] AC-1: Due progetti con ID identici, draft e done, selezionano i dati corretti; host, indice e ID errati rifiutati. Ritorno alla dashboard senza perdita del tab.
+- [ ] AC-2: Handler readonly senza token o mutazioni e con limiti di tempo e concorrenza; assenza del modulo o errore di lettura non blocca avvio, home o state-hash.
+
+## Verifica
+```bash
+bash tests/test-impact-route.sh && cmp tools/board-view.py scaffold/common/tools/board-view.py
+```
+Esito atteso: codice 0 e riscontro documentato di entrambi i criteri.
 
 ## Note
+Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due copie. Verifica di blocco comune: T-048-21. Prima di deliver riallineare develop e ripetere le prove mirate. Registrare SHA, comandi, esiti ed eventuali limiti.
 
 ## Log

@@ -7,8 +7,8 @@ owner: and5irons/worker04805@andferriw2
 claimed_at: 2026-12-21T16:31Z
 branch: task/T-048-05-relazioni-e-grafi-locali-opzionali
 delivered_commit: 0408c74c166312b5ffd2046d57e037c0ee6afff7
-approved_commit: 
-review_round: 1
+approved_commit: 0408c74c166312b5ffd2046d57e037c0ee6afff7
+review_round: 2
 criteria_format: ids
 depends_on: T-048-01
 covers: R3.AC3
@@ -23,13 +23,13 @@ created_at: 2026-12-21T14:58Z
 review_mode: report
 delivery_base: 8b0447d25f2117f615fe80dedc4cfa62a15db2fa
 model: gpt-6.3-astra
-tokens: 189530
-cache_tokens: 2155805
-cost_usd: 3.4415
-credits: 344.15
+tokens: 254482
+cache_tokens: 2427601
+cost_usd: 4.2828
+credits: 428.28
 credit_source: estimated
-usage_breakdown: review|gpt-6.3-astra|61191|241222|0.7952|1|0;worker|gpt-6.3-astra|128339|1914583|2.6463|2|0
-review_report: reviews/T-048-05/round-1.json
+usage_breakdown: review|gpt-6.3-astra|126143|513018|1.6365|2|0;worker|gpt-6.3-astra|128339|1914583|2.6463|2|0
+review_report: reviews/T-048-05/round-2.json
 review_model: gpt-6.3-astra
 ---
 
@@ -74,3 +74,4 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 - 2026-12-21T16:31Z — and5irons/worker04805@andferriw2 — claim (era changes-requested)
 - 2026-12-21T16:31Z — and5irons/worker04805@andferriw2 — preflight ok: git python3
 - 2026-12-21T16:36Z — and5irons@andferriw2 — deliver 0408c74c166312b5ffd2046d57e037c0ee6afff7 — owner and5irons/worker04805@andferriw2 — Giro 2, regressioni round 1: worker bash tests/test-impact-links.sh AC-1 e AC-2 OK, cmp scaffold e git diff --check OK — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=54081
+- 2026-12-21T16:39Z — and5irons@andferriw2 — review approve 0408c74c166312b5ffd2046d57e037c0ee6afff7 — giro 2 — revisore and5irons/reviewer04805r2@andferriw2 — reviews/T-048-05/round-2.json — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=64952

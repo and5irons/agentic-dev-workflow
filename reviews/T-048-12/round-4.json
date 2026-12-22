@@ -1,0 +1,39 @@
+{
+  "task": "T-048-12",
+  "round": 4,
+  "sha": "f1e96677e0c5a94b7c99f7ce3ef94095d7227662",
+  "reviewer": "and5irons/reviewer04812@andferriw2",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Giro 4 = consegna di pulizia, esito del giro 3 riusato perché il codice è identico. Verifica solo statica/ispezione, senza shell né runtime. Il diff dal merge-base b60db3c9 (misurato dal supervisore) contiene 11 file: tools/impact_{controls,export,page,scene}.py, le 4 copie in scaffold/common/tools e tests/test-impact-{controls,export,scene}.sh. Nessun .pyc, nessun file di spec, task, referti o .taskflow. Nella worktree allo SHA f1e96677 non esistono directory __pycache__ né .pyc. Il reflog del ramo mostra aaa32dd5 -> 408ca86 (pulizia: .pyc rimossi, file del task ripristinato) -> f1e96677 (merge develop). Ho letto tools/impact_export.py nella worktree e contiene le stesse regole approvate al giro 3: _QUOTE, _QUOTED_VALUE, _START, _LEFT, _VALUE, _omit e _NOTICE con avviso 'Uso interno · riservato', periodo (Confronto con / Piano Freeze), filtri all'apertura e fonti. Le righe 31-38 di scaffold/common/tools/impact_export.py sono uguali. Limite dichiarato: non ho potuto eseguire git diff aaa32dd5..f1e96677. L'identità del codice poggia sul messaggio e sul perimetro di 408ca86, sui cmp e test exit 0 del supervisore e sulla lettura di impact_export.py. Prove del supervisore su git archive dello SHA, tutte exit 0: IMPACT_REQUIRE_NODE=1 tests/test-impact-export.sh, test-impact-controls/scene/page, cmp export/controls/scene/page con scaffold/common/tools. Nei file toccati non ci sono riferimenti a progetti specifici."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Esito del giro 3 riusato perché il codice è identico, con lo stesso limite di verifica indiretta indicato in AC-1. Verifica solo statica/ispezione più prove del supervisore (test-impact-export.sh con node, exit 0, che esegue anche la logica dei filtri iniziali), nessun browser. Il giro 3 aveva verificato che il testo con '</script><script>alert(1)</script>' resta inerte: _script_json escapa < > &, HTML passa da page._e, il test asserisce 2 <script>, script == controls.SCRIPT e blob senza [<>&]. Documento senza riferimenti di rete, esplorabile localmente. Nel diff di pulizia non sono emersi cambi funzionali. Riapertura offline in browser e uso reale non verificati (collaudo T-048-17). Modello assegnato claude-sonnet-5.5 (non verificabile dal client)."
+    }
+  ],
+  "quality_findings": [
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "tools/impact_export.py:43-47",
+      "evidence": "categoria=omissione-best-effort. Residuo advisory del giro 3, codice invariato: falsi negativi su forme meno comuni (accessToken, clientSecret, PGPASSWORD, private_key, '--token x' senza [:=]); un valore quotato con &lt;, &#x27; o backslash è troncato lì. Coerente con l'omissione best-effort dichiarata nel docstring. Non bloccante."
+    },
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "tools/impact_export.py:34,39-42",
+      "evidence": "categoria=omissione-best-effort. Residuo advisory del giro 3, codice invariato: _LEFT ammette '<' come carattere precedente, quindi un tag come </var> diventerebbe un percorso omesso (oggi nessun tag emesso è tra le radici elencate). Il lookahead di _QUOTED_VALUE è potenzialmente quadratico su testo enorme senza virgolette. Non bloccante."
+    },
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "tools/impact_export.py:51-54",
+      "evidence": "categoria=dichiarazione-assoluta. Residuo advisory del giro 3, codice invariato: l'avviso afferma 'non contiene credenziali, percorsi assoluti…' mentre l'omissione sul testo libero è best-effort. Opzionale riformulare in 'omette le credenziali e i percorsi riconosciuti'. Non bloccante."
+    }
+  ],
+  "verdict": "approve"
+}

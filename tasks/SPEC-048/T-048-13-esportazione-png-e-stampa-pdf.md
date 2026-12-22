@@ -2,12 +2,12 @@
 id: T-048-13
 spec: SPEC-048
 title: Esportazione PNG e stampa PDF
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: and5irons/worker04813@andferriw2
+claimed_at: 2026-12-22T10:13Z
+branch: task/T-048-13-esportazione-png-e-stampa-pdf
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-048-12
@@ -56,3 +56,4 @@ Esito atteso: codice 0 e riscontro documentato di entrambi i criteri.
 Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due copie. Verifica di blocco comune: T-048-21. Prima di deliver riallineare develop e ripetere le prove mirate. Registrare SHA, comandi, esiti ed eventuali limiti.
 
 ## Log
+- 2026-12-22T10:13Z — and5irons/worker04813@andferriw2 — claim (era todo)

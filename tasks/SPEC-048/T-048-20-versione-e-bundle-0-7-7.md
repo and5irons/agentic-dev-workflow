@@ -58,3 +58,4 @@ Eseguire il confronto con HEAD dopo il commit della prima generazione. Verifica 
 
 ## Log
 - 2026-12-22T20:46Z — andrea/worker04820@cloud — claim (era todo)
+- 2026-12-22T20:46Z — andrea/worker04820@cloud — preflight ok: git python3

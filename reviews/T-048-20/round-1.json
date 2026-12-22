@@ -1,0 +1,27 @@
+{
+  "task": "T-048-20",
+  "round": 1,
+  "sha": "69107344b109f634878d5ff98bfce159b7d723d8",
+  "reviewer": "revisore-indipendente/claude-opus-5-6",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "In un clone allo SHA: `cmp VERSION tools/VERSION && cmp VERSION scaffold/common/tools/VERSION && grep -Fx 0.7.7 VERSION` -> codice 0, stampa 0.7.7. Avviata `python3 -B tools/board-view.py --readonly --no-auto-graphify --port 4805 .`; `curl http://127.0.0.1:4805/` restituisce <title>Postazione v0.7.7</title> e il riquadro \"Versione della factory\" v0.7.7."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Sezione Verifica completa (con `python3 tools/build-single.py && git diff --exit-code HEAD -- dist/SKILL.single.md`) -> codice 0. Seconda generazione consecutiva -> codice 0, sha256 identico 4bd6f4e971ff6ebe7eb4f24dede0652e8ef12a6e88c3448d2ba321b67c19dfcf, git status pulito: il dist coincide con l'output del generatore. `grep -n task-auto dist/SKILL.single.md` -> nessuna riga. `git tag` e `git ls-remote --tags origin` (codice 0) -> nessun tag."
+    }
+  ],
+  "quality_findings": [
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "VERSION, tools/VERSION, scaffold/common/tools/VERSION, dist/SKILL.single.md",
+      "evidence": "categoria=qualita; nessun difetto: `git diff --stat origin/develop...69107344b109f634878d5ff98bfce159b7d723d8` mostra solo i 4 file dichiarati, una riga ciascuno (0.7.6 -> 0.7.7)."
+    }
+  ],
+  "verdict": "approve"
+}

@@ -2,11 +2,11 @@
 id: T-048-18
 spec: SPEC-048
 title: Guida operativa e piano post release
-status: in-progress
+status: in-review
 owner: and5irons/worker04818@andferriw2
 claimed_at: 2026-12-22T16:14Z
 branch: task/T-048-18-guida-operativa-e-piano-post-release
-delivered_commit: 
+delivered_commit: 624a5a33a4b0394085726230c8f8e14fa8f727d1
 approved_commit: 
 review_round: 1
 criteria_format: ids
@@ -21,14 +21,14 @@ walden_feature:
 walden_task:
 created_at: 2026-12-21T14:59Z
 review_mode: report
-delivery_base: f7a205e41925e423f2cffbecc7a09ed357f7e0ee
+delivery_base: 96d90129632a30cedc4a4cb4ecf305a1683f7d99
 model: claude-sonnet-5.5
-tokens: 67755
-cache_tokens: 1766934
-cost_usd: 0.5133
-credits: 51.33
+tokens: 96487
+cache_tokens: 2156043
+cost_usd: 0.6797
+credits: 67.97
 credit_source: estimated
-usage_breakdown: worker|claude-sonnet-5.5|67755|1766934|0.5133|1|0
+usage_breakdown: worker|claude-sonnet-5.5|96487|2156043|0.6797|2|0
 review_report: reviews/T-048-18/round-1.json
 review_model: claude-sonnet-5.5
 ---
@@ -72,3 +72,4 @@ Ripercorrere la guida su una fixture e revisionare a tavolino la procedura ester
 - 2026-12-22T16:13Z — Andrea@andferriw2 — review changes f58e87779d36b6ba6b164872217ad116dc69f810 — giro 1 — revisore revisore-indipendente/claude-sonnet-5.5 — reviews/T-048-18/round-1.json — persona=revisore-indipendente/claude-sonnet-5.5 — membro=n/d — modello=claude-sonnet-5.5
 - 2026-12-22T16:13Z — Andrea@andferriw2 — risalita livello: base → forte dopo review changes dello SHA f58e87779d36b6ba6b164872217ad116dc69f810
 - 2026-12-22T16:14Z — and5irons/worker04818@andferriw2 — claim (era changes-requested)
+- 2026-12-22T16:18Z — and5irons/worker04818@andferriw2 — deliver 624a5a33a4b0394085726230c8f8e14fa8f727d1 — owner and5irons/worker04818@andferriw2 — Giro 2, solo doc: ritorno alla dashboard in cima, creato da script solo con JavaScript su http/https; HTML autonomo = sorgente di /impact salvato con curl (verificato: file riaperto da file:// in Chrome senza link; DOM salvato da http con link); limite aggiunto in sez. 10. Ramo allineato a develop. git diff --check, task.sh check, test-doc-graphify-multirepo/impact-install/impact-isolation ok. — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=28732

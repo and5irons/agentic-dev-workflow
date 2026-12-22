@@ -2,11 +2,11 @@
 id: T-048-19
 spec: SPEC-048
 title: Note e perimetro release 0.7.7
-status: in-progress
+status: in-review
 owner: andrea/worker04819@cloud
 claimed_at: 2026-12-22T20:44Z
 branch: task/T-048-19-note-e-perimetro-release-0-7-7
-delivered_commit:
+delivered_commit: a944eff93de214168fa80dbd2272b64605e52d6b
 approved_commit: 
 review_round:
 criteria_format: ids
@@ -20,6 +20,9 @@ external_id:
 walden_feature:
 walden_task:
 created_at: 2026-12-21T14:59Z
+review_mode: report
+delivery_base: 3e30a1a6251c417d67feff60f2aa5ae2e666285f
+model: claude-opus-5-6
 ---
 
 # T-048-19 — Note e perimetro release 0.7.7
@@ -57,3 +60,4 @@ Verifica di blocco comune: T-048-21. Prima di deliver riallineare develop e ripe
 ## Log
 - 2026-12-22T20:44Z — andrea/worker04819@cloud — claim (era todo)
 - 2026-12-22T20:44Z — andrea/worker04819@cloud — preflight ok: git python3
+- 2026-12-22T20:44Z — andrea/orchestratore@cloud — deliver a944eff93de214168fa80dbd2272b64605e52d6b — owner andrea/worker04819@cloud — Note e changelog 0.7.7, task-auto documentato a parte. Diff riconciliato da eda8b6f (merge v0.7.6 nella storia riscritta): il tag v0.7.6 non e sul remoto e quello locale del Mac punta alla storia precente (1cdb3c4e). task-auto.sh presente; e28c9ba e 6a0197f antenati del candidato. git diff --check ok. — persona=andrea — membro=n/d — modello=claude-opus-5-6

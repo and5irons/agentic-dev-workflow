@@ -170,7 +170,7 @@ table_ids = re.findall(r'<tr id="(confronto-\d+)">', html)
 assert [r['id'] for r in data['rows']] == table_ids and len(table_ids) == 6
 assert {r['status'] for r in data['rows']} == {'matched', 'not_observed', 'not_comparable'}
 assert any(not r['observed'] for r in data['rows']) and all(r['planned'] or r['observed'] for r in data['rows'])
-assert data['words']['status']['added'] == 'fuori piano' and data['words']['stage']['none'] == 'nessuno'
+assert data['filters'] == {} and data['words']['status']['added'] == 'fuori piano' and data['words']['stage']['none'] == 'nessuno'
 proofs = {p['id'] for items in data['proofs'].values() for p in items}
 assert proofs and proofs <= set(doc.ids) and all(p.startswith('prove-') for p in proofs)
 assert set(data['proofs']) <= {A, B} and all(set(r['tasks']) <= {A, B} for r in data['rows'])

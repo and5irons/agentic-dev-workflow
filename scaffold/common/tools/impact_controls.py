@@ -13,10 +13,13 @@ criticità, livello isolato, zoom e selezione (blocco della scena o riga della t
 azione passa da reduce(), che scarta una selezione non più visibile: cambiare vista, filtro o
 livello non lascia mai una selezione invalida. La logica pura (reduce, visible, focusOf,
 layout) è separata dal DOM ed è esportata per i test quando lo script gira fuori dal browser.
+I filtri iniziali (export) sono validati sui valori del modello e applicati all'avvio dallo script; senza
+JavaScript la tabella mostra tutte le righe.
 """
 from __future__ import annotations
 
 import json
+from typing import Callable, Optional
 
 if __package__:
     from . import impact_page as page, impact_scene as scene
@@ -98,6 +101,14 @@ SCRIPT = r'''
       if ((next.selected.kind === 'block' ? shown.blocks : shown.rows).indexOf(next.selected.id) < 0) next.selected = null;
     }
     return next;
+  }
+
+  // Stato di apertura: i filtri iniziali passano da reduce(), che ignora nomi e valori di vista sconosciuti.
+  function initialState(filters, model) {
+    return Object.keys(filters).reduce(function (state, name) {
+      var action = name === 'view' ? {type: 'view', value: filters.view} : {type: 'filter', name: name, value: filters[name]};
+      return reduce(state, action, model);
+    }, Object.assign({}, INITIAL));
   }
 
   // Azione di selezione per un link di riga della tabella (href '#confronto-N'). Non dipende dall'hash
@@ -186,7 +197,7 @@ SCRIPT = r'''
     blocks.forEach(function (b) { blockById[b.id] = b; });
     var layerLabel = {};
     layers.forEach(function (l) { layerLabel[l.plane] = l.label; });
-    var state = Object.assign({}, INITIAL);
+    var state = initialState(data.filters, model);
 
     function el(tag, text, attrs) {
       var node = document.createElement(tag);
@@ -389,7 +400,7 @@ SCRIPT = r'''
   }
 
   var core = {reduce: reduce, visible: visible, focusOf: focusOf, layout: layout, rowLinkAction: rowLinkAction,
-              proofsOf: proofsOf, INITIAL: INITIAL, ZOOMS: ZOOMS};
+              initialState: initialState, proofsOf: proofsOf, INITIAL: INITIAL, ZOOMS: ZOOMS};
   if (typeof document === 'undefined') {
     if (typeof module !== 'undefined' && module.exports) module.exports = core;
   } else if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
@@ -430,11 +441,14 @@ def _select(ident, label, name, options):
             f'<select id="{ident}" data-filter="{name}"><option value="">Tutti</option>{items}</select></span>')
 
 
-def _toolbar(model, rows):
+def _views(model):
     period = page._PERIODS['done' if model.comparison.period == 'done' else 'current']
-    views = _VIEWS + (('observed', period),)
+    return _VIEWS + (('observed', period),)
+
+
+def _toolbar(model, rows):
     buttons = ''.join(f'<button type="button" data-view="{view}" aria-pressed="{str(view == "all").lower()}">'
-                      f'{label}</button>' for view, label in views)
+                      f'{label}</button>' for view, label in _views(model))
     statuses = sorted({(page._ROW_STATUS[r['status']], r['status']) for r in rows})
     return ('<div id="ie-toolbar" class="ie-toolbar" role="group" aria-label="Vista, filtri, livelli e zoom" hidden>'
             f'<div role="group" aria-label="Periodo">{buttons}</div>'
@@ -449,9 +463,32 @@ def _toolbar(model, rows):
             '<button type="button" id="ie-reset">Torna alla sintesi</button></div>')
 
 
-def render_explorer(model: Snapshot, *, project_name: str) -> str:
-    """Pagina completa: tabelle T-048-09, scena T-048-10 e controlli, tutto locale."""
+def _initial_filters(model, rows, filters):
+    """Filtri iniziali validati sui valori del modello, con la descrizione di quelli attivi (ValueError se non validi)."""
+    views = dict(_views(model))
+    layers = dict(scene._PLANES)
+    allowed = {'view': views, 'repo': {r['repo']: r['repo'] for r in rows},
+               'status': {r['status']: page._ROW_STATUS[r['status']] for r in rows},
+               'criticality': {r['criticality']: r['criticality'] for r in rows}, 'layer': layers}
+    names = {'view': 'Periodo', 'repo': 'Repository', 'status': 'Stato', 'criticality': 'Criticità', 'layer': 'Livello'}
+    clean, labels = {}, []
+    for name, value in (filters or {}).items():
+        if name not in allowed or value not in ('', *allowed[name]):
+            raise ValueError(f'filtro non valido: {name}={value!r}')
+        if value:
+            clean[name] = value
+            labels.append(f'{names[name]}: {allowed[name][value]}')
+    return clean, labels
+
+
+def render_explorer(model: Snapshot, *, project_name: str, filters: Optional[dict] = None,
+                    notice: Optional[Callable[[list], str]] = None) -> str:
+    """Pagina completa: tabelle T-048-09, scena T-048-10 e controlli, tutto locale.
+
+    filters: filtri iniziali (view, repo, status, criticality, layer) applicati all'apertura dallo script.
+    notice: riceve le descrizioni dei filtri attivi e restituisce l'HTML dell'avviso da anteporre al contenuto."""
     data = _data(model)
+    data['filters'], labels = _initial_filters(model, data['rows'], filters)
     explorer = ('<section id="esplora" aria-labelledby="esplora-h"><h2 id="esplora-h">Esplora l\'impatto</h2>'
                 + _toolbar(model, data['rows'])
                 + '<p id="ie-status" role="status" hidden></p><div class="ie-layout">'
@@ -460,5 +497,5 @@ def render_explorer(model: Snapshot, *, project_name: str) -> str:
                 + '</div><aside id="ie-panel" class="ie-panel" aria-labelledby="ie-panel-h" hidden>'
                 '<h3 id="ie-panel-h" tabindex="-1">Sintesi</h3><div id="ie-panel-body"></div></aside></div>'
                 f'<script type="application/json" id="ie-data">{_script_json(data)}</script></section>')
-    return page.render_page(model, project_name=project_name, explorer=explorer,
+    return page.render_page(model, project_name=project_name, explorer=explorer, notice=notice(labels) if notice else '',
                             head=f'<style>{STYLE}</style><script>{SCRIPT}</script>')

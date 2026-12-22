@@ -220,7 +220,8 @@ def _legend(model, project_name, y):
     period = page._PERIODS['done' if comparison.period == 'done' else 'current']
     lines = ['Legenda',
              'Modifica (segno sul blocco): + aggiunto \u00b7 ~ modificato \u00b7 \u2212 eliminato (bordo tratteggiato) '
-             '\u00b7 \u2194 rinominato \u00b7 \u25cb previsto, non ancora riscontrato (contorno puntinato) '
+             '\u00b7 \u2194 rinominato',
+             'Piano (segno sul blocco): \u25cb previsto, non ancora riscontrato (contorno puntinato) '
              '\u00b7 ? non confrontabile, dato sconosciuto (contorno a tratto e punto)',
              'Altri segni: il punto indica una modifica n/d \u00b7 \u03a3 gruppo di elementi, con i conteggi nell\'etichetta',
              'Piano (nel testo): riscontrato \u00b7 fuori piano = presente ma non previsto \u00b7 non ancora riscontrato '

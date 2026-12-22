@@ -31,6 +31,10 @@ Preparare il download HTML autonomo interno dal modello condiviso con asset e in
 - `tools/impact_export.py`
 - `scaffold/common/tools/impact_export.py`
 - `tests/test-impact-export.sh`
+- `tools/impact_controls.py` e copia `scaffold/common/tools/impact_controls.py` (filtri iniziali validati, `initialState`, parametro `notice`)
+- `tools/impact_page.py` e copia `scaffold/common/tools/impact_page.py` (parametro `notice` e stile dell'avviso)
+- `tools/impact_scene.py` e copia `scaffold/common/tools/impact_scene.py` (riga di legenda lunga spezzata, residuo advisory T-048-10)
+- `tests/test-impact-controls.sh`, `tests/test-impact-scene.sh` (asserzioni su `filters` e sulla lunghezza della legenda)
 
 ## Ambiente richiesto
 - `git`: checkout e revisioni di riferimento.

@@ -1,0 +1,82 @@
+"""Export HTML autonomo e interno dell'Explorer: un solo documento, senza rete né azioni sul progetto.
+
+render_export(model, project_name=..., filters=...) restituisce la pagina interattiva di impact_controls
+(tabelle, scena SVG, filtri, pannello) con un avviso di riservatezza in testa: progetto, spec, ramo, periodo,
+revisione, filtri all'apertura e fonti. Gli stili e lo script sono incorporati e il documento non contiene
+URL, namespace, moduli, form, risorse o connessioni: riaperto offline funziona come l'originale. Senza JavaScript
+restano le tabelle complete.
+
+Minimizzazione: il modello non contiene sorgenti né valori di configurazione grezzi; qui si omettono inoltre i
+testi che sembrano credenziali, percorsi assoluti o indirizzi di rete (anche se citati da una spec o da un
+messaggio di errore). L'omissione agisce sul documento finale e lascia intatti markup, JSON e script. Solo lettura:
+nessun file viene scritto; il download o la stampa restano azioni esplicite dell'utente (T-048-13/14).
+"""
+from __future__ import annotations
+
+import re
+from typing import Optional
+
+if __package__:
+    from . import impact_controls as controls, impact_page as page
+    from .impact_snapshot import Snapshot
+else:
+    import impact_controls as controls
+    import impact_page as page
+    from impact_snapshot import Snapshot
+
+# Un valore finisce a spazio, virgolette, markup o separatore; nel JSON incorporato la barra rovesciata apre un
+# escape (\" \u003c), quindi non fa parte del valore e un'eventuale barra finale viene restituita intatta.
+_VALUE = r'[^\s"\'<>&,;\\]'
+_LEFT = r'(?:(?<![A-Za-z0-9_.~:/-])|(?<=\\u003c)|(?<=\\u003e)|(?<=\\u0026))'  # anche dopo un carattere escapato nel JSON
+_OMISSIONS = (
+    ('[percorso omesso]', re.compile(
+        rf'{_LEFT}/(?:Users|home|root|var|tmp|private|opt|etc|mnt|srv|usr|Volumes)\b{_VALUE}*'
+        r'|(?<![A-Za-z0-9])[A-Za-z]:[\\/][^\s"\'<>&,;]*')),
+    ('[indirizzo omesso]', re.compile(rf'\b[A-Za-z][A-Za-z0-9+.-]*://{_VALUE}*')),
+    ('[credenziale omessa]', re.compile(
+        r'\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w{20,}|glpat-[\w-]{16,}|sk-[\w-]{16,}|AKIA[0-9A-Z]{16}'
+        r'|xox[abprs]-[A-Za-z0-9-]{10,}|eyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,})'
+        r'|\bBearer\s+[\w.~+/=-]{8,}|-----BEGIN [A-Z ]*PRIVATE KEY-----'
+        rf'|\b(?:token|secret|password|passwd|api[_-]?key|authorization|credential)s?\b\\?["\']?\s*[:=]\s*\\?["\']?{_VALUE}+',
+        re.I)),
+)
+_NAMESPACE = ' xmlns="http://www.w3.org/2000/svg"'  # l'SVG incorporato in HTML non ne ha bisogno
+_NOTICE = ("Documento per uso interno: non pubblicarlo né inoltrarlo fuori dall'organizzazione. È una copia statica "
+           "di un'analisi in sola lettura: non contiene credenziali, percorsi assoluti, codice sorgente né valori "
+           "di configurazione e non permette azioni sul progetto. Un piano o una configurazione non dimostrano "
+           "che la funzione sia attiva.")
+
+
+def _omit(html: str) -> str:
+    for replacement, pattern in _OMISSIONS:
+        html = pattern.sub(lambda m: replacement + re.search(r'\\*$', m.group()).group(), html)
+    return html
+
+
+def _sources(model: Snapshot) -> str:
+    facts = [fact for _, fact, _ in page._comparison_rows(model)]
+    return ', '.join(sorted({fact.source for fact in facts})) or 'nessuna'
+
+
+def _notice(model: Snapshot, project_name: str, filters: list) -> str:
+    spec = model.current.version.spec
+    compared = page._compared_period(model)
+    freeze = (f'{page._e(model.freeze.at)} (revisione di stato {page._e(model.freeze.version.commit)})'
+              if model.freeze else f'n/d: {page._e(model.issues.get("freeze") or "non disponibile")}')
+    rows = (('Progetto', page._e(project_name)), ('Specifica', page._e(spec['id'])), ('Ramo', page._e(model.ref)),
+            ('Piano (Freeze)', freeze),
+            ('Confronto con', f'{page._PERIODS[model.comparison.period]} al {page._e(compared.at)} '
+                              f'(revisione di stato {page._e(model.comparison.revision)})'),
+            ('Filtri all\'apertura', page._e('; '.join(filters) or 'nessuno: tutte le righe del confronto')),
+            ('Fonti', page._e(_sources(model))))
+    items = ''.join(f'<dt>{name}</dt><dd>{value}</dd>' for name, value in rows)
+    return ('<aside id="uso-interno" class="notice" role="note" aria-labelledby="uso-interno-h">'
+            f'<h2 id="uso-interno-h">Uso interno · riservato</h2><p>{page._e(_NOTICE)}</p><dl>{items}</dl>'
+            '<p>I filtri si applicano con JavaScript; senza, le tabelle riportano tutte le righe.</p></aside>')
+
+
+def render_export(model: Snapshot, *, project_name: str, filters: Optional[dict] = None) -> str:
+    """filters: filtri iniziali di impact_controls (view, repo, status, criticality, layer); ValueError se non validi."""
+    html = controls.render_explorer(model, project_name=project_name, filters=filters,
+                                    notice=lambda active: _notice(model, project_name, active))
+    return _omit(html.replace(_NAMESPACE, '', 1))

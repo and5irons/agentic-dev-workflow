@@ -45,7 +45,9 @@ body{margin:0;background:#0b1530;color:#e8eefc;font:1rem/1.5 system-ui,sans-seri
 a{color:#9cc2ff}
 a:focus-visible,.scroll:focus-visible{outline:3px solid #ffd166;outline-offset:2px}
 .skip{position:absolute;left:-999px}.skip:focus{left:.5rem;top:.5rem;background:#0b1530;padding:.5rem}
-header,main,footer{max-width:80rem;margin:0 auto;padding:.5rem 1rem}
+header,main,footer,.notice{max-width:80rem;margin:0 auto;padding:.5rem 1rem}
+.notice{border:2px solid #ffd166;margin-top:1rem}
+.notice dt{font-weight:700}.notice dd{margin:0 0 .25rem}
 ol.crumbs{display:flex;flex-wrap:wrap;gap:.25rem 1rem;list-style:none;padding:0;margin:.5rem 0}
 nav ul{display:flex;flex-wrap:wrap;gap:.5rem 1rem;list-style:none;padding:0}
 section{margin:2rem 0}
@@ -219,8 +221,8 @@ def _limits(model):
     return f'<section id="limiti" aria-labelledby="limiti-h"><h2 id="limiti-h">Limiti</h2>{body}</section>'
 
 
-def render_page(model: Snapshot, *, project_name: str, head: str = '', explorer: str = '') -> str:
-    """head ed explorer sono HTML già composto da impact_controls: stili/script e sezione «esplora»."""
+def render_page(model: Snapshot, *, project_name: str, head: str = '', explorer: str = '', notice: str = '') -> str:
+    """head, explorer e notice sono HTML già composto: stili/script, sezione «esplora» e avviso prima del contenuto."""
     spec = model.current.version.spec
     title = f"{spec['id']} — {spec.get('title') or 'senza titolo'}"
     nav = ''.join(f'<li><a href="#{key}">{name}</a></li>'
@@ -234,4 +236,4 @@ def render_page(model: Snapshot, *, project_name: str, head: str = '', explorer:
             '<header><nav aria-label="Percorso"><ol class="crumbs">'
             f'<li>{_e(project_name)}</li><li>{_e(spec["id"])}</li><li>{_e(model.ref)}</li></ol></nav>'
             f'<h1>{_e(title)}</h1><nav aria-label="Sezioni"><ul>{nav}</ul></nav></header>'
-            f'<main id="contenuto">{"".join(sections)}</main></body></html>')
+            f'{notice}<main id="contenuto">{"".join(sections)}</main></body></html>')

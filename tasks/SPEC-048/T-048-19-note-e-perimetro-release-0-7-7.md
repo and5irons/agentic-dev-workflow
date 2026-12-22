@@ -2,7 +2,7 @@
 id: T-048-19
 spec: SPEC-048
 title: Note e perimetro release 0.7.7
-status: in-review
+status: done
 owner: andrea/worker04819@cloud
 claimed_at: 2026-12-22T20:44Z
 branch: task/T-048-19-note-e-perimetro-release-0-7-7
@@ -64,3 +64,4 @@ Verifica di blocco comune: T-048-21. Prima di deliver riallineare develop e ripe
 - 2026-12-22T20:44Z — andrea/worker04819@cloud — preflight ok: git python3
 - 2026-12-22T20:44Z — andrea/orchestratore@cloud — deliver a944eff93de214168fa80dbd2272b64605e52d6b — owner andrea/worker04819@cloud — Note e changelog 0.7.7, task-auto documentato a parte. Diff riconciliato da eda8b6f (merge v0.7.6 nella storia riscritta): il tag v0.7.6 non e sul remoto e quello locale del Mac punta alla storia precente (1cdb3c4e). task-auto.sh presente; e28c9ba e 6a0197f antenati del candidato. git diff --check ok. — persona=andrea — membro=n/d — modello=claude-opus-5-6
 - 2026-12-22T20:46Z — andrea/orchestratore@cloud — review approve a944eff93de214168fa80dbd2272b64605e52d6b — giro 1 — revisore revisore-indipendente/claude-opus-5-6 — reviews/T-048-19/round-1.json — persona=revisore-indipendente/claude-opus-5-6 — membro=n/d — modello=claude-opus-5-6
+- 2026-12-22T20:46Z — andrea/worker04819@cloud — done

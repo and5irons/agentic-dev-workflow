@@ -2,12 +2,12 @@
 id: T-048-19
 spec: SPEC-048
 title: Note e perimetro release 0.7.7
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/worker04819@cloud
+claimed_at: 2026-12-22T20:44Z
+branch: task/T-048-19-note-e-perimetro-release-0-7-7
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-048-18,T-048-22,T-048-23,T-048-25
@@ -55,3 +55,4 @@ Esito atteso: codice 0 e riscontro documentato di entrambi i criteri.
 Verifica di blocco comune: T-048-21. Prima di deliver riallineare develop e ripetere le prove mirate. Registrare SHA, comandi, esiti ed eventuali limiti.
 
 ## Log
+- 2026-12-22T20:44Z — andrea/worker04819@cloud — claim (era todo)

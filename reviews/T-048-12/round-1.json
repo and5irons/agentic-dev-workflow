@@ -1,0 +1,57 @@
+{
+  "task": "T-048-12",
+  "round": 1,
+  "sha": "ab7518dbc74fded5e864521548219149977f76c7",
+  "reviewer": "and5irons/reviewer04812@andferriw2",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "fallito",
+      "evidence": "Verifica solo statica (ispezione del codice nella worktree T-048-12) più le prove del supervisore su git archive dello SHA: tests/test-impact-export.sh, test-impact-controls.sh, test-impact-scene.sh, test-impact-page.sh tutti exit 0 e cmp delle copie scaffold exit 0; nessuna esecuzione runtime da parte mia. PASSA: avviso 'Uso interno · riservato' (aside#uso-interno, role=note, prima di <main>), periodo (Confronto con / Piano Freeze con revisione di stato), filtri all'apertura, fonti, nessun form/azione/target/on*, nessun codice sorgente né valore di configurazione (il modello non li contiene). FALLISCE sull'omissione dei token nei testi liberi: tools/impact_export.py:36-40 non omette (a) variabili in stile ambiente con suffisso dopo '_' (GITHUB_TOKEN=abc12345, DB_PASSWORD=x, OPENAI_API_KEY=...) perché \\b non scatta tra '_' e la parola chiave; (b) 'Authorization: Bearer abcdefghijkl' lascia il token, perché la alternativa authorization[:=]VALUE+ è la più a sinistra e consuma solo 'Authorization: Bearer' (la regola Bearer non viene provata). Il test (tests/test-impact-export.sh:49) copre solo 'Bearer ...' isolato, ghp_ e password=, quindi non lo rileva. categoria=omissione-credenziali-incompleta. Il rilievo bloccante in quality_findings riporta la correzione minima."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Verifica statica/ispezione + prove del supervisore (test-impact-export.sh exit 0); nessun browser né runtime (collaudo a T-048-17). Letto: testo con '</script><script>alert(1)</script>' resta inerte (_script_json escapa < > & come \\u003c/\\u003e/\\u0026; HTML via page._e); il test asserisce esattamente 2 <script> e 2 </script, tipi [None, 'application/json'], script == controls.SCRIPT, blob senza [<>&]. Nessun riferimento di rete: nessun http(s):, ://, www., xmlns, @import, url() esterni, meta http-equiv, né link/img/iframe/form/base/use; a solo con href '#...'; nessun fetch/XHR/WebSocket/import() nello script. Fallback senza JS: tabelle complete, toolbar/status/panel hidden finché lo script non parte, l'avviso lo dichiara. Filtri iniziali: initialState passa da reduce() (valori sconosciuti ignorati) e il test li esegue con node se presente; se node manca il test stampa 'PROVA SALTATA' su stderr ed esce 0 (limite dichiarato, vedi advisory). Modello: claude-sonnet-5.5 (assegnato; non verificabile dal client)."
+    }
+  ],
+  "quality_findings": [
+    {
+      "severity": "blocking",
+      "category": "qualita",
+      "location": "tools/impact_export.py:36-40; tests/test-impact-export.sh:49",
+      "evidence": "categoria=omissione-credenziali-incompleta. La regola [credenziale omessa] ha falsi negativi su forme comuni: GITHUB_TOKEN=..., DB_PASSWORD=..., OPENAI_API_KEY=... (\\b non scatta dopo '_') e 'Authorization: Bearer <token>' (il token resta dopo la parola Bearer). Il documento e l'avviso dichiarano 'non contiene credenziali'. Correzione minima: usare (?<![A-Za-z0-9]) al posto di \\b iniziale nella parola chiave; estendere/riordinare authorization con (?:Bearer|Basic|Token)\\s+ prima del valore; aggiungere al test almeno GITHUB_TOKEN=..., 'Authorization: Bearer ...' e un URL con query segreta."
+    },
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "tools/impact_export.py:30-41",
+      "evidence": "categoria=omissione-best-effort. Altri falsi negativi (non bloccanti, best-effort sul testo libero): (1) URL con query: VALUE si ferma a '&', ',' e ';', quindi in HTML 'https://x/a?k=1&amp;sig=abc' lascia '&amp;sig=abc' dopo [indirizzo omesso]; (2) percorsi con spazi ('/Users/Mario Rossi/x') lasciano 'Rossi/x'; radici assolute non elencate (/workspace, /app, /Library, /nix, ~/..., UNC); percorso preceduto da ':' ('cwd:/home/x') escluso da _LEFT; (3) PEM: viene omessa solo l'intestazione '-----BEGIN ... PRIVATE KEY-----', il corpo base64 resta; (4) indirizzi senza schema (git@host:org/repo, host:porta, www.dominio). Segnalare nel docstring che è una difesa aggiuntiva o estendere le regole."
+    },
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "tools/impact_controls.py:_initial_filters (layer)",
+      "evidence": "categoria=validazione-filtri-incompleta. Il filtro layer è validato contro tutte le scene._PLANES statiche, non contro i piani realmente presenti: filters={'layer':'configurazioni'} su un modello senza configurazioni passa, l'<option> non esiste, la select resta vuota e tutte le righe risultano nascoste (lo stato dello script spiega 'nessuno corrisponde: azzera i filtri'). Il docstring dice 'validati sui valori del modello'. Opzionale: validare sui piani prodotti dalla scena o correggere il docstring."
+    },
+    {
+      "severity": "advisory",
+      "category": "architettura",
+      "location": "tools/impact_export.py:43,92; tools/impact_scene.py:299",
+      "evidence": "categoria=accoppiamento-stringa. La rimozione dell'xmlns è un replace sulla stringa letterale ' xmlns=\"http://www.w3.org/2000/svg\"' duplicata rispetto alla scena (e a due test). render_scene mantiene l'xmlns, quindi la futura esportazione PNG di T-048-13 da render_scene o da XMLSerializer non peggiora. Se il formato dell'attributo cambia il replace diventa un no-op silenzioso, ma l'asserzione 'xmlns' assente nel test lo intercetta. Opzionale: parametro di render_scene invece del replace."
+    },
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "tasks/SPEC-048/T-048-12-html-autonomo-interno.md (File toccati)",
+      "evidence": "categoria=perimetro-file. La consegna modifica anche tools/impact_controls.py, impact_page.py, impact_scene.py (e le copie scaffold), non elencati in 'File toccati' (solo impact_export.py, la copia scaffold e test-impact-export.sh). Le modifiche sono necessarie e piccole (filters/notice/initialState, notice in render_page, legenda spezzata in due righe che mantiene gli indici testati). Aggiornare l'elenco per tracciabilità."
+    },
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "tests/test-impact-export.sh:1-8,155-160",
+      "evidence": "categoria=prova-condizionale. Senza node la prova dei filtri iniziali dello script non gira e il test esce 0 con 'PROVA SALTATA' su stderr (dichiarato; IMPACT_REQUIRE_NODE=1 la rende obbligatoria). Per la verifica finale il supervisore dovrebbe eseguire con node presente o con IMPACT_REQUIRE_NODE=1. Resta solo statico quanto riguarda browser e riapertura offline (T-048-17)."
+    }
+  ],
+  "verdict": "changes"
+}

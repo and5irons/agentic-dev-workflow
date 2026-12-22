@@ -464,12 +464,11 @@ def _toolbar(model, rows):
 
 
 def _initial_filters(model, rows, filters):
-    """Filtri iniziali validati sui valori del modello, con la descrizione di quelli attivi (ValueError se non validi)."""
+    """Filtri iniziali validati sui valori del modello (layer: i piani della scena) e descrizione di quelli attivi (ValueError se non validi)."""
     views = dict(_views(model))
-    layers = dict(scene._PLANES)
     allowed = {'view': views, 'repo': {r['repo']: r['repo'] for r in rows},
                'status': {r['status']: page._ROW_STATUS[r['status']] for r in rows},
-               'criticality': {r['criticality']: r['criticality'] for r in rows}, 'layer': layers}
+               'criticality': {r['criticality']: r['criticality'] for r in rows}, 'layer': scene.present_planes(model)}
     names = {'view': 'Periodo', 'repo': 'Repository', 'status': 'Stato', 'criticality': 'Criticità', 'layer': 'Livello'}
     clean, labels = {}, []
     for name, value in (filters or {}).items():

@@ -31,8 +31,12 @@ CLOSER = '</script><script>alert(1)</script>'
 TOKEN, SECRET = 'ghp_' + 'a1B2c3D4e5' * 4, 'hunter2hunter2'
 LEAKS = ('/Users/mario/progetto', 'C:\\Users\\mario\\progetto', 'https://evil.example/x', 'ssh://git@evil.example/r',
          TOKEN, SECRET, 'Bearer abcdefghijkl')
+# Forme comuni nei testi liberi: variabili d'ambiente con prefisso, intestazione Authorization, query con segreto.
+ENV_LEAKS = ('GITHUB_TOKEN=envtoken12345', 'DB_PASSWORD=envpass12345', 'OPENAI_API_KEY=envkey12345',
+             'Authorization: Bearer headertoken12345', 'Authorization: Basic aGVhZGVyOmJhc2lj',
+             'https://evil.example/q?k=1&sig=querysecret12345', 'https://evil.example/q?token=querytoken12345&sig=z')
 GOAL = (f'Risultato {CLOSER} nei file {LEAKS[0]} e {LEAKS[1]} presso {LEAKS[2]} e {LEAKS[3]} con {TOKEN}, '
-        f'password={SECRET} e {LEAKS[6]} atteso')
+        f'password={SECRET} e {LEAKS[6]} atteso. Altri: {"; ".join(ENV_LEAKS)}.')
 PATH, CONFIG, PLANNED, CLOSING = 'app/<u>&amp;.py', 'app/demo.json', 'app/plan_only.py', 'app/x</script><b>.py'
 PROJECT = '/Users/mario/proj <script>alert(1)</script>\x00\u202e'
 
@@ -156,17 +160,41 @@ for bad in ({'repo': 'assente'}, {'sconosciuto': 'x'}, {'view': 'tutto'}, {'stat
         assert 'filtro non valido' in str(error)
     else:
         raise AssertionError(bad)
+from tools.impact_scene import present_planes
+assert present_planes(model) == {'moduli': 'Moduli (raggruppamento da percorso)', 'componenti': 'Componenti',
+                                 'configurazioni': 'Configurazioni'}
+assert set(present_planes(model)) == set(re.findall(r'class="ie-layer" data-plane="([a-z]+)"', html))
+real_planes = controls.scene.present_planes
+controls.scene.present_planes = lambda _model: {'moduli': 'Moduli'}  # modello senza configurazioni
+try:
+    render_export(model, project_name='p', filters={'layer': 'configurazioni'})
+except ValueError as error:
+    assert 'filtro non valido' in str(error)
+else:
+    raise AssertionError('layer assente nel modello')
+assert 'Livello: Moduli' in render_export(model, project_name='p', filters={'layer': 'moduli'})
+controls.scene.present_planes = real_planes
 assert render_export(model, project_name=PROJECT, filters={'repo': ''}) == render_export(model, project_name=PROJECT)
 
 # Niente di riservato: percorsi assoluti, credenziali, indirizzi, sorgenti e valori di configurazione grezzi.
-for leak in (*LEAKS, root_text, 'segreto_di_codice', 'class Demo', 'class Second', 'non mostrare', '"segreto"'):
+for leak in (*LEAKS, root_text, 'envtoken12345', 'envpass12345', 'envkey12345', 'headertoken12345', 'aGVhZGVy',
+             'querysecret12345', 'querytoken12345', 'sig=z', '&amp;sig', 'segreto_di_codice', 'class Demo', 'class Second', 'non mostrare', '"segreto"'):
     assert leak not in html, leak
-for pattern in (r'/(?:Users|home|tmp|var|private)/', r'\b[A-Za-z]:\\', r'ghp_|github_pat_|password=|Bearer ',
+for pattern in (r'/(?:Users|home|tmp|var|private)/', r'\b[A-Za-z]:\\', r'ghp_|github_pat_|password=|Bearer |_TOKEN=|_PASSWORD=|_KEY=|Authorization:',
                 r'\x00', r'[\u202e]'):
     assert not re.search(pattern, html), pattern
 assert text.count('[percorso omesso]') >= 3 and '[indirizzo omesso]' in text and '[credenziale omessa]' in text
 goal = [t for t in re.findall(r'<p>(Risultato[^<]*)</p>', html)]
 assert goal and 'nei file [percorso omesso] e [percorso omesso] presso [indirizzo omesso] e [indirizzo omesso]' in goal[0]
+other = goal[0].split('Altri: ')[1]
+assert other == ('GITHUB_[credenziale omessa]; DB_[credenziale omessa]; OPENAI_[credenziale omessa]; '
+                 '[credenziale omessa]; [credenziale omessa]; [indirizzo omesso]; [indirizzo omesso]'), other
+# L'omissione non tocca markup, JSON escapato né script: solo i testi che sembrano riservati.
+from tools.impact_export import _omit
+assert _omit('<a href="#x">token e password</a><p>GITHUB_TOKEN=abc</p>') == \
+    '<a href="#x">token e password</a><p>GITHUB_[credenziale omessa]</p>'
+assert _omit('{"a":"x\\u003cp\\u003eAuthorization: Bearer abcdefghijkl\\u003c/p\\u003e","b":"https://h/p?a=1\\u0026b=2"}') == \
+    '{"a":"x\\u003cp\\u003e[credenziale omessa]\\u003c/p\\u003e","b":"[indirizzo omesso]"}'
 # Solo lettura: nessun form, azione, download o collegamento fuori dal documento.
 names = {tag for tag, _ in doc.tags}
 assert not names & {'form', 'input', 'textarea', 'iframe', 'object', 'embed', 'base', 'link', 'img', 'image', 'use',

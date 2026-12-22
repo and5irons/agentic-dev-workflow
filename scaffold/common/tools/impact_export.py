@@ -17,30 +17,35 @@ import re
 from typing import Optional
 
 if __package__:
-    from . import impact_controls as controls, impact_page as page
+    from . import impact_controls as controls, impact_page as page, impact_scene as scene
     from .impact_snapshot import Snapshot
 else:
     import impact_controls as controls
     import impact_page as page
+    import impact_scene as scene
     from impact_snapshot import Snapshot
 
 # Un valore finisce a spazio, virgolette, markup o separatore; nel JSON incorporato la barra rovesciata apre un
 # escape (\" \u003c), quindi non fa parte del valore e un'eventuale barra finale viene restituita intatta.
-_VALUE = r'[^\s"\'<>&,;\\]'
-_LEFT = r'(?:(?<![A-Za-z0-9_.~:/-])|(?<=\\u003c)|(?<=\\u003e)|(?<=\\u0026))'  # anche dopo un carattere escapato nel JSON
+# Fanno eccezione '&amp;' (HTML) e '\u0026' (JSON), che separano i parametri di un URL ma non chiudono il valore.
+_VALUE = r'(?:[^\s"\'<>&,;\\]|&amp;|\\u0026)'
+_ESCAPED = r'|(?<=\\u003c)|(?<=\\u003e)|(?<=\\u0026)'  # anche subito dopo un carattere escapato nel JSON
+_START = rf'(?:(?<![A-Za-z0-9]){_ESCAPED})'  # a differenza di \b scatta anche dopo '_' (GITHUB_TOKEN=...)
+_LEFT = rf'(?:(?<![A-Za-z0-9_.~:/-]){_ESCAPED})'
 _OMISSIONS = (
     ('[percorso omesso]', re.compile(
         rf'{_LEFT}/(?:Users|home|root|var|tmp|private|opt|etc|mnt|srv|usr|Volumes)\b{_VALUE}*'
         r'|(?<![A-Za-z0-9])[A-Za-z]:[\\/][^\s"\'<>&,;]*')),
     ('[indirizzo omesso]', re.compile(rf'\b[A-Za-z][A-Za-z0-9+.-]*://{_VALUE}*')),
     ('[credenziale omessa]', re.compile(
-        r'\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w{20,}|glpat-[\w-]{16,}|sk-[\w-]{16,}|AKIA[0-9A-Z]{16}'
+        rf'{_START}'
+        r'(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w{20,}|glpat-[\w-]{16,}|sk-[\w-]{16,}|AKIA[0-9A-Z]{16}'
         r'|xox[abprs]-[A-Za-z0-9-]{10,}|eyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,})'
-        r'|\bBearer\s+[\w.~+/=-]{8,}|-----BEGIN [A-Z ]*PRIVATE KEY-----'
-        rf'|\b(?:token|secret|password|passwd|api[_-]?key|authorization|credential)s?\b\\?["\']?\s*[:=]\s*\\?["\']?{_VALUE}+',
+        rf'|{_START}Bearer\s+[\w.~+/=-]{{8,}}|-----BEGIN [A-Z ]*PRIVATE KEY-----'
+        rf'|{_START}(?:token|secret|password|passwd|api[_-]?key|authorization|credential)s?\b\\?["\']?\s*[:=]\s*\\?["\']?'
+        rf'(?:(?:Bearer|Basic|Token)\s+)?{_VALUE}+',
         re.I)),
 )
-_NAMESPACE = ' xmlns="http://www.w3.org/2000/svg"'  # l'SVG incorporato in HTML non ne ha bisogno
 _NOTICE = ("Documento per uso interno: non pubblicarlo né inoltrarlo fuori dall'organizzazione. È una copia statica "
            "di un'analisi in sola lettura: non contiene credenziali, percorsi assoluti, codice sorgente né valori "
            "di configurazione e non permette azioni sul progetto. Un piano o una configurazione non dimostrano "
@@ -79,4 +84,4 @@ def render_export(model: Snapshot, *, project_name: str, filters: Optional[dict]
     """filters: filtri iniziali di impact_controls (view, repo, status, criticality, layer); ValueError se non validi."""
     html = controls.render_explorer(model, project_name=project_name, filters=filters,
                                     notice=lambda active: _notice(model, project_name, active))
-    return _omit(html.replace(_NAMESPACE, '', 1))
+    return _omit(html.replace(scene.SVG_NAMESPACE, '', 1))  # l'SVG incorporato in HTML non ne ha bisogno

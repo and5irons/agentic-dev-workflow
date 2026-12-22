@@ -2,11 +2,11 @@
 id: T-048-09
 spec: SPEC-048
 title: Pagina e tabella accessibile
-status: in-progress
+status: in-review
 owner: and5irons/worker04809@andferriw2
 claimed_at: 2026-12-21T18:03Z
 branch: task/T-048-09-pagina-e-tabella-accessibile
-delivered_commit:
+delivered_commit: 28cf20ed4ebec08fc3cc794323ed654012962d02
 approved_commit: 
 review_round:
 criteria_format: ids
@@ -20,6 +20,9 @@ external_id:
 walden_feature:
 walden_task:
 created_at: 2026-12-21T14:58Z
+review_mode: report
+delivery_base: c11c9681c9412be5cb59a159418b293841699e99
+model: claude-sonnet-5.5
 ---
 
 # T-048-09 — Pagina e tabella accessibile
@@ -58,3 +61,4 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 ## Log
 - 2026-12-21T18:03Z — and5irons/worker04809@andferriw2 — claim (era todo)
 - 2026-12-21T18:03Z — and5irons/worker04809@andferriw2 — preflight ok: git python3
+- 2026-12-22T08:18Z — and5irons/worker04809@andferriw2 — deliver 28cf20ed4ebec08fc3cc794323ed654012962d02 — owner and5irons/worker04809@andferriw2 — Giro 1: pagina HTML semantica dal modello (tools/impact_page.py + copia scaffold) e tests/test-impact-page.sh. Comandi: bash tests/test-impact-page.sh (passed, ~1s); cmp tools/impact_page.py scaffold/common/tools/impact_page.py (identici); test-impact-summary.sh e test-impact-snapshot.sh (passed). Controlli statici su HTML (tag/attributi, escape, tabelle, ancore, regioni scorrevoli); collaudo browser/tastiera a runtime demandato a T-048-17. — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5

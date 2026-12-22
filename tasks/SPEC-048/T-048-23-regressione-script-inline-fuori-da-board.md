@@ -58,3 +58,4 @@ Regressione emersa eseguendo in anticipo le suite di T-048-21 su `develop` 5019f
 
 ## Log
 - 2026-12-22T20:12Z — andrea/worker04823@cloud — claim (era todo)
+- 2026-12-22T20:12Z — andrea/worker04823@cloud — preflight ok: git python3

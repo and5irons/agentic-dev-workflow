@@ -2,12 +2,12 @@
 id: T-048-17
 spec: SPEC-048
 title: Collaudo browser e confronto visivo
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: and5irons/worker04817@andferriw2
+claimed_at: 2026-12-22T14:49Z
+branch: task/T-048-17-collaudo-browser-e-confronto-visivo
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-048-16
@@ -54,3 +54,4 @@ Esito atteso: codice 0 e riscontro documentato di entrambi i criteri.
 Dopo la prova automatica eseguire e documentare il confronto manuale richiesto in design.md. Le descrizioni dei cinque PNG sono il riferimento portabile. Verifica di blocco comune: T-048-21. Prima di deliver riallineare develop e ripetere le prove mirate. Registrare SHA, comandi, esiti ed eventuali limiti.
 
 ## Log
+- 2026-12-22T14:49Z — and5irons/worker04817@andferriw2 — claim (era todo)

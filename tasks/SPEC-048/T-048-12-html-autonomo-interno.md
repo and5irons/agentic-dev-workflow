@@ -7,8 +7,8 @@ owner: and5irons/worker04812@andferriw2
 claimed_at: 2026-12-22T09:23Z
 branch: task/T-048-12-html-autonomo-interno
 delivered_commit: aaa32dd55b1f7360cf722e0768dac00665409f48
-approved_commit: 
-review_round: 2
+approved_commit: aaa32dd55b1f7360cf722e0768dac00665409f48
+review_round: 3
 criteria_format: ids
 depends_on: T-048-11
 covers: R5.AC1
@@ -23,15 +23,15 @@ created_at: 2026-12-21T14:59Z
 review_mode: report
 delivery_base: b60db3c9ee448db8aeceb8103b522882ac294619
 model: claude-sonnet-5.5
-tokens: 624119
-cache_tokens: 10552223
-cost_usd: 3.8837
-credits: 388.37
+tokens: 776580
+cache_tokens: 12714216
+cost_usd: 4.8572
+credits: 485.72
 credit_source: estimated
-usage_breakdown: review|claude-sonnet-5.5|459576|6016401|2.5704|6|0;worker|claude-sonnet-5.5|164543|4535822|1.3133|3|0
-review_report: reviews/T-048-12/round-2.json
+usage_breakdown: review|claude-sonnet-5.5|612037|8178394|3.5439|9|0;worker|claude-sonnet-5.5|164543|4535822|1.3133|3|0
+review_report: reviews/T-048-12/round-3.json
 review_model: claude-sonnet-5.5
-authorized_review_round: 3
+authorized_review_round: 
 ---
 
 # T-048-12 — HTML autonomo interno
@@ -80,3 +80,4 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 - 2026-12-22T09:23Z — and5irons/worker04812@andferriw2 — claim (era changes-requested)
 - 2026-12-22T09:23Z — and5irons/worker04812@andferriw2 — preflight ok: git python3
 - 2026-12-22T09:25Z — and5irons/worker04812@andferriw2 — deliver aaa32dd55b1f7360cf722e0768dac00665409f48 — owner and5irons/worker04812@andferriw2 — Rilavorazione giro 2: omissione credenziali tolleranti alle virgolette (&quot; &#x27; &#39; &#34;, letterali e JSON-escapate, valori quotati con spazi) in un solo passaggio sul documento finale; SECRET_KEY/AWS_SECRET_ACCESS_KEY; lookbehind _START e escape JSON (\n,\u003e) anche per [indirizzo omesso]. Test: forme .env/YAML/JSON con e senza virgolette (HTML e JSON), markup/JSON/script intatti, end-to-end. Prove: IMPACT_REQUIRE_NODE=1 test-impact-export, controls, scene, page, cmp export/controls/scene/page con scaffold: ok. — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=43119
+- 2026-12-22T09:29Z — and5irons/reviewer04812@andferriw2 — review approve aaa32dd55b1f7360cf722e0768dac00665409f48 — giro 3 — revisore and5irons/reviewer04812c@andferriw2 — reviews/T-048-12/round-3.json — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=152461

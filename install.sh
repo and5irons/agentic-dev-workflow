@@ -138,6 +138,11 @@ put "$SRC/common/tools/task-herdr.sh" tools/task-herdr.sh always
 put "$SRC/common/tools/clients.sh" tools/clients.sh always
 put "$SRC/common/tools/board-view.py" tools/board-view.py always
 put "$SRC/common/tools/avvia.sh" tools/avvia.sh always
+# Moduli dell'Impact Explorer (SPEC-048): accanto a board-view.py, aggiornati come il motore; senza di loro la dashboard
+# omette il pulsante (nessuna migrazione, nessuna nuova chiave). Non sono eseguibili: li importa la dashboard.
+for module in "$SRC"/common/tools/impact_*.py; do
+  put "$module" "tools/${module#"$SRC/common/tools/"}" always
+done
 # Sonde dell'ambiente (SPEC-003): il catalogo di base si aggiorna sempre; tools/probes.local/ è del progetto.
 for probe in "$SRC"/common/tools/probes/*.sh "$SRC"/common/tools/probes/param/*.sh; do
   put "$probe" "tools/probes/${probe#"$SRC/common/tools/probes/"}" always

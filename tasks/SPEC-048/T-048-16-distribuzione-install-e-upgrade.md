@@ -2,7 +2,7 @@
 id: T-048-16
 spec: SPEC-048
 title: Distribuzione install e upgrade
-status: in-review
+status: done
 owner: and5irons/worker04816@andferriw2
 claimed_at: 2026-12-22T11:01Z
 branch: task/T-048-16-distribuzione-install-e-upgrade
@@ -23,12 +23,12 @@ created_at: 2026-12-21T14:59Z
 review_mode: report
 delivery_base: 84ef96b3a07d6016fb63d2771a45af64277c3597
 model: claude-sonnet-5.5
-tokens: 82839
-cache_tokens: 1694088
-cost_usd: 0.5537
-credits: 55.37
+tokens: 383350
+cache_tokens: 2924461
+cost_usd: 1.5080
+credits: 150.80
 credit_source: estimated
-usage_breakdown: worker|claude-sonnet-5.5|82839|1694088|0.5537|1|0
+usage_breakdown: worker|claude-sonnet-5.5|383350|2924461|1.5080|3|0
 review_report: reviews/T-048-16/round-1.json
 review_model: claude-sonnet-5.5
 ---
@@ -79,3 +79,4 @@ Verifica di blocco comune: T-048-21. Prima di deliver riallineare develop e ripe
 - 2026-12-22T11:07Z — and5irons/worker04816@andferriw2 — deliver 5453a9ce0d225d8570cd282476ba66bef1e4af6d — owner and5irons/worker04816@andferriw2 — install.sh distribuisce impact_*; tests/test-impact-install.sh e test-sdd-wizard-install.sh ok — persona=and5irons — membro=worker04816 — modello=claude-sonnet-5.5 — token=82839
 - 2026-12-22 — riparazione metadati: delivered_commit ricalcolato (5453a9c → ecdda5d) dopo la riscrittura della storia; contenuto identico, ramo ricreato.
 - 2026-12-22T14:38Z — Andrea@andferriw2 — review approve ecdda5da7bb87b02f1c4f0195b46e1368c3dd9e1 — giro 1 — revisore and5irons/reviewer04816@andferriw2 — reviews/T-048-16/round-1.json — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5
+- 2026-12-22T14:43Z — and5irons/worker04816@andferriw2 — done — token=300511

@@ -2,11 +2,11 @@
 id: T-048-10
 spec: SPEC-048
 title: Scena isometrica Concept C
-status: changes-requested
+status: in-progress
 owner: and5irons/worker04810@andferriw2
-claimed_at: 2026-12-22T08:23Z
+claimed_at: 2026-12-22T08:39Z
 branch: task/T-048-10-scena-isometrica-concept-c
-delivered_commit: 5f4f94bafbe3f8889311d56862bc6ccb44314acd
+delivered_commit: 
 approved_commit: 
 review_round: 1
 criteria_format: ids
@@ -71,3 +71,4 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 - 2026-12-22T08:24Z — and5irons/worker04810@andferriw2 — preflight ok: git python3
 - 2026-12-22T08:33Z — and5irons/worker04810@andferriw2 — deliver 5f4f94bafbe3f8889311d56862bc6ccb44314acd — owner and5irons/worker04810@andferriw2 — Giro 1: scena SVG isometrica Concept C (tools/impact_scene.py + copia scaffold), refactor minimo in impact_page (_compared_period/_comparison_rows condivisi per id riga). Comandi: bash tests/test-impact-scene.sh (passed, ~3s); cmp tools/impact_scene.py scaffold/common/tools/impact_scene.py e impact_page.py (identici); test-impact-page/snapshot/summary (passed). Controlli statici su SVG (XML, piani, segni, legenda, ancore tabella); confronto visivo a runtime demandato a T-048-17. Limite: lo stadio fill dei gruppi è solo nel testo. — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=153093
 - 2026-12-22T08:37Z — and5irons/reviewer04810@andferriw2 — review changes 5f4f94bafbe3f8889311d56862bc6ccb44314acd — giro 1 — revisore and5irons/reviewer04810@andferriw2 — reviews/T-048-10/round-1.json — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=346417
+- 2026-12-22T08:39Z — and5irons/worker04810@andferriw2 — claim (era changes-requested)

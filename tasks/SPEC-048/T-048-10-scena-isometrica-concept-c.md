@@ -42,6 +42,8 @@ Generare la scena SVG isometrica Concept C dal modello, con identificativi utili
 - `tools/impact_scene.py`
 - `scaffold/common/tools/impact_scene.py`
 - `tests/test-impact-scene.sh`
+- `tools/impact_page.py` (solo estrazione di `_compared_period` e `_comparison_rows`, comportamento invariato)
+- `scaffold/common/tools/impact_page.py`
 
 ## Ambiente richiesto
 - `git`: checkout e revisioni di riferimento.
@@ -59,7 +61,7 @@ Prima di modificare file verificare spec congelata, dipendenze, checkout, policy
 
 ## Verifica
 ```bash
-bash tests/test-impact-scene.sh && cmp tools/impact_scene.py scaffold/common/tools/impact_scene.py
+bash tests/test-impact-scene.sh && cmp tools/impact_scene.py scaffold/common/tools/impact_scene.py && bash tests/test-impact-page.sh && cmp tools/impact_page.py scaffold/common/tools/impact_page.py
 ```
 Esito atteso: codice 0 e riscontro documentato di entrambi i criteri.
 

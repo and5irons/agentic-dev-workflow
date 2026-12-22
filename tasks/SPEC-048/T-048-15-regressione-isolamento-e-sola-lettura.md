@@ -2,12 +2,12 @@
 id: T-048-15
 spec: SPEC-048
 title: Regressione isolamento e sola lettura
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: and5irons/worker04815@andferriw2
+claimed_at: 2026-12-22T11:01Z
+branch: task/T-048-15-regressione-isolamento-e-sola-lettura
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-048-14
@@ -54,3 +54,4 @@ Esito atteso: codice 0 e riscontro documentato di entrambi i criteri.
 Verifica di blocco comune: T-048-21. Prima di deliver riallineare develop e ripetere le prove mirate. Registrare SHA, comandi, esiti ed eventuali limiti.
 
 ## Log
+- 2026-12-22T11:01Z — and5irons/worker04815@andferriw2 — claim (era todo)

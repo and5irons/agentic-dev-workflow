@@ -75,3 +75,4 @@ Verifica di blocco comune: T-048-21. Prima di deliver riallineare develop e ripe
 - 2026-12-22T11:01Z — and5irons/worker04816@andferriw2 — preflight ok: git python3
 - 2026-12-22T11:01Z — and5irons/worker04816@andferriw2 — preflight ok: git python3
 - 2026-12-22T11:07Z — and5irons/worker04816@andferriw2 — deliver 5453a9ce0d225d8570cd282476ba66bef1e4af6d — owner and5irons/worker04816@andferriw2 — install.sh distribuisce impact_*; tests/test-impact-install.sh e test-sdd-wizard-install.sh ok — persona=and5irons — membro=worker04816 — modello=claude-sonnet-5.5 — token=82839
+- 2026-12-22 — riparazione metadati: delivered_commit ricalcolato (5453a9c → ecdda5d) dopo la riscrittura della storia; contenuto identico, ramo ricreato.

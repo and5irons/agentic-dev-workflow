@@ -2,11 +2,11 @@
 id: T-048-13
 spec: SPEC-048
 title: Esportazione PNG e stampa PDF
-status: in-progress
+status: in-review
 owner: and5irons/worker04813@andferriw2
 claimed_at: 2026-12-22T10:13Z
 branch: task/T-048-13-esportazione-png-e-stampa-pdf
-delivered_commit:
+delivered_commit: 54a417afb96219ee07475cdaeda129475ca328fd
 approved_commit: 
 review_round:
 criteria_format: ids
@@ -20,6 +20,15 @@ external_id:
 walden_feature:
 walden_task:
 created_at: 2026-12-21T14:59Z
+review_mode: report
+delivery_base: babfa0572802563374c9df511fff8a8b71b1fa9e
+model: claude-sonnet-5.5
+tokens: 73837
+cache_tokens: 1351349
+cost_usd: 0.5753
+credits: 57.53
+credit_source: estimated
+usage_breakdown: worker|claude-sonnet-5.5|73837|1351349|0.5753|1|0
 ---
 
 # T-048-13 — Esportazione PNG e stampa PDF
@@ -61,3 +70,4 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 ## Log
 - 2026-12-22T10:13Z — and5irons/worker04813@andferriw2 — claim (era todo)
 - 2026-12-22T10:13Z — and5irons/worker04813@andferriw2 — preflight ok: git python3
+- 2026-12-22T10:18Z — and5irons/worker04813@andferriw2 — deliver 54a417afb96219ee07475cdaeda129475ca328fd — owner and5irons/worker04813@andferriw2 — IMPACT_REQUIRE_NODE=1 bash tests/test-impact-print.sh, test-impact-export.sh, test-impact-controls.sh, test-impact-scene.sh, test-impact-page.sh: exit 0; cmp export e controls con scaffold/common/tools: identici — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=73837

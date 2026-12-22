@@ -7,8 +7,8 @@ owner: andrea/worker04825@cloud
 claimed_at: 2026-12-22T20:35Z
 branch: task/T-048-25-regressione-lato-osservato-assente-con-l
 delivered_commit: 9bc6d4758f52837aa44da4d87258a2cd0924339d
-approved_commit: 
-review_round:
+approved_commit: 9bc6d4758f52837aa44da4d87258a2cd0924339d
+review_round: 1
 criteria_format: ids
 depends_on: T-048-23
 covers: R2.AC3, R1.AC1
@@ -23,6 +23,8 @@ created_at: 2026-12-22T20:34Z
 review_mode: report
 delivery_base: 118425f0f6d6834f779df4149514c816b577b7e8
 model: claude-opus-5-6
+review_report: reviews/T-048-25/round-1.json
+review_model: claude-opus-5-6
 ---
 
 # T-048-25 — Regressione: lato osservato assente con la dashboard reale
@@ -61,3 +63,4 @@ Riprodotto su SPEC-048 di questo repository: 98 occorrenze di «destinazione non
 - 2026-12-22T20:35Z — andrea/worker04825@cloud — claim (era todo)
 - 2026-12-22T20:35Z — andrea/worker04825@cloud — preflight ok: git python3
 - 2026-12-22T20:39Z — andrea/orchestratore@cloud — deliver 9bc6d4758f52837aa44da4d87258a2cd0924339d — owner andrea/worker04825@cloud — impact_sources ignora base_branch/merge_into risolti dalla dashboard. test-impact-board nuovo: rosso senza la correzione, verde con. impact-diff/sources/snapshot/route/install ok. Su SPEC-048 reale sparisce 'destinazione non valida'; in ambiente cloud carico (2 core) la pagina supera gli 8 s e risponde 504: da misurare sul Mac. — persona=andrea — membro=n/d — modello=claude-opus-5-6
+- 2026-12-22T20:42Z — andrea/orchestratore@cloud — review approve 9bc6d4758f52837aa44da4d87258a2cd0924339d — giro 1 — revisore revisore-indipendente/claude-opus-5-6 — reviews/T-048-25/round-1.json — persona=revisore-indipendente/claude-opus-5-6 — membro=n/d — modello=claude-opus-5-6

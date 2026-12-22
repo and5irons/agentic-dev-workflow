@@ -10,7 +10,7 @@ delivered_commit:
 approved_commit:
 review_round:
 criteria_format: ids
-depends_on: T-048-18,T-048-22,T-048-23,T-048-24,T-048-25
+depends_on: T-048-18,T-048-22,T-048-23,T-048-25
 covers: R7.AC1
 level: base
 estimate: 20m

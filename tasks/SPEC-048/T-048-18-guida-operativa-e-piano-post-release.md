@@ -2,7 +2,7 @@
 id: T-048-18
 spec: SPEC-048
 title: Guida operativa e piano post release
-status: in-review
+status: done
 owner: andrea/worker04818@cloud
 claimed_at: 2026-12-22T20:40Z
 branch: task/T-048-18-guida-operativa-e-piano-post-release
@@ -86,3 +86,4 @@ Ripercorrere la guida su una fixture e revisionare a tavolino la procedura ester
 - 2026-12-22T20:40Z — andrea/worker04818@cloud — claim (era changes-requested)
 - 2026-12-22T20:40Z — andrea/orchestratore@cloud — deliver ba64d123460bc15819914965706b60bc31bc79f6 — owner andrea/worker04818@cloud — Giro 4, solo doc: Esc, criticita e 18 correzioni da un controllo riga per riga sul codice e in Chrome. git diff --check e test-doc-graphify-multirepo ok. Presuppone T-048-25 (lato osservato con la dashboard reale). — persona=andrea — membro=n/d — modello=claude-opus-5-6
 - 2026-12-22T20:43Z — andrea/orchestratore@cloud — review approve ba64d123460bc15819914965706b60bc31bc79f6 — giro 4 — revisore revisore-indipendente/claude-opus-5-6 — reviews/T-048-18/round-4.json — persona=revisore-indipendente/claude-opus-5-6 — membro=n/d — modello=claude-opus-5-6
+- 2026-12-22T20:44Z — andrea/worker04818@cloud — done

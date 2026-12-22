@@ -54,6 +54,13 @@ Esito atteso: codice 0 e riscontro documentato di entrambi i criteri.
 ## Note
 Verifica di blocco comune: T-048-21. Prima di deliver riallineare develop e ripetere le prove mirate. Registrare SHA, comandi, esiti ed eventuali limiti.
 
+## Esito verifica (worker, SHA 5453a9ce0d225d8570cd282476ba66bef1e4af6d)
+- `install.sh`: copia sempre `tools/impact_*.py` (12 moduli di `scaffold/common/tools/`) accanto a `board-view.py`, come il resto del motore; nessuna nuova chiave, VERSION e dist/ invariati (T-048-20), task-auto non incluso.
+- `bash tests/test-impact-install.sh` → OK (~15 s). AC-1: installazione da zero e `--upgrade` di un'installazione precedente (senza moduli, dashboard e VERSION vecchie, `.taskflow`/`team.tsv`/dati/`probes.local` personalizzati, motore legacy): moduli e strumenti `cmp` con lo scaffold, dati e configurazione invariati, `--update` idempotente. AC-2: dashboard installata avviata davvero (`--readonly`, 127.0.0.1) su mono legacy, mono SDD + Walden locale senza CLI, hub con REPOS: home e `/impact` 200 per ogni spec, alberi invariati, nessun grafo, bytecode o `task-auto.sh`; dashboard senza moduli ancora utilizzabile (nessun pulsante, `/impact` rifiutata).
+- Prova di mutazione: con `install.sh` precedente il test fallisce (39 FAIL).
+- `bash tests/test-sdd-wizard-install.sh` → 91 ok, 0 falliti. Suite completa non lanciata (T-048-21).
+- Limiti: `dist/SKILL.single.md` non incorpora la dashboard (invariato, come da design); i test non sono agganciati a `tests/test.sh`.
+
 ## Log
 - 2026-12-22T11:01Z — and5irons/worker04816@andferriw2 — claim (era todo)
 - 2026-12-22T11:01Z — and5irons/worker04816@andferriw2 — preflight ok: git python3

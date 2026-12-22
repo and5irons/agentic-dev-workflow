@@ -2,7 +2,7 @@
 id: T-048-14
 spec: SPEC-048
 title: Pulsante e pagina su richiesta
-status: in-review
+status: done
 owner: and5irons/worker04814@andferriw2
 claimed_at: 2026-12-22T10:25Z
 branch: task/T-048-14-pulsante-e-pagina-su-richiesta
@@ -71,3 +71,4 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 - 2026-12-22T10:25Z — and5irons/worker04814@andferriw2 — preflight ok: git python3
 - 2026-12-22T10:48Z — and5irons/worker04814@andferriw2 — deliver b2fb3d33132324b598b8cd29f52cca2395e8de38 — owner and5irons/worker04814@andferriw2 — Pulsante Impact Explorer 3D per spec (3 elenchi) e GET /impact su richiesta; test-impact-route.sh + cmp scaffold ok; test board-*/impact-* ok; static UI, runtime a T-048-17 — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=75422
 - 2026-12-22T11:00Z — and5irons/reviewer04814@andferriw2 — review approve b2fb3d33132324b598b8cd29f52cca2395e8de38 — giro 1 — revisore and5irons/reviewer04814@andferriw2 — reviews/T-048-14/round-1.json — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=659576
+- 2026-12-22T11:00Z — and5irons/worker04814@andferriw2 — done

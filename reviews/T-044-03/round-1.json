@@ -1,7 +1,7 @@
 {
   "task": "T-044-03",
   "round": 1,
-  "sha": "8b06c0f50eb1b22d87e10f6b3a90beb765712bbb",
+  "sha": "1f3fd48270ca66e85e3e763795519b0f831f7d5f",
   "reviewer": "andrea/reviewer@mac",
   "criteria": [
     {"id": "AC-1", "outcome": "passato", "evidence": "task.sh e avvia.sh confrontano tools/VERSION con ultima release GitHub e stampano avviso non bloccante su stderr quando esiste nuova release"},

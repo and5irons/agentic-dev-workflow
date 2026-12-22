@@ -1,13 +1,13 @@
 {
   "task": "T-048-01",
   "round": 3,
-  "sha": "c693aa409b0f08f1a41fe9932c9537ae5a1731bd",
+  "sha": "6c955a74c98a959d59832470471c94e8d07e35bc",
   "reviewer": "and5irons/reviewer04801r3@andferriw2",
   "criteria": [
     {
       "id": "AC-1",
       "outcome": "passato",
-      "evidence": "Verificati checkout separato allo SHA consegnato, worktree pulita, SPEC-048 congelata e autorizzazione umana al giro 3. Esaminati integralmente i tre file del diff 4c232861fd654e72f8572f3fde4f67de99c3e211..c693aa409b0f08f1a41fe9932c9537ae5a1731bd, gli helper e la compatibilità con il formato board e la risoluzione dei repository di tools/task.sh. Replica del supervisore su git archive dello SHA consegnato, documentata in /tmp/review04801r3.6rr0vfzN/prove.txt: bash tests/test-impact-sources.sh exit 0, AC-1 OK; cmp tools/impact_sources.py scaffold/common/tools/impact_sources.py exit 0. Le fixture in tests/test-impact-sources.sh:81-163 confermano identità separate per progetti, repository, moduli e simboli omonimi, riferimenti ai task originali, risoluzione dei fratelli dal checkout principale, compatibilità legacy/SDD/Walden locale, immutabilità della board e mancata esecuzione della CLI Walden. Nessuna regressione introdotta dalla correzione del giro 3. Modello di revisione: gpt-6.3-astra."
+      "evidence": "Verificati checkout separato allo SHA consegnato, worktree pulita, SPEC-048 congelata e autorizzazione umana al giro 3. Esaminati integralmente i tre file del diff a997d32634ad4ec88a6110204021aefdcb2e9b01..6c955a74c98a959d59832470471c94e8d07e35bc, gli helper e la compatibilità con il formato board e la risoluzione dei repository di tools/task.sh. Replica del supervisore su git archive dello SHA consegnato, documentata in /tmp/review04801r3.6rr0vfzN/prove.txt: bash tests/test-impact-sources.sh exit 0, AC-1 OK; cmp tools/impact_sources.py scaffold/common/tools/impact_sources.py exit 0. Le fixture in tests/test-impact-sources.sh:81-163 confermano identità separate per progetti, repository, moduli e simboli omonimi, riferimenti ai task originali, risoluzione dei fratelli dal checkout principale, compatibilità legacy/SDD/Walden locale, immutabilità della board e mancata esecuzione della CLI Walden. Nessuna regressione introdotta dalla correzione del giro 3. Modello di revisione: gpt-6.3-astra."
     },
     {
       "id": "AC-2",

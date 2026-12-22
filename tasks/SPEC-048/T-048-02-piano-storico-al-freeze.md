@@ -6,8 +6,8 @@ status: done
 owner: and5irons/worker04802@andferriw2
 claimed_at: 2026-12-21T16:16Z
 branch: task/T-048-02-piano-storico-al-freeze
-delivered_commit: 47405bcfef5f6ecd480bee4fa36cd0d73893e0fd
-approved_commit: 47405bcfef5f6ecd480bee4fa36cd0d73893e0fd
+delivered_commit: 48e14f2a72593c259a9140de56230306dcfbd2f0
+approved_commit: 48e14f2a72593c259a9140de56230306dcfbd2f0
 review_round: 1
 criteria_format: ids
 depends_on: T-048-01
@@ -21,7 +21,7 @@ walden_feature:
 walden_task:
 created_at: 2026-12-21T14:58Z
 review_mode: report
-delivery_base: 3bef0a2fa7f881ceaa443a9b57b322d408905e96
+delivery_base: 067693ccf3857c6ef357e507c71147e21f69bd29
 model: gpt-6.3-astra
 tokens: 124852
 cache_tokens: 1642953
@@ -69,6 +69,6 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 ## Log
 - 2026-12-21T16:16Z — and5irons/worker04802@andferriw2 — claim (era todo)
 - 2026-12-21T16:16Z — and5irons/worker04802@andferriw2 — preflight ok: git python3
-- 2026-12-21T16:26Z — and5irons@andferriw2 — deliver 47405bcfef5f6ecd480bee4fa36cd0d73893e0fd — owner and5irons/worker04802@andferriw2 — Worker: bash tests/test-impact-history.sh AC-1 e AC-2 OK, cmp scaffold OK, git diff --check OK — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=58776
-- 2026-12-21T16:29Z — and5irons@andferriw2 — review approve 47405bcfef5f6ecd480bee4fa36cd0d73893e0fd — giro 1 — revisore and5irons/reviewer04802@andferriw2 — reviews/T-048-02/round-1.json — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=65276
+- 2026-12-21T16:26Z — and5irons@andferriw2 — deliver 48e14f2a72593c259a9140de56230306dcfbd2f0 — owner and5irons/worker04802@andferriw2 — Worker: bash tests/test-impact-history.sh AC-1 e AC-2 OK, cmp scaffold OK, git diff --check OK — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=58776
+- 2026-12-21T16:29Z — and5irons@andferriw2 — review approve 48e14f2a72593c259a9140de56230306dcfbd2f0 — giro 1 — revisore and5irons/reviewer04802@andferriw2 — reviews/T-048-02/round-1.json — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=65276
 - 2026-12-21T16:30Z — and5irons/worker04802@andferriw2 — done — token=800

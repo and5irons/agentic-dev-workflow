@@ -1,7 +1,7 @@
 {
   "task": "T-044-02",
   "round": 1,
-  "sha": "0b0151199cba2f60d621929e0ea9bcc7a5955b02",
+  "sha": "888023ff8501da114108502483d5f507344e600f",
   "reviewer": "andrea/reviewer@mac",
   "criteria": [
     {"id": "AC-1", "outcome": "passato", "evidence": "Tab Consumi (?tab=consumi) aggiunto a PORTAL_TABS e navigazione a portale in board-view.py"},

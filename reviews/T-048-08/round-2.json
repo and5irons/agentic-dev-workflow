@@ -1,13 +1,13 @@
 {
   "task": "T-048-08",
   "round": 2,
-  "sha": "30c2ea35227febb7979fda18551c22e9d7aa92f5",
+  "sha": "67aa1e6e86481d968a3cfe077054a2a91506e230",
   "reviewer": "and5irons/reviewer04808r2@andferriw2",
   "criteria": [
     {
       "id": "AC-1",
       "outcome": "passato",
-      "evidence": "HEAD verificato allo SHA consegnato. Replica del supervisore in git archive, documentata in /tmp/review04808r2.ZNMn13bt/prove.txt: bash tests/test-impact-snapshot.sh exit 0; cmp tools/impact_snapshot.py scaffold/common/tools/impact_snapshot.py exit 0. Verificati range.diff dalla base 2b6002bff5a90dab8776249adbb18ef4ef622129, fix.diff, file modificati integrali e helper. tests/test-impact-snapshot.sh:101-145,192-216,285-296 conferma confronto parziale e residui su ready, chiusura ed evidenze stabili allo SHA storico anche dopo modifiche successive, esclusione delle destinazioni storiche non dimostrate e assenza di consuntivo senza transizione valida. tools/impact_snapshot.py:109-178,363-380 mantiene separati i periodi e privilegia la chiusura dimostrata. Verifica comune T-048-21 ancora todo, non assegnata a questa revisione. Modello effettivo: GPT-6.3 Astra."
+      "evidence": "HEAD verificato allo SHA consegnato. Replica del supervisore in git archive, documentata in /tmp/review04808r2.ZNMn13bt/prove.txt: bash tests/test-impact-snapshot.sh exit 0; cmp tools/impact_snapshot.py scaffold/common/tools/impact_snapshot.py exit 0. Verificati range.diff dalla base 269a0bf2921b51a656738da32abdcd4b11dc86bd, fix.diff, file modificati integrali e helper. tests/test-impact-snapshot.sh:101-145,192-216,285-296 conferma confronto parziale e residui su ready, chiusura ed evidenze stabili allo SHA storico anche dopo modifiche successive, esclusione delle destinazioni storiche non dimostrate e assenza di consuntivo senza transizione valida. tools/impact_snapshot.py:109-178,363-380 mantiene separati i periodi e privilegia la chiusura dimostrata. Verifica comune T-048-21 ancora todo, non assegnata a questa revisione. Modello effettivo: GPT-6.3 Astra."
     },
     {
       "id": "AC-2",

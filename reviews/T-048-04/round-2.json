@@ -1,13 +1,13 @@
 {
   "task": "T-048-04",
   "round": 2,
-  "sha": "466516b2e5389103bbd47de17291d22694e3f099",
+  "sha": "64b9dc64a121d059f32b798f8fc8e977503ba71b",
   "reviewer": "and5irons/reviewer04804r2@andferriw2",
   "criteria": [
     {
       "id": "AC-1",
       "outcome": "fallito",
-      "evidence": "Replica del supervisore su git archive dello SHA: bash tests/test-impact-symbols.sh, exit 0; cmp tools/impact_symbols.py scaffold/common/tools/impact_symbols.py, exit 0. Verificati staticamente range.diff dalla base 234b41738928dc98f6e61a3b2b624cb84d14fa2d, fix.diff, file integrali e helper impact_diff e impact_sources. Le regressioni del giro 1 per typealias e modificatori Kotlin e identificatori Java con $ sono coperte e corrette. Restano due casi non coperti: il tokenizzatore tronca ancora identificatori Java validi contenenti altri simboli monetari e il confronto perde tutte le eliminazioni quando un file Java, Kotlin o Swift viene svuotato senza essere cancellato. Modello: gpt-6.3-astra."
+      "evidence": "Replica del supervisore su git archive dello SHA: bash tests/test-impact-symbols.sh, exit 0; cmp tools/impact_symbols.py scaffold/common/tools/impact_symbols.py, exit 0. Verificati staticamente range.diff dalla base 472869df11d39b43cb0b015f64781c6897d86d35, fix.diff, file integrali e helper impact_diff e impact_sources. Le regressioni del giro 1 per typealias e modificatori Kotlin e identificatori Java con $ sono coperte e corrette. Restano due casi non coperti: il tokenizzatore tronca ancora identificatori Java validi contenenti altri simboli monetari e il confronto perde tutte le eliminazioni quando un file Java, Kotlin o Swift viene svuotato senza essere cancellato. Modello: gpt-6.3-astra."
     },
     {
       "id": "AC-2",

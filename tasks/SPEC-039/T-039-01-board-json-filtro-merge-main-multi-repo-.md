@@ -6,8 +6,8 @@ status: done
 owner: andrea/worker-1@mac
 claimed_at: 2026-12-11T15:48Z
 branch: task/T-039-01-board-json-filtro-merge-main-multi-repo
-delivered_commit: 4c4f41b6f29a5e5406e7f45c5dc9a978ff35e7c2
-approved_commit: 4c4f41b6f29a5e5406e7f45c5dc9a978ff35e7c2
+delivered_commit: 45982bb3c2fab42572de2502682cb5d5b6605414
+approved_commit: 45982bb3c2fab42572de2502682cb5d5b6605414
 review_round: 1
 criteria_format: ids
 depends_on: T-038-03
@@ -17,7 +17,7 @@ external_spec:
 external_id:
 created_at: 2026-12-11T14:26Z
 review_mode: report
-delivery_base: ffc49e8dda5dacb4d8734979cee29387cd279bd7
+delivery_base: c3ccb12ea331fcc34a718c2163e18dece6d13d76
 review_report: reviews/T-039-01/round-1.json
 ---
 
@@ -47,6 +47,6 @@ Solo git, bash e python3.
 ## Log
 - 2026-12-11T15:48Z — andrea/worker-1@mac — claim (era todo)
 - 2026-12-11T15:48Z — andrea/worker-1@mac — preflight ok
-- 2026-12-11T16:05Z — andrea/orchestratore@mac — deliver 4c4f41b6f29a5e5406e7f45c5dc9a978ff35e7c2 — owner andrea/worker-1@mac — test-board-json-v062.sh e regressioni board ok — persona=andrea — membro=n/d — modello=n/d
-- 2026-12-11T16:05Z — andrea/orchestratore@mac — review approve 4c4f41b6f29a5e5406e7f45c5dc9a978ff35e7c2 — giro 1 — revisore andrea/revisore@mac — reviews/T-039-01/round-1.json — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-11T16:05Z — andrea/orchestratore@mac — deliver 45982bb3c2fab42572de2502682cb5d5b6605414 — owner andrea/worker-1@mac — test-board-json-v062.sh e regressioni board ok — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-11T16:05Z — andrea/orchestratore@mac — review approve 45982bb3c2fab42572de2502682cb5d5b6605414 — giro 1 — revisore andrea/revisore@mac — reviews/T-039-01/round-1.json — persona=andrea — membro=n/d — modello=n/d
 - 2026-12-11T16:05Z — andrea/worker-1@mac — done

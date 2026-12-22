@@ -1,13 +1,13 @@
 {
   "task": "T-048-04",
   "round": 1,
-  "sha": "b48e9838af0ec18c163c5d349e708162fce9d118",
+  "sha": "0e1f4a6c10663168d14f7319fbf6eeec9dacb435",
   "reviewer": "and5irons/reviewer04804@andferriw2",
   "criteria": [
     {
       "id": "AC-1",
       "outcome": "fallito",
-      "evidence": "Replica del supervisore su git archive dello SHA: bash tests/test-impact-symbols.sh, exit 0; cmp tools/impact_symbols.py scaffold/common/tools/impact_symbols.py, exit 0. Le fixture verificano i quattro linguaggi, omonimi, rinomine e lato eliminato. La revisione statica del diff 9d098e2d672ac6eff4ac6e6b15ec7d6124e87a31..b48e9838af0ec18c163c5d349e708162fce9d118 evidenzia però classificazioni errate su dichiarazioni valide: in Kotlin una modifica alla typealias successiva viene attribuita alla classe invariata; in Java un identificatore contenente $ viene troncato, perdendo l'identità della classe. Casi non coperti dalla prova replicata."
+      "evidence": "Replica del supervisore su git archive dello SHA: bash tests/test-impact-symbols.sh, exit 0; cmp tools/impact_symbols.py scaffold/common/tools/impact_symbols.py, exit 0. Le fixture verificano i quattro linguaggi, omonimi, rinomine e lato eliminato. La revisione statica del diff 9bac7d3354ad3e61784f66ee0bdc55fb85605ff1..0e1f4a6c10663168d14f7319fbf6eeec9dacb435 evidenzia però classificazioni errate su dichiarazioni valide: in Kotlin una modifica alla typealias successiva viene attribuita alla classe invariata; in Java un identificatore contenente $ viene troncato, perdendo l'identità della classe. Casi non coperti dalla prova replicata."
     },
     {
       "id": "AC-2",

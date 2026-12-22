@@ -1,7 +1,7 @@
 {
   "task": "T-047-01",
   "round": 1,
-  "sha": "0ca3019bf81988b3f22b69f25db1b94ef8266c4d",
+  "sha": "25d2d987535b8a82ac3b4c5ded1d81f60aa10ed4",
   "reviewer": "andrea/reviewer@mac",
   "criteria": [
     {"id": "AC-1", "outcome": "passato", "evidence": "_usage_mark_baseline e _usage_consume_delta calcolano d_cost da usage.cost.total e d_credits = d_cost / CREDIT_USD con ripartizione per task paralleli nella stessa sessione (test-consumption-tracking.sh PASS)"},

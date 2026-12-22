@@ -1,7 +1,7 @@
 {
   "task": "T-013-02",
   "round": 1,
-  "sha": "a6adf45fb2edf8a9ac57889d5883bf0580e6bb3e",
+  "sha": "4022ddbd98aa319731bffbc22667b6708bb32e71",
   "reviewer": "andrea/revisore@cloud",
   "criteria": [
     {"id": "AC-1", "outcome": "passato", "evidence": "bash tests/test.sh: 518 ok, 0 falliti (exit 0). Provato a mano install.sh --local --team kmp|godot|web|generic --client claude: team.tsv con 10 colonne per riga, una riga '# confermato:' da confermare, specialista e revisore claude/opus/forte, worker claude/sonnet con livelli 'base, forte', un worker 'sviluppatore-leggero' claude/haiku solo base. Test per i quattro preset presenti."},

@@ -1,7 +1,7 @@
 {
   "task": "T-012-02",
   "round": 1,
-  "sha": "d517bf85f503f6efd580c051706dff4f43935674",
+  "sha": "3c9c362caf878e02245af9b34654d10dbe92c7c5",
   "reviewer": "andrea/revisore@cloud",
   "criteria": [
     {"id": "AC-1", "outcome": "passato", "evidence": "tests/test-herdr.sh verifica con CLI simulate l'ordine eventi board->agent, l'assenza di una seconda pagina e il rifiuto di opzioni incoerenti. Riprodotto a mano in un progetto temporaneo: con avvia.sh --ruolo la postazione parte prima dell'agente. Il launcher viene chiamato con --no-board, quindi la postazione non si apre due volte."},

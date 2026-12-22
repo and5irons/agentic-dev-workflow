@@ -8,10 +8,10 @@ claimed_at: 2026-12-09T13:58Z
 branch: task/T-010-03-input-sicuri-nel-log-glob-in-requires-se
 depends_on: T-010-01
 created_at: 2026-12-08T11:21Z
-approved_commit: aa4170b614e66a2c516a2c7570b226ba4d99b208
+approved_commit: 2475541cefa78755618f9ae77698920226b2b7d4
 review_mode: report
-delivered_commit: aa4170b614e66a2c516a2c7570b226ba4d99b208
-delivery_base: 2db0389c73ee71b3de59bc20db345cea8b2284eb
+delivered_commit: 2475541cefa78755618f9ae77698920226b2b7d4
+delivery_base: 5dae355243b65722f1f2736774454f736d871f2e
 review_round: 1
 review_report: reviews/T-010-03/round-1.json
 ---
@@ -36,6 +36,6 @@ Il testo libero non può spezzare i file dei task e i controlli di team.tsv e re
 ## Log
 - 2026-12-09T13:58Z — luca/claude@mac — claim (era todo)
 - 2026-12-09T13:58Z — luca/claude@mac — preflight ok
-- 2026-12-09T14:15Z — luca/orchestratore@mac — deliver aa4170b614e66a2c516a2c7570b226ba4d99b208 — owner luca/claude@mac — Suite: 650 ok, 3 falliti godot4 (fix su branch separato). AC-1, AC-2, AC-3 verificati con test dedicati. — persona=luca — membro=n/d — modello=n/d
-- 2026-12-09T14:25Z — luca/orchestratore@mac — review approve aa4170b614e66a2c516a2c7570b226ba4d99b208 — giro 1 — revisore revisore/claude@mac — reviews/T-010-03/round-1.json — persona=revisore — membro=n/d — modello=n/d
+- 2026-12-09T14:15Z — luca/orchestratore@mac — deliver 2475541cefa78755618f9ae77698920226b2b7d4 — owner luca/claude@mac — Suite: 650 ok, 3 falliti godot4 (fix su branch separato). AC-1, AC-2, AC-3 verificati con test dedicati. — persona=luca — membro=n/d — modello=n/d
+- 2026-12-09T14:25Z — luca/orchestratore@mac — review approve 2475541cefa78755618f9ae77698920226b2b7d4 — giro 1 — revisore revisore/claude@mac — reviews/T-010-03/round-1.json — persona=revisore — membro=n/d — modello=n/d
 - 2026-12-09T14:30Z — luca/orchestratore@mac — done

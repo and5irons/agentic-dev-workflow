@@ -8,8 +8,8 @@ estimate: 15m
 owner: gentili76/pi@mac
 claimed_at: 2026-12-10T15:02Z
 branch: task/T-027-04-ui-board-view-py-badge-flusso-rami-sulle
-delivered_commit: 4fc04351d20a6f27b1b92e969ca0c1a553a2cb0f
-approved_commit: 4fc04351d20a6f27b1b92e969ca0c1a553a2cb0f
+delivered_commit: cae1cf32773209402d92c722ab8ef3a57e5bb545
+approved_commit: cae1cf32773209402d92c722ab8ef3a57e5bb545
 review_round: 1
 criteria_format: ids
 depends_on: T-027-02
@@ -18,7 +18,7 @@ external_spec:
 external_id:
 created_at: 2026-12-10T14:15Z
 review_mode: report
-delivery_base: b2c48540729851ca675988d610994d83f648df15
+delivery_base: a57e32083a1e47294f8b78ab286154f8b3528298
 review_report: reviews/T-027-04/round-1.json
 ---
 
@@ -42,6 +42,6 @@ Mostrare in `board-view.py` il flusso rami di ciascuna spec (`release → releas
 ## Log
 - 2026-12-10T15:02Z — gentili76/pi@mac — claim (era todo)
 - 2026-12-10T15:02Z — gentili76/pi@mac — preflight ok
-- 2026-12-10T15:05Z — gentili76/pi@mac — deliver 4fc04351d20a6f27b1b92e969ca0c1a553a2cb0f — owner gentili76/pi@mac — Passati test-board-spec-branches.sh (incl. py_compile), task.sh check, test-board-ui-polish.sh, test-board-dep-graph.sh, test-board-develop-sync.sh e test-spec-parked.sh. test-board-multirepo-view.sh fallisce già sul ramo base: confronto CSP esatto non aggiornato; riprodotto senza le modifiche del task. — persona=gentili76 — membro=n/d — modello=n/d
-- 2026-12-10T15:06Z — gentili76/pi-review@mac — review approve 4fc04351d20a6f27b1b92e969ca0c1a553a2cb0f — giro 1 — revisore gentili76/pi-review@mac — reviews/T-027-04/round-1.json — persona=gentili76 — membro=n/d — modello=n/d
+- 2026-12-10T15:05Z — gentili76/pi@mac — deliver cae1cf32773209402d92c722ab8ef3a57e5bb545 — owner gentili76/pi@mac — Passati test-board-spec-branches.sh (incl. py_compile), task.sh check, test-board-ui-polish.sh, test-board-dep-graph.sh, test-board-develop-sync.sh e test-spec-parked.sh. test-board-multirepo-view.sh fallisce già sul ramo base: confronto CSP esatto non aggiornato; riprodotto senza le modifiche del task. — persona=gentili76 — membro=n/d — modello=n/d
+- 2026-12-10T15:06Z — gentili76/pi-review@mac — review approve cae1cf32773209402d92c722ab8ef3a57e5bb545 — giro 1 — revisore gentili76/pi-review@mac — reviews/T-027-04/round-1.json — persona=gentili76 — membro=n/d — modello=n/d
 - 2026-12-10T15:07Z — gentili76/pi@mac — done

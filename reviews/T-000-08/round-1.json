@@ -1,7 +1,7 @@
 {
   "task": "T-000-08",
   "round": 1,
-  "sha": "9911d2df40d334c3cf44e6bba1cfd1be07a18406",
+  "sha": "7f241b8a531e9f4d7dfa9a66c5100363d99fcc82",
   "reviewer": "andrea/revisore@cloud",
   "criteria": [
     {"id": "AC-1", "outcome": "passato", "evidence": "docs/pilota-metriche.md (Raccolta): totale_task con attivo_s/attesa_s/totale_s, ND distinto da NA e da 0 osservato, record overhead attribuito al task o a livello ciclo con task=NA. Ricalcolo fixture: attivo+attesa=totale su tutte le 4 righe totale_task (1020+480=1500, 1600+700=2300, 720+30=750, 1140+60=1200); token ND in mac-f-spec, md-f-rev-crash, md-b-agente."},

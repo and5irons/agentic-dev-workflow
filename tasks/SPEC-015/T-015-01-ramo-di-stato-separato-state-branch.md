@@ -10,10 +10,10 @@ depends_on:
 level: forte
 requires:
 created_at: 2026-12-09T07:57Z
-approved_commit: 249545c81814daef0cd6db7518bdf046693880af
+approved_commit: eb80076e20a21706acd025eaf1a5df51ec363606
 review_mode: report
-delivered_commit: 249545c81814daef0cd6db7518bdf046693880af
-delivery_base: 90c5a4cb10302599cdc2596232ccf1962092b3c7
+delivered_commit: eb80076e20a21706acd025eaf1a5df51ec363606
+delivery_base: 12ce5d5412e53c5056479abcf78f925765ed89d0
 review_round: 2
 review_report: reviews/T-015-01/round-2.json
 ---
@@ -43,14 +43,14 @@ Lo stato del flusso può vivere su un ramo separato dal ramo di integrazione del
 ## Log
 - 2026-12-09T11:06Z — andrea/opus@cloud — claim (era todo)
 - 2026-12-09T11:06Z — andrea/opus@cloud — preflight ok
-- 2026-12-09T11:30Z — andrea/orchestratore@cloud — deliver b2cc896c45fdf823e8fa79d31f8ac386762a3000 — owner andrea/opus@cloud — STATE_BRANCH, 628 verdi — persona=andrea — membro=n/d — modello=opus
+- 2026-12-09T11:30Z — andrea/orchestratore@cloud — deliver 2fd0322edd4c1222f765192f006a831b180944ad — owner andrea/opus@cloud — STATE_BRANCH, 628 verdi — persona=andrea — membro=n/d — modello=opus
 - 2026-12-09T11:30Z — andrea/opus@cloud — suspended: merge di develop nel ramo prima della revisione
 - 2026-12-09T11:30Z — andrea/opus@cloud — claim (era suspended)
 - 2026-12-09T11:30Z — andrea/opus@cloud — preflight ok
-- 2026-12-09T11:39Z — andrea/orchestratore@cloud — deliver 90ed7aa522a57aa56a3f05e17a88b057617dc46b — owner andrea/opus@cloud — STATE_BRANCH aggiornato con develop, 638 verdi — persona=andrea — membro=n/d — modello=opus
-- 2026-12-09T11:47Z — andrea/orchestratore@cloud — review changes 90ed7aa522a57aa56a3f05e17a88b057617dc46b — giro 1 — revisore andrea/revisore@cloud — reviews/T-015-01/round-1.json — persona=andrea — membro=n/d — modello=opus
+- 2026-12-09T11:39Z — andrea/orchestratore@cloud — deliver 8947595549b9b7ed55f18606a55f14d292b1dd77 — owner andrea/opus@cloud — STATE_BRANCH aggiornato con develop, 638 verdi — persona=andrea — membro=n/d — modello=opus
+- 2026-12-09T11:47Z — andrea/orchestratore@cloud — review changes 8947595549b9b7ed55f18606a55f14d292b1dd77 — giro 1 — revisore andrea/revisore@cloud — reviews/T-015-01/round-1.json — persona=andrea — membro=n/d — modello=opus
 - 2026-12-09T11:48Z — andrea/opus@cloud — claim (era changes-requested)
 - 2026-12-09T11:48Z — andrea/opus@cloud — preflight ok
-- 2026-12-09T11:55Z — andrea/orchestratore@cloud — deliver 249545c81814daef0cd6db7518bdf046693880af — owner andrea/opus@cloud — giro 2: finish classico, clone superficiale, minori; 640 verdi — persona=andrea — membro=n/d — modello=opus
-- 2026-12-09T12:00Z — andrea/orchestratore@cloud — review approve 249545c81814daef0cd6db7518bdf046693880af — giro 2 — revisore andrea/revisore@cloud — reviews/T-015-01/round-2.json — persona=andrea — membro=n/d — modello=opus
+- 2026-12-09T11:55Z — andrea/orchestratore@cloud — deliver eb80076e20a21706acd025eaf1a5df51ec363606 — owner andrea/opus@cloud — giro 2: finish classico, clone superficiale, minori; 640 verdi — persona=andrea — membro=n/d — modello=opus
+- 2026-12-09T12:00Z — andrea/orchestratore@cloud — review approve eb80076e20a21706acd025eaf1a5df51ec363606 — giro 2 — revisore andrea/revisore@cloud — reviews/T-015-01/round-2.json — persona=andrea — membro=n/d — modello=opus
 - 2026-12-09T12:04Z — andrea/orchestratore@cloud — done

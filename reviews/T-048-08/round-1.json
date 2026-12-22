@@ -1,13 +1,13 @@
 {
   "task": "T-048-08",
   "round": 1,
-  "sha": "84125dda6027ce4890e90aec108e1f6936d23104",
+  "sha": "2a642f99c4c50bb3286ddf5ab29b6639b46f746b",
   "reviewer": "and5irons/reviewer04808@andferriw2",
   "criteria": [
     {
       "id": "AC-1",
       "outcome": "passato",
-      "evidence": "Replica del supervisore in git archive dello SHA consegnato, documentata in /tmp/review04808r1.GDecDMiK/prove.txt: bash tests/test-impact-snapshot.sh exit 0; cmp tools/impact_snapshot.py scaffold/common/tools/impact_snapshot.py exit 0. Verificati il diff dalla base d8b0198fd0dff8bd9aef4ccf668e3d7869c8aefd e gli helper. tests/test-impact-snapshot.sh:101-145,192-227 verifica ready parziale con residui, chiusura ed evidenze ancorate allo SHA storico, stabilità dopo modifiche successive, ramo di stato separato e storia non valida. tools/impact_snapshot.py:107-146,343-358 costruisce il periodo storico senza riutilizzare la board corrente e seleziona closing soltanto se dimostrato. Modello effettivo: GPT-6.3 Astra."
+      "evidence": "Replica del supervisore in git archive dello SHA consegnato, documentata in /tmp/review04808r1.GDecDMiK/prove.txt: bash tests/test-impact-snapshot.sh exit 0; cmp tools/impact_snapshot.py scaffold/common/tools/impact_snapshot.py exit 0. Verificati il diff dalla base 6a4198aa4bea3c90bd88ea7e107edfc2bab17d29 e gli helper. tests/test-impact-snapshot.sh:101-145,192-227 verifica ready parziale con residui, chiusura ed evidenze ancorate allo SHA storico, stabilità dopo modifiche successive, ramo di stato separato e storia non valida. tools/impact_snapshot.py:107-146,343-358 costruisce il periodo storico senza riutilizzare la board corrente e seleziona closing soltanto se dimostrato. Modello effettivo: GPT-6.3 Astra."
     },
     {
       "id": "AC-2",

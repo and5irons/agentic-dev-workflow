@@ -1,7 +1,7 @@
 {
   "task": "T-045-01",
   "round": 1,
-  "sha": "7e07dfad63b1c5e2a9502070bbdf5e7db71fc377",
+  "sha": "d16687a1219e413045e0b625f78d77d4b7b5975c",
   "reviewer": "andrea/reviewer@mac",
   "criteria": [
     {"id": "AC-1", "outcome": "passato", "evidence": "BOARD_JS intercetta click su .portal-nav a.ptab-btn, commuta .portal-active-<tab> e aggiorna URL via history.replaceState senza reload (CSP script-src self preservata)"},

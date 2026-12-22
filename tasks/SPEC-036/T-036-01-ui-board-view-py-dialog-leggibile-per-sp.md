@@ -8,8 +8,8 @@ estimate: 25m
 owner: andrea/opus@mac
 claimed_at: 2026-12-10T17:06Z
 branch: task/T-036-01-ui-board-view-py-dialog-leggibile-per-sp
-delivered_commit: cf609ab444d616c8ffaa43e6cf32403012313c74
-approved_commit: cf609ab444d616c8ffaa43e6cf32403012313c74
+delivered_commit: ef703895cc6efc8af31503450d3891682527a600
+approved_commit: ef703895cc6efc8af31503450d3891682527a600
 review_round: 1
 criteria_format: ids
 depends_on:
@@ -18,7 +18,7 @@ external_spec:
 external_id:
 created_at: 2026-12-10T17:04Z
 review_mode: report
-delivery_base: 0ed82d215a2c213fb8309c0d666d66ff1bdf4189
+delivery_base: 4b864a7c61fe9da53d60a2a37dad2b80884c3929
 review_report: reviews/T-036-01/round-1.json
 ---
 
@@ -42,6 +42,6 @@ Sostituire il dettaglio stretto in colonna laterale con un dialog CSS `:target` 
 ## Log
 - 2026-12-10T17:06Z — andrea/opus@mac — claim (era todo)
 - 2026-12-10T17:06Z — andrea/opus@mac — preflight ok
-- 2026-12-10T17:16Z — andrea/orchestratore@mac — deliver cf609ab444d616c8ffaa43e6cf32403012313c74 — owner andrea/opus@mac — dialog CSS :target ampio per spec + freeze asincrono non bloccante con badge In congelamento e gestione BrokenPipeError; test-board-freeze-action + check ok — persona=andrea — membro=n/d — modello=github-copilot/claude-opus-5.5
-- 2026-12-10T17:21Z — andrea/orchestratore@mac — review approve cf609ab444d616c8ffaa43e6cf32403012313c74 — giro 1 — revisore andrea/codex@mac — reviews/T-036-01/round-1.json — persona=andrea — membro=n/d — modello=github-copilot/gpt-5.3-codex
+- 2026-12-10T17:16Z — andrea/orchestratore@mac — deliver ef703895cc6efc8af31503450d3891682527a600 — owner andrea/opus@mac — dialog CSS :target ampio per spec + freeze asincrono non bloccante con badge In congelamento e gestione BrokenPipeError; test-board-freeze-action + check ok — persona=andrea — membro=n/d — modello=github-copilot/claude-opus-5.5
+- 2026-12-10T17:21Z — andrea/orchestratore@mac — review approve ef703895cc6efc8af31503450d3891682527a600 — giro 1 — revisore andrea/codex@mac — reviews/T-036-01/round-1.json — persona=andrea — membro=n/d — modello=github-copilot/gpt-5.3-codex
 - 2026-12-10T17:22Z — andrea/opus@mac — done

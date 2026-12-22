@@ -1,7 +1,7 @@
 {
   "task": "T-000-09",
   "round": 1,
-  "sha": "0ec03c02f6363b5f8d1b78e571ff1b49b1b716ec",
+  "sha": "39e4ca98acdc5528099434513984203bf5f12e3f",
   "reviewer": "valerio/revisore@mac",
   "criteria": [
     {
@@ -17,7 +17,7 @@
     {
       "id": "AC-3",
       "outcome": "passato",
-      "evidence": "Clone fresco da GitHub (develop d7f7f75b) installato con --local --agentic --ci none e verificato con task.sh check e cmp; dist/SKILL.single.md v0.3.0 (86 blocchi) riproducibile identicamente; esiti e riferimenti alle misure registrati in docs/pilota-esiti.md."
+      "evidence": "Clone fresco da GitHub (develop 2f31eab9) installato con --local --agentic --ci none e verificato con task.sh check e cmp; dist/SKILL.single.md v0.3.0 (86 blocchi) riproducibile identicamente; esiti e riferimenti alle misure registrati in docs/pilota-esiti.md."
     },
     {
       "id": "AC-4",

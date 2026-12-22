@@ -1,13 +1,13 @@
 {
   "task": "T-025-01",
   "round": 1,
-  "sha": "df7d0803ec49a84b8ab73a3ba70106f371192f1c",
+  "sha": "b79009e24adda393bc844bdb95c8f1cd7e37f2d8",
   "reviewer": "gentili76/pi-review@mac",
   "criteria": [
     {
       "id": "AC-1",
       "outcome": "passato",
-      "evidence": "Diff d9c8922..df7d080 in tools/board-view.py: develop_state() confronta refs/heads/develop...refs/remotes/origin/develop con git rev-list --left-right --count e produce allineato, N commit indietro, N commit avanti, divergente con entrambi i conteggi, oppure stato remoto non verificabile (offline, modalità locale, riferimento mancante). Il refresh (GET /, /status.json) chiama solo read_board e non invoca align. Eseguito: bash tests/test-board-develop-sync.sh -> exit 0, 'OK: indicatore, POST protetta, fast-forward e separazione dei repository'; l'asserzione iniziale verifica behind [2,2,0,2] e non verificabile per i repo offline, locale e mancante, e che HEAD di selected resti base dopo le GET. Stato git del checkout prima e dopo le prove: identico (md5 di git status --porcelain d41d8cd9...). Modello effettivo del client: github-copilot/claude-haiku-5.5 (PI_PROVIDER, PI_MODEL)."
+      "evidence": "Diff 0178a44..b79009e in tools/board-view.py: develop_state() confronta refs/heads/develop...refs/remotes/origin/develop con git rev-list --left-right --count e produce allineato, N commit indietro, N commit avanti, divergente con entrambi i conteggi, oppure stato remoto non verificabile (offline, modalità locale, riferimento mancante). Il refresh (GET /, /status.json) chiama solo read_board e non invoca align. Eseguito: bash tests/test-board-develop-sync.sh -> exit 0, 'OK: indicatore, POST protetta, fast-forward e separazione dei repository'; l'asserzione iniziale verifica behind [2,2,0,2] e non verificabile per i repo offline, locale e mancante, e che HEAD di selected resti base dopo le GET. Stato git del checkout prima e dopo le prove: identico (md5 di git status --porcelain d41d8cd9...). Modello effettivo del client: github-copilot/claude-haiku-5.5 (PI_PROVIDER, PI_MODEL)."
     },
     {
       "id": "AC-2",

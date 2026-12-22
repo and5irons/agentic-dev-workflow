@@ -1,7 +1,7 @@
 <!-- taskflow: retrospettiva in bozza -->
 # Retrospettiva di SPEC-042 (bozza)
 
-Misure dallo snapshot Git da0663239d58e45060b8bdfa47001aa3c64594ce. Tempi in secondi.
+Misure dallo snapshot Git c9bff973a9cbb691beb3390a8894b150fed4e274. Tempi in secondi.
 
 | task | attivo_s | attesa_s | totale_s | attesa_revisione_s | attesa_umana_s | rilavorazione_s | preflight_falliti_s | sessioni_abbandonate_s | sprecato_s | coordinamento_s | giri_respinti | preflight_falliti | sessioni_abbandonate | token | token_misure | token_mancanti | livello | modello |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |

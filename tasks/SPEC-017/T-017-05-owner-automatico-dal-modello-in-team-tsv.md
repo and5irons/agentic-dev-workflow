@@ -9,10 +9,10 @@ claimed_at: 2026-12-10T10:23Z
 branch: task/T-017-05-owner-automatico-dal-modello-in-team-tsv
 depends_on:
 created_at: 2026-12-10T08:12Z
-approved_commit: 8521f4d5991b717b833093ca56c5b6f7e33942fc
+approved_commit: e65d9f4cc62e417a93c25d5a2086e3b68b7ea94d
 review_mode: report
-delivered_commit: 8521f4d5991b717b833093ca56c5b6f7e33942fc
-delivery_base: 688e37b340f84d2c7c4517e9170219e7d9e6772f
+delivered_commit: e65d9f4cc62e417a93c25d5a2086e3b68b7ea94d
+delivery_base: 27308f3bc0f57f96e344b86b934106b0519d47e2
 review_round: 1
 review_report: reviews/T-017-05/round-1.json
 ---
@@ -40,6 +40,6 @@ Test isolati in `tests/test-clients-pi.sh`.
 ## Log
 - 2026-12-10T10:23Z — gentili76/pi@mac — claim (era todo)
 - 2026-12-10T10:23Z — gentili76/pi@mac — preflight ok
-- 2026-12-10T10:26Z — gentili76/pi@mac — deliver 8521f4d5991b717b833093ca56c5b6f7e33942fc — owner gentili76/pi@mac — Passati test-clients-pi.sh (mock CLI, modello provider/id, owner su board, claim compatibile e fallback), test-herdr.sh e task.sh check. Suite generale non rieseguita. — persona=gentili76 — membro=n/d — modello=n/d
-- 2026-12-10T10:28Z — gentili76/pi-review@mac — review approve 8521f4d5991b717b833093ca56c5b6f7e33942fc — giro 1 — revisore gentili76/pi-review@mac — reviews/T-017-05/round-1.json — persona=gentili76 — membro=n/d — modello=n/d
+- 2026-12-10T10:26Z — gentili76/pi@mac — deliver e65d9f4cc62e417a93c25d5a2086e3b68b7ea94d — owner gentili76/pi@mac — Passati test-clients-pi.sh (mock CLI, modello provider/id, owner su board, claim compatibile e fallback), test-herdr.sh e task.sh check. Suite generale non rieseguita. — persona=gentili76 — membro=n/d — modello=n/d
+- 2026-12-10T10:28Z — gentili76/pi-review@mac — review approve e65d9f4cc62e417a93c25d5a2086e3b68b7ea94d — giro 1 — revisore gentili76/pi-review@mac — reviews/T-017-05/round-1.json — persona=gentili76 — membro=n/d — modello=n/d
 - 2026-12-10T10:28Z — gentili76/pi@mac — done

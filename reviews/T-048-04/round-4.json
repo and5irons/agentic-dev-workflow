@@ -1,13 +1,13 @@
 {
   "task": "T-048-04",
   "round": 4,
-  "sha": "8f57ffd4d0359d5c90ede627db59d01cd140ebb3",
+  "sha": "cf095451feed351edc2371c43ee1d2ececa0761c",
   "reviewer": "and5irons/reviewer04804r4@andferriw2",
   "criteria": [
     {
       "id": "AC-1",
       "outcome": "passato",
-      "evidence": "Verificati HEAD, SPEC-048 congelata (R3.AC2), range.diff dalla base 5d6865b730444e32767f316690293c47d9b998c1, fix.diff, i tre file modificati integrali e gli helper impact_diff e impact_sources. Replica del supervisore su git archive dello SHA: bash tests/test-impact-symbols.sh, exit 0; cmp tools/impact_symbols.py scaffold/common/tools/impact_symbols.py, exit 0. Le fixture verificano Python, Kotlin, Swift e Java, più dichiarazioni, identità qualificate, omonimi, rinomine ed estremi vuoti; subtotali integrati: 32 aggiunte, 4 modifiche, 6 invariate, 14 eliminazioni e 5 rinomine (tests/test-impact-symbols.sh:135-177). Chiuso il rilievo del giro 3: tools/impact_symbols.py:87-93,170-174 verifica il confine del nome nel sorgente per tutti e tre i linguaggi con parentesi graffe, conservando i separatori specifici. Entrambe le chiamate Swift _braces con Cafe+U+0301+Bar/Baz nella replica restituiscono SourceError esplicito, senza attribuire modifiche al prefisso Cafe. Modello: gpt-6.3-astra."
+      "evidence": "Verificati HEAD, SPEC-048 congelata (R3.AC2), range.diff dalla base 83d3df741d4f9e10fbade369e127c007f51cf834, fix.diff, i tre file modificati integrali e gli helper impact_diff e impact_sources. Replica del supervisore su git archive dello SHA: bash tests/test-impact-symbols.sh, exit 0; cmp tools/impact_symbols.py scaffold/common/tools/impact_symbols.py, exit 0. Le fixture verificano Python, Kotlin, Swift e Java, più dichiarazioni, identità qualificate, omonimi, rinomine ed estremi vuoti; subtotali integrati: 32 aggiunte, 4 modifiche, 6 invariate, 14 eliminazioni e 5 rinomine (tests/test-impact-symbols.sh:135-177). Chiuso il rilievo del giro 3: tools/impact_symbols.py:87-93,170-174 verifica il confine del nome nel sorgente per tutti e tre i linguaggi con parentesi graffe, conservando i separatori specifici. Entrambe le chiamate Swift _braces con Cafe+U+0301+Bar/Baz nella replica restituiscono SourceError esplicito, senza attribuire modifiche al prefisso Cafe. Modello: gpt-6.3-astra."
     },
     {
       "id": "AC-2",

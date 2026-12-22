@@ -1,7 +1,7 @@
 {
   "task": "T-035-01",
   "round": 2,
-  "sha": "2c1d162c770e42e9a7dbb79b7727312a81106307",
+  "sha": "b44925f71151380fb4b31b1b7ef7c6034b41edfb",
   "reviewer": "valerio-svg/opus-reviewer@mac",
   "criteria": [
     {
@@ -22,7 +22,7 @@
     {
       "id": "AC-4",
       "outcome": "non verificabile",
-      "evidence": "Copie identiche byte per byte (task.sh blob 313f09f2b4e2, init-wizard.sh blob 4dc123db1655) e test-hub-multirepo-branches.sh verde, ma AC-4 richiede l'esito di bash tests/test.sh senza ancora confronto base (3375510d) vs SHA (2c1d162c) che dimostri che i failure sono pre-esistenti su develop."
+      "evidence": "Copie identiche byte per byte (task.sh blob 313f09f2b4e2, init-wizard.sh blob 4dc123db1655) e test-hub-multirepo-branches.sh verde, ma AC-4 richiede l'esito di bash tests/test.sh senza ancora confronto base (e311f030) vs SHA (b44925f7) che dimostri che i failure sono pre-esistenti su develop."
     }
   ],
   "verdict": "changes"

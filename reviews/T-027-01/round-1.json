@@ -1,7 +1,7 @@
 {
   "task": "T-027-01",
   "round": 1,
-  "sha": "757ba5b55a810a177f21bb1c4f472d8f769abc66",
+  "sha": "ed2e2f4ccbf050d26d70ca0f1f9c468d9c65c06a",
   "reviewer": "gentili76/pi-review@mac",
   "criteria": [
     {
@@ -17,7 +17,7 @@
     {
       "id": "AC-3",
       "outcome": "passato",
-      "evidence": "Comandi eseguiti: cmp tools/task.sh scaffold/common/tools/task.sh → exit 0 (identici); bash -n tools/task.sh → exit 0; bash tools/task.sh check → '✓ Controlli superati.', exit 0; bash tests/test-spec-branches.sh → exit 0 (include cmp e bash -n). Diff bdf0638..757ba5b: 2 file sorgente da 98 righe modificate ciascuno, più tests/test-spec-branches.sh nuovo (+135). Ramo task/T-027-01 e origin/task/T-027-01 puntano a 757ba5b; consegna registrata in f497372 con delivered_commit 757ba5b, stato in-review, review_round vuoto (coerente con giro 1). Nessun commit, push o operazione remota eseguiti dal revisore; checkout in sola lettura, git status pulito. Modello effettivo comunicato dal client: PI_MODEL=claude-haiku-5.5, PI_PROVIDER=github-copilot."
+      "evidence": "Comandi eseguiti: cmp tools/task.sh scaffold/common/tools/task.sh → exit 0 (identici); bash -n tools/task.sh → exit 0; bash tools/task.sh check → '✓ Controlli superati.', exit 0; bash tests/test-spec-branches.sh → exit 0 (include cmp e bash -n). Diff c61782b..ed2e2f4: 2 file sorgente da 98 righe modificate ciascuno, più tests/test-spec-branches.sh nuovo (+135). Ramo task/T-027-01 e origin/task/T-027-01 puntano a ed2e2f4; consegna registrata in ea99d5c con delivered_commit ed2e2f4, stato in-review, review_round vuoto (coerente con giro 1). Nessun commit, push o operazione remota eseguiti dal revisore; checkout in sola lettura, git status pulito. Modello effettivo comunicato dal client: PI_MODEL=claude-haiku-5.5, PI_PROVIDER=github-copilot."
     }
   ],
   "verdict": "approve"

@@ -8,8 +8,8 @@ estimate: 20m
 owner: andrea/sonnet@mac
 claimed_at: 2026-12-10T14:45Z
 branch: task/T-027-03-questionario-init-wizard-sh-rami-permane
-delivered_commit: 06f7d0cea515464087bc02f5d0b09dbf2dc4d394
-approved_commit: 06f7d0cea515464087bc02f5d0b09dbf2dc4d394
+delivered_commit: 7217e7383b22c6033d6f87ce80f2dbe64438d8bf
+approved_commit: 7217e7383b22c6033d6f87ce80f2dbe64438d8bf
 review_round: 1
 criteria_format: ids
 depends_on: T-027-01
@@ -18,7 +18,7 @@ external_spec:
 external_id:
 created_at: 2026-12-10T14:15Z
 review_mode: report
-delivery_base: 4f0afcd0723cb8a10da04fc7f30cfbeedfea4754
+delivery_base: 1474080442809fee3e60a88f7f1d65123ef25c4d
 review_report: reviews/T-027-03/round-1.json
 ---
 
@@ -42,6 +42,6 @@ Estendere il questionario `tools/init-wizard.sh` con la configurazione dei rami 
 ## Log
 - 2026-12-10T14:45Z — andrea/sonnet@mac — claim (era todo)
 - 2026-12-10T14:45Z — andrea/sonnet@mac — preflight ok
-- 2026-12-10T14:47Z — andrea/orchestratore@mac — deliver 06f7d0cea515464087bc02f5d0b09dbf2dc4d394 — owner andrea/sonnet@mac — init-wizard.sh: rami permanenti BRANCH_DEV/RELEASE/STORE + HOTFIX_MERGE_INTO; test-init-wizard + check ok — persona=andrea — membro=n/d — modello=github-copilot/claude-sonnet-5.5
-- 2026-12-10T14:50Z — andrea/orchestratore@mac — review approve 06f7d0cea515464087bc02f5d0b09dbf2dc4d394 — giro 1 — revisore andrea/codex@mac — reviews/T-027-03/round-1.json — persona=andrea — membro=n/d — modello=github-copilot/gpt-5.3-codex
+- 2026-12-10T14:47Z — andrea/orchestratore@mac — deliver 7217e7383b22c6033d6f87ce80f2dbe64438d8bf — owner andrea/sonnet@mac — init-wizard.sh: rami permanenti BRANCH_DEV/RELEASE/STORE + HOTFIX_MERGE_INTO; test-init-wizard + check ok — persona=andrea — membro=n/d — modello=github-copilot/claude-sonnet-5.5
+- 2026-12-10T14:50Z — andrea/orchestratore@mac — review approve 7217e7383b22c6033d6f87ce80f2dbe64438d8bf — giro 1 — revisore andrea/codex@mac — reviews/T-027-03/round-1.json — persona=andrea — membro=n/d — modello=github-copilot/gpt-5.3-codex
 - 2026-12-10T14:51Z — andrea/sonnet@mac — done

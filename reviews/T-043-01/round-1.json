@@ -1,7 +1,7 @@
 {
   "task": "T-043-01",
   "round": 1,
-  "sha": "c867bf55ec7e260dbc8fe88eb643bd68d243dbb0",
+  "sha": "98e27bb9b73158bd4a05ef0659438c629c19320b",
   "reviewer": "andrea/reviewer@mac",
   "criteria": [
     {"id": "AC-1", "outcome": "passato", "evidence": "review-report.schema.json e validate_review_report validano quality_findings opzionale e rifiutano strutture malformate (test-quality-review-gate.sh PASS)"},

@@ -1,7 +1,7 @@
 {
   "task": "T-021-01",
   "round": 1,
-  "sha": "dfb7b3f5bb5fd149fddd0a58b87185910ca51968",
+  "sha": "09a6edce6278e08f73914bd9682307ce523a2a6c",
   "reviewer": "gentili76/pi-review@mac",
   "criteria": [
     {
@@ -17,7 +17,7 @@
     {
       "id": "AC-3",
       "outcome": "passato",
-      "evidence": "Comandi rieseguiti nella checkout in sola lettura: `bash -n tools/init-wizard.sh` rc=0; `bash -n install.sh` rc=0; `bash tests/test-init-wizard.sh` rc=0 con stampa 'OK: wizard mono-repo, ramo protetto e hub, interazione, anteprima e assenza di commit/push'; `bash tools/task.sh check` rc=0 ('Controlli superati.'); `cmp tools/init-wizard.sh scaffold/common/tools/init-wizard.sh` rc=0 (identici). Il diff 9ab963d..dfb7b3f tocca solo install.sh, tools/init-wizard.sh, scaffold/common/tools/init-wizard.sh e tests/test-init-wizard.sh, tutti previsti dal task. git status dopo le prove: pulito. Punta locale e origin di task/T-021-01 = dfb7b3f. Rilievo non bloccante: categoria=registrazione-consegna (tasks/SPEC-021/T-021-01 non registra delivered_commit, review_round né una voce di log per la consegna; lo stato resta in-progress)."
+      "evidence": "Comandi rieseguiti nella checkout in sola lettura: `bash -n tools/init-wizard.sh` rc=0; `bash -n install.sh` rc=0; `bash tests/test-init-wizard.sh` rc=0 con stampa 'OK: wizard mono-repo, ramo protetto e hub, interazione, anteprima e assenza di commit/push'; `bash tools/task.sh check` rc=0 ('Controlli superati.'); `cmp tools/init-wizard.sh scaffold/common/tools/init-wizard.sh` rc=0 (identici). Il diff e6278ba..09a6edc tocca solo install.sh, tools/init-wizard.sh, scaffold/common/tools/init-wizard.sh e tests/test-init-wizard.sh, tutti previsti dal task. git status dopo le prove: pulito. Punta locale e origin di task/T-021-01 = 09a6edc. Rilievo non bloccante: categoria=registrazione-consegna (tasks/SPEC-021/T-021-01 non registra delivered_commit, review_round né una voce di log per la consegna; lo stato resta in-progress)."
     }
   ],
   "verdict": "approve"

@@ -6,8 +6,8 @@ status: done
 owner: andrea/worker-1@mac
 claimed_at: 2026-12-16T15:54Z
 branch: task/T-047-01-calcolo-ai-credits-e-cost-usd-da-token-i
-delivered_commit: 0ca3019bf81988b3f22b69f25db1b94ef8266c4d
-approved_commit: 0ca3019bf81988b3f22b69f25db1b94ef8266c4d
+delivered_commit: 25d2d987535b8a82ac3b4c5ded1d81f60aa10ed4
+approved_commit: 25d2d987535b8a82ac3b4c5ded1d81f60aa10ed4
 review_round: 1
 criteria_format: ids
 depends_on: 
@@ -20,7 +20,7 @@ walden_feature:
 walden_task:
 created_at: 2026-12-16T15:53Z
 review_mode: report
-delivery_base: fbce64d7cee02fc1cea267c8773e4439d1a08823
+delivery_base: d82412bcea56fe42df67531dc6b7772beed44adb
 model: gemini-4-neon
 tokens: 54575
 cache_tokens: 2785624
@@ -63,6 +63,6 @@ Gate obbligatorio pre-implementazione: prima di scrivere codice o consumare toke
 ## Log
 - 2026-12-16T15:54Z — andrea/worker-1@mac — claim (era todo)
 - 2026-12-16T15:54Z — andrea/worker-1@mac — preflight ok
-- 2026-12-16T16:00Z — andrea/worker-1@mac — deliver 0ca3019bf81988b3f22b69f25db1b94ef8266c4d — owner andrea/worker-1@mac — AI credits e costo stimato da token in task.sh, retro e tab Consumi — persona=andrea — membro=n/d — modello=gemini-4-neon — token=54575
-- 2026-12-16T16:00Z — and5irons@andferriw2 — review approve 0ca3019bf81988b3f22b69f25db1b94ef8266c4d — giro 1 — revisore andrea/reviewer@mac — reviews/T-047-01/round-1.json — persona=andrea — membro=n/d — modello=gemini-4-neon
+- 2026-12-16T16:00Z — andrea/worker-1@mac — deliver 25d2d987535b8a82ac3b4c5ded1d81f60aa10ed4 — owner andrea/worker-1@mac — AI credits e costo stimato da token in task.sh, retro e tab Consumi — persona=andrea — membro=n/d — modello=gemini-4-neon — token=54575
+- 2026-12-16T16:00Z — and5irons@andferriw2 — review approve 25d2d987535b8a82ac3b4c5ded1d81f60aa10ed4 — giro 1 — revisore andrea/reviewer@mac — reviews/T-047-01/round-1.json — persona=andrea — membro=n/d — modello=gemini-4-neon
 - 2026-12-16T16:00Z — andrea/worker-1@mac — done

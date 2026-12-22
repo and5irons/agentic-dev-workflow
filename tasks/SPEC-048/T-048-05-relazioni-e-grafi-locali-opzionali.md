@@ -6,8 +6,8 @@ status: done
 owner: and5irons/worker04805@andferriw2
 claimed_at: 2026-12-21T16:31Z
 branch: task/T-048-05-relazioni-e-grafi-locali-opzionali
-delivered_commit: 06ebb23beb352097ad79526302431de845497a30
-approved_commit: 06ebb23beb352097ad79526302431de845497a30
+delivered_commit: e14e499bbd4109c99b1e04e88ea4ea424ea19eb9
+approved_commit: e14e499bbd4109c99b1e04e88ea4ea424ea19eb9
 review_round: 2
 criteria_format: ids
 depends_on: T-048-01
@@ -21,7 +21,7 @@ walden_feature:
 walden_task:
 created_at: 2026-12-21T14:58Z
 review_mode: report
-delivery_base: 8b0447d25f2117f615fe80dedc4cfa62a15db2fa
+delivery_base: db263cfc882d8a58eb0f6656edc280839da4569e
 model: gpt-6.3-astra
 tokens: 254482
 cache_tokens: 2427601
@@ -69,10 +69,10 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 ## Log
 - 2026-12-21T16:17Z — and5irons/worker04805@andferriw2 — claim (era todo)
 - 2026-12-21T16:17Z — and5irons/worker04805@andferriw2 — preflight ok: git python3
-- 2026-12-21T16:26Z — and5irons@andferriw2 — deliver ab9eb9af32aace410406ba1299434f41706d1b50 — owner and5irons/worker04805@andferriw2 — Worker: bash tests/test-impact-links.sh AC-1 e AC-2 OK, cmp scaffold OK, git diff --check OK — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=74258
-- 2026-12-21T16:30Z — and5irons@andferriw2 — review changes ab9eb9af32aace410406ba1299434f41706d1b50 — giro 1 — revisore and5irons/reviewer04805@andferriw2 — reviews/T-048-05/round-1.json — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=61191
+- 2026-12-21T16:26Z — and5irons@andferriw2 — deliver 1bcc1e224769a1cc790bebf0f0f3daa76a73d897 — owner and5irons/worker04805@andferriw2 — Worker: bash tests/test-impact-links.sh AC-1 e AC-2 OK, cmp scaffold OK, git diff --check OK — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=74258
+- 2026-12-21T16:30Z — and5irons@andferriw2 — review changes 1bcc1e224769a1cc790bebf0f0f3daa76a73d897 — giro 1 — revisore and5irons/reviewer04805@andferriw2 — reviews/T-048-05/round-1.json — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=61191
 - 2026-12-21T16:31Z — and5irons/worker04805@andferriw2 — claim (era changes-requested)
 - 2026-12-21T16:31Z — and5irons/worker04805@andferriw2 — preflight ok: git python3
-- 2026-12-21T16:36Z — and5irons@andferriw2 — deliver 06ebb23beb352097ad79526302431de845497a30 — owner and5irons/worker04805@andferriw2 — Giro 2, regressioni round 1: worker bash tests/test-impact-links.sh AC-1 e AC-2 OK, cmp scaffold e git diff --check OK — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=54081
-- 2026-12-21T16:39Z — and5irons@andferriw2 — review approve 06ebb23beb352097ad79526302431de845497a30 — giro 2 — revisore and5irons/reviewer04805r2@andferriw2 — reviews/T-048-05/round-2.json — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=64952
+- 2026-12-21T16:36Z — and5irons@andferriw2 — deliver e14e499bbd4109c99b1e04e88ea4ea424ea19eb9 — owner and5irons/worker04805@andferriw2 — Giro 2, regressioni round 1: worker bash tests/test-impact-links.sh AC-1 e AC-2 OK, cmp scaffold e git diff --check OK — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=54081
+- 2026-12-21T16:39Z — and5irons@andferriw2 — review approve e14e499bbd4109c99b1e04e88ea4ea424ea19eb9 — giro 2 — revisore and5irons/reviewer04805r2@andferriw2 — reviews/T-048-05/round-2.json — persona=and5irons — membro=n/d — modello=gpt-6.3-astra — token=64952
 - 2026-12-21T16:40Z — and5irons/worker04805@andferriw2 — done

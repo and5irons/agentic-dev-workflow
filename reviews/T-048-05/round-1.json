@@ -1,13 +1,13 @@
 {
   "task": "T-048-05",
   "round": 1,
-  "sha": "ab9eb9af32aace410406ba1299434f41706d1b50",
+  "sha": "1bcc1e224769a1cc790bebf0f0f3daa76a73d897",
   "reviewer": "and5irons/reviewer04805@andferriw2",
   "criteria": [
     {
       "id": "AC-1",
       "outcome": "passato",
-      "evidence": "Verificati HEAD del checkout separato, SPEC-048 congelata, R3.AC3 e dipendenza T-048-01 conclusa. Esaminati integralmente i tre file del diff 3bef0a2fa7f881ceaa443a9b57b322d408905e96..ab9eb9af32aace410406ba1299434f41706d1b50 e gli helper di impact_sources. Replica del supervisore su git archive dello SHA consegnato, documentata in /tmp/review048.PADAcLjB/05/prove.txt: bash tests/test-impact-links.sh exit 0, AC-1 OK; cmp tools/impact_links.py scaffold/common/tools/impact_links.py exit 0. Le fixture in tests/test-impact-links.sh:76-128,163-170 verificano deduplicazione, distinzione tra depends_on e relazioni tecniche, ciclo tra moduli, direzione ricostruita per Graphify, provenienza e separazione dei repository omonimi per percorso. Coerente la raccolta degli archi senza attraversamento ricorsivo in tools/impact_links.py:106-166,190-216,250-252. Modello di revisione: gpt-6.3-astra."
+      "evidence": "Verificati HEAD del checkout separato, SPEC-048 congelata, R3.AC3 e dipendenza T-048-01 conclusa. Esaminati integralmente i tre file del diff 067693ccf3857c6ef357e507c71147e21f69bd29..1bcc1e224769a1cc790bebf0f0f3daa76a73d897 e gli helper di impact_sources. Replica del supervisore su git archive dello SHA consegnato, documentata in /tmp/review048.PADAcLjB/05/prove.txt: bash tests/test-impact-links.sh exit 0, AC-1 OK; cmp tools/impact_links.py scaffold/common/tools/impact_links.py exit 0. Le fixture in tests/test-impact-links.sh:76-128,163-170 verificano deduplicazione, distinzione tra depends_on e relazioni tecniche, ciclo tra moduli, direzione ricostruita per Graphify, provenienza e separazione dei repository omonimi per percorso. Coerente la raccolta degli archi senza attraversamento ricorsivo in tools/impact_links.py:106-166,190-216,250-252. Modello di revisione: gpt-6.3-astra."
     },
     {
       "id": "AC-2",

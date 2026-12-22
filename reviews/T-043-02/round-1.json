@@ -1,7 +1,7 @@
 {
   "task": "T-043-02",
   "round": 1,
-  "sha": "d9acbef8313d79cacdba3751fb795f4d479487e5",
+  "sha": "fd9c0d3eb1756f1b6053f5d0b71a4623f501ece7",
   "reviewer": "andrea/reviewer@mac",
   "criteria": [
     {"id": "AC-1", "outcome": "passato", "evidence": "task.sh brief revisore stampa la checklist qualita con tutti i 5 punti e regole blocking/advisory; brief worker resta conciso (test-quality-review-gate.sh PASS)"},

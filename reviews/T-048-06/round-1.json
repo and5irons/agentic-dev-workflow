@@ -1,13 +1,13 @@
 {
   "task": "T-048-06",
   "round": 1,
-  "sha": "14869fcc2430cea0b40f5d765d50a1cc49797e99",
+  "sha": "9e61a5fe5272bbc8cca7de5b049ee93b51542fba",
   "reviewer": "and5irons/reviewer04806@andferriw2",
   "criteria": [
     {
       "id": "AC-1",
       "outcome": "fallito",
-      "evidence": "Verificati HEAD del checkout separato, SPEC-048 frozen, dipendenza T-048-01 done e intervallo 3bef0a2fa7f881ceaa443a9b57b322d408905e96..14869fcc2430cea0b40f5d765d50a1cc49797e99. Esaminati integralmente i tre file modificati, tools/impact_sources.py e i contratti di tools/task.sh. Replica del supervisore su git archive dello SHA consegnato, documentata in /tmp/review048.PADAcLjB/06/prove.txt: bash tests/test-impact-evidence.sh exit 0, AC-1 OK; cmp tools/impact_evidence.py scaffold/common/tools/impact_evidence.py exit 0. La fixture distingue correttamente i cinque ostacoli richiesti, ma non verifica lo SHA della PR: nella stessa fixture lo SHA esposto è quello della consegna anziché quello dell'integrazione. Inoltre il riconoscimento degli AC SDD accetta righe di prosa escluse dal motore autoritativo, potendo occultare AC realmente scoperti. Dettagli nei rilievi bloccanti. Modello effettivo: gpt-6.3-astra."
+      "evidence": "Verificati HEAD del checkout separato, SPEC-048 frozen, dipendenza T-048-01 done e intervallo 067693ccf3857c6ef357e507c71147e21f69bd29..9e61a5fe5272bbc8cca7de5b049ee93b51542fba. Esaminati integralmente i tre file modificati, tools/impact_sources.py e i contratti di tools/task.sh. Replica del supervisore su git archive dello SHA consegnato, documentata in /tmp/review048.PADAcLjB/06/prove.txt: bash tests/test-impact-evidence.sh exit 0, AC-1 OK; cmp tools/impact_evidence.py scaffold/common/tools/impact_evidence.py exit 0. La fixture distingue correttamente i cinque ostacoli richiesti, ma non verifica lo SHA della PR: nella stessa fixture lo SHA esposto è quello della consegna anziché quello dell'integrazione. Inoltre il riconoscimento degli AC SDD accetta righe di prosa escluse dal motore autoritativo, potendo occultare AC realmente scoperti. Dettagli nei rilievi bloccanti. Modello effettivo: gpt-6.3-astra."
     },
     {
       "id": "AC-2",

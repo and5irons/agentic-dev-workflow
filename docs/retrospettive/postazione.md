@@ -2,7 +2,7 @@
 
 Collaudo del 2026-12-08 su macOS con i due cloni della fattoria in due
 cartelle e un remoto Git bare temporaneo. Il ramo di partenza era il
-secondo genitore di `v0.2.0`, `9df5844dc3a596c581ffb1879fcde05b8c133cec`.
+secondo genitore di `v0.2.0`, `d2fe5311fadc6bc740030c8c282ca61a90afa84e`.
 Nel remoto di prova è stato copiato anche il ramo di T-002-04 per provare
 la ripresa. Le prenotazioni e l’adozione del collaudo sono avvenute sul
 remoto temporaneo.

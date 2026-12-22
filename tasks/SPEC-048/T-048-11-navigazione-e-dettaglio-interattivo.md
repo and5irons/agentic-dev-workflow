@@ -6,8 +6,8 @@ status: done
 owner: and5irons/worker04811@andferriw2
 claimed_at: 2026-12-22T08:58Z
 branch: task/T-048-11-navigazione-e-dettaglio-interattivo
-delivered_commit: 547afd740e07c3b7fe1cb6225ecb9781ee3bd028
-approved_commit: 547afd740e07c3b7fe1cb6225ecb9781ee3bd028
+delivered_commit: 9f51aa1f3cfaea1301c2fcfe9cb95f079d0fa879
+approved_commit: 9f51aa1f3cfaea1301c2fcfe9cb95f079d0fa879
 review_round: 2
 criteria_format: ids
 depends_on: T-048-10
@@ -21,7 +21,7 @@ walden_feature:
 walden_task:
 created_at: 2026-12-21T14:59Z
 review_mode: report
-delivery_base: 99a62053016fd03f73222523d17b8a96204b9108
+delivery_base: 7c1d4ba0aaef70b967297c1906b2a27fe427a4e3
 model: claude-sonnet-5.5
 tokens: 705804
 cache_tokens: 12607583
@@ -72,10 +72,10 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 ## Log
 - 2026-12-22T08:47Z — and5irons/worker04811@andferriw2 — claim (era todo)
 - 2026-12-22T08:47Z — and5irons/worker04811@andferriw2 — preflight ok: git python3
-- 2026-12-22T08:53Z — and5irons/worker04811@andferriw2 — deliver 1ff7beae76e9ca8d77c19323a57927c008290c48 — owner and5irons/worker04811@andferriw2 — tests/test-impact-controls.sh (static + logica JS con node), test-impact-scene/page, cmp copie scaffold: ok; verifica UI solo statica + smoke Chrome headless locale non allegato; runtime completo a T-048-17 — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=118450
-- 2026-12-22T08:58Z — and5irons/reviewer04811@andferriw2 — review changes 1ff7beae76e9ca8d77c19323a57927c008290c48 — giro 1 — revisore and5irons/reviewer04811@andferriw2 — reviews/T-048-11/round-1.json — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=387697
+- 2026-12-22T08:53Z — and5irons/worker04811@andferriw2 — deliver c4d823187027baac9bb0b43c2ea0f53f1bc567da — owner and5irons/worker04811@andferriw2 — tests/test-impact-controls.sh (static + logica JS con node), test-impact-scene/page, cmp copie scaffold: ok; verifica UI solo statica + smoke Chrome headless locale non allegato; runtime completo a T-048-17 — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=118450
+- 2026-12-22T08:58Z — and5irons/reviewer04811@andferriw2 — review changes c4d823187027baac9bb0b43c2ea0f53f1bc567da — giro 1 — revisore and5irons/reviewer04811@andferriw2 — reviews/T-048-11/round-1.json — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=387697
 - 2026-12-22T08:58Z — and5irons/worker04811@andferriw2 — claim (era changes-requested)
 - 2026-12-22T08:58Z — and5irons/worker04811@andferriw2 — preflight ok: git python3
-- 2026-12-22T09:01Z — and5irons/worker04811@andferriw2 — deliver 547afd740e07c3b7fe1cb6225ecb9781ee3bd028 — owner and5irons/worker04811@andferriw2 — Giro 2: click listener su 'tr th a' (riselezione stessa riga, Invio-Esc-Invio, test su rowLinkAction e statico), focus dopo Esc dal pannello e zoom al limite, validazione kind e proofsOf con chiavi proprie, 'fuori piano' unico fra tabella/filtro/pannello/scena, test senza node dichiara PROVA SALTATA (IMPACT_REQUIRE_NODE=1 per fallire), File toccati aggiornati. Prove: test-impact-controls/scene/page exit 0, cmp controls/scene/page con scaffold, smoke Chrome headless locale (click1/Esc/click2, focus) non allegato; runtime completo a T-048-17 — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=61698
-- 2026-12-22T09:03Z — and5irons/reviewer04811@andferriw2 — review approve 547afd740e07c3b7fe1cb6225ecb9781ee3bd028 — giro 2 — revisore and5irons/reviewer04811b@andferriw2 — reviews/T-048-11/round-2.json — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=137959
+- 2026-12-22T09:01Z — and5irons/worker04811@andferriw2 — deliver 9f51aa1f3cfaea1301c2fcfe9cb95f079d0fa879 — owner and5irons/worker04811@andferriw2 — Giro 2: click listener su 'tr th a' (riselezione stessa riga, Invio-Esc-Invio, test su rowLinkAction e statico), focus dopo Esc dal pannello e zoom al limite, validazione kind e proofsOf con chiavi proprie, 'fuori piano' unico fra tabella/filtro/pannello/scena, test senza node dichiara PROVA SALTATA (IMPACT_REQUIRE_NODE=1 per fallire), File toccati aggiornati. Prove: test-impact-controls/scene/page exit 0, cmp controls/scene/page con scaffold, smoke Chrome headless locale (click1/Esc/click2, focus) non allegato; runtime completo a T-048-17 — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=61698
+- 2026-12-22T09:03Z — and5irons/reviewer04811@andferriw2 — review approve 9f51aa1f3cfaea1301c2fcfe9cb95f079d0fa879 — giro 2 — revisore and5irons/reviewer04811b@andferriw2 — reviews/T-048-11/round-2.json — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=137959
 - 2026-12-22T09:03Z — and5irons/worker04811@andferriw2 — done

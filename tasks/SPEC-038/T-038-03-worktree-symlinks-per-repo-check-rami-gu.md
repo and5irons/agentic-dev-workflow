@@ -6,8 +6,8 @@ status: done
 owner: andrea/worker-1@mac
 claimed_at: 2026-12-11T15:37Z
 branch: task/T-038-03-worktree-symlinks-per-repo-check-rami-gu
-delivered_commit: 57fe70dbd74ce98dd137e0f40082e810b4c6efea
-approved_commit: 57fe70dbd74ce98dd137e0f40082e810b4c6efea
+delivered_commit: 386cff2947f3720038bb1b816512835e2ae9de84
+approved_commit: 386cff2947f3720038bb1b816512835e2ae9de84
 review_round: 1
 criteria_format: ids
 depends_on: T-038-02
@@ -17,7 +17,7 @@ external_spec:
 external_id:
 created_at: 2026-12-11T14:26Z
 review_mode: report
-delivery_base: 4f0d8dc2de2da0bb7f99268a0c45b9782b5fc726
+delivery_base: 086c73cb5cb6426a0431907ad29d486871bdee64
 review_report: reviews/T-038-03/round-1.json
 ---
 
@@ -48,6 +48,6 @@ Solo git, bash e python3.
 ## Log
 - 2026-12-11T15:37Z — andrea/worker-1@mac — claim (era todo)
 - 2026-12-11T15:37Z — andrea/worker-1@mac — preflight ok
-- 2026-12-11T15:48Z — andrea/orchestratore@mac — deliver 57fe70dbd74ce98dd137e0f40082e810b4c6efea — owner andrea/worker-1@mac — test-worktree-symlinks-and-hooks.sh (47 ok, 0 falliti) ok — persona=andrea — membro=n/d — modello=n/d
-- 2026-12-11T15:48Z — andrea/orchestratore@mac — review approve 57fe70dbd74ce98dd137e0f40082e810b4c6efea — giro 1 — revisore andrea/revisore@mac — reviews/T-038-03/round-1.json — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-11T15:48Z — andrea/orchestratore@mac — deliver 386cff2947f3720038bb1b816512835e2ae9de84 — owner andrea/worker-1@mac — test-worktree-symlinks-and-hooks.sh (47 ok, 0 falliti) ok — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-11T15:48Z — andrea/orchestratore@mac — review approve 386cff2947f3720038bb1b816512835e2ae9de84 — giro 1 — revisore andrea/revisore@mac — reviews/T-038-03/round-1.json — persona=andrea — membro=n/d — modello=n/d
 - 2026-12-11T15:48Z — andrea/worker-1@mac — done

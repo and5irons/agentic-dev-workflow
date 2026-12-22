@@ -43,7 +43,7 @@ Prima di modificare file verificare spec congelata, dipendenze, checkout, policy
 
 ## Criteri di accettazione
 - [ ] AC-1: Note coerenti con quanto verificato: Concept C, periodi, limiti, install/upgrade, uso interno e dipendenze; non anticipare esiti post release.
-- [ ] AC-2: Riconciliare il diff da v0.7.6 con i commit del prototipo, documentarlo separatamente da Impact Explorer e verificare prima del tag che il candidato v0.7.7 contenga `tools/task-auto.sh` e conservi entrambi i commit 609589c e 5187f61.
+- [ ] AC-2: Riconciliare il diff da v0.7.6 con i commit del prototipo, documentarlo separatamente da Impact Explorer e verificare prima del tag che il candidato v0.7.7 contenga `tools/task-auto.sh` e conservi entrambi i commit e28c9ba e 6a0197f.
 
 ## Verifica
 ```bash

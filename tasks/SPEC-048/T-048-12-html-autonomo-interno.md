@@ -6,8 +6,8 @@ status: done
 owner: and5irons/worker04812@andferriw2
 claimed_at: 2026-12-22T10:09Z
 branch: task/T-048-12-html-autonomo-interno
-delivered_commit: f1e96677e0c5a94b7c99f7ce3ef94095d7227662
-approved_commit: f1e96677e0c5a94b7c99f7ce3ef94095d7227662
+delivered_commit: 8b4a36675dd640e4508593bda4737b6b7aad2d6d
+approved_commit: 8b4a36675dd640e4508593bda4737b6b7aad2d6d
 review_round: 4
 criteria_format: ids
 depends_on: T-048-11
@@ -21,7 +21,7 @@ walden_feature:
 walden_task:
 created_at: 2026-12-21T14:59Z
 review_mode: report
-delivery_base: 236f8657c89dfc0dd90e3027a793a7308c466ef4
+delivery_base: 1e725fb8971ba05541bddd61124f31dc28519c6f
 model: claude-sonnet-5.5
 tokens: 819900
 cache_tokens: 13555637
@@ -80,20 +80,20 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 ## Log
 - 2026-12-22T09:06Z — and5irons/worker04812@andferriw2 — claim (era todo)
 - 2026-12-22T09:06Z — and5irons/worker04812@andferriw2 — preflight ok: git python3
-- 2026-12-22T09:11Z — and5irons/worker04812@andferriw2 — deliver ab7518dbc74fded5e864521548219149977f76c7 — owner and5irons/worker04812@andferriw2 — HTML autonomo interno: impact_export (avviso uso interno, periodo, filtri, fonti, omissione di percorsi/credenziali/URL, nessuna rete). Prove: tests/test-impact-export.sh, controls, scene, page, cmp copie scaffold (tutte ok, <10s). Controlli UI solo statici + logica node dei filtri iniziali; runtime a T-048-17. — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=74414
-- 2026-12-22T09:15Z — and5irons/reviewer04812@andferriw2 — review changes ab7518dbc74fded5e864521548219149977f76c7 — giro 1 — revisore and5irons/reviewer04812@andferriw2 — reviews/T-048-12/round-1.json — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=327956
+- 2026-12-22T09:11Z — and5irons/worker04812@andferriw2 — deliver 243d0c7bbc11df9bf06b3ac0d8e49ac6fd11a13e — owner and5irons/worker04812@andferriw2 — HTML autonomo interno: impact_export (avviso uso interno, periodo, filtri, fonti, omissione di percorsi/credenziali/URL, nessuna rete). Prove: tests/test-impact-export.sh, controls, scene, page, cmp copie scaffold (tutte ok, <10s). Controlli UI solo statici + logica node dei filtri iniziali; runtime a T-048-17. — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=74414
+- 2026-12-22T09:15Z — and5irons/reviewer04812@andferriw2 — review changes 243d0c7bbc11df9bf06b3ac0d8e49ac6fd11a13e — giro 1 — revisore and5irons/reviewer04812@andferriw2 — reviews/T-048-12/round-1.json — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=327956
 - 2026-12-22T09:15Z — and5irons/worker04812@andferriw2 — claim (era changes-requested)
-- 2026-12-22T09:18Z — and5irons/worker04812@andferriw2 — deliver fec7f49f1f2111f14f83b4f3f2842f752eba3dd1 — owner and5irons/worker04812@andferriw2 — Rilavorazione giro 1: omissione credenziali con (?<![A-Za-z0-9]) (GITHUB_TOKEN=, DB_PASSWORD=, OPENAI_API_KEY=), Authorization: Bearer/Basic/Token, query con &amp;/\u0026; layer validato sui piani presenti (scene.present_planes); SVG_NAMESPACE condiviso; File toccati aggiornati. Prove: test-impact-export (anche IMPACT_REQUIRE_NODE=1), controls, scene, page, cmp export/controls/scene/page con scaffold: ok. — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=47010
-- 2026-12-22T09:21Z — and5irons/reviewer04812@andferriw2 — review changes fec7f49f1f2111f14f83b4f3f2842f752eba3dd1 — giro 2 — revisore and5irons/reviewer04812b@andferriw2 — reviews/T-048-12/round-2.json — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=131620
+- 2026-12-22T09:18Z — and5irons/worker04812@andferriw2 — deliver 6835b7a70effe034079940d77076866560138f22 — owner and5irons/worker04812@andferriw2 — Rilavorazione giro 1: omissione credenziali con (?<![A-Za-z0-9]) (GITHUB_TOKEN=, DB_PASSWORD=, OPENAI_API_KEY=), Authorization: Bearer/Basic/Token, query con &amp;/\u0026; layer validato sui piani presenti (scene.present_planes); SVG_NAMESPACE condiviso; File toccati aggiornati. Prove: test-impact-export (anche IMPACT_REQUIRE_NODE=1), controls, scene, page, cmp export/controls/scene/page con scaffold: ok. — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=47010
+- 2026-12-22T09:21Z — and5irons/reviewer04812@andferriw2 — review changes 6835b7a70effe034079940d77076866560138f22 — giro 2 — revisore and5irons/reviewer04812b@andferriw2 — reviews/T-048-12/round-2.json — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=131620
 - 2026-12-22T09:21Z — and5irons/reviewer04812@andferriw2 — escalation: serve una decisione umana per un nuovo giro
 - 2026-12-22T09:22Z — and5irons@andferriw2 — decisione umana: autorizzato giro 3 — Giro 3 autorizzato: l'utente ha preapprovato fino a 4 giri di revisione per task su SPEC-048 (gate di qualita invariati); resta un solo giro dopo questo.
 - 2026-12-22T09:23Z — and5irons/worker04812@andferriw2 — claim (era changes-requested)
 - 2026-12-22T09:23Z — and5irons/worker04812@andferriw2 — preflight ok: git python3
-- 2026-12-22T09:25Z — and5irons/worker04812@andferriw2 — deliver aaa32dd55b1f7360cf722e0768dac00665409f48 — owner and5irons/worker04812@andferriw2 — Rilavorazione giro 2: omissione credenziali tolleranti alle virgolette (&quot; &#x27; &#39; &#34;, letterali e JSON-escapate, valori quotati con spazi) in un solo passaggio sul documento finale; SECRET_KEY/AWS_SECRET_ACCESS_KEY; lookbehind _START e escape JSON (\n,\u003e) anche per [indirizzo omesso]. Test: forme .env/YAML/JSON con e senza virgolette (HTML e JSON), markup/JSON/script intatti, end-to-end. Prove: IMPACT_REQUIRE_NODE=1 test-impact-export, controls, scene, page, cmp export/controls/scene/page con scaffold: ok. — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=43119
-- 2026-12-22T09:29Z — and5irons/reviewer04812@andferriw2 — review approve aaa32dd55b1f7360cf722e0768dac00665409f48 — giro 3 — revisore and5irons/reviewer04812c@andferriw2 — reviews/T-048-12/round-3.json — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=152461
+- 2026-12-22T09:25Z — and5irons/worker04812@andferriw2 — deliver e993434f028b4a84a2ace0315936cbf7d1b9f3bf — owner and5irons/worker04812@andferriw2 — Rilavorazione giro 2: omissione credenziali tolleranti alle virgolette (&quot; &#x27; &#39; &#34;, letterali e JSON-escapate, valori quotati con spazi) in un solo passaggio sul documento finale; SECRET_KEY/AWS_SECRET_ACCESS_KEY; lookbehind _START e escape JSON (\n,\u003e) anche per [indirizzo omesso]. Test: forme .env/YAML/JSON con e senza virgolette (HTML e JSON), markup/JSON/script intatti, end-to-end. Prove: IMPACT_REQUIRE_NODE=1 test-impact-export, controls, scene, page, cmp export/controls/scene/page con scaffold: ok. — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=43119
+- 2026-12-22T09:29Z — and5irons/reviewer04812@andferriw2 — review approve e993434f028b4a84a2ace0315936cbf7d1b9f3bf — giro 3 — revisore and5irons/reviewer04812c@andferriw2 — reviews/T-048-12/round-3.json — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=152461
 - 2026-12-22T10:08Z — and5irons/worker04812@andferriw2 — escalation: consegna superata e budget di revisione esaurito
 - 2026-12-22T10:08Z — and5irons@andferriw2 — decisione umana: autorizzato giro 4 — Giro 4 autorizzato (ultimo): l'utente ha preapprovato fino a 4 giri per task su SPEC-048. Il codice e' approvato al giro 3; il commit di pulizia (rimozione .pyc, file task ripristinato) richiede una nuova consegna da rivedere.
 - 2026-12-22T10:09Z — and5irons/worker04812@andferriw2 — claim (era changes-requested)
-- 2026-12-22T10:09Z — and5irons/worker04812@andferriw2 — deliver f1e96677e0c5a94b7c99f7ce3ef94095d7227662 — owner and5irons/worker04812@andferriw2 — Giro 4: pulizia, rimossi .pyc e ripristinato file task sul ramo; nessuna modifica funzionale. Prove: export (IMPACT_REQUIRE_NODE=1), controls, scene, page, cmp scaffold ok. — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=1953
-- 2026-12-22T10:11Z — and5irons/reviewer04812@andferriw2 — review approve f1e96677e0c5a94b7c99f7ce3ef94095d7227662 — giro 4 — revisore and5irons/reviewer04812@andferriw2 — reviews/T-048-12/round-4.json — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=41367
+- 2026-12-22T10:09Z — and5irons/worker04812@andferriw2 — deliver 8b4a36675dd640e4508593bda4737b6b7aad2d6d — owner and5irons/worker04812@andferriw2 — Giro 4: pulizia, rimossi .pyc e ripristinato file task sul ramo; nessuna modifica funzionale. Prove: export (IMPACT_REQUIRE_NODE=1), controls, scene, page, cmp scaffold ok. — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=1953
+- 2026-12-22T10:11Z — and5irons/reviewer04812@andferriw2 — review approve 8b4a36675dd640e4508593bda4737b6b7aad2d6d — giro 4 — revisore and5irons/reviewer04812@andferriw2 — reviews/T-048-12/round-4.json — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=41367
 - 2026-12-22T10:11Z — and5irons/worker04812@andferriw2 — done

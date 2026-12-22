@@ -6,8 +6,8 @@ status: done
 owner: valerio-svg/pi@mac
 claimed_at: 2026-12-10T18:04Z
 branch: task/T-035-03-comando-task-sh-backport-e-conferma-chiu
-delivered_commit: b9cc60b276430cceff241bdf0b96ce2951648b92
-approved_commit: b9cc60b276430cceff241bdf0b96ce2951648b92
+delivered_commit: 426eae60184bb44423043212f7a888baa5cc38d8
+approved_commit: 426eae60184bb44423043212f7a888baa5cc38d8
 review_round: 1
 criteria_format: ids
 depends_on: T-035-02
@@ -17,7 +17,7 @@ external_spec:
 external_id:
 created_at: 2026-12-10T16:52Z
 review_mode: report
-delivery_base: c0989afae1ba8b1c6c61238eb01c92fdc8b20dd7
+delivery_base: 5f526c61fbef0cbd69c04aa4790878b316434b2e
 review_report: reviews/T-035-03/round-1.json
 ---
 
@@ -47,6 +47,6 @@ Implementare `task.sh backport` per eseguire e tracciare i merge secondari sui r
 ## Log
 - 2026-12-10T18:04Z — valerio-svg/pi@mac — claim (era todo)
 - 2026-12-10T18:05Z — valerio-svg/pi@mac — preflight ok: git
-- 2026-12-10T18:18Z — valerio-svg/pi@mac — deliver b9cc60b276430cceff241bdf0b96ce2951648b92 — owner valerio-svg/pi@mac — test-hub-multirepo-branches.sh ok, test-init-wizard.sh ok, test-spec-branches.sh ok, task.sh check ok, cmp ok — persona=valerio-svg — membro=n/d — modello=n/d
-- 2026-12-10T18:20Z — valerio-svg/opus-reviewer@mac — review approve b9cc60b276430cceff241bdf0b96ce2951648b92 — giro 1 — revisore valerio-svg/opus-reviewer@mac — reviews/T-035-03/round-1.json — persona=valerio-svg — membro=n/d — modello=n/d
+- 2026-12-10T18:18Z — valerio-svg/pi@mac — deliver 426eae60184bb44423043212f7a888baa5cc38d8 — owner valerio-svg/pi@mac — test-hub-multirepo-branches.sh ok, test-init-wizard.sh ok, test-spec-branches.sh ok, task.sh check ok, cmp ok — persona=valerio-svg — membro=n/d — modello=n/d
+- 2026-12-10T18:20Z — valerio-svg/opus-reviewer@mac — review approve 426eae60184bb44423043212f7a888baa5cc38d8 — giro 1 — revisore valerio-svg/opus-reviewer@mac — reviews/T-035-03/round-1.json — persona=valerio-svg — membro=n/d — modello=n/d
 - 2026-12-10T18:20Z — valerio-svg/pi@mac — done

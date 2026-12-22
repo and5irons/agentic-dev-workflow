@@ -1,7 +1,7 @@
 {
   "task": "T-003-08",
   "round": 1,
-  "sha": "136f0b649516da6ca15650993cdb1d2b9f675535",
+  "sha": "9bc2ffa90211c91d402150f6194f5f5507790959",
   "reviewer": "andrea/revisore@cloud",
   "criteria": [
     {"id": "AC-1", "outcome": "passato", "evidence": "categoria=collaudo-postazione. docs/retrospettive/postazione.md: l'owner andrea/codex@mac esegue `pause T-002-04 \"motivo\"` dal ramo base, poi il clone B fa `claim T-002-04`. Coerente con task.sh (AGENTIC=1): _pause_agentic richiede ID+motivo, require_base e _release_apply con owner_is_me; _claim_apply accetta lo stato suspended."},

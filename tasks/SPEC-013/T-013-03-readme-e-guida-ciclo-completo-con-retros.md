@@ -8,10 +8,10 @@ claimed_at: 2026-12-10T12:18Z
 branch: task/T-013-03-readme-e-guida-ciclo-completo-con-retros
 depends_on: T-013-01,T-013-02
 created_at: 2026-12-08T22:53Z
-approved_commit: f653ebee4b0a53f817aa7e193746e3324dee86e9
+approved_commit: a0e7198952ad2b352ed873eebe38102a1a44aade
 review_mode: report
-delivered_commit: f653ebee4b0a53f817aa7e193746e3324dee86e9
-delivery_base: 873903d1d078ce6fccf8b65b21d55dd48c20b81c
+delivered_commit: a0e7198952ad2b352ed873eebe38102a1a44aade
+delivery_base: d23b4cc416d9726de26ccad3d1c90315579d9740
 review_round: 1
 review_report: reviews/T-013-03/round-1.json
 ---
@@ -35,6 +35,6 @@ Chi usa la fattoria trova nel README il ciclo completo, retrospettiva e scelta d
 ## Log
 - 2026-12-10T12:18Z — valerio/claude@mac — claim (era todo)
 - 2026-12-10T12:18Z — valerio/claude@mac — preflight ok
-- 2026-12-10T12:20Z — valerio/claude@mac — deliver f653ebee4b0a53f817aa7e193746e3324dee86e9 — owner valerio/claude@mac — Documentato nel README e in AGENTIC.md/scaffold il ciclo completo (avvio, task, chiusura con retrospettiva automatica e decisioni in docs/decisioni.md), squadra multi-client come standard, variante --client claude e scelta dei modelli per ruolo/livello. task.sh check verde. — persona=valerio — membro=n/d — modello=n/d
-- 2026-12-10T12:20Z — valerio/revisore@mac — review approve f653ebee4b0a53f817aa7e193746e3324dee86e9 — giro 1 — revisore valerio/revisore@mac — reviews/T-013-03/round-1.json — persona=valerio — membro=n/d — modello=n/d
+- 2026-12-10T12:20Z — valerio/claude@mac — deliver a0e7198952ad2b352ed873eebe38102a1a44aade — owner valerio/claude@mac — Documentato nel README e in AGENTIC.md/scaffold il ciclo completo (avvio, task, chiusura con retrospettiva automatica e decisioni in docs/decisioni.md), squadra multi-client come standard, variante --client claude e scelta dei modelli per ruolo/livello. task.sh check verde. — persona=valerio — membro=n/d — modello=n/d
+- 2026-12-10T12:20Z — valerio/revisore@mac — review approve a0e7198952ad2b352ed873eebe38102a1a44aade — giro 1 — revisore valerio/revisore@mac — reviews/T-013-03/round-1.json — persona=valerio — membro=n/d — modello=n/d
 - 2026-12-10T12:21Z — valerio/claude@mac — done

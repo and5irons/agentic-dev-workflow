@@ -1,13 +1,13 @@
 {
   "task": "T-048-03",
   "round": 2,
-  "sha": "00f834230693fcb0d1802c0d1d2ab90242591601",
+  "sha": "611c765a8ed6032211e726adab953169be5b9236",
   "reviewer": "and5irons/reviewer04803r2@andferriw2",
   "criteria": [
     {
       "id": "AC-1",
       "outcome": "passato",
-      "evidence": "HEAD del checkout separato, punta del ramo e consegna registrata coincidono con 00f834230693fcb0d1802c0d1d2ab90242591601. Esaminati range.diff completo dalla base 8b0447d25f2117f615fe80dedc4cfa62a15db2fa, fix.diff, i tre file modificati integrali, gli helper e la spec congelata R2.AC3. Replica del supervisore su git archive: bash tests/test-impact-diff.sh, exit 0. Confermati merge concorrente, eliminazione del ramo task, A/M/D/R, estremi, fonte ed esclusione delle modifiche estranee. Chiusi entrambi i rilievi bloccanti del giro 1: _merge_policy applica la precedenza delle destinazioni hotfix per repository e dichiara le politiche non verificabili; _combine conserva la catena dopo un annullamento intermedio e filtra soltanto il netto finale. Le nuove fixture verificano Android/iOS, override, tre merge consecutivi e discontinuità concorrente. Modello effettivo: GPT-6.3 Astra."
+      "evidence": "HEAD del checkout separato, punta del ramo e consegna registrata coincidono con 611c765a8ed6032211e726adab953169be5b9236. Esaminati range.diff completo dalla base db263cfc882d8a58eb0f6656edc280839da4569e, fix.diff, i tre file modificati integrali, gli helper e la spec congelata R2.AC3. Replica del supervisore su git archive: bash tests/test-impact-diff.sh, exit 0. Confermati merge concorrente, eliminazione del ramo task, A/M/D/R, estremi, fonte ed esclusione delle modifiche estranee. Chiusi entrambi i rilievi bloccanti del giro 1: _merge_policy applica la precedenza delle destinazioni hotfix per repository e dichiara le politiche non verificabili; _combine conserva la catena dopo un annullamento intermedio e filtra soltanto il netto finale. Le nuove fixture verificano Android/iOS, override, tre merge consecutivi e discontinuità concorrente. Modello effettivo: GPT-6.3 Astra."
     },
     {
       "id": "AC-2",

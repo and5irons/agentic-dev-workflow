@@ -46,7 +46,7 @@ Riferimento di composizione: cinque anteprime locali di composizione, non da dis
 
 - Git locale soltanto, niente fetch implicito nemmeno in clone parziale, checkout, hook, aggiornamenti di indice, scritture cache nel progetto o esecuzione di script del repository. Argomenti separati, controlli di radice e tipo, niente symlink in uscita; limitare anche output e tempo dei sottoprocessi. Le azioni preesistenti della dashboard non vanno richiamate dall'Explorer.
 - Mantenere la reattività di SPEC-045 (latenza storica al cambio tab) e l'opt-in di SPEC-040 (grafo dell'hub non rappresentativo dei fratelli). Regressione dedicata T-048-15. Per installazioni precedenti mantenere dati e configurazione, niente migrazione a SDD.
-- `git diff --stat v0.7.6..5187f61`: unico file `tools/task-auto.sh`, prototipo dei commit `609589c` e `5187f61`, non nello scaffold. Decisione del responsabile: preservare lo sviluppo parallelo e la sua storia nel merge develop → main e nei sorgenti del tag v0.7.7. Documentarlo separatamente da Impact Explorer. Non modificarlo né avviarlo per questa feature; lasciare invariato il perimetro dell'installer.
+- `git diff --stat v0.7.6..6a0197f`: unico file `tools/task-auto.sh`, prototipo dei commit `e28c9ba` e `6a0197f`, non nello scaffold. Decisione del responsabile: preservare lo sviluppo parallelo e la sua storia nel merge develop → main e nei sorgenti del tag v0.7.7. Documentarlo separatamente da Impact Explorer. Non modificarlo né avviarlo per questa feature; lasciare invariato il perimetro dell'installer.
 
 ## Piano di verifica
 

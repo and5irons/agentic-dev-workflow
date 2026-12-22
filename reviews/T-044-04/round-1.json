@@ -1,7 +1,7 @@
 {
   "task": "T-044-04",
   "round": 1,
-  "sha": "fa95bbb051b10bf5d5d8dd3385043c93ce124ba4",
+  "sha": "c24260052b48ad8a4c3b77ad13499ea81e91a7bb",
   "reviewer": "andrea/reviewer@mac",
   "criteria": [
     {"id": "AC-1", "outcome": "passato", "evidence": "RELEASE_NOTES.md creato con una frase per item da v0.1.0 a v0.7.1 + anteprima 0.7.2, linkato in README.md"},

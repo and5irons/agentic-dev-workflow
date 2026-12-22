@@ -1,7 +1,7 @@
 {
   "task": "T-043-04",
   "round": 1,
-  "sha": "c77a7b40fdd1e492c78db5355f22660877e40be3",
+  "sha": "3d57b5d47f97a5903d4b759e48d1786cd39b7459",
   "reviewer": "andrea/reviewer@mac",
   "criteria": [
     {"id": "AC-1", "outcome": "passato", "evidence": "VERSION, tools/VERSION e scaffold/common/tools/VERSION allineati a 0.7.1; CHANGELOG.md aggiornato con versione dashboard, gate qualita e autonomia post-claim"},

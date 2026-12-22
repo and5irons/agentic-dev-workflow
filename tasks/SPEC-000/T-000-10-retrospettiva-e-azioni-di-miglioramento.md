@@ -9,10 +9,10 @@ branch: task/T-000-10-retrospettiva-e-azioni-di-miglioramento
 depends_on: T-000-09
 created_at: 2026-12-04T13:05Z
 estimate: 15m
-approved_commit: e8f77b44c4171264961f96d24f3af1d077ff37b5
+approved_commit: 1fabd27e61e43d833072c2449b32df4faf75ed70
 review_mode: report
-delivered_commit: e8f77b44c4171264961f96d24f3af1d077ff37b5
-delivery_base: 2c71ad7ee17d149121e7e08c9ec3fa2629dedc42
+delivered_commit: 1fabd27e61e43d833072c2449b32df4faf75ed70
+delivery_base: 1e9225b4daa6004435b49a6082a611c7a841f14e
 review_round: 1
 review_report: reviews/T-000-10/round-1.json
 ---
@@ -41,6 +41,6 @@ nella prossima evolutiva.
 ## Log
 - 2026-12-10T15:06Z — andrea/sonnet@mac — claim (era todo)
 - 2026-12-10T15:06Z — andrea/sonnet@mac — preflight ok
-- 2026-12-10T15:12Z — andrea/orchestratore@mac — deliver e8f77b44c4171264961f96d24f3af1d077ff37b5 — owner andrea/sonnet@mac — retrospettiva SPEC-000 curata a mano + indice docs/retrospettive/README.md; task.sh check ok — persona=andrea — membro=n/d — modello=github-copilot/claude-sonnet-5.5
-- 2026-12-10T15:13Z — andrea/orchestratore@mac — review approve e8f77b44c4171264961f96d24f3af1d077ff37b5 — giro 1 — revisore andrea/codex@mac — reviews/T-000-10/round-1.json — persona=andrea — membro=n/d — modello=github-copilot/gpt-5.3-codex
+- 2026-12-10T15:12Z — andrea/orchestratore@mac — deliver 1fabd27e61e43d833072c2449b32df4faf75ed70 — owner andrea/sonnet@mac — retrospettiva SPEC-000 curata a mano + indice docs/retrospettive/README.md; task.sh check ok — persona=andrea — membro=n/d — modello=github-copilot/claude-sonnet-5.5
+- 2026-12-10T15:13Z — andrea/orchestratore@mac — review approve 1fabd27e61e43d833072c2449b32df4faf75ed70 — giro 1 — revisore andrea/codex@mac — reviews/T-000-10/round-1.json — persona=andrea — membro=n/d — modello=github-copilot/gpt-5.3-codex
 - 2026-12-10T15:13Z — andrea/sonnet@mac — done

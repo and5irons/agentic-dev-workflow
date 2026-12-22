@@ -1,13 +1,13 @@
 {
   "task": "T-048-04",
   "round": 3,
-  "sha": "7a0e6dd6774bcf523c78191c6c649386b7b55a0f",
+  "sha": "b545cb1a8074d56c414fbdc00059b572d75915a4",
   "reviewer": "and5irons/reviewer04804r3@andferriw2",
   "criteria": [
     {
       "id": "AC-1",
       "outcome": "fallito",
-      "evidence": "Replica del supervisore su git archive dello SHA: bash tests/test-impact-symbols.sh, exit 0; cmp tools/impact_symbols.py scaffold/common/tools/impact_symbols.py, exit 0. Verificati HEAD, range.diff dalla base f6f7c6fc3e8806edbff0942f86781003b8fc1ce0, fix.diff, file integrali e helper impact_diff e impact_sources. Entrambi i rilievi del giro 2 sono chiusi: tools/impact_symbols.py:165-169 rifiuta identificatori Java troncati e :185-189 distingue gli estremi vuoti dalla sintassi non riconosciuta. Le regressioni bidirezionali Java, Kotlin e Swift verificano eliminazioni e aggiunte con delta M (tests/test-impact-symbols.sh:73-81,151-162). Rimane un falso positivo analogo sugli identificatori Swift con caratteri combinanti, dimostrabile staticamente e non coperto dalla replica. Modello: gpt-6.3-astra."
+      "evidence": "Replica del supervisore su git archive dello SHA: bash tests/test-impact-symbols.sh, exit 0; cmp tools/impact_symbols.py scaffold/common/tools/impact_symbols.py, exit 0. Verificati HEAD, range.diff dalla base 2b670ea59f405b0ad39604f077dae271203b74e5, fix.diff, file integrali e helper impact_diff e impact_sources. Entrambi i rilievi del giro 2 sono chiusi: tools/impact_symbols.py:165-169 rifiuta identificatori Java troncati e :185-189 distingue gli estremi vuoti dalla sintassi non riconosciuta. Le regressioni bidirezionali Java, Kotlin e Swift verificano eliminazioni e aggiunte con delta M (tests/test-impact-symbols.sh:73-81,151-162). Rimane un falso positivo analogo sugli identificatori Swift con caratteri combinanti, dimostrabile staticamente e non coperto dalla replica. Modello: gpt-6.3-astra."
     },
     {
       "id": "AC-2",

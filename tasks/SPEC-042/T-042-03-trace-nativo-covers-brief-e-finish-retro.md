@@ -6,8 +6,8 @@ status: done
 owner: andrea/worker-1@mac
 claimed_at: 2026-12-14T20:58Z
 branch: task/T-042-03-trace-nativo-covers-brief-e-finish-retro
-delivered_commit: 8017c1efb197819246ea66a23ff52fc4560f45d9
-approved_commit: 8017c1efb197819246ea66a23ff52fc4560f45d9
+delivered_commit: 3f25f552b06b05304e6972c4a4dcea825d5a0791
+approved_commit: 3f25f552b06b05304e6972c4a4dcea825d5a0791
 review_round: 1
 criteria_format: ids
 depends_on: T-042-02
@@ -18,7 +18,7 @@ external_spec:
 external_id:
 created_at: 2026-12-14T16:19Z
 review_mode: report
-delivery_base: 403aad3c6dd78a49572ba2f402aa718139b7bf63
+delivery_base: bedbe83fd4329a1c222a1b82c8bbc951bcbc1a9b
 review_report: reviews/T-042-03/round-1.json
 ---
 
@@ -55,6 +55,6 @@ Verificare che `bash`, `git` e `python3` siano eseguibili nell'ambiente corrente
 - 2026-12-14T20:58Z — andrea/worker-1@mac — claim (era todo)
 - 2026-12-14T20:58Z — andrea/worker-1@mac — preflight ok
 - 2026-12-14T20:58Z — andrea/worker-1@mac — preflight ok
-- 2026-12-14T21:30Z — andrea/orchestratore@mac — deliver 8017c1efb197819246ea66a23ff52fc4560f45d9 — owner andrea/worker-1@mac — test-sdd-trace-brief-finish.sh 89/89, test-sdd-spec-phases.sh 143/143, test-retro-apply.sh e task.sh check ok — persona=andrea — membro=n/d — modello=n/d
-- 2026-12-14T21:35Z — andrea/orchestratore@mac — review approve 8017c1efb197819246ea66a23ff52fc4560f45d9 — giro 1 — revisore andrea/revisore@mac — reviews/T-042-03/round-1.json — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-14T21:30Z — andrea/orchestratore@mac — deliver 3f25f552b06b05304e6972c4a4dcea825d5a0791 — owner andrea/worker-1@mac — test-sdd-trace-brief-finish.sh 89/89, test-sdd-spec-phases.sh 143/143, test-retro-apply.sh e task.sh check ok — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-14T21:35Z — andrea/orchestratore@mac — review approve 3f25f552b06b05304e6972c4a4dcea825d5a0791 — giro 1 — revisore andrea/revisore@mac — reviews/T-042-03/round-1.json — persona=andrea — membro=n/d — modello=n/d
 - 2026-12-14T21:35Z — andrea/worker-1@mac — done

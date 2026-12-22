@@ -1,7 +1,7 @@
 {
   "task": "T-001-05",
   "round": 1,
-  "sha": "404559571136e56856713da6f49faea838ba5211",
+  "sha": "79bf1e8050b3d8b8c37c8511caa8c67ae52dac26",
   "reviewer": "andrea/revisore@cloud",
   "criteria": [
     {"id": "AC-1", "outcome": "passato", "evidence": "Con gh/herdr finti che escono 127: board testo identica a develop salvo la riga 'Strati: PR/CI non disponibile · Herdr locale non disponibile'; JSON uguale a develop in ogni chiave tranne fetched_at e il nuovo layers {prs:{available:false,provider:null},herdr:{available:false,scope:locale}}. Senza python3 _board_layers non emette nulla."},

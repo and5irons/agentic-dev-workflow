@@ -10,10 +10,10 @@ depends_on: T-015-04
 level: base
 requires:
 created_at: 2026-12-09T07:57Z
-approved_commit: 8445ca05759b68b40e9fd68c7c962457b479442f
+approved_commit: 607e4ff26f121c6eca6e356c293c1e3ba6cfe71c
 review_mode: report
-delivered_commit: 8445ca05759b68b40e9fd68c7c962457b479442f
-delivery_base: 6152d1dc18543c935c86360270e6a677fa224e05
+delivered_commit: 607e4ff26f121c6eca6e356c293c1e3ba6cfe71c
+delivery_base: 6abbbbf3d87ffa4dae83bcb68815cabe46e0ed88
 review_round: 1
 review_report: reviews/T-015-05/round-1.json
 ---
@@ -42,6 +42,6 @@ Le due configurazioni nuove sono collaudate su repository reali e documentate.
 ## Log
 - 2026-12-10T10:18Z — valerio/claude@mac — claim (era todo)
 - 2026-12-10T10:19Z — valerio/claude@mac — preflight ok
-- 2026-12-10T11:13Z — valerio/claude@mac — deliver 8445ca05759b68b40e9fd68c7c962457b479442f — owner valerio/claude@mac — Collaudo reale AC-1 (GitHub develop protetto + STATE_BRANCH + FINISH_MODE=pr, PR #1 unita e chiusa con sync), AC-2 (hub + fratelli api/web fino a spec done), AC-3 (guida 3 configurazioni in README/WORKFLOW/AGENTIC allineate allo scaffold), AC-4 (check, test-herdr, test-ignore-branches, test-block-checks verdi; test.sh 681 ok + 13 fail preesistenti in retro da T-015-03/04, zero regressioni). — persona=valerio — membro=n/d — modello=n/d
-- 2026-12-10T11:22Z — valerio/revisore@mac — review approve 8445ca05759b68b40e9fd68c7c962457b479442f — giro 1 — revisore valerio/revisore@mac — reviews/T-015-05/round-1.json — persona=valerio — membro=n/d — modello=n/d
+- 2026-12-10T11:13Z — valerio/claude@mac — deliver 607e4ff26f121c6eca6e356c293c1e3ba6cfe71c — owner valerio/claude@mac — Collaudo reale AC-1 (GitHub develop protetto + STATE_BRANCH + FINISH_MODE=pr, PR #1 unita e chiusa con sync), AC-2 (hub + fratelli api/web fino a spec done), AC-3 (guida 3 configurazioni in README/WORKFLOW/AGENTIC allineate allo scaffold), AC-4 (check, test-herdr, test-ignore-branches, test-block-checks verdi; test.sh 681 ok + 13 fail preesistenti in retro da T-015-03/04, zero regressioni). — persona=valerio — membro=n/d — modello=n/d
+- 2026-12-10T11:22Z — valerio/revisore@mac — review approve 607e4ff26f121c6eca6e356c293c1e3ba6cfe71c — giro 1 — revisore valerio/revisore@mac — reviews/T-015-05/round-1.json — persona=valerio — membro=n/d — modello=n/d
 - 2026-12-10T11:23Z — valerio/claude@mac — done

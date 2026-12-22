@@ -1,7 +1,7 @@
 {
   "task": "T-029-02",
   "round": 2,
-  "sha": "862d7ce4489aa5caabe624e6e9579847f6a777ad",
+  "sha": "d07b7de85374ed2f2903d46beb9895d2fd926acf",
   "reviewer": "andrea/codex@mac",
   "criteria": [
     {
@@ -17,7 +17,7 @@
     {
       "id": "AC-3",
       "outcome": "passato",
-      "evidence": "Artefatti orchestratore sullo SHA 862d7ce4489aa5caabe624e6e9579847f6a777ad confermano: nessun marker di conflitto (`grep -En '^(<<<<<<<|=======|>>>>>>>)' tools/board-view.py` -> 0), identità con scaffold (`diff -u tools/board-view.py scaffold/common/tools/board-view.py` -> exit 0), compilazione/check (`python3 -m py_compile tools/board-view.py && bash tools/task.sh check` -> exit 0), test dedicato (`bash tests/test-board-team-skills.sh` -> `OK: test-board-team-skills`, exit 0)."
+      "evidence": "Artefatti orchestratore sullo SHA d07b7de85374ed2f2903d46beb9895d2fd926acf confermano: nessun marker di conflitto (`grep -En '^(<<<<<<<|=======|>>>>>>>)' tools/board-view.py` -> 0), identità con scaffold (`diff -u tools/board-view.py scaffold/common/tools/board-view.py` -> exit 0), compilazione/check (`python3 -m py_compile tools/board-view.py && bash tools/task.sh check` -> exit 0), test dedicato (`bash tests/test-board-team-skills.sh` -> `OK: test-board-team-skills`, exit 0)."
     }
   ],
   "verdict": "approve"

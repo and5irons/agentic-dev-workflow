@@ -9,10 +9,10 @@ claimed_at: 2026-12-10T09:09Z
 branch: task/T-017-03-ignore-branches-in-taskflow-per-filtrare
 depends_on:
 created_at: 2026-12-10T08:12Z
-approved_commit: ef08c9b0d602241faed05c2de60079befa396a04
+approved_commit: b6ae3a0fc9cf29ec90b42b453a4367c1c829c9de
 review_mode: report
-delivered_commit: ef08c9b0d602241faed05c2de60079befa396a04
-delivery_base: adcdc08b65d273296635fd5bd7deac9167f5fc23
+delivered_commit: b6ae3a0fc9cf29ec90b42b453a4367c1c829c9de
+delivery_base: 2fc3dace6ef23733de657b073adb24b70ef116bd
 review_round: 1
 review_report: reviews/T-017-03/round-1.json
 ---
@@ -39,6 +39,6 @@ Tocca la sezione `board` di `tools/task.sh`. Test isolati in `tests/test-ignore-
 ## Log
 - 2026-12-10T09:09Z — gentili76/pi@mac — claim (era todo)
 - 2026-12-10T09:09Z — gentili76/pi@mac — preflight ok
-- 2026-12-10T10:00Z — gentili76/pi@mac — deliver ef08c9b0d602241faed05c2de60079befa396a04 — owner gentili76/pi@mac — Test dedicati testo/JSON, confronto copie e task.sh check superati dopo rebase. Suite generale sul checkout precedente: 627 prove passate, interrotta per timeout senza riepilogo. — persona=gentili76 — membro=n/d — modello=n/d
-- 2026-12-10T10:02Z — gentili76/pi-review@mac — review approve ef08c9b0d602241faed05c2de60079befa396a04 — giro 1 — revisore gentili76/pi-review@mac — reviews/T-017-03/round-1.json — persona=gentili76 — membro=n/d — modello=n/d
+- 2026-12-10T10:00Z — gentili76/pi@mac — deliver b6ae3a0fc9cf29ec90b42b453a4367c1c829c9de — owner gentili76/pi@mac — Test dedicati testo/JSON, confronto copie e task.sh check superati dopo rebase. Suite generale sul checkout precedente: 627 prove passate, interrotta per timeout senza riepilogo. — persona=gentili76 — membro=n/d — modello=n/d
+- 2026-12-10T10:02Z — gentili76/pi-review@mac — review approve b6ae3a0fc9cf29ec90b42b453a4367c1c829c9de — giro 1 — revisore gentili76/pi-review@mac — reviews/T-017-03/round-1.json — persona=gentili76 — membro=n/d — modello=n/d
 - 2026-12-10T10:02Z — gentili76/pi@mac — done

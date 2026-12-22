@@ -1,7 +1,7 @@
 {
   "task": "T-043-03",
   "round": 1,
-  "sha": "814d9e9172398fbf0b6acfad708951acc8a3b770",
+  "sha": "bc71d0c3c0344ae91b832c7d5a279ad5bc333d36",
   "reviewer": "andrea/reviewer@mac",
   "criteria": [
     {"id": "AC-1", "outcome": "passato", "evidence": "tools/VERSION e scaffold/common/tools/VERSION creati e copiati con policy always da install.sh e install.sh --upgrade senza invalidare referti storici"},

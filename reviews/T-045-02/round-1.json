@@ -1,7 +1,7 @@
 {
   "task": "T-045-02",
   "round": 1,
-  "sha": "85afc99fc1297928a9e35e0a4dd12b7bdc932531",
+  "sha": "b3f3a2cc223f96823af6436e1f1f0ebad5ceb503",
   "reviewer": "andrea/reviewer@mac",
   "criteria": [
     {"id": "AC-1", "outcome": "passato", "evidence": "_board_reviews e _board_retro_pending usano git cat-file --batch in un solo processo (riduzione latenza board --json da 11.4s a 9.0s a parita di output)"},

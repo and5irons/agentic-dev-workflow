@@ -6,14 +6,14 @@ status: done
 owner: andrea/sonnet@mac
 claimed_at: 2026-12-10T09:51Z
 branch: task/T-003-07-collaudo-emulatore
-delivered_commit: 0ae24fc867c6a172ca8e9237e40bf3745273aa72
-approved_commit: 0ae24fc867c6a172ca8e9237e40bf3745273aa72
+delivered_commit: 6e9487d8c13b876ebec1b6ee15398529b6ab5926
+approved_commit: 6e9487d8c13b876ebec1b6ee15398529b6ab5926
 review_round: 3
 criteria_format: ids
 depends_on: T-003-03,T-003-06
 created_at: 2026-12-06
 review_mode: report
-delivery_base: 58bbf75ddda018e90b0dfbb7fe602d1dea7d30b4
+delivery_base: f4e51ba0856de81ba82743d1f05ed88ba350685f
 review_report: reviews/T-003-07/round-3.json
 authorized_review_round: 
 ---
@@ -39,15 +39,15 @@ Un task che richiede un emulatore non fa partire un agente che non lo ha, e il g
 ## Log
 - 2026-12-08T23:09Z — andrea/codex@mac — claim (era todo)
 - 2026-12-08T23:09Z — andrea/codex@mac — preflight ok
-- 2026-12-08T23:18Z — andrea/codex@mac — deliver 87956be71839df85381625ac77c8f4fa12e01499 — owner andrea/codex@mac — Suite macOS: 501 ok. SDK reale senza AVD: preflight KO e checkout assente; esito positivo con fixture. Da ripetere su AVD reale. — persona=andrea — membro=n/d — modello=n/d
-- 2026-12-09T05:52Z — andrea/revisore@cloud — review changes 87956be71839df85381625ac77c8f4fa12e01499 — giro 1 — revisore andrea/revisore@cloud — reviews/T-003-07/round-1.json — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-08T23:18Z — andrea/codex@mac — deliver ec0143c690b1a69db1491c9cd5ab7c777ed1507c — owner andrea/codex@mac — Suite macOS: 501 ok. SDK reale senza AVD: preflight KO e checkout assente; esito positivo con fixture. Da ripetere su AVD reale. — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-09T05:52Z — andrea/revisore@cloud — review changes ec0143c690b1a69db1491c9cd5ab7c777ed1507c — giro 1 — revisore andrea/revisore@cloud — reviews/T-003-07/round-1.json — persona=andrea — membro=n/d — modello=n/d
 - 2026-12-09T06:03Z — andrea/codex@mac — claim (era changes-requested)
-- 2026-12-09T06:20Z — andrea/codex@mac — deliver 1af6ea8919bb138769a5b9ad17307bb083bd9603 — owner andrea/codex@mac — Prova KMP reale su macOS arm64 con membro android andrea@mac-mini-di-andrea: who-can, preflight OK con 1 AVD, apertura worktree, due KO senza AVD visibile, retro SPEC-003 e output/versioni nel documento. Suite macOS verde; test TSV corretto per la pipe su Linux. — persona=andrea — membro=n/d — modello=n/d
-- 2026-12-09T06:29Z — andrea/revisore@cloud — review changes 1af6ea8919bb138769a5b9ad17307bb083bd9603 — giro 2 — revisore andrea/revisore@cloud — reviews/T-003-07/round-2.json — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-09T06:20Z — andrea/codex@mac — deliver e1ff47feedf889fa7f9e38af03620d9c0b4e1acd — owner andrea/codex@mac — Prova KMP reale su macOS arm64 con membro android andrea@mac-mini-di-andrea: who-can, preflight OK con 1 AVD, apertura worktree, due KO senza AVD visibile, retro SPEC-003 e output/versioni nel documento. Suite macOS verde; test TSV corretto per la pipe su Linux. — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-09T06:29Z — andrea/revisore@cloud — review changes e1ff47feedf889fa7f9e38af03620d9c0b4e1acd — giro 2 — revisore andrea/revisore@cloud — reviews/T-003-07/round-2.json — persona=andrea — membro=n/d — modello=n/d
 - 2026-12-09T06:29Z — andrea/revisore@cloud — escalation: serve una decisione umana per un nuovo giro
 - 2026-12-10T09:51Z — andrea/orchestratore@mac — decisione umana: autorizzato giro 3 — Autorizzato giro 3 da Andrea: riprendiamo in carico da agente fermo da ieri
 - 2026-12-10T09:51Z — andrea/sonnet@mac — claim (era changes-requested)
 - 2026-12-10T09:51Z — andrea/sonnet@mac — preflight ok
-- 2026-12-10T09:58Z — andrea/orchestratore@mac — deliver 0ae24fc867c6a172ca8e9237e40bf3745273aa72 — owner andrea/sonnet@mac — giro 3: retrospettiva reale SPEC-003 rigenerata + evidenze collaudo AVD reale su macOS + merge pulito develop — persona=andrea — membro=n/d — modello=github-copilot/claude-sonnet-5.5
-- 2026-12-10T10:00Z — andrea/orchestratore@mac — review approve 0ae24fc867c6a172ca8e9237e40bf3745273aa72 — giro 3 — revisore andrea/codex@mac — reviews/T-003-07/round-3.json — persona=andrea — membro=n/d — modello=github-copilot/gpt-5.3-codex
+- 2026-12-10T09:58Z — andrea/orchestratore@mac — deliver 6e9487d8c13b876ebec1b6ee15398529b6ab5926 — owner andrea/sonnet@mac — giro 3: retrospettiva reale SPEC-003 rigenerata + evidenze collaudo AVD reale su macOS + merge pulito develop — persona=andrea — membro=n/d — modello=github-copilot/claude-sonnet-5.5
+- 2026-12-10T10:00Z — andrea/orchestratore@mac — review approve 6e9487d8c13b876ebec1b6ee15398529b6ab5926 — giro 3 — revisore andrea/codex@mac — reviews/T-003-07/round-3.json — persona=andrea — membro=n/d — modello=github-copilot/gpt-5.3-codex
 - 2026-12-10T10:00Z — andrea/sonnet@mac — done

@@ -7,8 +7,8 @@ level: base
 owner: andrea/sonnet@mac
 claimed_at: 2026-12-10T10:46Z
 branch: task/T-018-02-ui-board-view-py-orario-presa-in-carico
-delivered_commit: 030a3707a63f5dcde9e2462f2f7e49189435e07a
-approved_commit: 030a3707a63f5dcde9e2462f2f7e49189435e07a
+delivered_commit: c666ecff42017da0c49c7da292851a9500c0fbf2
+approved_commit: c666ecff42017da0c49c7da292851a9500c0fbf2
 review_round: 1
 criteria_format: ids
 depends_on: T-018-01
@@ -18,7 +18,7 @@ external_id:
 created_at: 2026-12-10T09:44Z
 estimate: 15m
 review_mode: report
-delivery_base: 9ab963dc59c698c92f539ac3622b6ff064f5767b
+delivery_base: e6278babcceaa481b0f7bb87bde92f78461779d3
 review_report: reviews/T-018-02/round-1.json
 ---
 
@@ -43,6 +43,6 @@ Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri 
 ## Log
 - 2026-12-10T10:46Z — andrea/sonnet@mac — claim (era todo)
 - 2026-12-10T10:46Z — andrea/sonnet@mac — preflight ok
-- 2026-12-10T10:49Z — andrea/orchestratore@mac — deliver 030a3707a63f5dcde9e2462f2f7e49189435e07a — owner andrea/sonnet@mac — UI in_corso con preso DD/MM HH:MM, stima e fine ~HH:MM (+ badge .late superata), HTML puro CSP-safe; test-board-estimate ok — persona=andrea — membro=n/d — modello=github-copilot/claude-sonnet-5.5
-- 2026-12-10T10:51Z — andrea/orchestratore@mac — review approve 030a3707a63f5dcde9e2462f2f7e49189435e07a — giro 1 — revisore andrea/codex@mac — reviews/T-018-02/round-1.json — persona=andrea — membro=n/d — modello=github-copilot/gpt-5.3-codex
+- 2026-12-10T10:49Z — andrea/orchestratore@mac — deliver c666ecff42017da0c49c7da292851a9500c0fbf2 — owner andrea/sonnet@mac — UI in_corso con preso DD/MM HH:MM, stima e fine ~HH:MM (+ badge .late superata), HTML puro CSP-safe; test-board-estimate ok — persona=andrea — membro=n/d — modello=github-copilot/claude-sonnet-5.5
+- 2026-12-10T10:51Z — andrea/orchestratore@mac — review approve c666ecff42017da0c49c7da292851a9500c0fbf2 — giro 1 — revisore andrea/codex@mac — reviews/T-018-02/round-1.json — persona=andrea — membro=n/d — modello=github-copilot/gpt-5.3-codex
 - 2026-12-10T10:51Z — andrea/sonnet@mac — done

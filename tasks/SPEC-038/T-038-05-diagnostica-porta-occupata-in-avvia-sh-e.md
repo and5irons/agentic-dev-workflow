@@ -17,7 +17,7 @@ external_spec:
 external_id:
 created_at: 2026-12-11T14:26Z
 review_mode: report
-delivery_base: 9a250befcc05a60eb8bb477bb974e1c9d6f5792e
+delivery_base: 9287fdaa6995ffc8fa31176d7c95092067156452
 review_report: reviews/T-038-05/round-1.json
 ---
 

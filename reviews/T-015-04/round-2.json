@@ -1,7 +1,7 @@
 {
   "task": "T-015-04",
   "round": 2,
-  "sha": "90a198f6ff1f1c8cb7865f66847599d3ae0e132b",
+  "sha": "f516c76fb14546f5be2376c680c27495486b3f7c",
   "reviewer": "andrea/codex@mac",
   "criteria": [
     {
@@ -22,7 +22,7 @@
     {
       "id": "AC-4",
       "outcome": "passato",
-      "evidence": "Artefatti orchestratore sullo SHA 90a198f6ff1f1c8cb7865f66847599d3ae0e132b tutti verdi: diff -u tra tools/task.sh e scaffold/common/tools/task.sh (exit 0), bash -n + py_compile (exit 0), `bash tools/task.sh check` (exit 0), `bash tests/test-ignore-branches.sh` (exit 0)."
+      "evidence": "Artefatti orchestratore sullo SHA f516c76fb14546f5be2376c680c27495486b3f7c tutti verdi: diff -u tra tools/task.sh e scaffold/common/tools/task.sh (exit 0), bash -n + py_compile (exit 0), `bash tools/task.sh check` (exit 0), `bash tests/test-ignore-branches.sh` (exit 0)."
     }
   ],
   "verdict": "approve"

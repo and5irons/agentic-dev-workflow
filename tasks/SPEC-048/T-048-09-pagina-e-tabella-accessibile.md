@@ -6,8 +6,8 @@ status: done
 owner: and5irons/worker04809@andferriw2
 claimed_at: 2026-12-21T18:03Z
 branch: task/T-048-09-pagina-e-tabella-accessibile
-delivered_commit: 28cf20ed4ebec08fc3cc794323ed654012962d02
-approved_commit: 28cf20ed4ebec08fc3cc794323ed654012962d02
+delivered_commit: 1df43edbfca90db40baad5a9dd8ef519d656de16
+approved_commit: 1df43edbfca90db40baad5a9dd8ef519d656de16
 review_round: 1
 criteria_format: ids
 depends_on: T-048-08
@@ -21,7 +21,7 @@ walden_feature:
 walden_task:
 created_at: 2026-12-21T14:58Z
 review_mode: report
-delivery_base: c11c9681c9412be5cb59a159418b293841699e99
+delivery_base: 36e88e403629916498d31988320949d832caa5c9
 model: claude-sonnet-5.5
 review_report: reviews/T-048-09/round-1.json
 review_model: claude-sonnet-5.5
@@ -69,6 +69,6 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 ## Log
 - 2026-12-21T18:03Z — and5irons/worker04809@andferriw2 — claim (era todo)
 - 2026-12-21T18:03Z — and5irons/worker04809@andferriw2 — preflight ok: git python3
-- 2026-12-22T08:18Z — and5irons/worker04809@andferriw2 — deliver 28cf20ed4ebec08fc3cc794323ed654012962d02 — owner and5irons/worker04809@andferriw2 — Giro 1: pagina HTML semantica dal modello (tools/impact_page.py + copia scaffold) e tests/test-impact-page.sh. Comandi: bash tests/test-impact-page.sh (passed, ~1s); cmp tools/impact_page.py scaffold/common/tools/impact_page.py (identici); test-impact-summary.sh e test-impact-snapshot.sh (passed). Controlli statici su HTML (tag/attributi, escape, tabelle, ancore, regioni scorrevoli); collaudo browser/tastiera a runtime demandato a T-048-17. — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5
-- 2026-12-22T08:22Z — and5irons@andferriw2 — review approve 28cf20ed4ebec08fc3cc794323ed654012962d02 — giro 1 — revisore and5irons/reviewer04809@andferriw2 — reviews/T-048-09/round-1.json — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=243955
+- 2026-12-22T08:18Z — and5irons/worker04809@andferriw2 — deliver 1df43edbfca90db40baad5a9dd8ef519d656de16 — owner and5irons/worker04809@andferriw2 — Giro 1: pagina HTML semantica dal modello (tools/impact_page.py + copia scaffold) e tests/test-impact-page.sh. Comandi: bash tests/test-impact-page.sh (passed, ~1s); cmp tools/impact_page.py scaffold/common/tools/impact_page.py (identici); test-impact-summary.sh e test-impact-snapshot.sh (passed). Controlli statici su HTML (tag/attributi, escape, tabelle, ancore, regioni scorrevoli); collaudo browser/tastiera a runtime demandato a T-048-17. — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5
+- 2026-12-22T08:22Z — and5irons@andferriw2 — review approve 1df43edbfca90db40baad5a9dd8ef519d656de16 — giro 1 — revisore and5irons/reviewer04809@andferriw2 — reviews/T-048-09/round-1.json — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=243955
 - 2026-12-22T08:23Z — and5irons/worker04809@andferriw2 — done — token=553

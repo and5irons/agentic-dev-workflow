@@ -6,8 +6,8 @@ status: done
 owner: and5irons/worker04810@andferriw2
 claimed_at: 2026-12-22T08:39Z
 branch: task/T-048-10-scena-isometrica-concept-c
-delivered_commit: 4cf4ecdd2ac429b0cd67bd040f856e04fab13a65
-approved_commit: 4cf4ecdd2ac429b0cd67bd040f856e04fab13a65
+delivered_commit: 4af1a20797360cedfd0dda3e7b1c5d7d8e138b20
+approved_commit: 4af1a20797360cedfd0dda3e7b1c5d7d8e138b20
 review_round: 2
 criteria_format: ids
 depends_on: T-048-09
@@ -21,7 +21,7 @@ walden_feature:
 walden_task:
 created_at: 2026-12-21T14:58Z
 review_mode: report
-delivery_base: abffd8aac2ed64dae1d30181fe16eb9f0227e5cf
+delivery_base: 8d72cb505b048d50019e605c82187a4e69fe04e6
 model: claude-sonnet-5.5
 tokens: 631388
 cache_tokens: 12217957
@@ -71,9 +71,9 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 ## Log
 - 2026-12-22T08:23Z — and5irons/worker04810@andferriw2 — claim (era todo)
 - 2026-12-22T08:24Z — and5irons/worker04810@andferriw2 — preflight ok: git python3
-- 2026-12-22T08:33Z — and5irons/worker04810@andferriw2 — deliver 5f4f94bafbe3f8889311d56862bc6ccb44314acd — owner and5irons/worker04810@andferriw2 — Giro 1: scena SVG isometrica Concept C (tools/impact_scene.py + copia scaffold), refactor minimo in impact_page (_compared_period/_comparison_rows condivisi per id riga). Comandi: bash tests/test-impact-scene.sh (passed, ~3s); cmp tools/impact_scene.py scaffold/common/tools/impact_scene.py e impact_page.py (identici); test-impact-page/snapshot/summary (passed). Controlli statici su SVG (XML, piani, segni, legenda, ancore tabella); confronto visivo a runtime demandato a T-048-17. Limite: lo stadio fill dei gruppi è solo nel testo. — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=153093
-- 2026-12-22T08:37Z — and5irons/reviewer04810@andferriw2 — review changes 5f4f94bafbe3f8889311d56862bc6ccb44314acd — giro 1 — revisore and5irons/reviewer04810@andferriw2 — reviews/T-048-10/round-1.json — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=346417
+- 2026-12-22T08:33Z — and5irons/worker04810@andferriw2 — deliver d202540856b67b447306d0811b1bab0e30e0ea29 — owner and5irons/worker04810@andferriw2 — Giro 1: scena SVG isometrica Concept C (tools/impact_scene.py + copia scaffold), refactor minimo in impact_page (_compared_period/_comparison_rows condivisi per id riga). Comandi: bash tests/test-impact-scene.sh (passed, ~3s); cmp tools/impact_scene.py scaffold/common/tools/impact_scene.py e impact_page.py (identici); test-impact-page/snapshot/summary (passed). Controlli statici su SVG (XML, piani, segni, legenda, ancore tabella); confronto visivo a runtime demandato a T-048-17. Limite: lo stadio fill dei gruppi è solo nel testo. — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=153093
+- 2026-12-22T08:37Z — and5irons/reviewer04810@andferriw2 — review changes d202540856b67b447306d0811b1bab0e30e0ea29 — giro 1 — revisore and5irons/reviewer04810@andferriw2 — reviews/T-048-10/round-1.json — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=346417
 - 2026-12-22T08:39Z — and5irons/worker04810@andferriw2 — claim (era changes-requested)
-- 2026-12-22T08:40Z — and5irons/worker04810@andferriw2 — deliver 4cf4ecdd2ac429b0cd67bd040f856e04fab13a65 — owner and5irons/worker04810@andferriw2 — Giro 2: righe di solo piano not_comparable con segno ? e contorno a tratto-punto (non ○), testo 'non confrontabile'; 'fuori piano' al posto di 'aggiunto' per lo stato riga; riga Piano nei gruppi; xmlns; fixture done e caso senza avviso. Prove: bash tests/test-impact-scene.sh, bash tests/test-impact-page.sh, cmp impact_scene e impact_page con scaffold: exit 0 — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=1540
-- 2026-12-22T08:42Z — and5irons/reviewer04810@andferriw2 — review approve 4cf4ecdd2ac429b0cd67bd040f856e04fab13a65 — giro 2 — revisore and5irons/reviewer04810@andferriw2 — reviews/T-048-10/round-2.json — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=129047
+- 2026-12-22T08:40Z — and5irons/worker04810@andferriw2 — deliver 4af1a20797360cedfd0dda3e7b1c5d7d8e138b20 — owner and5irons/worker04810@andferriw2 — Giro 2: righe di solo piano not_comparable con segno ? e contorno a tratto-punto (non ○), testo 'non confrontabile'; 'fuori piano' al posto di 'aggiunto' per lo stato riga; riga Piano nei gruppi; xmlns; fixture done e caso senza avviso. Prove: bash tests/test-impact-scene.sh, bash tests/test-impact-page.sh, cmp impact_scene e impact_page con scaffold: exit 0 — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=1540
+- 2026-12-22T08:42Z — and5irons/reviewer04810@andferriw2 — review approve 4af1a20797360cedfd0dda3e7b1c5d7d8e138b20 — giro 2 — revisore and5irons/reviewer04810@andferriw2 — reviews/T-048-10/round-2.json — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=129047
 - 2026-12-22T08:43Z — and5irons/worker04810@andferriw2 — done — token=1291

@@ -7,7 +7,7 @@ Registro delle decisioni tecniche e di processo, la più recente in alto. Ogni v
 - `retro:SPEC-003:revisione-provenienza-misure` — **Risolto, senza nuovo task.** Il terzo giro di T-003-07 ha approvato il collaudo reale dell’AVD su macOS, con versioni dell’ambiente, comandi, output ed esiti del preflight. Per i prossimi collaudi, conserva queste evidenze insieme all’identificativo del task. I tempi e i token non misurati restano `n/d`.
 - `retro:SPEC-003:revisione-retro-non-generata` — **Risolto, senza nuovo task.** La retrospettiva riporta le metriche generate per la vera SPEC-003 e separa esplicitamente i dati del repository di prova. Per i prossimi collaudi, indica il repository e la spec di origine per ogni misura; non attribuire alla spec reale i preflight falliti nella fixture.
 
-Evidenza della chiusura: T-003-07, revisione approvata al giro 3, commit `0ae24fc867c6a172ca8e9237e40bf3745273aa72`.
+Evidenza della chiusura: T-003-07, revisione approvata al giro 3, commit `6e9487d8c13b876ebec1b6ee15398529b6ab5926`.
 
 ## 2026-12-07 — Brief dei ruoli portabile fra client
 
@@ -26,7 +26,7 @@ i campi già previsti dallo schema. → T-000-06
 
 - **Decisione di Andrea (opzione A):** un `git user.name` che contiene `@` o `/` vale come identità completa: `me()` lo usa così com'è, senza aggiungere agente e macchina. Il riconoscimento degli owner nel formato vecchio vale solo per i nomi semplici.
 - **Limite noto, accettato:** chi imposta come `user.name` esattamente l'identità di un altro (es. `ada/codex@mac`) viene trattato come quella persona. Non è un buco nuovo: lo stesso vale per `TASKFLOW_ME`, che è un'etichetta del flusso e non un permesso; i permessi sono quelli del remoto Git (AGENTIC.md).
-- **Alternativa scartata per ora:** marcare nel file del task il formato dell'owner (richiede di cambiare il template del task, fuori da T-001-06). → verdetto 43efadf, rilievo di Codex del 06/12 02:09
+- **Alternativa scartata per ora:** marcare nel file del task il formato dell'owner (richiede di cambiare il template del task, fuori da T-001-06). → verdetto 40e40ce, rilievo di Codex del 06/12 02:09
 
 ## 2026-12-06 — Postazione, identità, CI, motore unico, corsie
 

@@ -1,13 +1,13 @@
 {
  "task": "T-000-05",
  "round": 2,
- "sha": "5f779ee7acd2a13c122284092fe1ab23f3af816b",
+ "sha": "4323da6ec0bc534a074adefd4c3e3fa55fa6c4ef",
  "reviewer": "andrea/revisore@cloud",
  "criteria": [
   {
    "id": "AC-1",
    "outcome": "passato",
-   "evidence": "Delta f25acd1..5f779ee non tocca require_operator né la fixture con pre-receive a credenziale simulata: test worker/revisore che non integrano e sorgente di revisione in sola lettura con area temporanea scrivibile restano verdi (tests/test.sh 454 ok, 0 falliti)."
+   "evidence": "Delta 038f104..4323da6 non tocca require_operator né la fixture con pre-receive a credenziale simulata: test worker/revisore che non integrano e sorgente di revisione in sola lettura con area temporanea scrivibile restano verdi (tests/test.sh 454 ok, 0 falliti)."
   },
   {
    "id": "AC-2",

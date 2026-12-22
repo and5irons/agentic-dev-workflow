@@ -8,8 +8,8 @@ estimate: 10m
 owner: andrea/sonnet2@mac
 claimed_at: 2026-12-10T14:02Z
 branch: task/T-024-01-ui-board-view-py-formatta-decisioni-retr
-delivered_commit: 8cca5048882efc29740d784ec7383dbe5ba3a58b
-approved_commit: 8cca5048882efc29740d784ec7383dbe5ba3a58b
+delivered_commit: 595cbb76970ac8aabe109e159a30b958c5fc4d21
+approved_commit: 595cbb76970ac8aabe109e159a30b958c5fc4d21
 review_round: 1
 criteria_format: ids
 depends_on:
@@ -18,7 +18,7 @@ external_spec:
 external_id:
 created_at: 2026-12-10T14:01Z
 review_mode: report
-delivery_base: cb4a3b2ce627298f759ee04d11ea69528c26e481
+delivery_base: 24412ad6b8925a334e25342e331ad660a6e47653
 review_report: reviews/T-024-01/round-1.json
 ---
 
@@ -43,6 +43,6 @@ Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri 
 ## Log
 - 2026-12-10T14:02Z — andrea/sonnet2@mac — claim (era todo)
 - 2026-12-10T14:02Z — andrea/sonnet2@mac — preflight ok
-- 2026-12-10T14:06Z — andrea/orchestratore@mac — deliver 8cca5048882efc29740d784ec7383dbe5ba3a58b — owner andrea/sonnet2@mac — DECISION_TEXT[retro] + elapsed_text da Xm + tempistiche in Chi lavora; test-board-ui-polish + test-board-estimate + test-board-filters + check ok — persona=andrea — membro=n/d — modello=github-copilot/claude-sonnet-5.5
-- 2026-12-10T14:08Z — andrea/orchestratore@mac — review approve 8cca5048882efc29740d784ec7383dbe5ba3a58b — giro 1 — revisore andrea/codex@mac — reviews/T-024-01/round-1.json — persona=andrea — membro=n/d — modello=github-copilot/gpt-5.3-codex
+- 2026-12-10T14:06Z — andrea/orchestratore@mac — deliver 595cbb76970ac8aabe109e159a30b958c5fc4d21 — owner andrea/sonnet2@mac — DECISION_TEXT[retro] + elapsed_text da Xm + tempistiche in Chi lavora; test-board-ui-polish + test-board-estimate + test-board-filters + check ok — persona=andrea — membro=n/d — modello=github-copilot/claude-sonnet-5.5
+- 2026-12-10T14:08Z — andrea/orchestratore@mac — review approve 595cbb76970ac8aabe109e159a30b958c5fc4d21 — giro 1 — revisore andrea/codex@mac — reviews/T-024-01/round-1.json — persona=andrea — membro=n/d — modello=github-copilot/gpt-5.3-codex
 - 2026-12-10T14:08Z — andrea/sonnet2@mac — done

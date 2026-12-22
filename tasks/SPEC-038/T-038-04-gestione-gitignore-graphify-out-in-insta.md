@@ -6,8 +6,8 @@ status: done
 owner: andrea/worker-2@mac
 claimed_at: 2026-12-11T14:29Z
 branch: task/T-038-04-gestione-gitignore-graphify-out-in-insta
-delivered_commit: 15cacd10d3dc04ca68cfe5c7d01d9af2bd5bad88
-approved_commit: 15cacd10d3dc04ca68cfe5c7d01d9af2bd5bad88
+delivered_commit: bc097ee33f59f8ff91cae4c10a41da22bd02ec24
+approved_commit: bc097ee33f59f8ff91cae4c10a41da22bd02ec24
 review_round: 1
 criteria_format: ids
 depends_on: 
@@ -17,7 +17,7 @@ external_spec:
 external_id:
 created_at: 2026-12-11T14:26Z
 review_mode: report
-delivery_base: 8952d0eeb640d8f42c11ab547e72144ff082611d
+delivery_base: d84e2317e2e17ebcaca9daa9f44d6e781dd5a5c1
 review_report: reviews/T-038-04/round-1.json
 ---
 
@@ -48,6 +48,6 @@ Solo git, bash e python3.
 ## Log
 - 2026-12-11T14:29Z — andrea/worker-2@mac — claim (era todo)
 - 2026-12-11T14:29Z — andrea/worker-2@mac — preflight ok
-- 2026-12-11T14:42Z — andrea/orchestratore@mac — deliver 15cacd10d3dc04ca68cfe5c7d01d9af2bd5bad88 — owner andrea/worker-2@mac — test-graphify-gitignore.sh e test-board-graphify.sh ok — persona=andrea — membro=n/d — modello=n/d
-- 2026-12-11T14:49Z — andrea/orchestratore@mac — review approve 15cacd10d3dc04ca68cfe5c7d01d9af2bd5bad88 — giro 1 — revisore andrea/revisore@mac — reviews/T-038-04/round-1.json — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-11T14:42Z — andrea/orchestratore@mac — deliver bc097ee33f59f8ff91cae4c10a41da22bd02ec24 — owner andrea/worker-2@mac — test-graphify-gitignore.sh e test-board-graphify.sh ok — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-11T14:49Z — andrea/orchestratore@mac — review approve bc097ee33f59f8ff91cae4c10a41da22bd02ec24 — giro 1 — revisore andrea/revisore@mac — reviews/T-038-04/round-1.json — persona=andrea — membro=n/d — modello=n/d
 - 2026-12-11T14:50Z — andrea/worker-2@mac — done

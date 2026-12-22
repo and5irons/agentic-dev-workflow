@@ -2,11 +2,11 @@
 id: T-048-11
 spec: SPEC-048
 title: Navigazione e dettaglio interattivo
-status: in-progress
+status: in-review
 owner: and5irons/worker04811@andferriw2
 claimed_at: 2026-12-22T08:47Z
 branch: task/T-048-11-navigazione-e-dettaglio-interattivo
-delivered_commit:
+delivered_commit: 1ff7beae76e9ca8d77c19323a57927c008290c48
 approved_commit: 
 review_round:
 criteria_format: ids
@@ -20,6 +20,15 @@ external_id:
 walden_feature:
 walden_task:
 created_at: 2026-12-21T14:59Z
+review_mode: report
+delivery_base: 3adc6af5f8f8785cb56c0bcea64fe361c03d8052
+model: claude-sonnet-5.5
+tokens: 118450
+cache_tokens: 4177061
+cost_usd: 1.0684
+credits: 106.84
+credit_source: estimated
+usage_breakdown: worker|claude-sonnet-5.5|118450|4177061|1.0684|1|0
 ---
 
 # T-048-11 — Navigazione e dettaglio interattivo
@@ -58,3 +67,4 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 ## Log
 - 2026-12-22T08:47Z — and5irons/worker04811@andferriw2 — claim (era todo)
 - 2026-12-22T08:47Z — and5irons/worker04811@andferriw2 — preflight ok: git python3
+- 2026-12-22T08:53Z — and5irons/worker04811@andferriw2 — deliver 1ff7beae76e9ca8d77c19323a57927c008290c48 — owner and5irons/worker04811@andferriw2 — tests/test-impact-controls.sh (static + logica JS con node), test-impact-scene/page, cmp copie scaffold: ok; verifica UI solo statica + smoke Chrome headless locale non allegato; runtime completo a T-048-17 — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=118450

@@ -1,0 +1,49 @@
+{
+  "task": "T-048-22",
+  "round": 1,
+  "sha": "0c2666cfcedefc0774d120b313bdd6f9992fdfe6",
+  "reviewer": "revisore-indipendente/claude-sonnet-5.5",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Runtime in Chrome 159 headless (DevTools) su worktree dello SHA 0c2666c, con un mio pilota indipendente (non quello del test) sulla stessa fixture sintetica del test e dashboard reale su 127.0.0.1. Live: scrollWidth==clientWidth==innerWidth a 375 (375), 360 (360) e 320 (320); select#ie-layer a [16,333] a 375/360 e [16,304] a 320, dentro la finestra; file salvato riaperto da file://: 375/375 e 320/320. Senza JS a 375 sul file: scrollWidth 375 e 11 righe di tabella. Il test mirato (IMPACT_REQUIRE_BROWSER=1) fa Tab fino ai link riga e Invio seleziona. Sul parent 0c2666c~1 lo stesso test fallisce: scrollWidth 393 a 375/320 e select#ie-layer a 333 a 320 (riproduce D-1). Causa corretta: code,dd,p,li{overflow-wrap:anywhere} + max-width:100% su .ie-field/select."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Pilota indipendente a 1440 px: senza filtro 11 di 11, piani 11/10/1 elementi; Repository=beta: 'Moduli — 5 elementi', 'Componenti — 5 elementi', Configurazioni display:none ('— 0 elementi', non disegnato), blocchi beta/client 5 elementi; Repository=alpha: 6/5/1, alpha/app 4, alpha/config 2 e 1: somme coerenti con le righe mostrate (6 di 11 / 5 di 11); reset ripristina i valori originali. Il test controlla anche PNG (serializzazione SVG: stessi titoli, nessun data-plane=configurazioni) e stampa (media print, stessi conteggi, PDF %PDF). La riformulazione JS (groupLines/counted, ordine per codice, parole) coincide con scene._words/_counts: _PLAN_WORDS == page._ROW_STATUS verificato, _STAGES con default 'nessuno', _CHANGE_WORDS stessa formula. Sul parent il test fallisce con titoli 11/10/1, blocco 5 elementi con 4 righe e piano Configurazioni disegnato vuoto."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "File salvato dalla risposta di /impact, server terminato (connessione rifiutata), riaperto da file:// a 1440/375/320: una sola richiesta di rete (il file stesso), nessun .ie-back né a[href^=/], scena attiva (ie-active). Il sorgente non contiene <a href=\"/\" (il link è creato dallo script solo con protocollo http/https). Sicurezza: CSP della risposta contiene gli hash sha256 di tutti e tre gli script inline (ricalcolati da me con lo stesso regex, True/True/True), il ritorno compare in Chrome sulla dashboard servita (quindi lo script è consentito dalla CSP); XSS: il tab ostile '</script><img onerror=1>\\u2028\"' produce a.href=\"/?tab=%3C%2Fscript%3E%3Cimg+onerror%3D1%3E%E2%80%A8%22\" (urlencode + json.dumps + escape di '<'), nessuna iniezione. Il test route aggiornato verifica a.href per tab specs/done e default."
+    },
+    {
+      "id": "AC-4",
+      "outcome": "passato",
+      "evidence": "Su worktree allo SHA: test-impact-responsive (IMPACT_REQUIRE_BROWSER=1, 36 controlli, 0 falliti, rc 0), test-impact-page, -export, -route, -controls, -print, -install, -isolation, -scene tutti rc 0; cmp tools/<f> scaffold/common/tools/<f> OK per impact_page, impact_controls e board-view. Nessun altro test in tests/ copre impact_page_html/impact_script_csp (grep). Stampa: Page.printToPDF della pagina servita sul parent e sullo SHA: 12 pagine entrambi, testo estratto con PDFKit identico salvo SHA/timestamp della fixture (non deterministici). Tabella senza JS invariata (11 righe a 375 px)."
+    }
+  ],
+  "quality_findings": [
+    {
+      "severity": "advisory",
+      "category": "duplicazione",
+      "location": "tools/impact_controls.py:33",
+      "evidence": "_CHANGE_WORDS ricostruisce la stessa formula page._VALUES.get(code) or scene._CHANGE_WORDS[code] già presente come lambda in impact_scene._words; piccola duplicazione tollerabile (la scena la usa localmente) ma un helper condiviso in impact_scene la eliminerebbe. Anche groupLines in JS rispecchia per necessità il testo generato in Python (dichiarato nel commento). Non bloccante."
+    },
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "tests/test-impact-responsive.sh:15-20",
+      "evidence": "Senza Chrome/Node la prova esce 0 con 'PROVA SALTATA' su stderr e senza 'OK' (non finge il passaggio; con IMPACT_REQUIRE_BROWSER=1 è errore). Però la catena && della sezione Verifica del task risulterebbe verde senza browser: il referto deve citare il browser reale (qui Chrome 159). Non bloccante."
+    },
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "tools/board-view.py:3351-3367",
+      "evidence": "Il ritorno è ora un nodo DOM creato a runtime: un 'Salva pagina con nome → completa' del browser serializza il DOM e potrebbe reintrodurre il link (riscritto come URL assoluto) nel file; il salvataggio del sorgente/risposta HTTP (metodo del collaudo e del test) è pulito. Rischio residuo da dichiarare nei limiti noti, non è un difetto rispetto all'AC verificabile (HTML salvato = risposta di /impact)."
+    }
+  ],
+  "verdict": "approve"
+}

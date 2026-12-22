@@ -56,7 +56,7 @@ table{border-collapse:collapse;min-width:60rem;width:100%}
 caption{text-align:left;padding:.5rem;font-size:.9rem}
 th,td{border-top:1px solid #3a4a78;padding:.4rem .6rem;text-align:left;vertical-align:top}
 thead th{background:#14224a}
-code{overflow-wrap:anywhere}
+code,dd,p,li{overflow-wrap:anywhere}
 small{display:block;color:#b8c4e6}
 tr:target>*{background:#22366e;outline:2px solid #ffd166}
 '''

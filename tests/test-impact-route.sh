@@ -175,9 +175,11 @@ with TemporaryDirectory() as folder:
     assert '<li>beta</li><li>SPEC-001</li><li>lane/beta</li>' in page_b and 'Alfa' not in page_b
     assert '<script>alert(1)</script>' not in page_b and 'Consuntivo al ' in page_b
     assert 'Consuntivo al ' not in page_a
-    assert '<a href="/?tab=specs">' in page_a and '<a href="/?tab=done">' in page_b  # ritorno senza perdere la tab
-    assert page_a.count('class="ie-back"') == 1 and page_a.index('class="ie-back"') < page_a.index('<header>')
-    assert srv.get(f'/impact?project=0&spec={SID}')[2].count('<a href="/?tab=specs">') == 1  # tab di default
+    # Ritorno senza perdere la tab: creato da uno script solo con http/https, nessun link alla postazione nel sorgente.
+    assert page_a.count('a.href="/?tab=specs"') == 1 and page_b.count('a.href="/?tab=done"') == 1
+    assert page_a.count('n.className="ie-back"') == 1 and page_a.index('n.className="ie-back"') < page_a.index('<header>')
+    assert '<a href="/' not in page_a and '<a href="/' not in page_b and 'class="ie-back"' not in page_a
+    assert srv.get(f'/impact?project=0&spec={SID}')[2].count('a.href="/?tab=specs"') == 1  # tab di default
     assert srv.get('/impact?project=1&spec=SPEC-002')[0] == 200  # spec presente solo nel progetto 1
 
     # Host, indice, ID, parametri e percorso errati: rifiutati senza analisi.

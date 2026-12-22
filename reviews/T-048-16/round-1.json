@@ -1,0 +1,39 @@
+{
+ "task": "T-048-16",
+ "round": 1,
+ "sha": "ecdda5da7bb87b02f1c4f0195b46e1368c3dd9e1",
+ "reviewer": "and5irons/reviewer04816@andferriw2",
+ "criteria": [
+  {
+   "id": "AC-1",
+   "outcome": "passato",
+   "evidence": "Riesecuito nella worktree T-048-16 (HEAD=ecdda5da, pulita): `bash tests/test-impact-install.sh` exit 0, 98 'ok', 0 FAIL, 'OK: test-impact-install'; `bash tests/test-sdd-wizard-install.sh` exit 0, 'Totale: 91, falliti: 0'. Letti per intero diff, install.sh (ciclo `for module in impact_*.py` con put ... always, stesso schema del ciclo sonde) e il test. Il test installa da zero in git temporaneo (--local --ci none), poi simula installazione precedente (moduli rimossi, board-view e VERSION vecchie, .taskflow con MAX_WORKERS/HUMAN_ID/IGNORE_BRANCHES, team.tsv confermato, probes.local, script proprio, spec legacy) e fa --upgrade: moduli e strumenti cmp con lo scaffold, VERSION allineata, .taskflow/team.tsv/probes.local/dati invariati (digest), SPEC_ENGINE=legacy preservato, --update idempotente. Prova di mutazione mia: con install.sh di 84ef96b (base) il test produce 39 FAIL; ripristinato dopo (git status pulito). I 12 moduli impact_* di tools/ e scaffold coincidono. Verifica solo da script (nessuna UI manuale); runtime reale del server nel test."
+  },
+  {
+   "id": "AC-2",
+   "outcome": "passato",
+   "evidence": "Stessa esecuzione: la sezione 4 avvia davvero tools/board-view.py installato (--readonly, 127.0.0.1, porta effimera, --no-auto-graphify) su tre progetti: mono legacy ($OLD), mono SDD con spec Walden locale senza CLI (PATH depurato da walden/graphify, chiavi AI rimosse) e hub con REPOS; home 200, link /impact per (0,SPEC-000),(1,SPEC-000),(1,SPEC-001),(2,SPEC-000), ogni pagina 200 con title 'Impact Explorer — SPEC-xxx', nessun URL http(s) fuori da svg, 404 su spec inesistente; alberi invariati dopo l'uso, nessun graphify-out, nessun bytecode. task-auto: assert_absent su tools/task-auto.sh in fresh/upgrade/hub/OLD/FRESH/HUB, assente da scaffold/common/tools e `grep task-auto install.sh` senza risultati. Sezione 5: dashboard senza moduli resta utilizzabile (home 200, nessun pulsante, /impact 404/503). Verifica a runtime HTTP, non browser. Nessuna rete esterna (solo loopback), nessun riferimento a Telemedicina/IRT/SIP- nei due file (grep vuoto)."
+  }
+ ],
+ "quality_findings": [
+  {
+   "severity": "advisory",
+   "category": "duplicazione",
+   "location": "tests/test-impact-install.sh:162-240",
+   "evidence": "categoria=duplicazione: le due sezioni Python ripetono avvio del server e helper get(); sarebbe estraibile in un helper, ma in un test autonomo di ~240 righe il costo e' accettabile (non blocking)."
+  },
+  {
+   "severity": "advisory",
+   "category": "duplicazione",
+   "location": "tests/test-impact-install.sh:111-124",
+   "evidence": "categoria=duplicazione: la lunga lista di argomenti del digest e' scritta due volte (data_before/data_after); una variabile la renderebbe unica (non blocking)."
+  },
+  {
+   "severity": "advisory",
+   "category": "qualita",
+   "location": "tests/test-impact-install.sh:186",
+   "evidence": "categoria=qualita: `sorted({(l[1], l[1], l[2]) for l in links})` con `_` come primo elemento e' ridondante (indice ripetuto); il comportamento e' corretto, solo leggibilita'. Inoltre i test non sono agganciati a tests/test.sh (limite gia' dichiarato dal worker, rimandato a T-048-21)."
+  }
+ ],
+ "verdict": "approve"
+}

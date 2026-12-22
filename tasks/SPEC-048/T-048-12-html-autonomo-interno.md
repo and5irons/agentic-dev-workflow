@@ -2,11 +2,11 @@
 id: T-048-12
 spec: SPEC-048
 title: HTML autonomo interno
-status: in-progress
+status: in-review
 owner: and5irons/worker04812@andferriw2
 claimed_at: 2026-12-22T09:23Z
 branch: task/T-048-12-html-autonomo-interno
-delivered_commit: 
+delivered_commit: aaa32dd55b1f7360cf722e0768dac00665409f48
 approved_commit: 
 review_round: 2
 criteria_format: ids
@@ -23,12 +23,12 @@ created_at: 2026-12-21T14:59Z
 review_mode: report
 delivery_base: b60db3c9ee448db8aeceb8103b522882ac294619
 model: claude-sonnet-5.5
-tokens: 581000
-cache_tokens: 9654042
-cost_usd: 3.5730
-credits: 357.30
+tokens: 624119
+cache_tokens: 10552223
+cost_usd: 3.8837
+credits: 388.37
 credit_source: estimated
-usage_breakdown: review|claude-sonnet-5.5|459576|6016401|2.5704|6|0;worker|claude-sonnet-5.5|121424|3637641|1.0026|2|0
+usage_breakdown: review|claude-sonnet-5.5|459576|6016401|2.5704|6|0;worker|claude-sonnet-5.5|164543|4535822|1.3133|3|0
 review_report: reviews/T-048-12/round-2.json
 review_model: claude-sonnet-5.5
 authorized_review_round: 3
@@ -79,3 +79,4 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 - 2026-12-22T09:22Z — and5irons@andferriw2 — decisione umana: autorizzato giro 3 — Giro 3 autorizzato: l'utente ha preapprovato fino a 4 giri di revisione per task su SPEC-048 (gate di qualita invariati); resta un solo giro dopo questo.
 - 2026-12-22T09:23Z — and5irons/worker04812@andferriw2 — claim (era changes-requested)
 - 2026-12-22T09:23Z — and5irons/worker04812@andferriw2 — preflight ok: git python3
+- 2026-12-22T09:25Z — and5irons/worker04812@andferriw2 — deliver aaa32dd55b1f7360cf722e0768dac00665409f48 — owner and5irons/worker04812@andferriw2 — Rilavorazione giro 2: omissione credenziali tolleranti alle virgolette (&quot; &#x27; &#39; &#34;, letterali e JSON-escapate, valori quotati con spazi) in un solo passaggio sul documento finale; SECRET_KEY/AWS_SECRET_ACCESS_KEY; lookbehind _START e escape JSON (\n,\u003e) anche per [indirizzo omesso]. Test: forme .env/YAML/JSON con e senza virgolette (HTML e JSON), markup/JSON/script intatti, end-to-end. Prove: IMPACT_REQUIRE_NODE=1 test-impact-export, controls, scene, page, cmp export/controls/scene/page con scaffold: ok. — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=43119

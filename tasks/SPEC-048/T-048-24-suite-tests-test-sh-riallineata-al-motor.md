@@ -2,12 +2,12 @@
 id: T-048-24
 spec: SPEC-048
 title: Suite tests/test.sh riallineata al motore corrente
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/worker04824@cloud
+claimed_at: 2026-12-22T20:34Z
+branch: task/T-048-24-suite-tests-test-sh-riallineata-al-motor
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-048-22
@@ -54,3 +54,4 @@ Esito atteso: codice 0 e zero controlli falliti.
 Fallimenti preesistenti, già annotati nella consegna di T-048-18 (609 ok, 104 falliti su macOS) e riprodotti su Linux. Le modifiche al motore sono fuori perimetro.
 
 ## Log
+- 2026-12-22T20:34Z — andrea/worker04824@cloud — claim (era todo)

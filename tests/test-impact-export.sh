@@ -22,7 +22,7 @@ from tempfile import TemporaryDirectory
 from time import monotonic
 
 from tools import impact_controls as controls
-from tools.impact_export import render_export
+from tools.impact_export import _SCRIPT as export_script, render_export
 from tools.impact_page import _comparison_rows
 from tools.impact_snapshot import build_snapshot
 
@@ -233,19 +233,20 @@ for tag, attrs in doc.tags:
 assert 'ie-data' in doc.ids and len(doc.ids) == len(set(doc.ids)) and not [r for r in doc.refs if r not in doc.ids]
 print('AC-1: avviso interno, periodo, filtri e fonti; nessun percorso assoluto, credenziale, sorgente o azione sul progetto')
 
-# AC-2: il testo ostile resta testo. Il documento ha solo i suoi due script e nessun riferimento di rete.
-assert html.count('</script') == 2 and html.count('<script') == 2
+# AC-2: il testo ostile resta testo. Il documento ha solo i suoi tre script e nessun riferimento di rete.
+assert html.count('</script') == 3 and html.count('<script') == 3
 kinds = [attrs.get('type') for attrs, _ in doc.scripts]
-assert kinds == [None, 'application/json'], kinds
-code, blob = doc.scripts[0][1], doc.scripts[1][1]
-assert code == controls.SCRIPT and not re.search(r'[<>&]', blob)
+assert kinds == [None, None, 'application/json'], kinds  # controlli, esportazione PNG/stampa (T-048-13), dati
+code, blob = doc.scripts[0][1], doc.scripts[2][1]
+assert code == controls.SCRIPT and doc.scripts[1][1] == export_script and not re.search(r'[<>&]', blob)
 data = json.loads(blob)
 assert data['filters'] == FILTERS
 assert [r['id'] for r in data['rows']] == re.findall(r'<tr id="(confronto-\d+)">', html) and len(data['rows']) == 7, (len(data['rows']), [r['label'] for r in data['rows']])
 assert any(r['label'] == 'hub:app/x</script><b>.py' for r in data['rows']) and '\\u003c/script\\u003e' in blob
 assert '&lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt;' in html and '<b>' not in html
-assert not re.search(r'(?i)https?:|://|\bwww\.|(?<!:)//[a-z]|xmlns|@import|url\((?!#ie-arrow\))|<meta http-equiv', html)
-assert not re.search(r"(?i)\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|importScripts|import)\s*\(", code)
+assert not re.search(r'(?i)https?:|://|\bwww\.|(?<!:)//[a-z]|xmlns|@import|(?<![A-Za-z])url\((?!#ie-arrow\))|<meta http-equiv', html)
+for script in (code, export_script):
+    assert not re.search(r"(?i)\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|importScripts|import)\s*\(", script)
 # Esplorabile localmente: scena, tabella e controlli ci sono; senza JavaScript restano scena e tabella complete.
 assert '<svg class="ie-scene" viewBox=' in html and html.count('<tr id="confronto-') == len(data['rows'])
 svg = re.search(r'<svg .*?</svg>', html, re.S).group(0)
@@ -254,7 +255,7 @@ assert blocks and {row for a in blocks for row in a.get('data-rows').split()} ==
 for ident in ('ie-toolbar', 'ie-status', 'ie-panel'):
     assert 'hidden' in doc.find(ident), ident
 assert 'initialState(data.filters, model)' in code and 'esplora' in re.findall(r'href="#([a-z]+)"', html)
-print('AC-2: testo ostile inerte, due soli script, nessun riferimento di rete; scena, tabella e controlli locali')
+print('AC-2: testo ostile inerte, tre soli script, nessun riferimento di rete; scena, tabella e controlli locali')
 
 # Filtri iniziali: la logica pura dello script, eseguita da node sulla scena del documento esportato.
 if shutil.which('node') is None:

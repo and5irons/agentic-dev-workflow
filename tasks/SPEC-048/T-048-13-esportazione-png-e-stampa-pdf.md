@@ -2,7 +2,7 @@
 id: T-048-13
 spec: SPEC-048
 title: Esportazione PNG e stampa PDF
-status: in-review
+status: done
 owner: and5irons/worker04813@andferriw2
 claimed_at: 2026-12-22T10:13Z
 branch: task/T-048-13-esportazione-png-e-stampa-pdf
@@ -74,3 +74,4 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 - 2026-12-22T10:13Z — and5irons/worker04813@andferriw2 — preflight ok: git python3
 - 2026-12-22T10:18Z — and5irons/worker04813@andferriw2 — deliver 54a417afb96219ee07475cdaeda129475ca328fd — owner and5irons/worker04813@andferriw2 — IMPACT_REQUIRE_NODE=1 bash tests/test-impact-print.sh, test-impact-export.sh, test-impact-controls.sh, test-impact-scene.sh, test-impact-page.sh: exit 0; cmp export e controls con scaffold/common/tools: identici — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=73837
 - 2026-12-22T10:22Z — and5irons/reviewer04813@andferriw2 — review approve 54a417afb96219ee07475cdaeda129475ca328fd — giro 1 — revisore and5irons/reviewer04813@andferriw2 — reviews/T-048-13/round-1.json — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=363716
+- 2026-12-22T10:22Z — and5irons/worker04813@andferriw2 — done

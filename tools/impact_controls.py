@@ -481,11 +481,12 @@ def _initial_filters(model, rows, filters):
 
 
 def render_explorer(model: Snapshot, *, project_name: str, filters: Optional[dict] = None,
-                    notice: Optional[Callable[[list], str]] = None) -> str:
+                    notice: Optional[Callable[[list], str]] = None, head: str = '') -> str:
     """Pagina completa: tabelle T-048-09, scena T-048-10 e controlli, tutto locale.
 
     filters: filtri iniziali (view, repo, status, criticality, layer) applicati all'apertura dallo script.
-    notice: riceve le descrizioni dei filtri attivi e restituisce l'HTML dell'avviso da anteporre al contenuto."""
+    notice: riceve le descrizioni dei filtri attivi e restituisce l'HTML dell'avviso da anteporre al contenuto.
+    head: HTML già composto (stili/script) aggiunto dopo quelli dei controlli."""
     data = _data(model)
     data['filters'], labels = _initial_filters(model, data['rows'], filters)
     explorer = ('<section id="esplora" aria-labelledby="esplora-h"><h2 id="esplora-h">Esplora l\'impatto</h2>'
@@ -497,4 +498,4 @@ def render_explorer(model: Snapshot, *, project_name: str, filters: Optional[dic
                 '<h3 id="ie-panel-h" tabindex="-1">Sintesi</h3><div id="ie-panel-body"></div></aside></div>'
                 f'<script type="application/json" id="ie-data">{_script_json(data)}</script></section>')
     return page.render_page(model, project_name=project_name, explorer=explorer, notice=notice(labels) if notice else '',
-                            head=f'<style>{STYLE}</style><script>{SCRIPT}</script>')
+                            head=f'<style>{STYLE}</style><script>{SCRIPT}</script>{head}')

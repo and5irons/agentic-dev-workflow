@@ -1,0 +1,45 @@
+{
+  "task": "T-048-12",
+  "round": 3,
+  "sha": "aaa32dd55b1f7360cf722e0768dac00665409f48",
+  "reviewer": "and5irons/reviewer04812c@andferriw2",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Verifica solo statica (lettura di tools/impact_export.py, tests/test-impact-export.sh, impact_controls._script_json/_data; ragionamento sulle regex), senza shell né runtime. Prove del supervisore su git archive dello SHA, tutte exit 0: IMPACT_REQUIRE_NODE=1 tests/test-impact-export.sh, test-impact-controls/scene/page, cmp export/controls/scene/page con scaffold/common/tools. Punta del ramo verificata = aaa32dd5. PASSA: avviso 'Uso interno · riservato' prima di <main>, periodo (Confronto con / Piano Freeze), filtri all'apertura, fonti, nessun form/azione/on*, nessun sorgente né valore di configurazione. BLOCCANTE GIRO 2 RISOLTO: _QUOTE = (?:&quot;|&#x27;|&#0?39;|&#34;|\\\\?[\"']) è usato dopo la parola chiave, dopo [:=]\\s* e come apertura del valore quotato; 'password = &quot;x&quot;', 'api_key: &#x27;x&#x27;', '&quot;token&quot;: &quot;x&quot;', &#39;/&#34;, \\\"…\\\" nel JSON incorporato, DB_PASSWORD=\"x\", valori quotati con spazi (_QUOTED_VALUE con \\s(?=[^\"']*[\"'&\\\\]) si ferma a &quot;/virgolette/backslash) e 'Authorization/Bearer' quotato sono omessi; SECRET_KEY e AWS_SECRET_ACCESS_KEY (secret_?(?:access_)?key, _START scatta dopo '_') omessi. Le virgolette vuote non danno match. Integrità: i valori terminano a < > & \" ' \\\\ e spazio; _omit ripristina i backslash finali (percorsi Windows nel JSON); (?<!\\\\) e _START evitano di iniziare dentro \\u003c/\\n; il test asserisce markup/JSON (json.loads del blob omesso) e script == controls.SCRIPT; nessun id/classe/attributo/chiave di ie-data contiene parole chiave sensibili, quindi nessuna corruzione concreta del documento. FORMS del test coprono .env/YAML/JSON con e senza virgolette e entità numeriche."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Verifica solo statica/ispezione più prove del supervisore (test-impact-export.sh con node, exit 0, che esegue anche la logica dei filtri iniziali dello script); nessun browser. Testo con '</script><script>alert(1)</script>' resta inerte (_script_json escapa < > &, HTML via page._e); il test asserisce esattamente 2 <script>/2 </script, tipi [None, 'application/json'], script == controls.SCRIPT, blob senza [<>&]. Nessun riferimento di rete (http(s):, ://, www., xmlns, @import, url() esterni, meta http-equiv, link/img/iframe/form/base/use), 'a' solo con href '#...', nessun fetch/XHR/WebSocket/import() nello script. Senza JS restano tabelle e scena complete; toolbar/status/panel hidden finché lo script non parte. Riapertura offline in browser e uso reale non verificati (collaudo T-048-17). Modello assegnato claude-sonnet-5.5 (non verificabile dal client)."
+    }
+  ],
+  "quality_findings": [
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "tools/impact_export.py:43-47",
+      "evidence": "categoria=omissione-best-effort. Falsi negativi su forme meno comuni: (1) il lookbehind _START richiede un carattere non alfanumerico prima della parola chiave, quindi accessToken, refreshToken, clientSecret, dbPassword, PGPASSWORD non sono omessi (il \\b finale già evita 'tokenizer': togliere _START dalla sola parola chiave estenderebbe la copertura); (2) non coperti secret-key, SECRET_KEY_BASE, private_key e *_KEY generici, MYSQL_PWD, flag CLI '--token x' senza [:=]; (3) un valore quotato che contiene &lt;, &#x27; o backslash è troncato lì e il resto resta (_QUOTED_VALUE); (4) restano i residui advisory dei giri precedenti: corpo PEM, percorsi con spazi, indirizzi senza schema, query URL con ';' o ','. Coerente con l'omissione best-effort dichiarata nel docstring."
+    },
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "tools/impact_export.py:43-47; tools/impact_controls.py:_data",
+      "evidence": "categoria=falso-positivo-latente. Se una chiave letterale del JSON incorporato (_data) si chiamasse token/secret/password/credential/authorization/api_key, la regola consumerebbe la virgoletta di chiusura della chiave e il valore e produrrebbe JSON invalido; oggi non raggiungibile (chiavi attuali: rows, proofs, words, filters, id, label, repo, status, stage, criticality, planned, observed, tasks). Falsi positivi minori sulla prosa: 'Authorization: Bearer token required' o 'credentials: include' vengono omessi in parte. Opzionale: nota nel docstring di _data o un test che faccia json.loads sul blob omesso con tutte le chiavi (già presente per i valori)."
+    },
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "tools/impact_export.py:34,39-42",
+      "evidence": "categoria=omissione-best-effort. (1) _LEFT ammette '<' come carattere precedente, quindi un tag come </var> (o </tmp>, </etc>) diventerebbe '<[percorso omesso]>'; oggi nessun tag emesso dal documento è tra le radici elencate (verificato con grep su impact_controls/page/scene), ma la regola è fragile. (2) il lookahead \\s(?=[^\"']*[\"'&\\\\]) di _QUOTED_VALUE è potenzialmente quadratico su un singolo testo enorme senza virgolette, & o backslash; irrilevante con il markup reale. (3) _omit usa re.search(r'\\\\*$') solo per la regola dei percorsi Windows: corretto ma non ovvio."
+    },
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "tools/impact_export.py:51-54",
+      "evidence": "categoria=dichiarazione-assoluta. L'avviso afferma 'non contiene credenziali, percorsi assoluti, codice sorgente né valori di configurazione' mentre l'omissione sul testo libero è best-effort; opzionale riformulare in 'omette le credenziali e i percorsi riconosciuti'."
+    }
+  ],
+  "verdict": "approve"
+}

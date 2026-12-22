@@ -2,13 +2,13 @@
 id: T-048-12
 spec: SPEC-048
 title: HTML autonomo interno
-status: in-progress
+status: in-review
 owner: and5irons/worker04812@andferriw2
-claimed_at: 2026-12-22T09:15Z
+claimed_at: 2026-12-22T09:23Z
 branch: task/T-048-12-html-autonomo-interno
-delivered_commit: 
-approved_commit: 
-review_round: 1
+delivered_commit: aaa32dd55b1f7360cf722e0768dac00665409f48
+approved_commit: aaa32dd55b1f7360cf722e0768dac00665409f48
+review_round: 3
 criteria_format: ids
 depends_on: T-048-11
 covers: R5.AC1
@@ -21,16 +21,17 @@ walden_feature:
 walden_task:
 created_at: 2026-12-21T14:59Z
 review_mode: report
-delivery_base: ed140ae2aa437db0d1a3f74d72be8b32c931e301
+delivery_base: b60db3c9ee448db8aeceb8103b522882ac294619
 model: claude-sonnet-5.5
-tokens: 402370
-cache_tokens: 7047126
-cost_usd: 2.4557
-credits: 245.57
+tokens: 776580
+cache_tokens: 12714216
+cost_usd: 4.8572
+credits: 485.72
 credit_source: estimated
-usage_breakdown: review|claude-sonnet-5.5|327956|4278183|1.7675|3|0;worker|claude-sonnet-5.5|74414|2768943|0.6882|1|0
-review_report: reviews/T-048-12/round-1.json
+usage_breakdown: review|claude-sonnet-5.5|612037|8178394|3.5439|9|0;worker|claude-sonnet-5.5|164543|4535822|1.3133|3|0
+review_report: reviews/T-048-12/round-3.json
 review_model: claude-sonnet-5.5
+authorized_review_round: 
 ---
 
 # T-048-12 — HTML autonomo interno
@@ -41,7 +42,17 @@ Preparare il download HTML autonomo interno dal modello condiviso con asset e in
 ## File toccati
 - `tools/impact_export.py`
 - `scaffold/common/tools/impact_export.py`
+- `tools/impact_controls.py`
+- `scaffold/common/tools/impact_controls.py`
+- `tools/impact_page.py`
+- `scaffold/common/tools/impact_page.py`
+- `tools/impact_scene.py`
+- `scaffold/common/tools/impact_scene.py`
 - `tests/test-impact-export.sh`
+- `tools/impact_controls.py` e copia `scaffold/common/tools/impact_controls.py` (filtri iniziali validati, `initialState`, parametro `notice`)
+- `tools/impact_page.py` e copia `scaffold/common/tools/impact_page.py` (parametro `notice` e stile dell'avviso)
+- `tools/impact_scene.py` e copia `scaffold/common/tools/impact_scene.py` (riga di legenda lunga spezzata, residuo advisory T-048-10)
+- `tests/test-impact-controls.sh`, `tests/test-impact-scene.sh` (asserzioni su `filters` e sulla lunghezza della legenda)
 
 ## Ambiente richiesto
 - `git`: checkout e revisioni di riferimento.
@@ -59,7 +70,7 @@ Prima di modificare file verificare spec congelata, dipendenze, checkout, policy
 
 ## Verifica
 ```bash
-bash tests/test-impact-export.sh && cmp tools/impact_export.py scaffold/common/tools/impact_export.py
+bash tests/test-impact-export.sh && for f in export controls scene page; do cmp tools/impact_$f.py scaffold/common/tools/impact_$f.py; done
 ```
 Esito atteso: codice 0 e riscontro documentato di entrambi i criteri.
 
@@ -72,3 +83,11 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 - 2026-12-22T09:11Z — and5irons/worker04812@andferriw2 — deliver ab7518dbc74fded5e864521548219149977f76c7 — owner and5irons/worker04812@andferriw2 — HTML autonomo interno: impact_export (avviso uso interno, periodo, filtri, fonti, omissione di percorsi/credenziali/URL, nessuna rete). Prove: tests/test-impact-export.sh, controls, scene, page, cmp copie scaffold (tutte ok, <10s). Controlli UI solo statici + logica node dei filtri iniziali; runtime a T-048-17. — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=74414
 - 2026-12-22T09:15Z — and5irons/reviewer04812@andferriw2 — review changes ab7518dbc74fded5e864521548219149977f76c7 — giro 1 — revisore and5irons/reviewer04812@andferriw2 — reviews/T-048-12/round-1.json — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=327956
 - 2026-12-22T09:15Z — and5irons/worker04812@andferriw2 — claim (era changes-requested)
+- 2026-12-22T09:18Z — and5irons/worker04812@andferriw2 — deliver fec7f49f1f2111f14f83b4f3f2842f752eba3dd1 — owner and5irons/worker04812@andferriw2 — Rilavorazione giro 1: omissione credenziali con (?<![A-Za-z0-9]) (GITHUB_TOKEN=, DB_PASSWORD=, OPENAI_API_KEY=), Authorization: Bearer/Basic/Token, query con &amp;/\u0026; layer validato sui piani presenti (scene.present_planes); SVG_NAMESPACE condiviso; File toccati aggiornati. Prove: test-impact-export (anche IMPACT_REQUIRE_NODE=1), controls, scene, page, cmp export/controls/scene/page con scaffold: ok. — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=47010
+- 2026-12-22T09:21Z — and5irons/reviewer04812@andferriw2 — review changes fec7f49f1f2111f14f83b4f3f2842f752eba3dd1 — giro 2 — revisore and5irons/reviewer04812b@andferriw2 — reviews/T-048-12/round-2.json — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=131620
+- 2026-12-22T09:21Z — and5irons/reviewer04812@andferriw2 — escalation: serve una decisione umana per un nuovo giro
+- 2026-12-22T09:22Z — and5irons@andferriw2 — decisione umana: autorizzato giro 3 — Giro 3 autorizzato: l'utente ha preapprovato fino a 4 giri di revisione per task su SPEC-048 (gate di qualita invariati); resta un solo giro dopo questo.
+- 2026-12-22T09:23Z — and5irons/worker04812@andferriw2 — claim (era changes-requested)
+- 2026-12-22T09:23Z — and5irons/worker04812@andferriw2 — preflight ok: git python3
+- 2026-12-22T09:25Z — and5irons/worker04812@andferriw2 — deliver aaa32dd55b1f7360cf722e0768dac00665409f48 — owner and5irons/worker04812@andferriw2 — Rilavorazione giro 2: omissione credenziali tolleranti alle virgolette (&quot; &#x27; &#39; &#34;, letterali e JSON-escapate, valori quotati con spazi) in un solo passaggio sul documento finale; SECRET_KEY/AWS_SECRET_ACCESS_KEY; lookbehind _START e escape JSON (\n,\u003e) anche per [indirizzo omesso]. Test: forme .env/YAML/JSON con e senza virgolette (HTML e JSON), markup/JSON/script intatti, end-to-end. Prove: IMPACT_REQUIRE_NODE=1 test-impact-export, controls, scene, page, cmp export/controls/scene/page con scaffold: ok. — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=43119
+- 2026-12-22T09:29Z — and5irons/reviewer04812@andferriw2 — review approve aaa32dd55b1f7360cf722e0768dac00665409f48 — giro 3 — revisore and5irons/reviewer04812c@andferriw2 — reviews/T-048-12/round-3.json — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=152461

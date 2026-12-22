@@ -2,11 +2,11 @@
 id: T-048-12
 spec: SPEC-048
 title: HTML autonomo interno
-status: changes-requested
+status: in-progress
 owner: and5irons/worker04812@andferriw2
-claimed_at: 2026-12-22T09:15Z
+claimed_at: 2026-12-22T09:23Z
 branch: task/T-048-12-html-autonomo-interno
-delivered_commit: fec7f49f1f2111f14f83b4f3f2842f752eba3dd1
+delivered_commit: 
 approved_commit: 
 review_round: 2
 criteria_format: ids
@@ -77,3 +77,4 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 - 2026-12-22T09:21Z — and5irons/reviewer04812@andferriw2 — review changes fec7f49f1f2111f14f83b4f3f2842f752eba3dd1 — giro 2 — revisore and5irons/reviewer04812b@andferriw2 — reviews/T-048-12/round-2.json — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=131620
 - 2026-12-22T09:21Z — and5irons/reviewer04812@andferriw2 — escalation: serve una decisione umana per un nuovo giro
 - 2026-12-22T09:22Z — and5irons@andferriw2 — decisione umana: autorizzato giro 3 — Giro 3 autorizzato: l'utente ha preapprovato fino a 4 giri di revisione per task su SPEC-048 (gate di qualita invariati); resta un solo giro dopo questo.
+- 2026-12-22T09:23Z — and5irons/worker04812@andferriw2 — claim (era changes-requested)

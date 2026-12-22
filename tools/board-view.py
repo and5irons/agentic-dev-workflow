@@ -3354,17 +3354,7 @@ def impact_page_html(model, impact_export, project_name, tab):
     Il ritorno lo crea uno script solo se la pagina arriva da http o https: il documento salvato e riaperto
     da file resta autonomo, senza link alla postazione."""
     html = impact_export.render_export(model, project_name=project_name)
-    head, tag, rest = html.partition("</head>")
-    start, body, tail = rest.partition("<body>")
-    if not (tag and body and head.startswith("<!doctype html>")):
-        raise ValueError("documento inatteso")
-    back = json.dumps("/?" + urlencode({"tab": tab})).replace("<", "\\u003c")
-    script = ('<script>(function(s){if(!/^https?:$/.test(location.protocol))return;'
-              'var n=document.createElement("nav"),a=document.createElement("a");n.className="ie-back";'
-              'n.setAttribute("aria-label","Dashboard");a.href=' + back + ';a.textContent="\\u2190 Torna alla dashboard";'
-              'n.appendChild(a);s.parentNode.insertBefore(n,s)})(document.currentScript)</script>')
-    return (head + '<style>.ie-back{max-width:80rem;margin:0 auto;padding:.5rem 1rem}'
-            '@media print{.ie-back{display:none}}</style>' + tag + start + body + script + tail)
+    return impact_export.with_dashboard_return(html, "/?" + urlencode({"tab": tab}))
 
 
 def impact_script_csp(html):

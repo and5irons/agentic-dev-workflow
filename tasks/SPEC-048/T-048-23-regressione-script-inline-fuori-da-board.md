@@ -2,7 +2,7 @@
 id: T-048-23
 spec: SPEC-048
 title: Regressione: script inline fuori da board-view.py e bytecode fuori dal repository
-status: in-review
+status: done
 owner: andrea/worker04823@cloud
 claimed_at: 2026-12-22T20:12Z
 branch: task/T-048-23-regressione-script-inline-fuori-da-board
@@ -66,3 +66,4 @@ Regressione emersa eseguendo in anticipo le suite di T-048-21 su `develop` 5019f
 - 2026-12-22T20:12Z — andrea/worker04823@cloud — preflight ok: git python3
 - 2026-12-22T20:15Z — andrea/orchestratore@cloud — deliver dc749ee6450b90d6379a34f0bd472ba0821c9701 — owner andrea/worker04823@cloud — Script spostato in impact_export.with_dashboard_return, test-board-sdd 13 ok senza modifiche al test; impact-route/export/responsive/install/isolation/print ok; .pyc rimosso e ignorato; copie scaffold identiche. — persona=andrea — membro=n/d — modello=claude-opus-5-6
 - 2026-12-22T20:33Z — andrea/orchestratore@cloud — review approve dc749ee6450b90d6379a34f0bd472ba0821c9701 — giro 1 — revisore revisore-indipendente/claude-opus-5-6 — reviews/T-048-23/round-1.json — persona=revisore-indipendente/claude-opus-5-6 — membro=n/d — modello=claude-opus-5-6
+- 2026-12-22T20:33Z — andrea/worker04823@cloud — done

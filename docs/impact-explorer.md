@@ -24,7 +24,8 @@ un'altra cosa: non fa parte dell'Explorer né dell'installer e non è descritto 
 1. Avvia la postazione come di consueto (`bash tools/avvia.sh`) e apri la tab delle spec.
 2. Su ogni spec (anche negli elenchi storici, draft o done) c'è il link **Impact Explorer 3D**. Si apre in una **nuova scheda**: lo stato
    della dashboard non cambia.
-3. In fondo alla pagina, **Torna alla dashboard** riporta alla tab di partenza.
+3. In **cima** alla pagina, **Torna alla dashboard** riporta alla tab di partenza. Lo crea uno script, quindi compare solo con JavaScript
+   e solo se la pagina è servita dalla postazione (http o https): senza JavaScript, o aprendo un file salvato, non c'è. Non è stampato.
 
 Se il link manca, i moduli `tools/impact_*.py` non sono presenti accanto alla dashboard (installazione precedente alla 0.7.7: vedi
 `install.sh --update`). Se la pagina dice che lo snapshot non è pronto, lascia che la postazione completi la prima lettura e riprova. Un
@@ -114,9 +115,14 @@ Tre uscite, tutte avviate esplicitamente da chi usa la pagina; il server non cre
 
 | Uscita | Come | Contenuto |
 |---|---|---|
-| **HTML** | Salva la pagina dal browser. È un solo documento interattivo e autonomo: si riapre a server spento con scena, tabella e filtri. | Snapshot, fonti, periodo e avviso di riservatezza; nessuna richiesta di rete, nessuna azione sul progetto. |
+| **HTML** | Salva il **sorgente** della risposta di `/impact`, non la pagina già aperta nel browser: `curl -fsS -o impatto.html "http://127.0.0.1:<porta>/impact?project=0&spec=SPEC-NNN"` (porta predefinita 4790). È un solo documento interattivo e autonomo, senza link alla postazione: si riapre a server spento con scena, tabella e filtri. | Snapshot, fonti, periodo e avviso di riservatezza; nessuna richiesta di rete, nessuna azione sul progetto. |
 | **PNG** | **Scarica PNG** (con JavaScript). | La vista selezionata: titolo, periodo, filtri attivi, legenda, provenienza, dati parziali e limiti. |
 | **PDF** | **Stampa o salva PDF**: dialogo di stampa del browser. | La stessa vista, con le tabelle ridotte alle righe del filtro. |
+
+**Non salvare la pagina già aperta** con «Salva pagina» del browser: il DOM aperto dalla postazione è già modificato dallo script e include il link
+**Torna alla dashboard** (verificato sul DOM reso da Chrome), che in un file punta a un indirizzo della postazione e non funziona. Le voci del browser che salvano il solo sorgente
+(«solo HTML», «salva sorgente») non sono state provate: il comando `curl` sopra sì. In ogni caso riapri il file da disco, a server spento, e
+controlla che non ci sia il link in cima.
 
 I documenti omettono credenziali, indirizzi con parametri, percorsi assoluti, codice sorgente e valori di configurazione (al loro posto
 compaiono `[credenziale omessa]`, `[indirizzo omesso]`, `[percorso omesso]`). Sono **riservati**: non vanno pubblicati né inoltrati fuori
@@ -240,6 +246,9 @@ Dal collaudo in un browser reale ([SPEC-048-browser](collaudi/SPEC-048-browser.m
 
 Limiti di natura diversa, da conoscere:
 
+- **Pagina salvata dal browser non autonoma.** Salvare la pagina aperta (DOM) include il link **Torna alla dashboard**, che da file non
+  funziona; il documento autonomo si ottiene salvando il sorgente della risposta di `/impact` (sezione 7). Il link è creato dallo script solo su
+  http o https: il sorgente salvato e riaperto da file non lo mostra.
 - Solo Git locale: nessun fetch implicito; un repository fratello non risolvibile in locale resta `n/d`.
 - Con squash, merge concorrenti o dati mancanti l'attribuzione al task può essere incerta; in tal caso è dichiarata.
 - Il riconoscimento delle classi copre Python, Kotlin, Java e Swift in modo conservativo; il resto è *non classificato*.

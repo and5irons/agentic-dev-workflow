@@ -2,11 +2,11 @@
 id: T-048-12
 spec: SPEC-048
 title: HTML autonomo interno
-status: changes-requested
+status: in-progress
 owner: and5irons/worker04812@andferriw2
-claimed_at: 2026-12-22T09:06Z
+claimed_at: 2026-12-22T09:15Z
 branch: task/T-048-12-html-autonomo-interno
-delivered_commit: ab7518dbc74fded5e864521548219149977f76c7
+delivered_commit: 
 approved_commit: 
 review_round: 1
 criteria_format: ids
@@ -71,3 +71,4 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 - 2026-12-22T09:06Z — and5irons/worker04812@andferriw2 — preflight ok: git python3
 - 2026-12-22T09:11Z — and5irons/worker04812@andferriw2 — deliver ab7518dbc74fded5e864521548219149977f76c7 — owner and5irons/worker04812@andferriw2 — HTML autonomo interno: impact_export (avviso uso interno, periodo, filtri, fonti, omissione di percorsi/credenziali/URL, nessuna rete). Prove: tests/test-impact-export.sh, controls, scene, page, cmp copie scaffold (tutte ok, <10s). Controlli UI solo statici + logica node dei filtri iniziali; runtime a T-048-17. — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=74414
 - 2026-12-22T09:15Z — and5irons/reviewer04812@andferriw2 — review changes ab7518dbc74fded5e864521548219149977f76c7 — giro 1 — revisore and5irons/reviewer04812@andferriw2 — reviews/T-048-12/round-1.json — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=327956
+- 2026-12-22T09:15Z — and5irons/worker04812@andferriw2 — claim (era changes-requested)

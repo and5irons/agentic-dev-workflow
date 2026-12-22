@@ -178,7 +178,7 @@ assert render_export(model, project_name=PROJECT, filters={'repo': ''}) == rende
 
 # Niente di riservato: percorsi assoluti, credenziali, indirizzi, sorgenti e valori di configurazione grezzi.
 for leak in (*LEAKS, root_text, 'envtoken12345', 'envpass12345', 'envkey12345', 'headertoken12345', 'aGVhZGVy',
-             'querysecret12345', 'querytoken12345', 'sig=z', '&amp;sig', 'segreto_di_codice', 'class Demo', 'class Second', 'non mostrare', '"segreto"'):
+             'querysecret12345', 'querytoken12345', 'quotedpass', 'singlekey12345', 'jsontoken12345', 'envquoted12345', 'single quoted', 'quotedbearer12345', 'sig=z', '&amp;sig', 'segreto_di_codice', 'class Demo', 'class Second', 'non mostrare', '"segreto"'):
     assert leak not in html, leak
 for pattern in (r'/(?:Users|home|tmp|var|private)/', r'\b[A-Za-z]:\\', r'ghp_|github_pat_|password=|Bearer |_TOKEN=|_PASSWORD=|_KEY=|Authorization:',
                 r'\x00', r'[\u202e]'):
@@ -195,6 +195,32 @@ assert _omit('<a href="#x">token e password</a><p>GITHUB_TOKEN=abc</p>') == \
     '<a href="#x">token e password</a><p>GITHUB_[credenziale omessa]</p>'
 assert _omit('{"a":"x\\u003cp\\u003eAuthorization: Bearer abcdefghijkl\\u003c/p\\u003e","b":"https://h/p?a=1\\u0026b=2"}') == \
     '{"a":"x\\u003cp\\u003e[credenziale omessa]\\u003c/p\\u003e","b":"[indirizzo omesso]"}'
+# Credenziali tra virgolette e senza, nelle forme .env/YAML/JSON: nel testo HTML (html.escape le rende &quot; e
+# &#x27;) e nel JSON incorporato (letterali o escapate). Markup, JSON e script restano intatti.
+from tools import impact_page as page
+OMITTED = '[credenziale omessa]'
+FORMS = (('SECRET_KEY=secretenv12345', OMITTED), ('AWS_SECRET_ACCESS_KEY=awssecret12345', 'AWS_' + OMITTED),
+         ('DB_PASSWORD="envquoted12345"', 'DB_' + OMITTED + '"'), ('secret: yamlsecret12345', OMITTED),
+         ('password = "quotedpass12345"', OMITTED + '"'), ("api_key: 'singlekey12345'", OMITTED + "'"),
+         ('"token": "jsontoken12345"', '"' + OMITTED + '"'), ("'passwd': 'single12345'", "'" + OMITTED + "'"),
+         ('secret: "con spazi 12345" e oltre', OMITTED + '" e oltre'),
+         ("secret: 'con spazi 12345' e oltre", OMITTED + "' e oltre"),
+         ('"Authorization": "Bearer quotedbearer12345"', '"' + OMITTED + '"'))
+for raw, expected in FORMS:
+    assert _omit(f'<p>{page._e(raw)}</p>') == f'<p>{page._e(expected)}</p>', (raw, _omit(page._e(raw)))
+    blob = controls._script_json({'t': f'<p>{raw}</p>'})
+    omitted = _omit(blob)
+    assert json.loads(omitted.replace('\\u003c', '<').replace('\\u003e', '>').replace('\\u0026', '&')) == \
+        {'t': f'<p>{expected}</p>'}, (raw, omitted)
+assert _omit('<p>password = &quot;&quot; e token: &#39;&#39;</p>') == '<p>password = &quot;&quot; e token: &#39;&#39;</p>'
+assert _omit('<p>&#34;secret&#34;: &#34;abcd1234&#34;</p>') == '<p>&#34;[credenziale omessa]&#34;</p>'
+assert _omit('{"u":"\\u003ehttps://h/p","n":"a\\npassword: pw12345678"}') == \
+    '{"u":"\\u003e[indirizzo omesso]","n":"a\\n[credenziale omessa]"}'
+quoted = ' '.join(raw for raw, _ in FORMS)
+quoted_html = render_export(model, project_name=quoted, filters=FILTERS)
+for secret in ('secretenv12345', 'awssecret12345', 'envquoted12345', 'yamlsecret12345', 'quotedpass12345', 'singlekey12345',
+               'jsontoken12345', 'single12345', 'con spazi', 'quotedbearer12345'):
+    assert secret not in quoted_html, secret
 # Solo lettura: nessun form, azione, download o collegamento fuori dal documento.
 names = {tag for tag, _ in doc.tags}
 assert not names & {'form', 'input', 'textarea', 'iframe', 'object', 'embed', 'base', 'link', 'img', 'image', 'use',

@@ -29,21 +29,27 @@ else:
 # escape (\" \u003c), quindi non fa parte del valore e un'eventuale barra finale viene restituita intatta.
 # Fanno eccezione '&amp;' (HTML) e '\u0026' (JSON), che separano i parametri di un URL ma non chiudono il valore.
 _VALUE = r'(?:[^\s"\'<>&,;\\]|&amp;|\\u0026)'
-_ESCAPED = r'|(?<=\\u003c)|(?<=\\u003e)|(?<=\\u0026)'  # anche subito dopo un carattere escapato nel JSON
+_ESCAPED = r'|(?<=\\u003c)|(?<=\\u003e)|(?<=\\u0026)|(?<=\\[nrt])'  # anche subito dopo un escape nel JSON
 _START = rf'(?:(?<![A-Za-z0-9]){_ESCAPED})'  # a differenza di \b scatta anche dopo '_' (GITHUB_TOKEN=...)
+# Virgolette come compaiono nel documento: letterali (JSON incorporato), escapate nel JSON (\") o entità HTML
+# (html.escape le rende &quot; e &#x27;): la stessa regola copre testo HTML, JSON e script in un solo passaggio.
+_QUOTE = r'(?:&quot;|&#x27;|&#0?39;|&#34;|\\?["\'])'
+_QUOTED_VALUE = r'(?:[^\s<>&"\'\\]|\s(?=[^"\']*["\'&\\])|&amp;|\\u0026)+'  # tra virgolette ammette gli spazi
 _LEFT = rf'(?:(?<![A-Za-z0-9_.~:/-]){_ESCAPED})'
 _OMISSIONS = (
     ('[percorso omesso]', re.compile(
         rf'{_LEFT}/(?:Users|home|root|var|tmp|private|opt|etc|mnt|srv|usr|Volumes)\b{_VALUE}*'
         r'|(?<![A-Za-z0-9])[A-Za-z]:[\\/][^\s"\'<>&,;]*')),
-    ('[indirizzo omesso]', re.compile(rf'\b[A-Za-z][A-Za-z0-9+.-]*://{_VALUE}*')),
+    # (?<!\\): lo schema non inizia dentro un escape JSON (\u003e, \n), dove la lettera seguente la barra non è parte dell'URL
+    ('[indirizzo omesso]', re.compile(rf'(?<!\\){_START}[A-Za-z][A-Za-z0-9+.-]*://{_VALUE}*')),
     ('[credenziale omessa]', re.compile(
         rf'{_START}'
         r'(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w{20,}|glpat-[\w-]{16,}|sk-[\w-]{16,}|AKIA[0-9A-Z]{16}'
         r'|xox[abprs]-[A-Za-z0-9-]{10,}|eyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,})'
         rf'|{_START}Bearer\s+[\w.~+/=-]{{8,}}|-----BEGIN [A-Z ]*PRIVATE KEY-----'
-        rf'|{_START}(?:token|secret|password|passwd|api[_-]?key|authorization|credential)s?\b\\?["\']?\s*[:=]\s*\\?["\']?'
-        rf'(?:(?:Bearer|Basic|Token)\s+)?{_VALUE}+',
+        rf'|{_START}(?:token|secret_?(?:access_)?key|secret|password|passwd|api[_-]?key|authorization|credential)s?\b'
+        rf'{_QUOTE}?\s*[:=]\s*'
+        rf'(?:{_QUOTE}{_QUOTED_VALUE}|(?:(?:Bearer|Basic|Token)\s+)?{_VALUE}+)',
         re.I)),
 )
 _NOTICE = ("Documento per uso interno: non pubblicarlo né inoltrarlo fuori dall'organizzazione. È una copia statica "

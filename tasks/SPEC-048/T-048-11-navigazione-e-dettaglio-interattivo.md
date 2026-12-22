@@ -72,3 +72,4 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 - 2026-12-22T08:53Z — and5irons/worker04811@andferriw2 — deliver 1ff7beae76e9ca8d77c19323a57927c008290c48 — owner and5irons/worker04811@andferriw2 — tests/test-impact-controls.sh (static + logica JS con node), test-impact-scene/page, cmp copie scaffold: ok; verifica UI solo statica + smoke Chrome headless locale non allegato; runtime completo a T-048-17 — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=118450
 - 2026-12-22T08:58Z — and5irons/reviewer04811@andferriw2 — review changes 1ff7beae76e9ca8d77c19323a57927c008290c48 — giro 1 — revisore and5irons/reviewer04811@andferriw2 — reviews/T-048-11/round-1.json — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=387697
 - 2026-12-22T08:58Z — and5irons/worker04811@andferriw2 — claim (era changes-requested)
+- 2026-12-22T08:58Z — and5irons/worker04811@andferriw2 — preflight ok: git python3

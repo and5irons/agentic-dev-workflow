@@ -2,12 +2,12 @@
 id: T-048-22
 spec: SPEC-048
 title: Correzioni collaudo browser: larghezza ridotta, conteggi filtrati e link offline
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: and5irons/worker04822@andferriw2
+claimed_at: 2026-12-22T15:43Z
+branch: task/T-048-22-correzioni-collaudo-browser-larghezza-ri
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-048-17
@@ -59,3 +59,4 @@ Esito atteso: codice 0 e riscontro documentato dei criteri.
 Fuori perimetro e già dichiarati come limiti noti: D-2 (scena molto piccola a viewport stretto), D-3 (scostamenti estetici), D-6 (colonne del PDF). Aggiungere al documento di collaudo non è richiesto; registrare nel referto SHA, comandi ed esiti. Verifica di blocco comune: T-048-21.
 
 ## Log
+- 2026-12-22T15:43Z — and5irons/worker04822@andferriw2 — claim (era todo)

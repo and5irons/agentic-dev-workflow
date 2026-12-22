@@ -31,7 +31,7 @@ credit_source: estimated
 usage_breakdown: worker|claude-sonnet-5.5|96487|2156043|0.6797|2|0
 review_report: reviews/T-048-18/round-3.json
 review_model: claude-opus-5-6
-authorized_review_round: 
+authorized_review_round: 4
 ---
 
 # T-048-18 — Guida operativa e piano post release
@@ -82,3 +82,4 @@ Ripercorrere la guida su una fixture e revisionare a tavolino la procedura ester
 - 2026-12-22T20:10Z — andrea/orchestratore@cloud — deliver ea3d037375a7678c89fe468f412e93263b15364b — owner andrea/worker04818@cloud — Giro 3 (autorizzato da Andrea), solo doc: configurazioni = solo .json, YAML nei limiti, 503 finche non si apre la dashboard, simbolo ? chiarito. Ramo allineato a develop. git diff --check, test-doc-graphify-multirepo, test-impact-install, test-impact-isolation ok. — persona=andrea — membro=n/d — modello=claude-opus-5-6
 - 2026-12-22T20:15Z — andrea/orchestratore@cloud — review changes ea3d037375a7678c89fe468f412e93263b15364b — giro 3 — revisore revisore-indipendente/claude-opus-5-6 — reviews/T-048-18/round-3.json — persona=revisore-indipendente/claude-opus-5-6 — membro=n/d — modello=claude-opus-5-6
 - 2026-12-22T20:15Z — andrea/orchestratore@cloud — escalation: serve una decisione umana per un nuovo giro
+- 2026-12-22T20:40Z — andrea — decisione umana: autorizzato giro 4 — Andrea autorizza in chat i giri necessari fino alle 21:59 del 22/12, solo correzioni di testo (registrato da Claude)

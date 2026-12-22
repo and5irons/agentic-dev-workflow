@@ -15,7 +15,7 @@ walden_feature:
 
 # SPEC-043 — Dashboard versione factory e gate di qualita del codice in revisione
 
-Origine: evoluzione per la release **0.7.1** nata dall'uso reale su un progetto multi-repo (`SPEC-000` / `T-000-01` → `SPEC-012`), dove un task con tutti gli `AC-*` funzionali verdi ha superato la review indipendente nonostante stato mutabile sparso, logica duplicata, dead code e mix reattivo/imperativo. Inoltre, dalla Postazione deve essere sempre visibile la versione della factory in uso.
+Origine: evoluzione per la release **0.7.1** nata dall'uso reale su un progetto multi-repo, dove un task con tutti gli `AC-*` funzionali verdi ha superato la review indipendente nonostante stato mutabile sparso, logica duplicata, dead code e mix reattivo/imperativo. Inoltre, dalla Postazione deve essere sempre visibile la versione della factory in uso.
 
 ## 1. Requisito funzionale
 

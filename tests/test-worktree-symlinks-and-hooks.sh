@@ -227,7 +227,7 @@ CFG
   # - T-000-01: android (ha BRANCH_RELEASE_android=release) -> nessun avviso
   # - T-000-02: ios (senza BRANCH_RELEASE_ios e senza base_branch:) -> avviso guidato
   # - T-000-03: ios (senza BRANCH_RELEASE_ios ma CON base_branch:/merge_into: espliciti) -> nessun avviso
-  bash tools/task.sh new-spec "Hotfix un progetto multi-repo" --type hotfix >/dev/null
+  bash tools/task.sh new-spec "Hotfix esempio" --type hotfix >/dev/null
   bash tools/task.sh new-task SPEC-000 "Fix Android" >/dev/null
   bash tools/task.sh new-task SPEC-000 "Fix iOS senza release" >/dev/null
   bash tools/task.sh new-task SPEC-000 "Fix iOS con override" >/dev/null

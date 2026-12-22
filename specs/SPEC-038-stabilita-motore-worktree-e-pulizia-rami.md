@@ -12,7 +12,7 @@ lane_branch:
 
 # SPEC-038 — Stabilità motore v0.6.2: sync_base, pulizia worktree/rami, hook, gate fattibilità test e graphify gitignore
 
-Origine: prima prova reale multi-repo su un progetto multi-repo (`v0.6.1`, `SPEC-000` hotfix `TKT-1234`), insieme ai rilievi operativi emersi in parallelo su `v0.6.1`.
+Origine: prima prova reale multi-repo su un progetto multi-repo (`v0.6.1`), insieme ai rilievi operativi emersi in parallelo su `v0.6.1`.
 
 ## 1. Requisito funzionale
 

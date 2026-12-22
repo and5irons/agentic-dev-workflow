@@ -109,10 +109,10 @@ for bad_url in (
     assert bad_page.count('class="pill ext-id mono"') >= 3, bad_url
 
 # Caratteri pericolosi in external_id vengono quotati nell'URL ed HTML-escapati nel testo
-xss_id = 'TKT-1234"<script>alert(1)</script>'
+xss_id = 'TKT-1"<script>alert(1)</script>'
 safe_page = bv.render_page([make_entry(ext_url="https://tickets.example.com/browse/{id}", spec_ext=xss_id, task_ext=xss_id)], 20)
 assert "<script" not in safe_page.replace('<script src="/board.js" defer></script>', "").lower()
-assert 'href="https://tickets.example.com/browse/TKT-1234%22%3Cscript%3Ealert%281%29%3C%2Fscript%3E"' in safe_page
+assert 'href="https://tickets.example.com/browse/TKT-1%22%3Cscript%3Ealert%281%29%3C%2Fscript%3E"' in safe_page
 assert "&lt;script&gt;alert(1)&lt;/script&gt;" in safe_page
 PY
 

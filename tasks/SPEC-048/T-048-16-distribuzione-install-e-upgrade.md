@@ -6,7 +6,7 @@ status: in-review
 owner: and5irons/worker04816@andferriw2
 claimed_at: 2026-12-22T11:01Z
 branch: task/T-048-16-distribuzione-install-e-upgrade
-delivered_commit: 5453a9ce0d225d8570cd282476ba66bef1e4af6d
+delivered_commit: ecdda5da7bb87b02f1c4f0195b46e1368c3dd9e1
 approved_commit: 
 review_round:
 criteria_format: ids

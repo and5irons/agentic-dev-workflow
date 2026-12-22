@@ -441,6 +441,9 @@ def load_sources(folder, board: dict, spec_id: str, *, deadline=None) -> Sources
     for row in tasks:
         tid = row['id']
         row = copy(row)
+        # Rami già risolti dalla dashboard (merge_into è una lista): qui conta solo il front matter versionato.
+        for derived in ('base_branch', 'merge_into'):
+            row.pop(derived, None)
         if not isinstance(row.get('files', []), list):
             raise SourceError('elenco file non valido')
         for path in row.get('files', []):

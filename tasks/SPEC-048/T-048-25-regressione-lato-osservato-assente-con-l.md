@@ -2,7 +2,7 @@
 id: T-048-25
 spec: SPEC-048
 title: Regressione: lato osservato assente con la dashboard reale
-status: in-review
+status: done
 owner: andrea/worker04825@cloud
 claimed_at: 2026-12-22T20:35Z
 branch: task/T-048-25-regressione-lato-osservato-assente-con-l
@@ -64,3 +64,4 @@ Riprodotto su SPEC-048 di questo repository: 98 occorrenze di «destinazione non
 - 2026-12-22T20:35Z — andrea/worker04825@cloud — preflight ok: git python3
 - 2026-12-22T20:39Z — andrea/orchestratore@cloud — deliver 9bc6d4758f52837aa44da4d87258a2cd0924339d — owner andrea/worker04825@cloud — impact_sources ignora base_branch/merge_into risolti dalla dashboard. test-impact-board nuovo: rosso senza la correzione, verde con. impact-diff/sources/snapshot/route/install ok. Su SPEC-048 reale sparisce 'destinazione non valida'; in ambiente cloud carico (2 core) la pagina supera gli 8 s e risponde 504: da misurare sul Mac. — persona=andrea — membro=n/d — modello=claude-opus-5-6
 - 2026-12-22T20:42Z — andrea/orchestratore@cloud — review approve 9bc6d4758f52837aa44da4d87258a2cd0924339d — giro 1 — revisore revisore-indipendente/claude-opus-5-6 — reviews/T-048-25/round-1.json — persona=revisore-indipendente/claude-opus-5-6 — membro=n/d — modello=claude-opus-5-6
+- 2026-12-22T20:42Z — andrea/worker04825@cloud — done

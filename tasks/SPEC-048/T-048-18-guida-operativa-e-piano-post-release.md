@@ -31,6 +31,7 @@ credit_source: estimated
 usage_breakdown: worker|claude-sonnet-5.5|96487|2156043|0.6797|2|0
 review_report: reviews/T-048-18/round-2.json
 review_model: claude-opus-5-6
+authorized_review_round: 3
 ---
 
 # T-048-18 — Guida operativa e piano post release
@@ -75,3 +76,4 @@ Ripercorrere la guida su una fixture e revisionare a tavolino la procedura ester
 - 2026-12-22T16:18Z — and5irons/worker04818@andferriw2 — deliver 624a5a33a4b0394085726230c8f8e14fa8f727d1 — owner and5irons/worker04818@andferriw2 — Giro 2, solo doc: ritorno alla dashboard in cima, creato da script solo con JavaScript su http/https; HTML autonomo = sorgente di /impact salvato con curl (verificato: file riaperto da file:// in Chrome senza link; DOM salvato da http con link); limite aggiunto in sez. 10. Ramo allineato a develop. git diff --check, task.sh check, test-doc-graphify-multirepo/impact-install/impact-isolation ok. — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=28732
 - 2026-12-22T20:07Z — andrea/orchestratore@cloud — review changes 624a5a33a4b0394085726230c8f8e14fa8f727d1 — giro 2 — revisore revisore-indipendente/claude-opus-5-6 — reviews/T-048-18/round-2.json — persona=revisore-indipendente/claude-opus-5-6 — membro=n/d — modello=claude-opus-5-6
 - 2026-12-22T20:07Z — andrea/orchestratore@cloud — escalation: serve una decisione umana per un nuovo giro
+- 2026-12-22T20:08Z — andrea — decisione umana: autorizzato giro 3 — Andrea autorizza in chat il terzo giro (registrato da Claude): correzione della riga sulle configurazioni, solo .json

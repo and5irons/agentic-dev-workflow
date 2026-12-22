@@ -78,3 +78,4 @@ Ripercorrere la guida su una fixture e revisionare a tavolino la procedura ester
 - 2026-12-22T20:07Z — andrea/orchestratore@cloud — escalation: serve una decisione umana per un nuovo giro
 - 2026-12-22T20:08Z — andrea — decisione umana: autorizzato giro 3 — Andrea autorizza in chat il terzo giro (registrato da Claude): correzione della riga sulle configurazioni, solo .json
 - 2026-12-22T20:08Z — andrea/worker04818@cloud — claim (era changes-requested)
+- 2026-12-22T20:08Z — andrea/worker04818@cloud — preflight ok: git python3

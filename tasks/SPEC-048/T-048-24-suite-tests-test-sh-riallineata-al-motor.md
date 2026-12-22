@@ -58,6 +58,11 @@ Esito atteso: codice 0 e zero controlli falliti.
 ## Note
 Fallimenti preesistenti, già annotati nella consegna di T-048-18 (609 ok, 104 falliti su macOS) e riprodotti su Linux. Le modifiche al motore sono fuori perimetro.
 
+Stato al 22/12 21:57, SHA 4dc635b: 94 dei 104 fallimenti risolti (misura per sezioni), 10 attesi. Suite intera interrotta per orario senza arrivare alla fine.
+- 7 nella sezione hub: con `REPOS` e `PUSH=1` `new-task` crea il task senza `repo:` e l'hook lo rifiuta, senza un'opzione per indicarlo. Difetto del motore, fuori perimetro di SPEC-048: serve una decisione.
+- 1 nella guida: `scaffold/common/AGENTIC.md` riga 119 usa `bash install.sh` invece del percorso del repository del flusso.
+- 2 sulle PR (`rm: command not found`): probabile effetto dell'ambiente cloud, da rilanciare sul Mac.
+
 ## Log
 - 2026-12-22T20:34Z — andrea/worker04824@cloud — claim (era todo)
 - 2026-12-22T20:34Z — andrea/worker04824@cloud — preflight ok: git python3

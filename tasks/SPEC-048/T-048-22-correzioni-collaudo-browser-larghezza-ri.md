@@ -60,3 +60,4 @@ Fuori perimetro e già dichiarati come limiti noti: D-2 (scena molto piccola a v
 
 ## Log
 - 2026-12-22T15:43Z — and5irons/worker04822@andferriw2 — claim (era todo)
+- 2026-12-22T15:43Z — and5irons/worker04822@andferriw2 — preflight ok: git python3

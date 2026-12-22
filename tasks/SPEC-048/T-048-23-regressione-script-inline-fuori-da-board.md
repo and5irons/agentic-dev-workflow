@@ -2,11 +2,11 @@
 id: T-048-23
 spec: SPEC-048
 title: Regressione: script inline fuori da board-view.py e bytecode fuori dal repository
-status: in-progress
+status: in-review
 owner: andrea/worker04823@cloud
 claimed_at: 2026-12-22T20:12Z
 branch: task/T-048-23-regressione-script-inline-fuori-da-board
-delivered_commit:
+delivered_commit: dc749ee6450b90d6379a34f0bd472ba0821c9701
 approved_commit: 
 review_round:
 criteria_format: ids
@@ -20,6 +20,9 @@ external_id:
 walden_feature:
 walden_task:
 created_at: 2026-12-22T20:11Z
+review_mode: report
+delivery_base: e707e0e67e3192360edd192877dae082b4041311
+model: claude-opus-5-6
 ---
 
 # T-048-23 — Regressione: script inline fuori da board-view.py e bytecode fuori dal repository
@@ -59,3 +62,4 @@ Regressione emersa eseguendo in anticipo le suite di T-048-21 su `develop` 5019f
 ## Log
 - 2026-12-22T20:12Z — andrea/worker04823@cloud — claim (era todo)
 - 2026-12-22T20:12Z — andrea/worker04823@cloud — preflight ok: git python3
+- 2026-12-22T20:15Z — andrea/orchestratore@cloud — deliver dc749ee6450b90d6379a34f0bd472ba0821c9701 — owner andrea/worker04823@cloud — Script spostato in impact_export.with_dashboard_return, test-board-sdd 13 ok senza modifiche al test; impact-route/export/responsive/install/isolation/print ok; .pyc rimosso e ignorato; copie scaffold identiche. — persona=andrea — membro=n/d — modello=claude-opus-5-6

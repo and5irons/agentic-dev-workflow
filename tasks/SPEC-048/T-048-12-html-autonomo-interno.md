@@ -2,12 +2,12 @@
 id: T-048-12
 spec: SPEC-048
 title: HTML autonomo interno
-status: in-review
+status: changes-requested
 owner: and5irons/worker04812@andferriw2
 claimed_at: 2026-12-22T09:23Z
 branch: task/T-048-12-html-autonomo-interno
 delivered_commit: aaa32dd55b1f7360cf722e0768dac00665409f48
-approved_commit: aaa32dd55b1f7360cf722e0768dac00665409f48
+approved_commit: 
 review_round: 3
 criteria_format: ids
 depends_on: T-048-11
@@ -91,3 +91,4 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 - 2026-12-22T09:23Z — and5irons/worker04812@andferriw2 — preflight ok: git python3
 - 2026-12-22T09:25Z — and5irons/worker04812@andferriw2 — deliver aaa32dd55b1f7360cf722e0768dac00665409f48 — owner and5irons/worker04812@andferriw2 — Rilavorazione giro 2: omissione credenziali tolleranti alle virgolette (&quot; &#x27; &#39; &#34;, letterali e JSON-escapate, valori quotati con spazi) in un solo passaggio sul documento finale; SECRET_KEY/AWS_SECRET_ACCESS_KEY; lookbehind _START e escape JSON (\n,\u003e) anche per [indirizzo omesso]. Test: forme .env/YAML/JSON con e senza virgolette (HTML e JSON), markup/JSON/script intatti, end-to-end. Prove: IMPACT_REQUIRE_NODE=1 test-impact-export, controls, scene, page, cmp export/controls/scene/page con scaffold: ok. — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=43119
 - 2026-12-22T09:29Z — and5irons/reviewer04812@andferriw2 — review approve aaa32dd55b1f7360cf722e0768dac00665409f48 — giro 3 — revisore and5irons/reviewer04812c@andferriw2 — reviews/T-048-12/round-3.json — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=152461
+- 2026-12-22T10:08Z — and5irons/worker04812@andferriw2 — escalation: consegna superata e budget di revisione esaurito

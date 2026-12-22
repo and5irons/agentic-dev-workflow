@@ -2,11 +2,11 @@
 id: T-048-12
 spec: SPEC-048
 title: HTML autonomo interno
-status: changes-requested
+status: in-progress
 owner: and5irons/worker04812@andferriw2
-claimed_at: 2026-12-22T09:23Z
+claimed_at: 2026-12-22T10:09Z
 branch: task/T-048-12-html-autonomo-interno
-delivered_commit: aaa32dd55b1f7360cf722e0768dac00665409f48
+delivered_commit: 
 approved_commit: 
 review_round: 3
 criteria_format: ids
@@ -93,3 +93,4 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 - 2026-12-22T09:29Z — and5irons/reviewer04812@andferriw2 — review approve aaa32dd55b1f7360cf722e0768dac00665409f48 — giro 3 — revisore and5irons/reviewer04812c@andferriw2 — reviews/T-048-12/round-3.json — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=152461
 - 2026-12-22T10:08Z — and5irons/worker04812@andferriw2 — escalation: consegna superata e budget di revisione esaurito
 - 2026-12-22T10:08Z — and5irons@andferriw2 — decisione umana: autorizzato giro 4 — Giro 4 autorizzato (ultimo): l'utente ha preapprovato fino a 4 giri per task su SPEC-048. Il codice e' approvato al giro 3; il commit di pulizia (rimozione .pyc, file task ripristinato) richiede una nuova consegna da rivedere.
+- 2026-12-22T10:09Z — and5irons/worker04812@andferriw2 — claim (era changes-requested)

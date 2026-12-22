@@ -2,11 +2,11 @@
 id: T-048-18
 spec: SPEC-048
 title: Guida operativa e piano post release
-status: changes-requested
+status: in-progress
 owner: andrea/worker04818@cloud
-claimed_at: 2026-12-22T20:08Z
+claimed_at: 2026-12-22T20:40Z
 branch: task/T-048-18-guida-operativa-e-piano-post-release
-delivered_commit: ea3d037375a7678c89fe468f412e93263b15364b
+delivered_commit: 
 approved_commit: 
 review_round: 3
 criteria_format: ids
@@ -83,3 +83,4 @@ Ripercorrere la guida su una fixture e revisionare a tavolino la procedura ester
 - 2026-12-22T20:15Z — andrea/orchestratore@cloud — review changes ea3d037375a7678c89fe468f412e93263b15364b — giro 3 — revisore revisore-indipendente/claude-opus-5-6 — reviews/T-048-18/round-3.json — persona=revisore-indipendente/claude-opus-5-6 — membro=n/d — modello=claude-opus-5-6
 - 2026-12-22T20:15Z — andrea/orchestratore@cloud — escalation: serve una decisione umana per un nuovo giro
 - 2026-12-22T20:40Z — andrea — decisione umana: autorizzato giro 4 — Andrea autorizza in chat i giri necessari fino alle 21:59 del 22/12, solo correzioni di testo (registrato da Claude)
+- 2026-12-22T20:40Z — andrea/worker04818@cloud — claim (era changes-requested)

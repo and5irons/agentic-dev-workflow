@@ -2,6 +2,15 @@
 
 Elenco sintetico di ciò che è stato migliorato in ogni release, con una frase per ogni novità (per il dettaglio tecnico completo vedi [CHANGELOG.md](CHANGELOG.md)).
 
+## v0.7.7
+
+- **Impact Explorer 3D**: ogni spec della dashboard ha un link che apre, su richiesta e in sola lettura, una pagina con scena isometrica e tabelle equivalenti su piano, stato attuale e impatto fino a classi, configurazioni e prove.
+- **Quattro periodi a confronto**: Freeze (ricostruito dalla storia Git), Stato attuale, Confronto e Consuntivo (solo a spec chiusa); un dato mancante è `n/d` con il motivo, mai zero.
+- **Esportazioni a uso interno**: documento HTML autonomo, PNG e stampa PDF della vista filtrata, con credenziali, indirizzi e percorsi assoluti omessi.
+- **Installazione e aggiornamento senza migrazioni**: `install.sh` e `install.sh --update` distribuiscono i moduli `tools/impact_*.py`; nessuna chiave, CLI, rete o dipendenza nuova.
+- **Guida dedicata**: [docs/impact-explorer.md](docs/impact-explorer.md) descrive uso, consultazione isolata di un progetto osservato e limiti noti.
+- **Prototipo separato `tools/task-auto.sh`**: lancia modelli gratuiti con verifica automatica; è nei sorgenti ma non fa parte dell'Explorer, non è collegato a `task.sh` e `install.sh` non lo distribuisce.
+
 ## v0.7.6
 
 - **Raccolta ricorsiva consumi subagenti Pi**: `task.sh` somma i log dei subagenti `pi-subagents` (worker, reviewer con modelli diversi e tentativi falliti/in timeout) senza doppi conteggi ed espone `usage_breakdown` in `board --json`.

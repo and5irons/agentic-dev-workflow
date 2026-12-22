@@ -55,3 +55,4 @@ Fallimenti preesistenti, già annotati nella consegna di T-048-18 (609 ok, 104 f
 
 ## Log
 - 2026-12-22T20:34Z — andrea/worker04824@cloud — claim (era todo)
+- 2026-12-22T20:34Z — andrea/worker04824@cloud — preflight ok: git python3

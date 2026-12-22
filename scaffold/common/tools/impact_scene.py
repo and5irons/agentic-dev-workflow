@@ -39,6 +39,7 @@ _CHANGE_CODES = {'A': 'added', 'M': 'modified', 'D': 'deleted', 'R': 'renamed'}
 _CHANGE_WORDS = {'planned': 'previsto', 'not_comparable': 'non confrontabile', 'unknown': 'n/d'}
 _PLAN_WORDS = page._ROW_STATUS
 _STAGE_FILL = {'delivered': 1, 'approved': 2, 'integrated': 3}
+SVG_NAMESPACE = ' xmlns="http://www.w3.org/2000/svg"'  # attributo dell'<svg> radice; l'export lo toglie dall'HTML
 _PLANES = (('moduli', 'Moduli (raggruppamento da percorso)'), ('componenti', 'Componenti'),
            ('configurazioni', 'Configurazioni'))
 
@@ -220,7 +221,8 @@ def _legend(model, project_name, y):
     period = page._PERIODS['done' if comparison.period == 'done' else 'current']
     lines = ['Legenda',
              'Modifica (segno sul blocco): + aggiunto \u00b7 ~ modificato \u00b7 \u2212 eliminato (bordo tratteggiato) '
-             '\u00b7 \u2194 rinominato \u00b7 \u25cb previsto, non ancora riscontrato (contorno puntinato) '
+             '\u00b7 \u2194 rinominato',
+             'Piano (segno sul blocco): \u25cb previsto, non ancora riscontrato (contorno puntinato) '
              '\u00b7 ? non confrontabile, dato sconosciuto (contorno a tratto e punto)',
              'Altri segni: il punto indica una modifica n/d \u00b7 \u03a3 gruppo di elementi, con i conteggi nell\'etichetta',
              'Piano (nel testo): riscontrato \u00b7 fuori piano = presente ma non previsto \u00b7 non ancora riscontrato '
@@ -271,13 +273,23 @@ def _connectors(model, items, anchors, module_of, placed):
     return ''.join(lines)
 
 
-def render_scene(model: Snapshot, *, project_name: str) -> str:
-    items = _items(model)
+def _plane_blocks(items):
     configurations = [i for i in items if i.fact.kind == 'configuration']
     components = [i for i in items if i.fact.kind != 'configuration']
-    planes = {'moduli': _blocks(items, (_module, _repo)),
-              'componenti': _blocks(components, (None, _module, _repo)),
-              'configurazioni': _blocks(configurations, (None, _module, _repo))}
+    return {'moduli': _blocks(items, (_module, _repo)),
+            'componenti': _blocks(components, (None, _module, _repo)),
+            'configurazioni': _blocks(configurations, (None, _module, _repo))}
+
+
+def present_planes(model: Snapshot) -> dict:
+    """Piani realmente disegnati dalla scena per questo modello: identificatore -> titolo."""
+    blocks = _plane_blocks(_items(model))
+    return {plane: title for plane, title in _PLANES if blocks[plane]}
+
+
+def render_scene(model: Snapshot, *, project_name: str) -> str:
+    items = _items(model)
+    planes = _plane_blocks(items)
     drawing, blocks, anchors, module_of, placed, y = [], [], {}, {}, {}, 0
     for plane, title in _PLANES:
         if not planes[plane]:
@@ -296,7 +308,7 @@ def render_scene(model: Snapshot, *, project_name: str) -> str:
         drawing.append(f'<text x="16" y="{_HEAD}">Nessun elemento da rappresentare: la tabella riporta i limiti.</text>')
         y = _BAND_MIN // 2
     legend, bottom = _legend(model, project_name, y)
-    return (f'<svg class="ie-scene" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {_WIDTH} {bottom + 16}" role="group" aria-labelledby="ie-scene-title">'
+    return (f'<svg class="ie-scene"{SVG_NAMESPACE} viewBox="0 0 {_WIDTH} {bottom + 16}" role="group" aria-labelledby="ie-scene-title">'
             '<title id="ie-scene-title">Scena isometrica a piani dell\'impatto</title>'
             f'<style>{_STYLE}</style>'
             '<defs><marker id="ie-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" '

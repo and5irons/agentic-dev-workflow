@@ -2,7 +2,7 @@
 id: T-048-12
 spec: SPEC-048
 title: HTML autonomo interno
-status: in-review
+status: done
 owner: and5irons/worker04812@andferriw2
 claimed_at: 2026-12-22T10:09Z
 branch: task/T-048-12-html-autonomo-interno
@@ -96,3 +96,4 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 - 2026-12-22T10:09Z — and5irons/worker04812@andferriw2 — claim (era changes-requested)
 - 2026-12-22T10:09Z — and5irons/worker04812@andferriw2 — deliver f1e96677e0c5a94b7c99f7ce3ef94095d7227662 — owner and5irons/worker04812@andferriw2 — Giro 4: pulizia, rimossi .pyc e ripristinato file task sul ramo; nessuna modifica funzionale. Prove: export (IMPACT_REQUIRE_NODE=1), controls, scene, page, cmp scaffold ok. — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=1953
 - 2026-12-22T10:11Z — and5irons/reviewer04812@andferriw2 — review approve f1e96677e0c5a94b7c99f7ce3ef94095d7227662 — giro 4 — revisore and5irons/reviewer04812@andferriw2 — reviews/T-048-12/round-4.json — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=41367
+- 2026-12-22T10:11Z — and5irons/worker04812@andferriw2 — done

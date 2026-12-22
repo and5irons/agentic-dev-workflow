@@ -249,6 +249,9 @@ with TemporaryDirectory() as folder:
                  model.comparison.revision, SID, 'Attenzione', 'Limiti'):
         assert word in legend, word
     assert float(parsed.root.find("g[@class='ie-legend']/text[2]").get('y')) > max(centers)
+    # Ogni riga entra nel viewBox fisso (1200 px a 12px, circa 6 px per carattere): nessuna voce tagliata.
+    long = [t for t in (''.join(e.itertext()) for e in parsed.root.findall("g[@class='ie-legend']/text")) if len(t) > 170]
+    assert not long, long
 
     # Connettori diretti: appartenenza al modulo; relazioni tecniche solo tra blocchi presenti.
     contain = parsed.lines('line', 'ie-contain')

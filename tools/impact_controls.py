@@ -30,6 +30,7 @@ else:
     from impact_snapshot import Snapshot
 
 _STAGE_WORDS = {**page._STAGES, 'none': 'nessuno'}
+_CHANGE_WORDS = {code: page._VALUES.get(code) or scene._CHANGE_WORDS[code] for code in scene._GLYPHS}
 _VIEWS = (('all', 'Confronto'), ('plan', page._PERIODS['freeze']))
 
 STYLE = '''
@@ -37,6 +38,7 @@ STYLE = '''
 .ie-off{display:none!important}
 .ie-toolbar{display:flex;flex-wrap:wrap;gap:.5rem 1.25rem;align-items:end;margin:.5rem 0}
 .ie-toolbar>div,.ie-field{display:flex;flex-wrap:wrap;gap:.25rem .5rem;align-items:center}
+.ie-field,.ie-toolbar select{max-width:100%}
 .ie-toolbar button,.ie-toolbar select,.ie-panel button{font:inherit;color:#e8eefc;background:#14224a;border:1px solid #6f82b8;
 border-radius:.25rem;padding:.3rem .7rem}
 .ie-toolbar button[aria-pressed=true]{background:#26407f;border-color:#ffd166;font-weight:700}
@@ -155,16 +157,35 @@ SCRIPT = r'''
     return out;
   }
 
-  // Livelli visibili impilati senza vuoti: spostamento verticale per livello e per legenda.
-  function layout(layers, state) {
+  // Livelli visibili impilati senza vuoti: spostamento verticale per livello e per legenda. Con planes
+  // (identificatori dei piani con elementi mostrati) un piano senza elementi non occupa spazio.
+  function layout(layers, state, planes) {
     var offsets = {}, cursor = layers.length ? layers[0].top : 0;
     layers.forEach(function (layer) {
-      if (state.layer && layer.plane !== state.layer) return;
+      if ((state.layer && layer.plane !== state.layer) || (planes && planes.indexOf(layer.plane) < 0)) return;
       offsets[layer.plane] = cursor - layer.top;
       cursor += layer.height;
     });
     var last = layers[layers.length - 1];
     return {offsets: offsets, legend: last ? cursor - (last.top + last.height) : 0};
+  }
+
+  function elements(count) { return count + (count === 1 ? ' elemento' : ' elementi'); }
+
+  // «n parola» per ogni codice, in ordine di codice, come le etichette della scena generate dal server;
+  // senza words il codice è già la parola.
+  function counted(rows, field, words) {
+    var counts = {};
+    rows.forEach(function (row) { counts[row[field]] = (counts[row[field]] || 0) + 1; });
+    return Object.keys(counts).sort().map(function (code) { return counts[code] + ' ' + (words ? words[code] : code); }).join(', ');
+  }
+
+  // Le quattro righe di un blocco di gruppo ricalcolate sugli elementi mostrati; title è la prima riga originale.
+  function groupLines(title, rows, words) {
+    return [title.replace(/ \u2014 \d+ elementi?$/, '') + ' \u2014 ' + elements(rows.length),
+      'Modifiche: ' + counted(rows, 'change', words.change),
+      'Avanzamento: ' + counted(rows, 'stage', words.stage) + ' \u00b7 Piano: ' + counted(rows, 'status', words.status),
+      'Criticit\u00e0: ' + counted(rows, 'criticality')];
   }
 
   function start() {
@@ -184,10 +205,12 @@ SCRIPT = r'''
     data.rows.forEach(function (r) { rowById[r.id] = r; });
     var layers = Array.from(svg.querySelectorAll('g.ie-layer')).map(function (g) {
       return {plane: g.dataset.plane, label: g.dataset.label, top: Number(g.dataset.top),
-              height: Number(g.dataset.height), node: g};
+              height: Number(g.dataset.height), node: g, heading: g.querySelector('text.ie-heading')};
     });
     var blocks = Array.from(svg.querySelectorAll('a.ie-block')).map(function (a) {
-      return {id: a.id, plane: a.dataset.plane, label: a.dataset.label, rows: a.dataset.rows.split(' '), node: a};
+      var texts = Array.from(a.children).filter(function (n) { return n.localName === 'text' && !n.classList.contains('ie-badge-sign'); });
+      return {id: a.id, plane: a.dataset.plane, label: a.dataset.label, rows: a.dataset.rows.split(' '), node: a,
+              texts: texts, title: a.querySelector('title'), original: texts.map(function (n) { return n.textContent; })};
     });
     var lines = Array.from(svg.querySelectorAll('line[data-from]')).map(function (l) {
       return {from: l.dataset.from, to: l.dataset.to, plane: l.dataset.plane || '', node: l};
@@ -300,7 +323,15 @@ SCRIPT = r'''
         tr.classList.toggle('ie-selected-row', focusRows.has(row.id));
         if (focusRows.has(row.id)) link.setAttribute('aria-current', 'true'); else link.removeAttribute('aria-current');
       });
+      var inPlane = {};
       blocks.forEach(function (b) {
+        var rows = shownBlocks.has(b.id) ? b.rows.filter(function (id) { return shownRows.has(id); }) : [];
+        inPlane[b.plane] = (inPlane[b.plane] || 0) + rows.length;
+        // Conteggi in scena (e quindi in PNG e stampa) uguali agli elementi mostrati; un blocco intero resta com'è.
+        var lines = rows.length && rows.length < b.rows.length
+          ? groupLines(b.original[0], rows.map(function (id) { return rowById[id]; }), data.words) : b.original;
+        b.texts.forEach(function (node, i) { node.textContent = lines[i]; });
+        b.title.textContent = lines.join(' | ');
         b.node.classList.toggle('ie-off', !shownBlocks.has(b.id));
         b.node.classList.toggle('ie-selected', selected.has(b.id));
         b.node.classList.toggle('ie-related', related.has(b.id));
@@ -312,12 +343,14 @@ SCRIPT = r'''
         l.node.classList.toggle('ie-related-line', drawn.has(i));
       });
       svg.classList.toggle('ie-has-focus', !!state.selected);
-      var place = layout(layers, state);
+      var occupied = layers.filter(function (l) { return inPlane[l.plane]; }).map(function (l) { return l.plane; });
+      var place = layout(layers, state, occupied);
       function move(node, dy) {
         if (dy) node.setAttribute('transform', 'translate(0 ' + dy + ')'); else node.removeAttribute('transform');
       }
       layers.forEach(function (l) {
-        l.node.classList.toggle('ie-off', !!state.layer && l.plane !== state.layer);
+        l.node.classList.toggle('ie-off', occupied.indexOf(l.plane) < 0);
+        l.heading.textContent = l.label + ' \u2014 ' + elements(inPlane[l.plane] || 0);
         move(l.node, place.offsets[l.plane] || 0);
       });
       blocks.forEach(function (b) { move(b.node, place.offsets[b.plane] || 0); });
@@ -422,7 +455,7 @@ def _data(model):
         identity = fact.identity
         rows.append({'id': f'confronto-{number}', 'label': f'{identity.repo}:{scene._name(identity)}',
                      'repo': identity.repo, 'status': row.status, 'stage': row.stage or 'none',
-                     'criticality': criticality.label, 'planned': row.planned is not None,
+                     'criticality': criticality.label, 'change': scene._change(row), 'planned': row.planned is not None,
                      'observed': row.observed is not None, 'tasks': list(fact.tasks)})
     proofs = {}
     for number, check in enumerate(page._evidence_checks(model), 1):
@@ -432,7 +465,7 @@ def _data(model):
         for task in check.tasks:
             proofs.setdefault(task, []).append({'id': f'prove-{number}', 'label': label})
     return {'rows': rows, 'proofs': proofs,
-            'words': {'status': page._ROW_STATUS, 'stage': _STAGE_WORDS}}
+            'words': {'status': page._ROW_STATUS, 'stage': _STAGE_WORDS, 'change': _CHANGE_WORDS}}
 
 
 def _select(ident, label, name, options):

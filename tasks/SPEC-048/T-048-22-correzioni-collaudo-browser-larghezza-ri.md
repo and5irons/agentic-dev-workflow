@@ -2,7 +2,7 @@
 id: T-048-22
 spec: SPEC-048
 title: Correzioni collaudo browser: larghezza ridotta, conteggi filtrati e link offline
-status: in-review
+status: done
 owner: and5irons/worker04822@andferriw2
 claimed_at: 2026-12-22T15:43Z
 branch: task/T-048-22-correzioni-collaudo-browser-larghezza-ri
@@ -23,12 +23,12 @@ created_at: 2026-12-22T15:40Z
 review_mode: report
 delivery_base: 45c6d932fffdf7bbd53d66e18068ac546cb91bc7
 model: claude-sonnet-5.5
-tokens: 144471
-cache_tokens: 3288516
-cost_usd: 1.0363
-credits: 103.63
+tokens: 622503
+cache_tokens: 10782825
+cost_usd: 3.5738
+credits: 357.38
 credit_source: estimated
-usage_breakdown: worker|claude-sonnet-5.5|144471|3288516|1.0363|1|0
+usage_breakdown: worker|claude-sonnet-5.5|622503|10782825|3.5738|4|0
 review_report: reviews/T-048-22/round-1.json
 review_model: claude-sonnet-5.5
 ---
@@ -77,3 +77,4 @@ Fuori perimetro e già dichiarati come limiti noti: D-2 (scena molto piccola a v
 - 2026-12-22T15:44Z — and5irons/worker04822@andferriw2 — preflight ok: git python3
 - 2026-12-22T15:54Z — and5irons/worker04822@andferriw2 — deliver 0c2666cfcedefc0774d120b313bdd6f9992fdfe6 — owner and5irons/worker04822@andferriw2 — Prove in Chrome 159 headless (DevTools): bash tests/test-impact-responsive.sh (36 controlli: 375/320 px senza scorrimento orizzontale, tastiera e tabella, conteggi con filtro in scena/PNG/stampa, file salvato e riaperto a server spento senza link né richieste); test-impact-page, -export, -route, -controls, -print, -install, -isolation, -scene OK; cmp copie scaffold (page, controls, board-view) OK; PDF di stampa invariato (12 pagine, stesso peso) rispetto alla base. Perimetro esteso a board-view.py e test-impact-route.sh per D-5 su approvazione. Fuori perimetro: D-2, D-3, D-6. — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=144471
 - 2026-12-22T15:59Z — Andrea@andferriw2 — review approve 0c2666cfcedefc0774d120b313bdd6f9992fdfe6 — giro 1 — revisore revisore-indipendente/claude-sonnet-5.5 — reviews/T-048-22/round-1.json — persona=revisore-indipendente/claude-sonnet-5.5 — membro=n/d — modello=claude-sonnet-5.5
+- 2026-12-22T16:00Z — and5irons/worker04822@andferriw2 — done — token=478032

@@ -2,12 +2,12 @@
 id: T-048-23
 spec: SPEC-048
 title: Regressione: script inline fuori da board-view.py e bytecode fuori dal repository
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/worker04823@cloud
+claimed_at: 2026-12-22T20:12Z
+branch: task/T-048-23-regressione-script-inline-fuori-da-board
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-048-22
@@ -57,3 +57,4 @@ Esito atteso: codice 0.
 Regressione emersa eseguendo in anticipo le suite di T-048-21 su `develop` 5019f64. Nessun cambio ai requisiti.
 
 ## Log
+- 2026-12-22T20:12Z — andrea/worker04823@cloud — claim (era todo)

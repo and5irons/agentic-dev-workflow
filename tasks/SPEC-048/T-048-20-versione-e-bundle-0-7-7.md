@@ -2,7 +2,7 @@
 id: T-048-20
 spec: SPEC-048
 title: Versione e bundle 0.7.7
-status: in-review
+status: done
 owner: andrea/worker04820@cloud
 claimed_at: 2026-12-22T20:46Z
 branch: task/T-048-20-versione-e-bundle-0-7-7
@@ -66,3 +66,4 @@ Eseguire il confronto con HEAD dopo il commit della prima generazione. Verifica 
 - 2026-12-22T20:46Z — andrea/worker04820@cloud — preflight ok: git python3
 - 2026-12-22T20:47Z — andrea/orchestratore@cloud — deliver 69107344b109f634878d5ff98bfce159b7d723d8 — owner andrea/worker04820@cloud — Tre VERSION a 0.7.7, dist rigenerato due volte identico, nessun task-auto nel bundle, nessun tag. Verifica del task con esito 0; postazione provata. — persona=andrea — membro=n/d — modello=claude-opus-5-6
 - 2026-12-22T20:48Z — andrea/orchestratore@cloud — review approve 69107344b109f634878d5ff98bfce159b7d723d8 — giro 1 — revisore revisore-indipendente/claude-opus-5-6 — reviews/T-048-20/round-1.json — persona=revisore-indipendente/claude-opus-5-6 — membro=n/d — modello=claude-opus-5-6
+- 2026-12-22T20:48Z — andrea/worker04820@cloud — done

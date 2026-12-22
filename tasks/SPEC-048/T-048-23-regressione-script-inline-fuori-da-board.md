@@ -13,7 +13,8 @@ criteria_format: ids
 depends_on: T-048-22
 covers: R6.AC2, R7.AC2
 level: forte
-requires:
+estimate: 30m
+requires: git, python3
 external_spec:
 external_id:
 walden_feature:
@@ -24,27 +25,35 @@ created_at: 2026-12-22T20:11Z
 # T-048-23 — Regressione: script inline fuori da board-view.py e bytecode fuori dal repository
 
 ## Obiettivo
-Una frase: cosa esiste/funziona alla fine di questo task.
+Riportare verde `tests/test-board-sdd.sh`: lo script del ritorno alla dashboard, introdotto da T-048-22, vive nei moduli dell'Explorer e non in `board-view.py`; il bytecode Python entrato per errore esce dal repository.
 
 ## File toccati
-Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri task paralleli; test nuovi in file dedicati.
-- `path/del/file`
+- `tools/board-view.py` e `scaffold/common/tools/board-view.py` (copia identica)
+- `tools/impact_export.py` e `scaffold/common/tools/impact_export.py` (copia identica)
+- `tools/__pycache__/board-view.cpython-315.pyc` (rimozione)
+- `.gitignore`
 
 ## Ambiente richiesto
-Senza `requires:` il task chiede solo git e shell. Altrimenti una riga per capacità, con il motivo:
-- `android-emulator`: es. i test strumentali girano su un AVD.
+- `git`: checkout e revisioni di riferimento.
+- `python3`: pagina e verifiche.
 
 ## Verifica preliminare fattibilità
-Gate obbligatorio pre-implementazione: prima di scrivere codice o consumare token, il worker verifica che build e suite di test richieste dal task siano effettivamente eseguibili nell'ambiente corrente. Se manca la toolchain o un prerequisito bloccante (es. Xcode non aggiornato o SDK assente), si ferma subito e segnala il blocco senza modificare file.
+Prima di modificare file verificare spec congelata, dipendenze, checkout e policy rami. Se manca un prerequisito obbligatorio fermarsi e segnalare il blocco.
 
 ## Livello del modello
-- `forte`: perché serve un modello forte (es. area nuova, scelte di progetto). Scrivi `level: base` se il lavoro è
-  meccanico e i criteri bastano a guidarlo: costa meno token.
+`forte` — tocca la politica CSP e la pagina servita dalla dashboard.
 
 ## Criteri di accettazione
-- [ ] AC-1: Comportamento osservabile da verificare.
-- [ ] AC-2: Build e test passano, nessuna regressione.
+- [ ] AC-1: `board-view.py` non contiene script inline e `tests/test-board-sdd.sh` passa senza modificare il test; la pagina `/impact` conserva il ritorno alla dashboard, la CSP per hash e il documento salvato autonomo.
+- [ ] AC-2: Nessun file `.pyc` o `__pycache__` tracciato e `.gitignore` li esclude; copie `tools/` e `scaffold/common/tools/` identiche; test Impact Explorer senza regressioni.
+
+## Verifica
+```bash
+bash tests/test-board-sdd.sh && bash tests/test-impact-route.sh && bash tests/test-impact-export.sh && bash tests/test-impact-responsive.sh && bash tests/test-impact-install.sh && bash tests/test-impact-isolation.sh && test -z "$(git ls-files | grep -E '__pycache__|[.]pyc$')"
+```
+Esito atteso: codice 0.
 
 ## Note
+Regressione emersa eseguendo in anticipo le suite di T-048-21 su `develop` 5019f64. Nessun cambio ai requisiti.
 
 ## Log

@@ -1,0 +1,45 @@
+{
+  "task": "T-048-09",
+  "round": 1,
+  "sha": "28cf20ed4ebec08fc3cc794323ed654012962d02",
+  "reviewer": "and5irons/reviewer04809@andferriw2",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Prove eseguite dal supervisore su git archive dello SHA, tutte exit 0: bash tests/test-impact-page.sh; cmp tools/impact_page.py scaffold/common/tools/impact_page.py (identici); tests/test-impact-summary.sh; tests/test-impact-snapshot.sh. Il revisore non le ha rilanciate (nessuna shell) e ha letto per intero impact_page.py, la copia scaffold, il test e gli helper impact_snapshot/summary/links/evidence/sources. Verifica UI solo STATICA (ispezione del codice e parser HTML del test), nessun browser e nessuna esecuzione runtime della UI: il collaudo a runtime resta a T-048-17. tools/impact_page.py:71-80,121-205 rende periodi, gerarchia (repo/modulo/percorso/simbolo ordinati), totali, relazioni, criticità, esiti e prove in tabelle server-side senza JavaScript, con valore, unità, qualità, fonte e revisione del Fact e n/d con motivo. tests/test-impact-page.sh verifica riga per riga la corrispondenza con il modello e il caso freeze non disponibile senza zero o scarto inventati. Modello effettivo: claude-sonnet-5.5. Rilievo advisory: i Task dei Totali non sono mostrati (categoria=provenienza-task-persa)."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Stesse prove eseguite dal supervisore, tutte exit 0. Verifica UI solo STATICA (ispezione del codice, CSS e parser HTML del test): nessun browser, nessuna prova runtime di tastiera, focus o larghezza ridotta, demandata a T-048-17. tools/impact_page.py:20,62-64 neutralizza i controlli ed esegue l'escape; nessun dato del modello entra in attributi o CSS; href solo ancore interne. Righe 90-103: id stabile per riga, cella intestazione con ancora focalizzabile, regione scorrevole role=region tabindex=0 con aria-labelledby, viewport e :focus-visible nel CSS, tr:target, skip link, min-width con overflow-x:auto. tests/test-impact-page.sh asserisce questi punti e che HTML ostile (img onerror, script, bidi, NUL) resti testo e che i valori di configurazione non compaiano. Rilievi advisory: nomi dei link-riga non univoci (categoria=nome-link-non-univoco), caption identica per ogni tabella (categoria=caption-generica), copertura bidi/separatori parziale (categoria=escape-bidi-parziale)."
+    }
+  ],
+  "quality_findings": [
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "tools/impact_page.py:97",
+      "evidence": "categoria=nome-link-non-univoco Il testo del link-riga è la prima cella (repo 'hub' ripetuto o il periodo), quindi più tab stop hanno lo stesso nome accessibile. Aggiungere aria-label con riga e percorso, oppure usare il percorso come cella intestazione."
+    },
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "tools/impact_page.py:102",
+      "evidence": "categoria=caption-generica Tutte le tabelle hanno la stessa caption generica e non descrivono la tabella; il nome arriva solo da aria-labelledby sulla regione. Usare una caption specifica per sezione."
+    },
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "tools/impact_page.py:158-165",
+      "evidence": "categoria=provenienza-task-persa La tabella Totali non mostra Fact.tasks. Per i totali aggregati (fonte 'aggregazione per task (stato hub)') impact_snapshot.py:11-12 indica di seguire Fact.tasks nelle prove, ma la pagina non li espone. Aggiungere una colonna Task."
+    },
+    {
+      "severity": "advisory",
+      "category": "duplicazione",
+      "location": "tools/impact_page.py:20,144,159,177,181,192",
+      "evidence": "categoria=escape-bidi-parziale La regex dei controlli non copre U+200E/F, U+061C e U+2028/2029. Inoltre _e(_KINDS.get(k, k)) è ripetuto 6 volte e si può estrarre in un helper. Entrambi sono miglioramenti opzionali."
+    }
+  ],
+  "verdict": "approve"
+}

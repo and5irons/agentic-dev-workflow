@@ -55,3 +55,4 @@ Verifica di blocco comune: T-048-21. Prima di deliver riallineare develop e ripe
 
 ## Log
 - 2026-12-22T11:01Z — and5irons/worker04815@andferriw2 — claim (era todo)
+- 2026-12-22T11:01Z — and5irons/worker04815@andferriw2 — preflight ok: git python3

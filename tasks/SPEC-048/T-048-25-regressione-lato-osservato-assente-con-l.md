@@ -13,7 +13,8 @@ criteria_format: ids
 depends_on: T-048-23
 covers: R2.AC3, R1.AC1
 level: forte
-requires:
+estimate: 30m
+requires: git, python3
 external_spec:
 external_id:
 walden_feature:
@@ -24,27 +25,33 @@ created_at: 2026-12-22T20:34Z
 # T-048-25 — Regressione: lato osservato assente con la dashboard reale
 
 ## Obiettivo
-Una frase: cosa esiste/funziona alla fine di questo task.
+Mostrare il lato osservato anche quando i dati arrivano dalla dashboard reale, che aggiunge ai task `merge_into` come lista già risolta: oggi ogni task consegnato risulta `n/d` con motivo «destinazione non valida».
 
 ## File toccati
-Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri task paralleli; test nuovi in file dedicati.
-- `path/del/file`
+- `tools/impact_sources.py` e `scaffold/common/tools/impact_sources.py` (copia identica)
+- `tests/test-impact-board.sh` (nuovo)
 
 ## Ambiente richiesto
-Senza `requires:` il task chiede solo git e shell. Altrimenti una riga per capacità, con il motivo:
-- `android-emulator`: es. i test strumentali girano su un AVD.
+- `git`: checkout e revisioni di riferimento.
+- `python3`: dashboard e verifiche.
 
 ## Verifica preliminare fattibilità
-Gate obbligatorio pre-implementazione: prima di scrivere codice o consumare token, il worker verifica che build e suite di test richieste dal task siano effettivamente eseguibili nell'ambiente corrente. Se manca la toolchain o un prerequisito bloccante (es. Xcode non aggiornato o SDK assente), si ferma subito e segnala il blocco senza modificare file.
+Prima di modificare file verificare spec congelata, dipendenze, checkout e policy rami. Se manca un prerequisito obbligatorio fermarsi e segnalare il blocco.
 
 ## Livello del modello
-- `forte`: perché serve un modello forte (es. area nuova, scelte di progetto). Scrivi `level: base` se il lavoro è
-  meccanico e i criteri bastano a guidarlo: costa meno token.
+`forte` — la destinazione decide quali commit sono attribuiti ai task.
 
 ## Criteri di accettazione
-- [ ] AC-1: Comportamento osservabile da verificare.
-- [ ] AC-2: Build e test passano, nessuna regressione.
+- [ ] AC-1: Con i dati passati dal percorso reale della dashboard (`read_board` e `add_branches`, senza sostituzioni) un task consegnato senza `merge_into` nel front matter ha il delta osservato; il test nuovo fallisce sul codice precedente.
+- [ ] AC-2: La destinazione deriva solo dal front matter versionato e dalla configurazione: un `merge_into` esplicito resta rispettato e un valore non valido resta rifiutato. Copie identiche e test Impact Explorer senza regressioni.
+
+## Verifica
+```bash
+bash tests/test-impact-board.sh && bash tests/test-impact-diff.sh && bash tests/test-impact-sources.sh && bash tests/test-impact-route.sh && bash tests/test-impact-snapshot.sh && cmp tools/impact_sources.py scaffold/common/tools/impact_sources.py
+```
+Esito atteso: codice 0.
 
 ## Note
+Riprodotto su SPEC-048 di questo repository: 98 occorrenze di «destinazione non valida». I test esistenti sostituiscono `read_board`, quindi non passano da `add_branches`.
 
 ## Log

@@ -7,8 +7,8 @@ owner: andrea/worker04823@cloud
 claimed_at: 2026-12-22T20:12Z
 branch: task/T-048-23-regressione-script-inline-fuori-da-board
 delivered_commit: dc749ee6450b90d6379a34f0bd472ba0821c9701
-approved_commit: 
-review_round:
+approved_commit: dc749ee6450b90d6379a34f0bd472ba0821c9701
+review_round: 1
 criteria_format: ids
 depends_on: T-048-22
 covers: R6.AC2, R7.AC2
@@ -23,6 +23,8 @@ created_at: 2026-12-22T20:11Z
 review_mode: report
 delivery_base: e707e0e67e3192360edd192877dae082b4041311
 model: claude-opus-5-6
+review_report: reviews/T-048-23/round-1.json
+review_model: claude-opus-5-6
 ---
 
 # T-048-23 — Regressione: script inline fuori da board-view.py e bytecode fuori dal repository
@@ -63,3 +65,4 @@ Regressione emersa eseguendo in anticipo le suite di T-048-21 su `develop` 5019f
 - 2026-12-22T20:12Z — andrea/worker04823@cloud — claim (era todo)
 - 2026-12-22T20:12Z — andrea/worker04823@cloud — preflight ok: git python3
 - 2026-12-22T20:15Z — andrea/orchestratore@cloud — deliver dc749ee6450b90d6379a34f0bd472ba0821c9701 — owner andrea/worker04823@cloud — Script spostato in impact_export.with_dashboard_return, test-board-sdd 13 ok senza modifiche al test; impact-route/export/responsive/install/isolation/print ok; .pyc rimosso e ignorato; copie scaffold identiche. — persona=andrea — membro=n/d — modello=claude-opus-5-6
+- 2026-12-22T20:33Z — andrea/orchestratore@cloud — review approve dc749ee6450b90d6379a34f0bd472ba0821c9701 — giro 1 — revisore revisore-indipendente/claude-opus-5-6 — reviews/T-048-23/round-1.json — persona=revisore-indipendente/claude-opus-5-6 — membro=n/d — modello=claude-opus-5-6

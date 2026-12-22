@@ -57,3 +57,4 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 
 ## Log
 - 2026-12-22T09:06Z — and5irons/worker04812@andferriw2 — claim (era todo)
+- 2026-12-22T09:06Z — and5irons/worker04812@andferriw2 — preflight ok: git python3

@@ -2,12 +2,12 @@
 id: T-048-18
 spec: SPEC-048
 title: Guida operativa e piano post release
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: and5irons/worker04818@andferriw2
+claimed_at: 2026-12-22T15:40Z
+branch: task/T-048-18-guida-operativa-e-piano-post-release
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-048-17
@@ -55,3 +55,4 @@ Esito atteso: codice 0 e riscontro documentato di entrambi i criteri.
 Ripercorrere la guida su una fixture e revisionare a tavolino la procedura esterna. Verifica di blocco comune: T-048-21. Prima di deliver riallineare develop e ripetere le prove mirate. Registrare SHA, comandi, esiti ed eventuali limiti.
 
 ## Log
+- 2026-12-22T15:40Z — and5irons/worker04818@andferriw2 — claim (era todo)

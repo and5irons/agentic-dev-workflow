@@ -130,15 +130,24 @@ def _periods(model):
                   rows, 'Nessun periodo.')
 
 
-def _comparison(model):
-    comparison = model.comparison
-    period = model.closing if comparison.period == 'done' else model.current
-    rows = []
-    for row in sorted(comparison.rows, key=lambda r: tuple((r.observed or r.planned).identity[2:])
+def _compared_period(model):
+    return model.closing if model.comparison.period == 'done' else model.current
+
+
+def _comparison_rows(model):
+    """Righe del confronto nell'ordine della tabella (id confronto-N), con fatto e criticità."""
+    period = _compared_period(model)
+    for row in sorted(model.comparison.rows, key=lambda r: tuple((r.observed or r.planned).identity[2:])
                       + ((r.observed or r.planned).kind, r.stage)):
         fact = row.observed or row.planned
+        yield row, fact, period.summary.criticality(fact.identity, fact.tasks)
+
+
+def _comparison(model):
+    comparison = model.comparison
+    rows = []
+    for row, fact, criticality in _comparison_rows(model):
         identity = fact.identity
-        criticality = period.summary.criticality(identity, fact.tasks)
         proof = _source(criticality.proof) if criticality.proof else ''
         rows.append([_e(identity.repo), _e(identity.module) or '—', _e(identity.path) or '—',
                      _e(identity.symbol) or '—', _e(_KINDS.get(fact.kind, fact.kind)),

@@ -2,7 +2,7 @@
 id: T-048-10
 spec: SPEC-048
 title: Scena isometrica Concept C
-status: in-review
+status: done
 owner: and5irons/worker04810@andferriw2
 claimed_at: 2026-12-22T08:39Z
 branch: task/T-048-10-scena-isometrica-concept-c
@@ -23,12 +23,12 @@ created_at: 2026-12-21T14:58Z
 review_mode: report
 delivery_base: abffd8aac2ed64dae1d30181fe16eb9f0227e5cf
 model: claude-sonnet-5.5
-tokens: 630097
-cache_tokens: 12158188
-cost_usd: 4.1615
-credits: 416.15
+tokens: 631388
+cache_tokens: 12217957
+cost_usd: 4.1720
+credits: 417.20
 credit_source: estimated
-usage_breakdown: review|claude-sonnet-5.5|475464|7462534|2.8577|6|0;worker|claude-sonnet-5.5|154633|4695654|1.3038|2|0
+usage_breakdown: review|claude-sonnet-5.5|475464|7462534|2.8577|6|0;worker|claude-sonnet-5.5|155924|4755423|1.3143|3|0
 review_report: reviews/T-048-10/round-2.json
 review_model: claude-sonnet-5.5
 ---
@@ -76,3 +76,4 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 - 2026-12-22T08:39Z — and5irons/worker04810@andferriw2 — claim (era changes-requested)
 - 2026-12-22T08:40Z — and5irons/worker04810@andferriw2 — deliver 4cf4ecdd2ac429b0cd67bd040f856e04fab13a65 — owner and5irons/worker04810@andferriw2 — Giro 2: righe di solo piano not_comparable con segno ? e contorno a tratto-punto (non ○), testo 'non confrontabile'; 'fuori piano' al posto di 'aggiunto' per lo stato riga; riga Piano nei gruppi; xmlns; fixture done e caso senza avviso. Prove: bash tests/test-impact-scene.sh, bash tests/test-impact-page.sh, cmp impact_scene e impact_page con scaffold: exit 0 — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=1540
 - 2026-12-22T08:42Z — and5irons/reviewer04810@andferriw2 — review approve 4cf4ecdd2ac429b0cd67bd040f856e04fab13a65 — giro 2 — revisore and5irons/reviewer04810@andferriw2 — reviews/T-048-10/round-2.json — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=129047
+- 2026-12-22T08:43Z — and5irons/worker04810@andferriw2 — done — token=1291

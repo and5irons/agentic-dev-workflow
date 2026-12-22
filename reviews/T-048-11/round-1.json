@@ -1,0 +1,57 @@
+{
+  "task": "T-048-11",
+  "round": 1,
+  "sha": "1ff7beae76e9ca8d77c19323a57927c008290c48",
+  "reviewer": "and5irons/reviewer04811@andferriw2",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "fallito",
+      "evidence": "Verifica UI solo STATICA (ispezione del codice e logica pura; nessun browser, nessuna prova runtime di tastiera/focus: collaudo a T-048-17). Modello effettivo: claude-sonnet-5.5. Prove del supervisore su git archive dello SHA, exit 0: tests/test-impact-controls.sh, tests/test-impact-scene.sh, tests/test-impact-page.sh e cmp delle copie scaffold; non rilanciate da me (nessuna shell), ho letto per intero tools/impact_controls.py (JS inline incluso), le modifiche a impact_page.py/impact_scene.py e tests/test-impact-controls.sh; SHA del ramo verificato in .git/refs. Corretto: reduce() (impact_controls.py:61-72) scarta ogni selezione non più visibile dopo vista/filtro/livello; focusOf evidenzia riga, blocchi e connettori collegati; pannello con righe, prove collegate e blocchi correlati; senza JS restano scena e tabella con controlli nascosti ([hidden] !important); nessun innerHTML/rete/eval, JSON escapato, testi solo via textContent. categoria=riselezione-stessa-riga: la selezione dalla tabella avviene solo via hashchange (fromHash/window.addEventListener('hashchange'), nessun listener di click su 'tr th a'). Un link verso l'hash già corrente non genera hashchange: dopo selezione da tabella e poi Esc, 'Torna alla sintesi' o clic su un blocco (preventDefault, hash invariato), Invio/clic sullo stesso link non seleziona più la riga. Contraddice «mouse e tastiera passano… da funzione a classe e prove» (R1.AC5). Fix minimo: click listener su root per 'tr th a' che dispatch({type:'select',kind:'row',id}), più asserzione statica; la logica del test node non copre il livello DOM."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Verifica UI solo STATICA più logica pura (nessun browser; runtime a T-048-17). Prove del supervisore su git archive, exit 0: tests/test-impact-controls.sh, test-impact-scene.sh, test-impact-page.sh, cmp scaffold. Dal codice: il layer isolato (select 'ie-layer' popolata dai g.ie-layer) restringe righe e blocchi in visible(); filtri repo/stato/criticità in passes() con opzioni ricavate dal modello; layout() riallinea i livelli visibili senza vuoti e sposta la legenda adeguando il viewBox; zoom a passi discreti 100-300% con limiti e pulsanti disabilitati; reset (reduce 'reset' → INITIAL) riporta a sintesi, zoom 0, nessuna selezione, senza ricaricare né toccare la rete. tests/test-impact-controls.sh esegue con node reduce/visible/focusOf/layout su blocchi e connettori reali della scena (isolamento, filtri incluso valore sconosciuto, zoom, reset, selezione di blocco nascosto). Avvertenza (advisory): senza node il blocco AC-2 viene saltato con exit 0."
+    }
+  ],
+  "quality_findings": [
+    {
+      "severity": "blocking",
+      "category": "qualita",
+      "location": "tools/impact_controls.py: fromHash/hashchange e assenza di listener click su 'tr th a'",
+      "evidence": "categoria=riselezione-stessa-riga. La selezione di una riga dalla tabella dipende esclusivamente da hashchange; navigare al frammento già corrente non lo emette. Sequenza: Invio sul link riga N → Esc (o clic su blocco, o reset) → Invio sullo stesso link: nessuna selezione. Fix: click listener su 'tr th a' che esegue dispatch select row (idempotente col hashchange) e asserzione statica nel test. Verifica solo statica."
+    },
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "tools/impact_controls.py: keydown Escape, renderPanel, pulsanti zoom",
+      "evidence": "categoria=focus-perso. Esc non reimposta il focus: se il focus è su un pulsante del pannello, body.textContent='' lo distrugge e il focus va su body; analogamente i pulsanti zoom diventano disabled al limite mentre hanno il focus. Suggerito heading.focus() per Esc dal pannello e gestione del focus al limite dello zoom. Verifica statica; runtime a T-048-17."
+    },
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "tests/test-impact-controls.sh (blocco 'node assente')",
+      "evidence": "categoria=prova-saltata-silenziosa. Senza node il test stampa un avviso ed esce 0: AC-2 resta provato solo staticamente pur con esito verde, mentre requires del task cita solo python3. Rendere esplicita la mancanza (esito distinto o fallimento nel gate). Il livello DOM (start/render/Esc/hash) non è coperto da test."
+    },
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "tools/impact_controls.py:61-72 (reduce), focusOf, rowDetails (data.proofs[task])",
+      "evidence": "categoria=validazione-difensiva. reduce non valida action.kind: un kind diverso da block/row con id di riga valido supera il controllo e poi focusOf va in TypeError (model.blocks.filter(...)[0].rows); data.proofs[task] usa un oggetto semplice (chiavi tipo 'constructor' non protette). Non raggiungibile dai chiamanti attuali; basta validare kind e usare hasOwnProperty."
+    },
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "tools/impact_controls.py (_STAGE_WORDS/page._ROW_STATUS) vs tools/impact_scene.py:_PLAN_WORDS",
+      "evidence": "categoria=ambiguita-etichette. Lo stato 'added' è «aggiunto» nel filtro e nel pannello ma «fuori piano» nella scena (già segnalato in T-048-10). Allineare la terminologia."
+    },
+    {
+      "severity": "advisory",
+      "category": "architettura",
+      "location": "tools/impact_page.py (render_page head/explorer, _evidence_checks), tools/impact_scene.py (_plane, _block, _legend, line)",
+      "evidence": "categoria=scope-file-toccati. Le modifiche a page e scena sono fuori dai «File toccati» del task, ma minime, additive (render_page senza head/explorer è invariata; scena con soli attributi/wrapper in più) e necessarie al riallineamento dei livelli; dichiararlo nel task. Gli id fissi ie-scene-title/ie-arrow restano univoci con una sola scena (nota T-048-10); il test ora verifica l'univocità sul documento composto."
+    }
+  ],
+  "verdict": "changes"
+}

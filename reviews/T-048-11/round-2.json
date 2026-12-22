@@ -1,0 +1,27 @@
+{
+  "task": "T-048-11",
+  "round": 2,
+  "sha": "547afd740e07c3b7fe1cb6225ecb9781ee3bd028",
+  "reviewer": "and5irons/reviewer04811b@andferriw2",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Verifica UI solo STATICA più logica pura (nessun browser, nessuna prova runtime di tastiera/focus: collaudo a T-048-17). Modello effettivo: claude-sonnet-5.5. Prove del supervisore su git archive dello SHA, tutte exit 0: tests/test-impact-controls.sh, test-impact-scene.sh, test-impact-page.sh e cmp controls/scene/page con scaffold; non rilanciate da me (nessuna shell). Letti per intero tools/impact_controls.py (JS inline incluso), tests/test-impact-controls.sh e i punti toccati di impact_page.py/impact_scene.py; ramo e origin verificati allo SHA 547afd7 in .git. Bloccante del giro 1 (categoria=riselezione-stessa-riga) RISOLTO: impact_controls.py aggiunge document.addEventListener('click') con e.target.closest('tr th a') + rowLinkAction(rowIds, href) + dispatch(action), senza preventDefault (ancora e comportamento senza JS invariati); rowLinkAction non dipende dall'hash, accetta solo id presenti nel Set rowIds, ed è idempotente col hashchange successivo (fromHash la riusa). Il test node copre Invio→Esc→Invio (enter, clear, enter, enter idempotente, dopo reset, href assoluto, href non validi '', '#', '#prove-1', '#constructor', undefined, null) e il test statico asserisce sul corpo del listener closest('tr th a')/rowLinkAction/dispatch(action) e assenza di preventDefault. Limite: l'Invio reale nel DOM non è eseguito; il livello DOM è coperto solo da asserzioni statiche e il runtime resta a T-048-17 (lo smoke Chrome headless citato nel log del task non è allegato, quindi non lo uso come prova). Resto invariato dal giro 1: reduce() scarta ogni selezione non più visibile dopo vista/filtro/livello; ora valida anche kind ('block'|'row'), quindi focusOf non va in TypeError (test su 'constructor','proof',undefined,'__proto__'); focusOf evidenzia riga, blocchi e connettori collegati; proofsOf usa hasOwnProperty.call, senza duplicati; pannello con righe, prove e blocchi correlati; nessun innerHTML/rete/eval, testi via textContent, JSON escapato."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Verifica UI solo STATICA più logica pura (nessun browser; runtime a T-048-17). Prove del supervisore su git archive, tutte exit 0: tests/test-impact-controls.sh, test-impact-scene.sh, test-impact-page.sh, cmp scaffold. Dal codice: il filtro 'layer' isola i blocchi del piano in visible(); filtri repo/stato/criticità in passes() con opzioni ricavate dal modello; layout() riallinea i livelli visibili senza vuoti e sposta la legenda adeguando il viewBox; zoom a passi discreti 100-300% con limiti; reset (reduce 'reset' → INITIAL) riporta a sintesi senza ricaricare né toccare la rete. Il focus non viene più perso al limite dello zoom (render() sposta il focus sul pulsante opposto prima di disabilitare) né con Esc dal pannello (dispatch con refocus su heading tabindex=-1 quando panel.contains(document.activeElement)): verificato in modo statico, runtime a T-048-17. Terminologia unificata: page._ROW_STATUS['added']='fuori piano', scene._PLAN_WORDS = page._ROW_STATUS, filtro/pannello/tabella/scena coerenti; test aggiornati (test-impact-page.sh:152, test-impact-scene.sh, test-impact-controls.sh:173,228); «aggiunto» resta solo come tipo di modifica (page._VALUES). Senza node il test ora dichiara 'PROVA SALTATA' su stderr e con IMPACT_REQUIRE_NODE=1 fallisce; la logica node di AC-2 (reduce/visible/focusOf/layout/zoom/reset su blocchi e connettori reali) gira solo se node è presente. Il supervisore ha riportato exit 0: node è installato sulla macchina (/opt/homebrew/bin, /usr/local/bin), ma l'exit 0 da solo non distingue il caso saltato, vedi advisory."
+    }
+  ],
+  "quality_findings": [
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "tests/test-impact-controls.sh (blocco finale 'node assente')",
+      "evidence": "categoria=prova-saltata-silenziosa-residua. Senza node il test esce comunque 0, anche se ora avvisa su stderr e offre IMPACT_REQUIRE_NODE=1. Quindi un exit 0 non prova da solo che la logica di AC-2 sia stata eseguita. Nei log di prova conviene riportare la riga stdout 'AC-2: logica dello script ... eseguita con node su scena reale' oppure usare IMPACT_REQUIRE_NODE=1. Miglioria opzionale, nessun impatto sul codice consegnato. Il livello DOM resta senza prova runtime (T-048-17)."
+    }
+  ],
+  "verdict": "approve"
+}

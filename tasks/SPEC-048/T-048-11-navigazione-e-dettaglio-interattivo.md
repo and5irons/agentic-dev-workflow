@@ -31,6 +31,10 @@ Aggiungere interazioni native e sincronizzare scena, tabella e scheda di dettagl
 - `tools/impact_controls.py`
 - `scaffold/common/tools/impact_controls.py`
 - `tests/test-impact-controls.sh`
+- `tools/impact_page.py` (solo parametri `head`/`explorer` di `render_page` ed estrazione di `_evidence_checks`, pagina senza interazioni invariata)
+- `scaffold/common/tools/impact_page.py`
+- `tools/impact_scene.py` (solo attributi `data-*` e gruppo `ie-layer` per livelli, etichette e riallineamento; aspetto invariato)
+- `scaffold/common/tools/impact_scene.py`
 
 ## Ambiente richiesto
 - `git`: checkout e revisioni di riferimento.
@@ -48,7 +52,8 @@ Prima di modificare file verificare spec congelata, dipendenze, checkout, policy
 
 ## Verifica
 ```bash
-bash tests/test-impact-controls.sh && cmp tools/impact_controls.py scaffold/common/tools/impact_controls.py
+bash tests/test-impact-controls.sh && bash tests/test-impact-scene.sh && bash tests/test-impact-page.sh \
+  && for f in impact_controls impact_scene impact_page; do cmp tools/$f.py scaffold/common/tools/$f.py; done
 ```
 Esito atteso: codice 0 e riscontro documentato di entrambi i criteri.
 

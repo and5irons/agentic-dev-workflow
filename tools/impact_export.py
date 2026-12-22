@@ -20,6 +20,7 @@ stampabili con lo stesso foglio. Nessun file è creato dal server e nessuna riso
 """
 from __future__ import annotations
 
+import json
 import re
 from typing import Optional
 
@@ -323,3 +324,21 @@ def render_export(model: Snapshot, *, project_name: str, filters: Optional[dict]
                                     notice=lambda active: _notice(model, project_name, active) + _ACTIONS,
                                     head=f'<style>{_STYLE}</style><script>{_SCRIPT}</script>')
     return _omit(html.replace(scene.SVG_NAMESPACE, '', 1))  # l'SVG incorporato in HTML non ne ha bisogno
+
+
+def with_dashboard_return(html: str, target: str) -> str:
+    """Aggiunge il ritorno alla dashboard al documento servito dalla postazione.
+
+    Il collegamento lo crea uno script solo se la pagina arriva da http o https: il sorgente salvato e riaperto da
+    file resta autonomo. target è un percorso della postazione; ValueError se il documento non è quello di render_export."""
+    head, tag, rest = html.partition('</head>')
+    start, body, tail = rest.partition('<body>')
+    if not (tag and body and head.startswith('<!doctype html>')):
+        raise ValueError('documento inatteso')
+    back = json.dumps(target).replace('<', '\\u003c')
+    script = ('<script>(function(s){if(!/^https?:$/.test(location.protocol))return;'
+              'var n=document.createElement("nav"),a=document.createElement("a");n.className="ie-back";'
+              'n.setAttribute("aria-label","Dashboard");a.href=' + back + ';a.textContent="\\u2190 Torna alla dashboard";'
+              'n.appendChild(a);s.parentNode.insertBefore(n,s)})(document.currentScript)</script>')
+    return (head + '<style>.ie-back{max-width:80rem;margin:0 auto;padding:.5rem 1rem}'
+            '@media print{.ie-back{display:none}}</style>' + tag + start + body + script + tail)

@@ -1,0 +1,33 @@
+{
+  "task": "T-048-23",
+  "round": 1,
+  "sha": "dc749ee6450b90d6379a34f0bd472ba0821c9701",
+  "reviewer": "revisore-indipendente/claude-opus-5-6",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "`grep -ciE '<script[^>]*>[^<]' tools/board-view.py`: 0 (base e707e0e6: 1). `bash tests/test-board-sdd.sh`: codice 0, 13 ok, 0 falliti, nessun file in tests/ nel diff. `bash tests/test-impact-route.sh`: codice 0. Prova reale con server HTTP e google-chrome --headless --dump-dom su /impact?project=0&spec=SPEC-001&tab=specs: 200, i 3 script eseguibili corrispondono ai 3 hash sha256 della CSP, nessuna violazione CSP in console, nav ie-back con href=/?tab=specs presente. Stesso HTML salvato e aperto da file://: nessuna nav, nessun collegamento alla postazione, solo ancore interne. A parità di documento in ingresso, impact_page_html vecchia e nuova danno un risultato identico byte a byte."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "`git ls-files | grep -E '__pycache__|[.]pyc$'`: nessun risultato. `git check-ignore -v tools/__pycache__/x.pyc a.pyc`: regole .gitignore righe 3 e 4. `cmp` tra tools/ e scaffold/common/tools/ per board-view.py e impact_export.py: identici, stessi blob e permessi. test-impact-route, export, responsive, install, isolation: tutti codice 0. `git diff --check origin/develop...dc749ee6`: nessun rilievo; perimetro uguale ai File toccati."
+    }
+  ],
+  "quality_findings": [
+    {
+      "severity": "advisory",
+      "category": "architettura",
+      "location": "tools/board-view.py:3357",
+      "evidence": "categoria=architettura. board-view.py nuovo con impact_export.py precedente (copia parziale) risponde 500 «Analisi non riuscita» su /impact, provato con cartella mista: manca with_dashboard_return e impact_available controlla solo la presenza dei file. L'errore resta confinato alla pagina e install.sh aggiorna sempre insieme board-view.py e impact_*.py, quindi non si presenta con installazione o upgrade normali."
+    },
+    {
+      "severity": "advisory",
+      "category": "duplicazione",
+      "location": "tools/board-view.py:3351",
+      "evidence": "categoria=duplicazione. La docstring di impact_page_html ripete la spiegazione dello script http/https ora in impact_export.with_dashboard_return; basterebbe un rimando. Nessuna duplicazione di codice né import inutilizzati: json e urlencode restano usati in board-view.py."
+    }
+  ],
+  "verdict": "approve"
+}

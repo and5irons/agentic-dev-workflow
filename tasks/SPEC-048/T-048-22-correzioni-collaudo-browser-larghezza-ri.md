@@ -30,6 +30,8 @@ Correggere i difetti D-1, D-4 e D-5 emersi dal collaudo `docs/collaudi/SPEC-048-
 ## File toccati
 - `tools/impact_page.py` e `scaffold/common/tools/impact_page.py` (copia identica)
 - `tools/impact_controls.py` e `scaffold/common/tools/impact_controls.py` (copia identica)
+- `tools/board-view.py` e `scaffold/common/tools/board-view.py` (copia identica; solo il link di ritorno alla postazione, D-5)
+- `tests/test-impact-route.sh` (adeguare le asserzioni sul link di ritorno)
 - `tests/test-impact-responsive.sh` (nuovo)
 
 ## Ambiente richiesto

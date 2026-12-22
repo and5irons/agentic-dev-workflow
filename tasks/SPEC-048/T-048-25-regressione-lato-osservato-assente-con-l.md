@@ -56,3 +56,4 @@ Riprodotto su SPEC-048 di questo repository: 98 occorrenze di «destinazione non
 
 ## Log
 - 2026-12-22T20:35Z — andrea/worker04825@cloud — claim (era todo)
+- 2026-12-22T20:35Z — andrea/worker04825@cloud — preflight ok: git python3

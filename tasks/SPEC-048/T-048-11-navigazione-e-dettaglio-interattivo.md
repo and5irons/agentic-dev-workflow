@@ -42,6 +42,9 @@ Aggiungere interazioni native e sincronizzare scena, tabella e scheda di dettagl
 - `tools/impact_controls.py`
 - `scaffold/common/tools/impact_controls.py`
 - `tests/test-impact-controls.sh`
+- `tools/impact_page.py`, `scaffold/common/tools/impact_page.py`: punti di innesto `head`/`explorer` di `render_page` (additivi) e parola «fuori piano» per lo stato riga `added`
+- `tools/impact_scene.py`, `scaffold/common/tools/impact_scene.py`: attributi `data-*` e raggruppamento per livello per isolare e riallineare i piani (additivi); `_PLAN_WORDS` ora coincide con `page._ROW_STATUS`
+- `tests/test-impact-page.sh`: etichetta «fuori piano» attesa nell'esito di riga
 
 ## Ambiente richiesto
 - `git`: checkout e revisioni di riferimento.
@@ -59,7 +62,7 @@ Prima di modificare file verificare spec congelata, dipendenze, checkout, policy
 
 ## Verifica
 ```bash
-bash tests/test-impact-controls.sh && cmp tools/impact_controls.py scaffold/common/tools/impact_controls.py
+bash tests/test-impact-controls.sh && bash tests/test-impact-scene.sh && bash tests/test-impact-page.sh && for f in controls scene page; do cmp tools/impact_$f.py scaffold/common/tools/impact_$f.py; done
 ```
 Esito atteso: codice 0 e riscontro documentato di entrambi i criteri.
 

@@ -55,3 +55,4 @@ Dopo la prova automatica eseguire e documentare il confronto manuale richiesto i
 
 ## Log
 - 2026-12-22T14:49Z — and5irons/worker04817@andferriw2 — claim (era todo)
+- 2026-12-22T14:50Z — and5irons/worker04817@andferriw2 — preflight ok: git python3

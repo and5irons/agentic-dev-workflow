@@ -42,7 +42,17 @@ Preparare il download HTML autonomo interno dal modello condiviso con asset e in
 ## File toccati
 - `tools/impact_export.py`
 - `scaffold/common/tools/impact_export.py`
+- `tools/impact_controls.py`
+- `scaffold/common/tools/impact_controls.py`
+- `tools/impact_page.py`
+- `scaffold/common/tools/impact_page.py`
+- `tools/impact_scene.py`
+- `scaffold/common/tools/impact_scene.py`
 - `tests/test-impact-export.sh`
+- `tools/impact_controls.py` e copia `scaffold/common/tools/impact_controls.py` (filtri iniziali validati, `initialState`, parametro `notice`)
+- `tools/impact_page.py` e copia `scaffold/common/tools/impact_page.py` (parametro `notice` e stile dell'avviso)
+- `tools/impact_scene.py` e copia `scaffold/common/tools/impact_scene.py` (riga di legenda lunga spezzata, residuo advisory T-048-10)
+- `tests/test-impact-controls.sh`, `tests/test-impact-scene.sh` (asserzioni su `filters` e sulla lunghezza della legenda)
 
 ## Ambiente richiesto
 - `git`: checkout e revisioni di riferimento.
@@ -60,7 +70,7 @@ Prima di modificare file verificare spec congelata, dipendenze, checkout, policy
 
 ## Verifica
 ```bash
-bash tests/test-impact-export.sh && cmp tools/impact_export.py scaffold/common/tools/impact_export.py
+bash tests/test-impact-export.sh && for f in export controls scene page; do cmp tools/impact_$f.py scaffold/common/tools/impact_$f.py; done
 ```
 Esito atteso: codice 0 e riscontro documentato di entrambi i criteri.
 

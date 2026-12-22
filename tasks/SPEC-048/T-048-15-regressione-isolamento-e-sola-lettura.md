@@ -7,8 +7,8 @@ owner: and5irons/worker04815@andferriw2
 claimed_at: 2026-12-22T11:01Z
 branch: task/T-048-15-regressione-isolamento-e-sola-lettura
 delivered_commit: f872860ffba842423de234c2946ea0520a07bb73
-approved_commit: 
-review_round:
+approved_commit: f872860ffba842423de234c2946ea0520a07bb73
+review_round: 1
 criteria_format: ids
 depends_on: T-048-14
 covers: R6.AC1, R6.AC2
@@ -23,6 +23,8 @@ created_at: 2026-12-21T14:59Z
 review_mode: report
 delivery_base: 6990d8ded434cca840e9346d58d627e44e578642
 model: claude-sonnet-5.5
+review_report: reviews/T-048-15/round-1.json
+review_model: claude-sonnet-5.5
 ---
 
 # T-048-15 — Regressione isolamento e sola lettura
@@ -60,3 +62,4 @@ Verifica di blocco comune: T-048-21. Prima di deliver riallineare develop e ripe
 - 2026-12-22T11:01Z — and5irons/worker04815@andferriw2 — claim (era todo)
 - 2026-12-22T11:01Z — and5irons/worker04815@andferriw2 — preflight ok: git python3
 - 2026-12-22T14:42Z — and5irons/worker04815@andferriw2 — deliver f872860ffba842423de234c2946ea0520a07bb73 — owner and5irons/worker04815@andferriw2 — AC-1/AC-2: bash tests/test-impact-isolation.sh (ok, ~29s, server HTTP reale su loopback, fixture mono e hub neutre) e bash tests/test-board-performance.sh (ok) ripetuti dopo il riallineamento a develop; mutazioni su copia scratch (refresh che carica l'Explorer, link seguiti, scrittura git, slot disattivati) rilevate dal test — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5
+- 2026-12-22T15:07Z — Andrea@andferriw2 — review approve f872860ffba842423de234c2946ea0520a07bb73 — giro 1 — revisore revisore-indipendente/claude-sonnet-5.5 — reviews/T-048-15/round-1.json — persona=revisore-indipendente/claude-sonnet-5.5 — membro=n/d — modello=claude-sonnet-5.5

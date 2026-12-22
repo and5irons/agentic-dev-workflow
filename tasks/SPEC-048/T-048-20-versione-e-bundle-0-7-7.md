@@ -2,12 +2,12 @@
 id: T-048-20
 spec: SPEC-048
 title: Versione e bundle 0.7.7
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/worker04820@cloud
+claimed_at: 2026-12-22T20:46Z
+branch: task/T-048-20-versione-e-bundle-0-7-7
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-048-19
@@ -57,3 +57,4 @@ Esito atteso: codice 0 e riscontro documentato di entrambi i criteri.
 Eseguire il confronto con HEAD dopo il commit della prima generazione. Verifica di blocco comune: T-048-21. Prima di deliver riallineare develop e ripetere le prove mirate. Registrare SHA, comandi, esiti ed eventuali limiti.
 
 ## Log
+- 2026-12-22T20:46Z — andrea/worker04820@cloud — claim (era todo)

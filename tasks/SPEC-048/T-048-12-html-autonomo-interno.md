@@ -2,11 +2,11 @@
 id: T-048-12
 spec: SPEC-048
 title: HTML autonomo interno
-status: in-progress
+status: in-review
 owner: and5irons/worker04812@andferriw2
 claimed_at: 2026-12-22T10:09Z
 branch: task/T-048-12-html-autonomo-interno
-delivered_commit: 
+delivered_commit: f1e96677e0c5a94b7c99f7ce3ef94095d7227662
 approved_commit: 
 review_round: 3
 criteria_format: ids
@@ -21,14 +21,14 @@ walden_feature:
 walden_task:
 created_at: 2026-12-21T14:59Z
 review_mode: report
-delivery_base: b60db3c9ee448db8aeceb8103b522882ac294619
+delivery_base: 236f8657c89dfc0dd90e3027a793a7308c466ef4
 model: claude-sonnet-5.5
-tokens: 776580
-cache_tokens: 12714216
-cost_usd: 4.8572
-credits: 485.72
+tokens: 778533
+cache_tokens: 12940183
+cost_usd: 4.8915
+credits: 489.15
 credit_source: estimated
-usage_breakdown: review|claude-sonnet-5.5|612037|8178394|3.5439|9|0;worker|claude-sonnet-5.5|164543|4535822|1.3133|3|0
+usage_breakdown: review|claude-sonnet-5.5|612037|8178394|3.5439|9|0;worker|claude-sonnet-5.5|166496|4761789|1.3476|4|0
 review_report: reviews/T-048-12/round-3.json
 review_model: claude-sonnet-5.5
 authorized_review_round: 4
@@ -94,3 +94,4 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 - 2026-12-22T10:08Z — and5irons/worker04812@andferriw2 — escalation: consegna superata e budget di revisione esaurito
 - 2026-12-22T10:08Z — and5irons@andferriw2 — decisione umana: autorizzato giro 4 — Giro 4 autorizzato (ultimo): l'utente ha preapprovato fino a 4 giri per task su SPEC-048. Il codice e' approvato al giro 3; il commit di pulizia (rimozione .pyc, file task ripristinato) richiede una nuova consegna da rivedere.
 - 2026-12-22T10:09Z — and5irons/worker04812@andferriw2 — claim (era changes-requested)
+- 2026-12-22T10:09Z — and5irons/worker04812@andferriw2 — deliver f1e96677e0c5a94b7c99f7ce3ef94095d7227662 — owner and5irons/worker04812@andferriw2 — Giro 4: pulizia, rimossi .pyc e ripristinato file task sul ramo; nessuna modifica funzionale. Prove: export (IMPACT_REQUIRE_NODE=1), controls, scene, page, cmp scaffold ok. — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=1953

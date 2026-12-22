@@ -7,8 +7,8 @@ owner: and5irons/worker04814@andferriw2
 claimed_at: 2026-12-22T10:25Z
 branch: task/T-048-14-pulsante-e-pagina-su-richiesta
 delivered_commit: b2fb3d33132324b598b8cd29f52cca2395e8de38
-approved_commit: 
-review_round:
+approved_commit: b2fb3d33132324b598b8cd29f52cca2395e8de38
+review_round: 1
 criteria_format: ids
 depends_on: T-048-13
 covers: R1.AC1, R6.AC1
@@ -23,12 +23,14 @@ created_at: 2026-12-21T14:59Z
 review_mode: report
 delivery_base: 6abbe418a3da8d6c0aebda713c4d4a3a2957da7c
 model: claude-sonnet-5.5
-tokens: 75422
-cache_tokens: 4111599
-cost_usd: 0.8408
-credits: 84.08
+tokens: 734998
+cache_tokens: 11508080
+cost_usd: 3.7691
+credits: 376.91
 credit_source: estimated
-usage_breakdown: worker|claude-sonnet-5.5|75422|4111599|0.8408|1|0
+usage_breakdown: review|claude-sonnet-5.5|659576|7396481|2.9283|3|0;worker|claude-sonnet-5.5|75422|4111599|0.8408|1|0
+review_report: reviews/T-048-14/round-1.json
+review_model: claude-sonnet-5.5
 ---
 
 # T-048-14 — Pulsante e pagina su richiesta
@@ -68,3 +70,4 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 - 2026-12-22T10:25Z — and5irons/worker04814@andferriw2 — claim (era todo)
 - 2026-12-22T10:25Z — and5irons/worker04814@andferriw2 — preflight ok: git python3
 - 2026-12-22T10:48Z — and5irons/worker04814@andferriw2 — deliver b2fb3d33132324b598b8cd29f52cca2395e8de38 — owner and5irons/worker04814@andferriw2 — Pulsante Impact Explorer 3D per spec (3 elenchi) e GET /impact su richiesta; test-impact-route.sh + cmp scaffold ok; test board-*/impact-* ok; static UI, runtime a T-048-17 — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=75422
+- 2026-12-22T11:00Z — and5irons/reviewer04814@andferriw2 — review approve b2fb3d33132324b598b8cd29f52cca2395e8de38 — giro 1 — revisore and5irons/reviewer04814@andferriw2 — reviews/T-048-14/round-1.json — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=659576

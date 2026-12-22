@@ -7,8 +7,8 @@ owner: andrea/worker04818@cloud
 claimed_at: 2026-12-22T20:40Z
 branch: task/T-048-18-guida-operativa-e-piano-post-release
 delivered_commit: ba64d123460bc15819914965706b60bc31bc79f6
-approved_commit: 
-review_round: 3
+approved_commit: ba64d123460bc15819914965706b60bc31bc79f6
+review_round: 4
 criteria_format: ids
 depends_on: T-048-17
 covers: R7.AC1, R7.AC3
@@ -29,9 +29,9 @@ cost_usd: 0.6797
 credits: 67.97
 credit_source: estimated
 usage_breakdown: worker|claude-sonnet-5.5|96487|2156043|0.6797|2|0
-review_report: reviews/T-048-18/round-3.json
+review_report: reviews/T-048-18/round-4.json
 review_model: claude-opus-5-6
-authorized_review_round: 4
+authorized_review_round: 
 ---
 
 # T-048-18 — Guida operativa e piano post release
@@ -85,3 +85,4 @@ Ripercorrere la guida su una fixture e revisionare a tavolino la procedura ester
 - 2026-12-22T20:40Z — andrea — decisione umana: autorizzato giro 4 — Andrea autorizza in chat i giri necessari fino alle 21:59 del 22/12, solo correzioni di testo (registrato da Claude)
 - 2026-12-22T20:40Z — andrea/worker04818@cloud — claim (era changes-requested)
 - 2026-12-22T20:40Z — andrea/orchestratore@cloud — deliver ba64d123460bc15819914965706b60bc31bc79f6 — owner andrea/worker04818@cloud — Giro 4, solo doc: Esc, criticita e 18 correzioni da un controllo riga per riga sul codice e in Chrome. git diff --check e test-doc-graphify-multirepo ok. Presuppone T-048-25 (lato osservato con la dashboard reale). — persona=andrea — membro=n/d — modello=claude-opus-5-6
+- 2026-12-22T20:43Z — andrea/orchestratore@cloud — review approve ba64d123460bc15819914965706b60bc31bc79f6 — giro 4 — revisore revisore-indipendente/claude-opus-5-6 — reviews/T-048-18/round-4.json — persona=revisore-indipendente/claude-opus-5-6 — membro=n/d — modello=claude-opus-5-6

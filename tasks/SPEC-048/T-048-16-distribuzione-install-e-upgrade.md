@@ -2,11 +2,11 @@
 id: T-048-16
 spec: SPEC-048
 title: Distribuzione install e upgrade
-status: in-progress
+status: in-review
 owner: and5irons/worker04816@andferriw2
 claimed_at: 2026-12-22T11:01Z
 branch: task/T-048-16-distribuzione-install-e-upgrade
-delivered_commit:
+delivered_commit: 5453a9ce0d225d8570cd282476ba66bef1e4af6d
 approved_commit: 
 review_round:
 criteria_format: ids
@@ -20,6 +20,15 @@ external_id:
 walden_feature:
 walden_task:
 created_at: 2026-12-21T14:59Z
+review_mode: report
+delivery_base: f607c0c3e9a12df59430f25fa87efb4343822030
+model: claude-sonnet-5.5
+tokens: 82839
+cache_tokens: 1694088
+cost_usd: 0.5537
+credits: 55.37
+credit_source: estimated
+usage_breakdown: worker|claude-sonnet-5.5|82839|1694088|0.5537|1|0
 ---
 
 # T-048-16 — Distribuzione install e upgrade
@@ -65,3 +74,4 @@ Verifica di blocco comune: T-048-21. Prima di deliver riallineare develop e ripe
 - 2026-12-22T11:01Z — and5irons/worker04816@andferriw2 — claim (era todo)
 - 2026-12-22T11:01Z — and5irons/worker04816@andferriw2 — preflight ok: git python3
 - 2026-12-22T11:01Z — and5irons/worker04816@andferriw2 — preflight ok: git python3
+- 2026-12-22T11:07Z — and5irons/worker04816@andferriw2 — deliver 5453a9ce0d225d8570cd282476ba66bef1e4af6d — owner and5irons/worker04816@andferriw2 — install.sh distribuisce impact_*; tests/test-impact-install.sh e test-sdd-wizard-install.sh ok — persona=and5irons — membro=worker04816 — modello=claude-sonnet-5.5 — token=82839

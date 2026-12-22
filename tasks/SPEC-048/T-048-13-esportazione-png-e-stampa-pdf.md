@@ -7,8 +7,8 @@ owner: and5irons/worker04813@andferriw2
 claimed_at: 2026-12-22T10:13Z
 branch: task/T-048-13-esportazione-png-e-stampa-pdf
 delivered_commit: 54a417afb96219ee07475cdaeda129475ca328fd
-approved_commit: 
-review_round:
+approved_commit: 54a417afb96219ee07475cdaeda129475ca328fd
+review_round: 1
 criteria_format: ids
 depends_on: T-048-12
 covers: R5.AC2
@@ -23,12 +23,14 @@ created_at: 2026-12-21T14:59Z
 review_mode: report
 delivery_base: babfa0572802563374c9df511fff8a8b71b1fa9e
 model: claude-sonnet-5.5
-tokens: 73837
-cache_tokens: 1351349
-cost_usd: 0.5753
-credits: 57.53
+tokens: 437553
+cache_tokens: 4191147
+cost_usd: 2.3143
+credits: 231.43
 credit_source: estimated
-usage_breakdown: worker|claude-sonnet-5.5|73837|1351349|0.5753|1|0
+usage_breakdown: review|claude-sonnet-5.5|363716|2839798|1.7390|3|0;worker|claude-sonnet-5.5|73837|1351349|0.5753|1|0
+review_report: reviews/T-048-13/round-1.json
+review_model: claude-sonnet-5.5
 ---
 
 # T-048-13 — Esportazione PNG e stampa PDF
@@ -71,3 +73,4 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 - 2026-12-22T10:13Z — and5irons/worker04813@andferriw2 — claim (era todo)
 - 2026-12-22T10:13Z — and5irons/worker04813@andferriw2 — preflight ok: git python3
 - 2026-12-22T10:18Z — and5irons/worker04813@andferriw2 — deliver 54a417afb96219ee07475cdaeda129475ca328fd — owner and5irons/worker04813@andferriw2 — IMPACT_REQUIRE_NODE=1 bash tests/test-impact-print.sh, test-impact-export.sh, test-impact-controls.sh, test-impact-scene.sh, test-impact-page.sh: exit 0; cmp export e controls con scaffold/common/tools: identici — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=73837
+- 2026-12-22T10:22Z — and5irons/reviewer04813@andferriw2 — review approve 54a417afb96219ee07475cdaeda129475ca328fd — giro 1 — revisore and5irons/reviewer04813@andferriw2 — reviews/T-048-13/round-1.json — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=363716

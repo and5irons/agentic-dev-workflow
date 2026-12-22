@@ -28,7 +28,7 @@ un'altra cosa: non fa parte dell'Explorer né dell'installer e non è descritto 
    e solo se la pagina è servita dalla postazione (http o https): senza JavaScript, o aprendo un file salvato, non c'è. Non è stampato.
 
 Se il link manca, i moduli `tools/impact_*.py` non sono presenti accanto alla dashboard (installazione precedente alla 0.7.7: vedi
-`install.sh --update`). Se la pagina dice che lo snapshot non è pronto, lascia che la postazione completi la prima lettura e riprova. Un
+`install.sh --update`). Se la pagina dice che lo snapshot non è pronto (503), apri la dashboard, che esegue la prima lettura, e riprova. Un
 progetto o una spec non riconosciuti, o una lettura troppo lenta o troppo grande, danno un errore controllato o una vista parziale con il
 motivo; la dashboard resta utilizzabile. Funziona anche con la postazione avviata con `--readonly`.
 
@@ -71,9 +71,9 @@ Sono due cose distinte e non si sommano.
   *eliminata* o *rinominata* (se la rinomina è dimostrata), mai dedotta dal numero di file. Più classi nello stesso file sono più righe;
   una classe invariata non compare tra le modifiche. Il riconoscimento è conservativo: Python con `ast`, classi comuni Kotlin, Java e
   Swift. Un linguaggio non riconosciuto resta **non classificato** e visibile come tale.
-- **Configurazioni**: riconosciute dal percorso e dal tipo documentati (per esempio file JSON o YAML di impostazioni), contate in **file
-  univoci**. I valori non sono mai letti né mostrati. Una configurazione nel piano o nel codice **non dimostra** che la funzione sia
-  attiva.
+- **Configurazioni**: sono i soli file con suffisso `.json` (maiuscole comprese), contati in **file univoci**. YAML, TOML, `.properties` e gli altri
+  formati restano file e non entrano nel totale delle configurazioni: uno zero non dice che non ne siano state
+  toccate. I valori non sono mai letti né mostrati. Una configurazione nel piano o nel codice **non dimostra** che la funzione sia attiva.
 
 Se il piano elenca file ma non classi, le classi osservate risultano *non confrontabili* («classi non dichiarate dal piano dei file»): non
 sono «fuori piano» e non producono scarti.
@@ -92,7 +92,8 @@ Ogni elemento ha una criticità con **motivo e fonte**, indipendente dal tipo di
 - **non valutata**: in tutti gli altri casi. È una dichiarazione onesta, non un «tutto a posto».
 
 Una classe nuova senza valutazione è «non valutata»; una modificata con rilievo bloccante aperto è «bloccante»; un'eliminazione da sola non
-implica alta criticità. Un rischio del task non si estende alle classi senza legame. Sulla scena `!` indica bloccante, `?` non valutata.
+implica alta criticità. Un rischio del task non si estende alle classi senza legame. Nel badge di criticità `!` indica
+bloccante, `?` non valutata; nello stato di un blocco `?` indica invece *non confrontabile*.
 
 Le sezioni **Esiti e prove** e **Sintesi** collegano criteri, task, SHA, referti, verifiche di blocco e conferme umane richieste,
 distinguendo *mancante*, *fallito*, *superato*, *obsoleto*, *non applicabile*. Un gate disattivato non risulta mancante. Il risultato
@@ -115,7 +116,7 @@ Tre uscite, tutte avviate esplicitamente da chi usa la pagina; il server non cre
 
 | Uscita | Come | Contenuto |
 |---|---|---|
-| **HTML** | Salva il **sorgente** della risposta di `/impact`, non la pagina già aperta nel browser: `curl -fsS -o impatto.html "http://127.0.0.1:<porta>/impact?project=0&spec=SPEC-NNN"` (porta predefinita 4790). È un solo documento interattivo e autonomo, senza link alla postazione: si riapre a server spento con scena, tabella e filtri. | Snapshot, fonti, periodo e avviso di riservatezza; nessuna richiesta di rete, nessuna azione sul progetto. |
+| **HTML** | Salva il **sorgente** della risposta di `/impact`, non la pagina già aperta nel browser: `curl -fsS -o impatto.html "http://127.0.0.1:<porta>/impact?project=0&spec=SPEC-NNN"` (porta predefinita 4790), dopo aver aperto almeno una volta la dashboard, altrimenti risponde 503. È un solo documento interattivo e autonomo, senza link alla postazione: si riapre a server spento con scena, tabella e filtri. | Snapshot, fonti, periodo e avviso di riservatezza; nessuna richiesta di rete, nessuna azione sul progetto. |
 | **PNG** | **Scarica PNG** (con JavaScript). | La vista selezionata: titolo, periodo, filtri attivi, legenda, provenienza, dati parziali e limiti. |
 | **PDF** | **Stampa o salva PDF**: dialogo di stampa del browser. | La stessa vista, con le tabelle ridotte alle righe del filtro. |
 
@@ -249,6 +250,7 @@ Limiti di natura diversa, da conoscere:
 - **Pagina salvata dal browser non autonoma.** Salvare la pagina aperta (DOM) include il link **Torna alla dashboard**, che da file non
   funziona; il documento autonomo si ottiene salvando il sorgente della risposta di `/impact` (sezione 7). Il link è creato dallo script solo su
   http o https: il sorgente salvato e riaperto da file non lo mostra.
+- Le configurazioni riconosciute sono solo i file `.json`: YAML e altri formati compaiono come file, fuori dal totale configurazioni.
 - Solo Git locale: nessun fetch implicito; un repository fratello non risolvibile in locale resta `n/d`.
 - Con squash, merge concorrenti o dati mancanti l'attribuzione al task può essere incerta; in tal caso è dichiarata.
 - Il riconoscimento delle classi copre Python, Kotlin, Java e Swift in modo conservativo; il resto è *non classificato*.

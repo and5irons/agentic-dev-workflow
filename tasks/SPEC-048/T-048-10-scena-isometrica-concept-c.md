@@ -2,11 +2,11 @@
 id: T-048-10
 spec: SPEC-048
 title: Scena isometrica Concept C
-status: in-progress
+status: in-review
 owner: and5irons/worker04810@andferriw2
 claimed_at: 2026-12-22T08:23Z
 branch: task/T-048-10-scena-isometrica-concept-c
-delivered_commit:
+delivered_commit: 5f4f94bafbe3f8889311d56862bc6ccb44314acd
 approved_commit: 
 review_round:
 criteria_format: ids
@@ -20,6 +20,15 @@ external_id:
 walden_feature:
 walden_task:
 created_at: 2026-12-21T14:58Z
+review_mode: report
+delivery_base: abffd8aac2ed64dae1d30181fe16eb9f0227e5cf
+model: claude-sonnet-5.5
+tokens: 153093
+cache_tokens: 4641893
+cost_usd: 1.2910
+credits: 129.10
+credit_source: estimated
+usage_breakdown: worker|claude-sonnet-5.5|153093|4641893|1.2910|1|0
 ---
 
 # T-048-10 — Scena isometrica Concept C
@@ -58,3 +67,4 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 ## Log
 - 2026-12-22T08:23Z — and5irons/worker04810@andferriw2 — claim (era todo)
 - 2026-12-22T08:24Z — and5irons/worker04810@andferriw2 — preflight ok: git python3
+- 2026-12-22T08:33Z — and5irons/worker04810@andferriw2 — deliver 5f4f94bafbe3f8889311d56862bc6ccb44314acd — owner and5irons/worker04810@andferriw2 — Giro 1: scena SVG isometrica Concept C (tools/impact_scene.py + copia scaffold), refactor minimo in impact_page (_compared_period/_comparison_rows condivisi per id riga). Comandi: bash tests/test-impact-scene.sh (passed, ~3s); cmp tools/impact_scene.py scaffold/common/tools/impact_scene.py e impact_page.py (identici); test-impact-page/snapshot/summary (passed). Controlli statici su SVG (XML, piani, segni, legenda, ancore tabella); confronto visivo a runtime demandato a T-048-17. Limite: lo stadio fill dei gruppi è solo nel testo. — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=153093

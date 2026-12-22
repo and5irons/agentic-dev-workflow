@@ -56,3 +56,4 @@ Ripercorrere la guida su una fixture e revisionare a tavolino la procedura ester
 
 ## Log
 - 2026-12-22T15:40Z — and5irons/worker04818@andferriw2 — claim (era todo)
+- 2026-12-22T15:40Z — and5irons/worker04818@andferriw2 — preflight ok: git python3

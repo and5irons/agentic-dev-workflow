@@ -31,7 +31,7 @@ credit_source: estimated
 usage_breakdown: review|claude-sonnet-5.5|612037|8178394|3.5439|9|0;worker|claude-sonnet-5.5|164543|4535822|1.3133|3|0
 review_report: reviews/T-048-12/round-3.json
 review_model: claude-sonnet-5.5
-authorized_review_round: 
+authorized_review_round: 4
 ---
 
 # T-048-12 — HTML autonomo interno
@@ -92,3 +92,4 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 - 2026-12-22T09:25Z — and5irons/worker04812@andferriw2 — deliver aaa32dd55b1f7360cf722e0768dac00665409f48 — owner and5irons/worker04812@andferriw2 — Rilavorazione giro 2: omissione credenziali tolleranti alle virgolette (&quot; &#x27; &#39; &#34;, letterali e JSON-escapate, valori quotati con spazi) in un solo passaggio sul documento finale; SECRET_KEY/AWS_SECRET_ACCESS_KEY; lookbehind _START e escape JSON (\n,\u003e) anche per [indirizzo omesso]. Test: forme .env/YAML/JSON con e senza virgolette (HTML e JSON), markup/JSON/script intatti, end-to-end. Prove: IMPACT_REQUIRE_NODE=1 test-impact-export, controls, scene, page, cmp export/controls/scene/page con scaffold: ok. — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=43119
 - 2026-12-22T09:29Z — and5irons/reviewer04812@andferriw2 — review approve aaa32dd55b1f7360cf722e0768dac00665409f48 — giro 3 — revisore and5irons/reviewer04812c@andferriw2 — reviews/T-048-12/round-3.json — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=152461
 - 2026-12-22T10:08Z — and5irons/worker04812@andferriw2 — escalation: consegna superata e budget di revisione esaurito
+- 2026-12-22T10:08Z — and5irons@andferriw2 — decisione umana: autorizzato giro 4 — Giro 4 autorizzato (ultimo): l'utente ha preapprovato fino a 4 giri per task su SPEC-048. Il codice e' approvato al giro 3; il commit di pulizia (rimozione .pyc, file task ripristinato) richiede una nuova consegna da rivedere.

@@ -2,12 +2,12 @@
 id: T-048-25
 spec: SPEC-048
 title: Regressione: lato osservato assente con la dashboard reale
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/worker04825@cloud
+claimed_at: 2026-12-22T20:35Z
+branch: task/T-048-25-regressione-lato-osservato-assente-con-l
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-048-23
@@ -55,3 +55,4 @@ Esito atteso: codice 0.
 Riprodotto su SPEC-048 di questo repository: 98 occorrenze di «destinazione non valida». I test esistenti sostituiscono `read_board`, quindi non passano da `add_branches`.
 
 ## Log
+- 2026-12-22T20:35Z — andrea/worker04825@cloud — claim (era todo)

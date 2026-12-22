@@ -4,13 +4,18 @@
 # se node è disponibile, esecuzione della logica pura dello script (selezione, filtri, livelli,
 # zoom, reset) su blocchi e connettori reali. Nessuna rete e nessun browser: la prova
 # interattiva a runtime resta a T-048-17.
+# node non è un requisito del task (requires: git, python3): se manca, la parte AC-2 eseguita con node
+# NON gira e il test lo dichiara in modo evidente su stderr ("PROVA SALTATA") ma esce 0. Per rendere la
+# mancanza un errore (gate, CI) impostare IMPACT_REQUIRE_NODE=1.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_ALLOW_PROTOCOL=''
 python3 -B - <<'PY'
 import json
+import os
 import re
 import shutil
+import sys
 import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
 from pathlib import Path
@@ -165,7 +170,7 @@ table_ids = re.findall(r'<tr id="(confronto-\d+)">', html)
 assert [r['id'] for r in data['rows']] == table_ids and len(table_ids) == 6
 assert {r['status'] for r in data['rows']} == {'matched', 'not_observed', 'not_comparable'}
 assert any(not r['observed'] for r in data['rows']) and all(r['planned'] or r['observed'] for r in data['rows'])
-assert data['words']['status']['added'] == 'aggiunto' and data['words']['stage']['none'] == 'nessuno'
+assert data['words']['status']['added'] == 'fuori piano' and data['words']['stage']['none'] == 'nessuno'
 proofs = {p['id'] for items in data['proofs'].values() for p in items}
 assert proofs and proofs <= set(doc.ids) and all(p.startswith('prove-') for p in proofs)
 assert set(data['proofs']) <= {A, B} and all(set(r['tasks']) <= {A, B} for r in data['rows'])
@@ -212,6 +217,15 @@ for rule in ('.ie-block.ie-selected', '.ie-related-line', 'focus-visible', 'max-
     assert rule in controls.STYLE, rule
 for hook in ("'aria-current'", "'Escape'", "'hashchange'", "'ie-off'", "preventDefault"):
     assert hook in code, hook
+# Selezione da tabella: anche il clic sul link riga (non solo hashchange), senza preventDefault sull'ancora.
+click = re.search(r"document\.addEventListener\('click', function \(e\) \{(.*?)\n    \}\);", code, re.S).group(1)
+assert "closest('tr th a')" in click and 'rowLinkAction' in click and 'dispatch(action)' in click
+assert 'preventDefault' not in click
+# Focus: Esc dal pannello e zoom al limite non lasciano il focus su body.
+assert "panel.contains(document.activeElement)" in code and 'zoomOut.focus()' in code and 'zoomIn.focus()' in code
+# Terminologia unica fra filtro, pannello, tabella e scena.
+from tools import impact_scene
+assert impact_scene._PLAN_WORDS == data['words']['status'] and 'aggiunto' not in data['words']['status'].values()
 empty = replace(model, comparison=replace(model.comparison, rows=(), totals=()))
 none = Document(render_explorer(empty, project_name='p'))
 assert len(none.ids) == len(set(none.ids)) and none.find('ie-data') and not [r for r in none.refs if r not in none.ids]
@@ -219,7 +233,9 @@ print('AC-1: HTML composto con tabella e scena, controlli nascosti senza JS, id 
 
 # Logica pura dello script, eseguita da node sui blocchi e sui connettori della scena reale.
 if shutil.which('node') is None:
-    print('node assente: logica dello script non eseguita (solo controlli statici)')
+    print('PROVA SALTATA: node assente, logica dello script (AC-2) non eseguita; solo controlli statici. '
+          'Impostare IMPACT_REQUIRE_NODE=1 per far fallire il test senza node.', file=sys.stderr)
+    assert os.environ.get('IMPACT_REQUIRE_NODE') != '1', 'node richiesto (IMPACT_REQUIRE_NODE=1) ma assente'
 else:
     scene_model = dict(
         rows=data['rows'],
@@ -235,7 +251,7 @@ else:
 const assert = require('assert');
 const core = require(process.argv[2]);
 const model = JSON.parse(require('fs').readFileSync(0, 'utf8'));
-const {reduce, visible, focusOf, layout, INITIAL, ZOOMS} = core;
+const {reduce, visible, focusOf, layout, rowLinkAction, proofsOf, INITIAL, ZOOMS} = core;
 const step = (state, action) => reduce(state, action, model);
 const block = (plane, n) => model.blocks.filter(b => b.plane === plane)[n];
 const planned = model.rows.find(r => !r.observed).id;
@@ -266,6 +282,38 @@ focus = focusOf(model, s);
 assert.deepEqual(focus.selected, []);
 assert.deepEqual(focus.rows, [observed]);
 assert(model.blocks.filter(b => b.rows.includes(observed)).every(b => focus.related.includes(b.id)));
+
+// Riselezione della stessa riga: Invio sul link, Esc, Invio sullo stesso link (hash invariato, nessun
+// hashchange). L'azione dipende solo dal link, non dall'hash, quindi seleziona di nuovo; idempotente.
+const rowIds = new Set(model.rows.map(r => r.id));
+const link = '#' + observed;
+const enter = st => { const a = rowLinkAction(rowIds, link); return a ? step(st, a) : st; };
+s = enter(INITIAL);
+assert.deepEqual(s.selected, {kind: 'row', id: observed});
+assert.deepEqual(focusOf(model, s).rows, [observed]);
+s = step(s, {type: 'clear'});
+assert.equal(s.selected, null, 'Esc');
+s = enter(s);
+assert.deepEqual(s.selected, {kind: 'row', id: observed}, 'secondo Invio sulla stessa riga');
+assert.deepEqual(enter(s), s, 'idempotente con hashchange dopo il clic');
+s = step(s, {type: 'select', kind: 'block', id: klass.id});
+s = step(s, {type: 'reset'});
+assert.deepEqual(enter(s).selected, {kind: 'row', id: observed}, 'dopo reset');
+assert.equal(rowLinkAction(rowIds, 'http://x/y#' + observed).id, observed, 'href assoluto');
+for (const bad of ['', '#', '#prove-1', '#constructor', undefined, null]) assert.equal(rowLinkAction(rowIds, bad), null, String(bad));
+
+// Validazione di kind e id: azioni malformate non producono selezioni né errori in focusOf.
+for (const kind of ['constructor', 'proof', undefined, '__proto__']) {
+  const t = step(INITIAL, {type: 'select', kind, id: observed});
+  assert.deepEqual(t, INITIAL, String(kind));
+  assert.deepEqual(focusOf(model, t).rows, []);
+}
+assert.equal(step(INITIAL, {type: 'select', kind: 'row', id: 'assente'}).selected, null);
+// Prove per task: solo chiavi proprie, senza duplicati, ordine stabile.
+const byTask = JSON.parse('{"T-1":[{"id":"p1"},{"id":"p2"}],"T-2":[{"id":"p2"},{"id":"p3"}],"__proto__":[{"id":"px"}]}');
+assert.deepEqual(proofsOf(byTask, ['T-1', 'T-2']).map(p => p.id), ['p1', 'p2', 'p3']);
+assert.deepEqual(proofsOf(byTask, ['constructor', 'toString', 'hasOwnProperty', 'T-9']), []);
+assert.deepEqual(proofsOf({}, ['__proto__', 'constructor']), []);
 
 // Cambio vista: la selezione resta solo se la riga è ancora visibile; mai una selezione invalida.
 s = step(s, {type: 'select', kind: 'row', id: planned});

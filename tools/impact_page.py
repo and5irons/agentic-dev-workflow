@@ -22,7 +22,7 @@ _CONTROL = re.compile('[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]')
 _PERIODS = {'freeze': 'Freeze', 'current': 'Stato attuale', 'done': 'Consuntivo'}
 _QUALITY = {'planned': 'previsto', 'observed': 'osservato', 'partial': 'parziale', 'unavailable': 'n/d'}
 _STAGES = {'delivered': 'consegnato', 'approved': 'approvato', 'integrated': 'integrato'}
-_ROW_STATUS = {'matched': 'riscontrato', 'added': 'aggiunto', 'not_observed': 'non ancora riscontrato',
+_ROW_STATUS = {'matched': 'riscontrato', 'added': 'fuori piano', 'not_observed': 'non ancora riscontrato',
                'not_comparable': 'non confrontabile'}
 _KINDS = {'configuration': 'configurazione', 'class': 'classe', 'declared_path': 'file dichiarato dal task',
           'depends_on': 'dipendenza tra task', 'technical': 'relazione tecnica',

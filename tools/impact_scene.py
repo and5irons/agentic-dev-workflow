@@ -37,7 +37,7 @@ _GLYPHS = {'added': '+', 'modified': '~', 'deleted': '\u2212', 'renamed': '\u219
            'planned': '\u25cb', 'not_comparable': '?', 'unknown': '\u00b7'}
 _CHANGE_CODES = {'A': 'added', 'M': 'modified', 'D': 'deleted', 'R': 'renamed'}
 _CHANGE_WORDS = {'planned': 'previsto', 'not_comparable': 'non confrontabile', 'unknown': 'n/d'}
-_PLAN_WORDS = {**page._ROW_STATUS, 'added': 'fuori piano'}
+_PLAN_WORDS = page._ROW_STATUS
 _STAGE_FILL = {'delivered': 1, 'approved': 2, 'integrated': 3}
 _PLANES = (('moduli', 'Moduli (raggruppamento da percorso)'), ('componenti', 'Componenti'),
            ('configurazioni', 'Configurazioni'))

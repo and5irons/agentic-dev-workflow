@@ -90,13 +90,33 @@ SCRIPT = r'''
     else if (action.type === 'view' && VIEWS.indexOf(action.value) >= 0) next.view = action.value;
     else if (action.type === 'filter' && FILTERS.indexOf(action.name) >= 0) next[action.name] = String(action.value);
     else if (action.type === 'zoom') next.zoom = Math.max(0, Math.min(ZOOMS.length - 1, state.zoom + action.delta));
-    else if (action.type === 'select') next.selected = {kind: action.kind, id: action.id};
+    else if (action.type === 'select' && (action.kind === 'block' || action.kind === 'row'))
+      next.selected = {kind: action.kind, id: String(action.id)};
     else if (action.type === 'clear') next.selected = null;
     if (next.selected) {
       var shown = visible(model, next);
       if ((next.selected.kind === 'block' ? shown.blocks : shown.rows).indexOf(next.selected.id) < 0) next.selected = null;
     }
     return next;
+  }
+
+  // Azione di selezione per un link di riga della tabella (href '#confronto-N'). Non dipende dall'hash
+  // corrente: riattivare lo stesso link dopo Esc o dopo aver chiuso il pannello seleziona di nuovo la riga.
+  function rowLinkAction(rowIds, href) {
+    var id = String(href || '').replace(/^[^#]*#/, '');
+    return rowIds.has(id) ? {type: 'select', kind: 'row', id: id} : null;
+  }
+
+  // Prove collegate ai task, senza duplicati; solo chiavi proprie (un task non può chiamarsi 'constructor').
+  function proofsOf(proofsByTask, tasks) {
+    var out = [], seen = new Set();
+    tasks.forEach(function (task) {
+      if (!Object.prototype.hasOwnProperty.call(proofsByTask, task)) return;
+      proofsByTask[task].forEach(function (p) {
+        if (!seen.has(p.id)) { seen.add(p.id); out.push(p); }
+      });
+    });
+    return out;
   }
 
   // Righe, blocchi e connettori da evidenziare per la selezione corrente (indici in model.lines).
@@ -194,12 +214,7 @@ SCRIPT = r'''
         list.appendChild(dd);
       });
       body.appendChild(list);
-      var proofs = [], seen = new Set();
-      row.tasks.forEach(function (task) {
-        (data.proofs[task] || []).forEach(function (p) {
-          if (!seen.has(p.id)) { seen.add(p.id); proofs.push(p); }
-        });
-      });
+      var proofs = proofsOf(data.proofs, row.tasks);
       body.appendChild(el('h4', 'Prove dei task collegati'));
       if (!proofs.length) body.appendChild(el('p', 'Nessuna prova registrata per i task di questo elemento.'));
       else {
@@ -304,8 +319,14 @@ SCRIPT = r'''
         b.setAttribute('aria-pressed', String(b.dataset.view === state.view));
       });
       toolbar.querySelectorAll('select[data-filter]').forEach(function (s) { s.value = state[s.dataset.filter]; });
-      document.getElementById('ie-zoom-in').disabled = state.zoom === ZOOMS.length - 1;
-      document.getElementById('ie-zoom-out').disabled = state.zoom === 0;
+      var zoomIn = document.getElementById('ie-zoom-in'), zoomOut = document.getElementById('ie-zoom-out');
+      var atMax = state.zoom === ZOOMS.length - 1, atMin = state.zoom === 0;
+      zoomIn.disabled = zoomOut.disabled = false;
+      // Un pulsante disabilitato perde il focus: al limite si passa al pulsante opposto.
+      if (atMax && document.activeElement === zoomIn) zoomOut.focus();
+      if (atMin && document.activeElement === zoomOut) zoomIn.focus();
+      zoomIn.disabled = atMax;
+      zoomOut.disabled = atMin;
       var view = toolbar.querySelector('[data-view="' + state.view + '"]').textContent;
       status.textContent = 'Vista: ' + view + ' \u00b7 ' + shownRows.size + ' di ' + data.rows.length +
         ' elementi mostrati' + (shownRows.size || !data.rows.length ? '' : ' (nessuno corrisponde: azzera i filtri)') + ' \u00b7 Selezione: ' +
@@ -347,11 +368,18 @@ SCRIPT = r'''
       else if (b.hasAttribute('data-clear')) dispatch({type: 'clear'}, true);
     });
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && state.selected) dispatch({type: 'clear'});
+      if (e.key === 'Escape' && state.selected) dispatch({type: 'clear'}, panel.contains(document.activeElement));
+    });
+    // Il clic (o Invio) su un link riga seleziona sempre, anche se l'hash è già quello e non scatta hashchange.
+    // Nessun preventDefault: l'ancora e il comportamento senza JavaScript restano invariati.
+    document.addEventListener('click', function (e) {
+      var a = e.target.closest('tr th a');
+      var action = a && rowLinkAction(rowIds, a.getAttribute('href'));
+      if (action) dispatch(action);
     });
     function fromHash() {
-      var id = location.hash.slice(1);
-      if (rowIds.has(id)) dispatch({type: 'select', kind: 'row', id: id});
+      var action = rowLinkAction(rowIds, location.hash);
+      if (action) dispatch(action);
     }
     window.addEventListener('hashchange', fromHash);
     root.classList.add('ie-active');
@@ -360,7 +388,8 @@ SCRIPT = r'''
     fromHash();
   }
 
-  var core = {reduce: reduce, visible: visible, focusOf: focusOf, layout: layout, INITIAL: INITIAL, ZOOMS: ZOOMS};
+  var core = {reduce: reduce, visible: visible, focusOf: focusOf, layout: layout, rowLinkAction: rowLinkAction,
+              proofsOf: proofsOf, INITIAL: INITIAL, ZOOMS: ZOOMS};
   if (typeof document === 'undefined') {
     if (typeof module !== 'undefined' && module.exports) module.exports = core;
   } else if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);

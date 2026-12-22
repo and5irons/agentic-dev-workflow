@@ -2,11 +2,11 @@
 id: T-048-24
 spec: SPEC-048
 title: Suite tests/test.sh riallineata al motore corrente
-status: in-progress
+status: in-review
 owner: andrea/worker04824@cloud
 claimed_at: 2026-12-22T20:34Z
 branch: task/T-048-24-suite-tests-test-sh-riallineata-al-motor
-delivered_commit:
+delivered_commit: 4dc635b3795e6b09bf08e3ae619c9b7fdc523043
 approved_commit: 
 review_round:
 criteria_format: ids
@@ -20,6 +20,9 @@ external_id:
 walden_feature:
 walden_task:
 created_at: 2026-12-22T20:12Z
+review_mode: report
+delivery_base: e68b245acd405894e478321988132353996af574
+model: claude-opus-5-6
 ---
 
 # T-048-24 — Suite tests/test.sh riallineata al motore corrente
@@ -56,3 +59,4 @@ Fallimenti preesistenti, già annotati nella consegna di T-048-18 (609 ok, 104 f
 ## Log
 - 2026-12-22T20:34Z — andrea/worker04824@cloud — claim (era todo)
 - 2026-12-22T20:34Z — andrea/worker04824@cloud — preflight ok: git python3
+- 2026-12-22T20:50Z — andrea/orchestratore@cloud — deliver 4dc635b3795e6b09bf08e3ae619c9b7fdc523043 — owner andrea/worker04824@cloud — Solo tests/test.sh: aspettative riallineate a SPEC-030 (new-spec/new-task committano), ramo di stato, hub, postazione. Suite completa sullo SHA in corso alla consegna, esito da allegare alla revisione. — persona=andrea — membro=n/d — modello=claude-opus-5-6

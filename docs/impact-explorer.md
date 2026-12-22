@@ -11,7 +11,7 @@ un'altra cosa: non fa parte dell'Explorer né dell'installer e non è descritto 
 
 - **Su richiesta.** L'analisi parte solo quando apri la pagina. Non gira al refresh della postazione, né con `board --json`, `freeze`
   o `finish`, e non rallenta la dashboard.
-- **Sola lettura.** Legge Git locale (oggetti, storia, referti) e i file versionati. Non fa fetch, checkout, scritture, installazioni né
+- **Sola lettura.** Legge Git locale (oggetti, storia, referti), i file versionati e, se presenti, i grafi locali e gli allegati Walden non versionati. Non fa fetch, checkout, scritture, installazioni né
   grafi; l'analisi non esegue gli script del progetto (la postazione che le fornisce i dati sì: vedi la sezione 9); non invia nulla in rete e non crea file sul server.
 - **Nessun nuovo gate.** Una pagina «tutta verde» non è un via libera, una «rossa» non è un blocco: decidono Git e il flusso.
 - **Nessuna dipendenza.** HTML, SVG e JavaScript locali: funziona offline, senza WebGL, CDN o AI. Se la scena non è utilizzabile resta la
@@ -33,8 +33,8 @@ progetto o una spec non riconosciuti, o una lettura troppo lenta o troppo grande
 motivo; la dashboard resta utilizzabile. Funziona anche con la postazione avviata con `--readonly`.
 
 La pagina contiene, in ordine: avviso **Uso interno · riservato**, **Esplora l'impatto** (scena e controlli), **Sintesi**, **Periodi**,
-**Gerarchia e confronto**, **Totali**, **Relazioni**, **Esiti e prove**, **Limiti**. Le sezioni sotto «Esplora» sono tabelle: senza
-JavaScript contengono tutte le righe e gli stessi dati della scena.
+**Gerarchia e confronto**, **Totali**, **Relazioni**, **Esiti e prove**, **Limiti**. **Periodi**, **Gerarchia e confronto**, **Totali**, **Relazioni** ed **Esiti e prove** sono tabelle; **Sintesi** e **Limiti** sono testo ed
+elenchi. Senza JavaScript le tabelle contengono tutte le righe e gli stessi dati della scena.
 
 ### Esplorare
 
@@ -42,8 +42,8 @@ Con JavaScript compare una barra di controllo (tutto è raggiungibile da tastier
 
 - **Periodo**: Confronto, Freeze, Stato attuale (o Consuntivo a spec chiusa).
 - **Filtri**: Repository, Stato, Criticità, Livello (isola un piano della scena).
-- **Selezione**: un blocco della scena o una riga della tabella aggiorna focus, relazioni e pannello di dettaglio (task, fonte e revisione,
-  prove collegate). `Esc` o **Torna alla sintesi** azzera selezione e filtri.
+- **Selezione**: un blocco della scena o il link nella prima colonna di **Gerarchia e confronto** aggiorna focus, relazioni e pannello di dettaglio (task, fonte e revisione,
+  prove collegate). `Esc` annulla la sola selezione, i filtri restano; **Torna alla sintesi** azzera selezione, filtri, periodo e zoom.
 - **Riduci / Ingrandisci**: zoom della scena.
 
 La scena disegna piani isometrici distanziati (moduli, componenti, configurazioni). Stato e criticità si leggono anche dai simboli e dal
@@ -55,22 +55,23 @@ l'elemento esiste ancora nel nuovo periodo.
 | Periodo | Che cosa mostra | Da dove viene |
 |---|---|---|
 | **Freeze** | Il piano come era al congelamento: task, file previsti, data e SHA. | Dalla **transizione storica a frozen** nella storia Git del manifest, non dai file attuali né dalla sola data. Task aggiunti o modificati dopo il freeze non cambiano il piano. |
-| **Stato attuale** | Lavoro previsto, **consegnato**, **approvato** e **integrato** alla revisione osservata. | Dalle differenze di codice attribuibili ai task nel rispettivo repository, con base e intervallo verificati. Approvato **non** equivale a integrato. |
-| **Confronto** | Piano e osservato affiancati, per unità e perimetro comparabili. | Dai due periodi precedenti. Esito per riga: *riscontrato*, *fuori piano* (aggiunto, non previsto), *non ancora riscontrato*, *non confrontabile*. |
-| **Consuntivo** | La fotografia di chiusura. | Solo a spec chiusa e con evidenza storica della fine; resta stabile anche con commit successivi. Prima: `n/d` («spec non chiusa»). |
+| **Stato attuale** | Solo il lavoro osservato alla revisione letta, con lo stadio raggiunto: **consegnato**, **approvato** o **integrato**. Le righe previste e non riscontrate si vedono in Confronto. | Dalle differenze di codice attribuibili ai task nel rispettivo repository, con base e intervallo verificati. Approvato **non** equivale a integrato. |
+| **Confronto** | Piano e osservato affiancati, per unità e perimetro comparabili. | Dai due periodi precedenti. Esito per riga: *riscontrato*, *fuori piano* (presente ma non previsto), *non ancora riscontrato*, *non confrontabile*. |
+| **Consuntivo** | La fotografia di chiusura. | Solo a spec chiusa e con evidenza storica della fine; resta stabile anche con commit successivi. Il codice dei repository fratelli non è ricostruito alla chiusura: lì il lato osservato è `n/d` con motivo, anche in Confronto. Prima: `n/d` («spec non chiusa»). |
 
 Un freeze non ricostruibile (spec in bozza, storia troncata o ambigua) non viene stimato: la riga dice `n/d` con il motivo. Un `ready` su una
-corsia non è `done`. Prima della chiusura gli scarti sono parziali e come tali etichettati. Un commit estraneo ai task, un ramo eliminato o
-un repository fratello mancante non sono attribuiti ai task: compaiono come limite esplicito, non come modifica.
+corsia non è `done`. Prima della chiusura gli scarti sono provvisori: lo segnala l'avviso sopra la tabella
+di confronto, non la singola riga di **Totali**. Un commit estraneo ai task non è attribuito e non viene segnalato: l'Explorer guarda solo le
+consegne dei task. Un ramo di destinazione o un repository fratello mancante compaiono invece come limite esplicito.
 
 ## 4. Configurazioni e classi
 
 Sono due cose distinte e non si sommano.
 
 - **Classi**: dichiarazioni qualificate (`percorso#Nome`) confrontate prima e dopo; ogni classe è *aggiunta*, *modificata*,
-  *eliminata* o *rinominata* (se la rinomina è dimostrata), mai dedotta dal numero di file. Più classi nello stesso file sono più righe;
+  *eliminata* o *rinominata* (un indizio: stessa dichiarazione salvo il nome, dato parziale), mai dedotta dal numero di file. Più classi nello stesso file sono più righe;
   una classe invariata non compare tra le modifiche. Il riconoscimento è conservativo: Python con `ast`, classi comuni Kotlin, Java e
-  Swift. Un linguaggio non riconosciuto resta **non classificato** e visibile come tale.
+  Swift. I file di un linguaggio non riconosciuto restano righe di tipo file, senza classi; il motivo può comparire in **Limiti**.
 - **Configurazioni**: sono i soli file con suffisso `.json` (maiuscole comprese), contati in **file univoci**. YAML, TOML, `.properties` e gli altri
   formati restano file e non entrano nel totale delle configurazioni: uno zero non dice che non ne siano state
   toccate. I valori non sono mai letti né mostrati. Una configurazione nel piano o nel codice **non dimostra** che la funzione sia attiva.
@@ -87,9 +88,9 @@ Un modulo interno non è un repository.
 Ogni elemento ha una criticità con **motivo e fonte**, indipendente dal tipo di modifica e dall'avanzamento:
 
 - **bloccante**: c'è un rilievo di qualità bloccante, ancora aperto, nel referto dello stesso elemento (il motivo cita categoria, posizione e giro);
-- **valutazione locale esplicita** (per esempio un livello dichiarato nelle fonti del progetto), accettata solo se riferita a quell'elemento
-  e a quella revisione;
 - **non valutata**: in tutti gli altri casi. È una dichiarazione onesta, non un «tutto a posto».
+
+Oggi la pagina mostra solo questi due valori: un livello di criticità scritto nei task o in altri file del progetto non viene letto.
 
 Una classe nuova senza valutazione è «non valutata»; una modificata con rilievo bloccante aperto è «bloccante»; un'eliminazione da sola non
 implica alta criticità. Un rischio del task non si estende alle classi senza legame. Nel badge di criticità `!` indica
@@ -101,7 +102,8 @@ atteso in **Sintesi** viene dagli obiettivi documentati, non dedotto da configur
 
 ## 6. Dati mancanti
 
-Ogni numero è accompagnato da progetto, spec, fonte, revisione, unità e qualità: **previsto**, **osservato**, **parziale** o **n/d**.
+Ogni dato delle tabelle di confronto, totali, relazioni e prove riporta unità, fonte, revisione e qualità: **previsto**, **osservato**,
+**parziale** o **n/d**. Progetto e spec sono in testa alla pagina.
 
 - `n/d` significa «non disponibile» e riporta il motivo (fonte assente, storia incompleta, repository fratello non risolvibile, tempo scaduto).
   **Non è zero.**
@@ -117,16 +119,16 @@ Tre uscite, tutte avviate esplicitamente da chi usa la pagina; il server non cre
 | Uscita | Come | Contenuto |
 |---|---|---|
 | **HTML** | Salva il **sorgente** della risposta di `/impact`, non la pagina già aperta nel browser: `curl -fsS -o impatto.html "http://127.0.0.1:<porta>/impact?project=0&spec=SPEC-NNN"` (porta predefinita 4790), dopo aver aperto almeno una volta la dashboard, altrimenti risponde 503. È un solo documento interattivo e autonomo, senza link alla postazione: si riapre a server spento con scena, tabella e filtri. | Snapshot, fonti, periodo e avviso di riservatezza; nessuna richiesta di rete, nessuna azione sul progetto. |
-| **PNG** | **Scarica PNG** (con JavaScript). | La vista selezionata: titolo, periodo, filtri attivi, legenda, provenienza, dati parziali e limiti. |
-| **PDF** | **Stampa o salva PDF**: dialogo di stampa del browser. | La stessa vista, con le tabelle ridotte alle righe del filtro. |
+| **PNG** | **Scarica PNG** (con JavaScript). | La vista selezionata: titolo, periodo, filtri attivi, legenda, provenienza, dati parziali e i primi dieci limiti. |
+| **PDF** | **Stampa o salva PDF**: dialogo di stampa del browser. | La stessa vista; solo la tabella **Gerarchia e confronto** è ridotta alle righe del filtro, le altre sezioni restano complete. |
 
 **Non salvare la pagina già aperta** con «Salva pagina» del browser: il DOM aperto dalla postazione è già modificato dallo script e include il link
 **Torna alla dashboard** (verificato sul DOM reso da Chrome), che in un file punta a un indirizzo della postazione e non funziona. Le voci del browser che salvano il solo sorgente
 («solo HTML», «salva sorgente») non sono state provate: il comando `curl` sopra sì. In ogni caso riapri il file da disco, a server spento, e
 controlla che non ci sia il link in cima.
 
-I documenti omettono credenziali, indirizzi con parametri, percorsi assoluti, codice sorgente e valori di configurazione (al loro posto
-compaiono `[credenziale omessa]`, `[indirizzo omesso]`, `[percorso omesso]`). Sono **riservati**: non vanno pubblicati né inoltrati fuori
+I documenti non contengono codice sorgente né valori di configurazione. Credenziali, indirizzi e percorsi assoluti riconosciuti sono sostituiti con
+`[credenziale omessa]`, `[indirizzo omesso]`, `[percorso omesso]`; il riconoscimento è per formato e può non cogliere tutto. Sono **riservati**: non vanno pubblicati né inoltrati fuori
 dall'organizzazione. Prima di condividere un file, riaprilo: è la copia che leggeranno gli altri.
 
 ## 8. Esempio sintetico
@@ -154,14 +156,17 @@ Aprendo **Impact Explorer 3D** sulla spec, in **Confronto** si leggono righe com
 Come si legge:
 
 - In **Freeze** compaiono solo le righe previste, con data e SHA del congelamento; aggiungere un quarto task dopo quel momento non le cambia.
-- In **Stato attuale** `billing.py` e `legacy.py` sono previsti e non ancora riscontrati: nessun conteggio le dà per fatte. Il valore
+- In **Confronto** `billing.py` e `legacy.py` risultano *non ancora riscontrati*; in **Stato attuale** non compaiono, perché quella vista mostra
+  solo le righe osservate. Nessun conteggio li dà per fatti. Il valore
   della configurazione non appare mai, e la sua presenza non dice che la funzione sia attiva.
 - `OrderService` è *non confrontabile*, non «fuori piano»: il piano dichiara file, non classi. `extra.py` è invece *fuori piano*:
   aggiunto e non previsto.
 - L'unico «bloccante» è `view.py`, per il rilievo aperto del referto di T-001-02. Le altre righe sono *non valutate*: assenza di
   valutazione, non assenza di rischio.
-- Poiché la spec è in corso, **Consuntivo** dice `n/d` con motivo «spec non chiusa», e i totali sono parziali e così etichettati.
-- Con filtro Repository = `beta` restano solo le righe di `beta`; PNG e PDF dichiarano «Filtri: Repository: beta» e il numero di
+- Poiché la spec è in corso, **Consuntivo** dice `n/d` con motivo «spec non chiusa» e l'avviso «parziale, vedere Limiti» compare
+  sopra la tabella di confronto; la tabella **Totali** non ripete l'avviso.
+- Con filtro Repository = `beta`, nella scena e in **Gerarchia e confronto** restano solo le righe di `beta`; Totali, Relazioni ed Esiti e
+  prove restano completi; PNG e PDF dichiarano «Filtri: Repository: beta» e il numero di
   elementi mostrati su quelli totali.
 
 La stessa fixture, e i comandi per ricrearla, sono nel [collaudo browser](collaudi/SPEC-048-browser.md).
@@ -187,10 +192,11 @@ reale: l'esito corretto è *non eseguito*, con il motivo.
 
 ### Procedura
 
-1. **Prova generale su dati di prova.** Prima di toccare qualcosa di reale, ripeti i passi seguenti su un progetto sintetico (per esempio
-   quello della sezione 8). Annota sempre quali dati sono **di prova** e quali **reali**: i risultati non si mescolano.
+1. **Prova generale su dati di prova.** Prima di toccare qualcosa di reale, ripeti i passi seguenti su un progetto sintetico con il flusso
+   installato. La fixture della sezione 8 da sola non basta: non contiene `tools/task.sh` e usa `AGENTIC=0` con `REPOS`. Annota sempre quali dati sono **di prova** e quali **reali**: i risultati non si mescolano.
 2. **Copia isolata.** In una cartella temporanea fuori dal progetto, ricava una copia completa, per esempio `cp -a <progetto> copia`
-   (include `.git` e i file non tracciati). Gli strumenti stanno in un'altra cartella (`strumenti/tools`, dalla release), mai dentro la copia.
+   (include `.git` e i file non tracciati). Per un hub copia anche i repository fratelli, nella stessa
+   posizione relativa, e includili in fotografia, permessi e confronto. Gli strumenti stanno in un'altra cartella (`strumenti/tools`, dalla release), mai dentro la copia.
 3. **Fotografia «prima».** Registra riferimenti e rami, hash dell'indice, elenco dei file non tracciati e un digest dei contenuti. Per
    esempio, dalla copia, con `GIT_OPTIONAL_LOCKS=0` per evitare che Git scriva l'indice:
 
@@ -203,7 +209,7 @@ reale: l'esito corretto è *non eseguito*, con il motivo.
    snap copia > prima.txt
    ```
 
-4. **Rendi la copia non scrivibile** (`chmod -R a-w copia`) e lavora senza rete verso i remoti del progetto. Qualunque tentativo di scrittura
+4. **Rendi la copia non scrivibile** (`chmod -R a-w copia`), da utente normale e non da root, che ignora i permessi, e lavora senza rete verso i remoti del progetto. Qualunque tentativo di scrittura
    deve fallire: non va aggirato.
 5. **Avvia gli strumenti dalla loro cartella** con la copia come argomento e senza azioni di scrittura:
 
@@ -212,7 +218,7 @@ reale: l'esito corretto è *non eseguito*, con il motivo.
    python3 -B tools/board-view.py --readonly --no-auto-graphify --port 4791 ../copia
    ```
 
-   Apri la pagina della spec da **Impact Explorer 3D** (o `http://127.0.0.1:4791/impact?project=0&spec=<ID>`) e consultala. Non installare
+   Apri prima la dashboard, poi la pagina della spec da **Impact Explorer 3D** (o `http://127.0.0.1:4791/impact?project=0&spec=<ID>`) e consultala. Non installare
    né aggiornare il flusso nel progetto, non avviare fetch, grafi o hook, e non salvare esportazioni dentro la copia o il progetto.
    Se servono esportazioni, salvale altrove e trattale come riservate (sezione 7).
 6. **Ferma il server, ripristina i permessi della copia** (`chmod -R u+w copia`) e ripeti la fotografia: `snap copia > dopo.txt`.
@@ -241,7 +247,7 @@ Dal collaudo in un browser reale ([SPEC-048-browser](collaudi/SPEC-048-browser.m
 - **Scena molto piccola a viewport stretto.** A 375 px o meno la scena è scalata a circa un quarto e il testo è di pochi pixel; si
   usa **Ingrandisci** (zoom) o la tabella equivalente, che ha gli stessi dati.
 - **Scostamenti estetici dal riferimento visivo.** Il selettore non sta in alto accanto al titolo, le etichette dei blocchi sono fitte e
-  la configurazione è una tessera singola e non una griglia. La funzione è completa, la resa è una replica funzionale.
+  le configurazioni sono tessere singole fino a sei, poi gruppi, non una griglia fitta. La funzione è completa, la resa è una replica funzionale.
 - **Colonne del PDF che spezzano le parole.** Le tabelle stampate hanno molte colonne su A4 orizzontale: parole brevi (intestazioni,
   identificativi di task) possono andare a capo a metà. Il contenuto è completo.
 
@@ -251,9 +257,13 @@ Limiti di natura diversa, da conoscere:
   funziona; il documento autonomo si ottiene salvando il sorgente della risposta di `/impact` (sezione 7). Il link è creato dallo script solo su
   http o https: il sorgente salvato e riaperto da file non lo mostra.
 - Le configurazioni riconosciute sono solo i file `.json`: YAML e altri formati compaiono come file, fuori dal totale configurazioni.
+- La criticità è solo *bloccante* o *non valutata*: nessuna fonte del progetto alimenta ancora una valutazione locale.
+- Se l'analisi supera 8 secondi la pagina risponde 504. Può succedere con molti task consegnati su una macchina lenta o carica: riprova a
+  macchina scarica.
+- A spec chiusa il codice dei repository fratelli è `n/d`, anche in Confronto.
 - Solo Git locale: nessun fetch implicito; un repository fratello non risolvibile in locale resta `n/d`.
 - Con squash, merge concorrenti o dati mancanti l'attribuzione al task può essere incerta; in tal caso è dichiarata.
-- Il riconoscimento delle classi copre Python, Kotlin, Java e Swift in modo conservativo; il resto è *non classificato*.
+- Il riconoscimento delle classi copre Python, Kotlin, Java e Swift in modo conservativo; il resto resta una riga di tipo file.
 - Il collaudo è stato eseguito con un solo browser, senza azionare il dialogo di stampa e di salvataggio del sistema, e non ha provato il
   consuntivo a spec chiusa né griglie di configurazioni molto grandi.
 - L'Explorer non installa la dashboard dal solo Markdown: serve un'installazione o un aggiornamento 0.7.7 del flusso.

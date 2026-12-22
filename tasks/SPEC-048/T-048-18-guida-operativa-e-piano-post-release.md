@@ -2,17 +2,17 @@
 id: T-048-18
 spec: SPEC-048
 title: Guida operativa e piano post release
-status: in-review
+status: changes-requested
 owner: and5irons/worker04818@andferriw2
 claimed_at: 2026-12-22T15:40Z
 branch: task/T-048-18-guida-operativa-e-piano-post-release
 delivered_commit: f58e87779d36b6ba6b164872217ad116dc69f810
 approved_commit: 
-review_round:
+review_round: 1
 criteria_format: ids
 depends_on: T-048-17
 covers: R7.AC1, R7.AC3
-level: base
+level: forte
 estimate: 25m
 requires: git, python3
 external_spec:
@@ -29,6 +29,8 @@ cost_usd: 0.5133
 credits: 51.33
 credit_source: estimated
 usage_breakdown: worker|claude-sonnet-5.5|67755|1766934|0.5133|1|0
+review_report: reviews/T-048-18/round-1.json
+review_model: claude-sonnet-5.5
 ---
 
 # T-048-18 — Guida operativa e piano post release
@@ -67,3 +69,5 @@ Ripercorrere la guida su una fixture e revisionare a tavolino la procedura ester
 - 2026-12-22T15:40Z — and5irons/worker04818@andferriw2 — claim (era todo)
 - 2026-12-22T15:40Z — and5irons/worker04818@andferriw2 — preflight ok: git python3
 - 2026-12-22T16:10Z — and5irons/worker04818@andferriw2 — deliver f58e87779d36b6ba6b164872217ad116dc69f810 — owner and5irons/worker04818@andferriw2 — Solo doc: git diff --check, link e percorsi esistenti, assenza riferimenti a progetti, task.sh check, test-doc-graphify-multirepo/impact-isolation/impact-install ok; guida provata su fixture sintetica in copia isolata read-only (confronto prima/dopo vuoto). tests/test.sh non e' stata riallineata: 609 ok/104 falliti identici su develop pulito (preesistenti, ambiente). — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=67755
+- 2026-12-22T16:13Z — Andrea@andferriw2 — review changes f58e87779d36b6ba6b164872217ad116dc69f810 — giro 1 — revisore revisore-indipendente/claude-sonnet-5.5 — reviews/T-048-18/round-1.json — persona=revisore-indipendente/claude-sonnet-5.5 — membro=n/d — modello=claude-sonnet-5.5
+- 2026-12-22T16:13Z — Andrea@andferriw2 — risalita livello: base → forte dopo review changes dello SHA f58e87779d36b6ba6b164872217ad116dc69f810

@@ -1,0 +1,57 @@
+{
+  "task": "T-048-10",
+  "round": 1,
+  "sha": "5f4f94bafbe3f8889311d56862bc6ccb44314acd",
+  "reviewer": "and5irons/reviewer04810@andferriw2",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Prove eseguite dal supervisore su git archive dello SHA, tutte exit 0 (non rilanciate da me, nessuna shell): bash tests/test-impact-scene.sh; cmp tools/impact_scene.py scaffold/common/tools/impact_scene.py; bash tests/test-impact-page.sh. Ho letto per intero tools/impact_scene.py, tests/test-impact-scene.sh, tools/impact_page.py (refactor _compared_period/_comparison_rows, comportamento invariato: stessa ordinazione e stessa criticità per riga) e la copia scaffold della sezione toccata; ho verificato anche impact_snapshot.Row e impact_summary.Criticality. VERIFICA UI SOLO STATICA (ispezione del codice e parser XML/ElementTree del test): nessun browser e nessun runtime, confronto visivo demandato a T-048-17. tools/impact_scene.py:158-163,262-290 disegna tre piani isometrici distanziati (moduli, componenti, configurazioni) e salta quelli vuoti. Il test (tests/test-impact-scene.sh) verifica che la distanza tra i centri sia maggiore di 2*_HALF_H e che i conteggi siano coerenti. Righe 166-208: blocchi isometrici con etichetta esterna e ancora #confronto-N verso la tabella T-048-09, che resta il fallback. Segni non cromatici: segno nel blocco (+ ~ − ↔ ○ · Σ), tratteggio/spessore/contorno puntinato, riempimento a tre altezze per lo stadio, badge separato ! ? # per la criticità, più testo nelle quattro righe di etichetta. Legenda testuale righe 210-229 con provenienza e avviso se partial. Connettori 231-259: appartenenza al modulo (puntinata) e relazioni tecniche (piena, freccia se directed), solo tra blocchi presenti. Escape sempre tramite page._e; il test verifica XML ben formato e assenza di script, URL e attributi on*. Nessun riferimento a progetti specifici (grep). Funzione pura di sola lettura, nessuna dipendenza nuova, né I/O. Resta il rilievo bloccante sul segno ○ per le righe non confrontabili (vedi quality_findings), che non contraddice la presenza degli elementi richiesti dall'AC. Modello effettivo: claude-sonnet-5.5."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Stesse prove del supervisore, exit 0. VERIFICA UI SOLO STATICA (nessun browser). tools/impact_scene.py:106-116 _blocks: oltre MAX_BLOCKS=6 raggruppa per modulo, poi per repository, infine in un blocco «altri gruppi», sempre con data-rows e data-count con tutte le righe. Le classi non vengono create né sommate: la fixture densa (3 e 8 moduli, due classi per file) verifica len(classes)==2*len(paths), la somma dei data-count e l'uguaglianza insieme dei numeri riga per ogni piano; il test del limite con 10 repository verifica 'altri gruppi' con 5 elementi e nessuna riga persa. Righe 150-152: troncamento a sinistra dei nomi lunghi con percorso completo nel <title> (verificato dal test). Nessun WebGL, font o script esterno: il test rifiuta <script, http(s)://, @import, @font-face, <image, <foreignObject, <use, attributi on*/style/src e url() diversi da #ie-arrow; il font è lo stack locale system-ui. Leggibilità effettiva (larghezza ridotta, sovrapposizioni delle linee guida, righe di legenda lunghe in un viewBox fisso di 1200) non verificabile staticamente: demandata a T-048-17."
+    }
+  ],
+  "quality_findings": [
+    {
+      "severity": "blocking",
+      "category": "qualita",
+      "location": "tools/impact_scene.py:81-85,185-188,215",
+      "evidence": "categoria=segno-non-confrontabile _change restituisce 'planned' per ogni riga senza observed. Per costruzione in tools/impact_snapshot.py:329-335 una riga di solo piano può avere status 'not_comparable' (fonte o repository mancante, piano non classificabile), non solo 'not_observed'. In _block queste righe ricevono lo stesso segno ○, lo stesso contorno puntinato (.ie-planned) e la stessa riga di testo «Modifica: previsto» dei blocchi 'not_observed'. La legenda a riga 215 dichiara ○ = «previsto, non ancora riscontrato». Il segno non cromatico afferma quindi «non ancora riscontrato» per un dato sconosciuto, contraddicendo R2.AC4 e il punto 7 del design (distinguere non ancora riscontrato da non confrontabile). Solo la terza riga del blocco singolo riporta «Piano: non confrontabile». Il test non copre il caso: tests/test-impact-scene.sh usa PLANNED solo come not_observed. Smallest fix: classificare come 'unknown' (segno ·, testo n/d) la riga senza observed con status 'not_comparable', oppure aggiungere un segno e uno stile distinti, e aggiornare la legenda; aggiungere una fixture con piano di solo-piano non confrontabile (es. fratello mancante o freeze assente)."
+    },
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "tools/impact_scene.py:128-136",
+      "evidence": "categoria=stato-piano-gruppi Il testo dei gruppi (_words con grouped=True) riporta solo conteggi di modifica, avanzamento e criticità, non dello stato riga (riscontrato/aggiunto/non ancora riscontrato/non confrontabile). Con la fixture densa tutte le classi hanno status not_comparable ma il gruppo legge «N aggiunto». Il dato resta nell'attributo data-status e nella tabella collegata, e l'avviso globale compare in legenda se partial, quindi non è bloccante. Aggiungere una riga «Piano: N non confrontabile, ...» ai gruppi eviterebbe di perdere in scena la distinzione a livello di gruppo."
+    },
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "tools/impact_scene.py:141,185-188",
+      "evidence": "categoria=ambiguita-etichette Il blocco singolo mostra «Modifica: aggiunto · Piano: aggiunto»: due concetti diversi (file aggiunto dal task vs fuori piano) con la stessa parola, più ambiguo per un PM non tecnico. La tabella usa già _ROW_STATUS, quindi la coerenza è difendibile. Considerare «fuori piano» nella scena. Inoltre i gruppi hanno sempre riempimento 0 e il box vuoto significa «nessuno» in legenda; la legenda lo precisa («i gruppi riportano i conteggi nel testo») e il segno Σ distingue i gruppi, quindi non è bloccante."
+    },
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "tests/test-impact-scene.sh",
+      "evidence": "categoria=copertura-test Non è coperto il ramo comparison.period == 'done' (legenda «consuntivo» e page._compared_period che sceglie model.closing per i connettori tecnici): le fixture sono sempre in stato ready/current. Nemmeno il caso senza avviso (comparison.partial False) né i valori di data-status. Aggiungere una fixture done minimale al test dedicato."
+    },
+    {
+      "severity": "advisory",
+      "category": "architettura",
+      "location": "tools/impact_page.py:133-146; tasks/SPEC-048/T-048-10-scena-isometrica-concept-c.md (File toccati)",
+      "evidence": "categoria=scope-file-toccati Valutazione dello scope: il refactor di impact_page (_compared_period e _comparison_rows estratti da _comparison) è fuori dall'elenco «File toccati» ma è minimo, ad hoc e a comportamento invariato (stessa ordinazione, stessa criticità per riga). È una singola fonte di verità per la numerazione confronto-N tra tabella e scena (alternativa: duplicare l'ordinamento, peggiore). La copia scaffold di impact_page è allineata, ma il cmp di impact_page.py non è nelle prove del task né del supervisore. Accettabile; per la prossima iterazione aggiungere i due file all'elenco «File toccati» e un cmp al comando di verifica."
+    },
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "tools/impact_scene.py:210-229,262-290",
+      "evidence": "categoria=leggibilita-statica L'SVG usa un viewBox fisso di 1200 e righe di legenda e provenienza non a capo (fino a circa 160 caratteri più nome progetto/ramo/SHA a x=16): con nome progetto o ramo lunghi il testo può essere clippato (overflow nascosto dell'svg esterno) e a schermi stretti il font scalato può diventare illeggibile. L'SVG standalone non ha xmlns (va bene inline in HTML, ma andrà aggiunto per la futura esportazione PNG da SVG; il test vieta http:// nel documento). Gli id fissi ie-scene-title e ie-arrow non sono univoci se la scena è inclusa più volte. Non verificabile senza browser: coprire in T-048-17 e nei task di export."
+    }
+  ],
+  "verdict": "changes"
+}

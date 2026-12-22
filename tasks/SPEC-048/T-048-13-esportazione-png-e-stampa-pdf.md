@@ -30,7 +30,10 @@ Aggiungere al percorso di export immagine PNG locale e foglio di stampa per PDF.
 ## File toccati
 - `tools/impact_export.py`
 - `scaffold/common/tools/impact_export.py`
+- `tools/impact_controls.py` (parametro `head` di `render_explorer`)
+- `scaffold/common/tools/impact_controls.py`
 - `tests/test-impact-print.sh`
+- `tests/test-impact-export.sh` (tre script nel documento, regola `url(` non attivata da `createObjectURL(`)
 
 ## Ambiente richiesto
 - `git`: checkout e revisioni di riferimento.
@@ -48,7 +51,7 @@ Prima di modificare file verificare spec congelata, dipendenze, checkout, policy
 
 ## Verifica
 ```bash
-bash tests/test-impact-print.sh && cmp tools/impact_export.py scaffold/common/tools/impact_export.py
+bash tests/test-impact-print.sh && bash tests/test-impact-export.sh && bash tests/test-impact-controls.sh && cmp tools/impact_export.py scaffold/common/tools/impact_export.py && cmp tools/impact_controls.py scaffold/common/tools/impact_controls.py
 ```
 Esito atteso: codice 0 e riscontro documentato di entrambi i criteri.
 

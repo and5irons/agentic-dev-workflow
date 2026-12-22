@@ -1,0 +1,45 @@
+{
+  "task": "T-048-10",
+  "round": 2,
+  "sha": "4cf4ecdd2ac429b0cd67bd040f856e04fab13a65",
+  "reviewer": "and5irons/reviewer04810@andferriw2",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Prove eseguite dal supervisore su git archive dello SHA, tutte exit 0 (non rilanciate da me, nessuna shell): bash tests/test-impact-scene.sh; bash tests/test-impact-page.sh; cmp tools/impact_scene.py scaffold/common/tools/impact_scene.py; cmp tools/impact_page.py scaffold/common/tools/impact_page.py. Ho letto per intero tools/impact_scene.py, tests/test-impact-scene.sh e tools/impact_page.py (_compared_period/_comparison_rows, comportamento invariato), oltre alle regole di stato in tools/impact_snapshot.py:295-335. VERIFICA UI SOLO STATICA (ispezione del codice e parser XML/ElementTree del test): nessun browser né runtime, confronto visivo demandato a T-048-17. Rilievo bloccante del giro 1 (categoria=segno-non-confrontabile) RISOLTO: tools/impact_scene.py:81-85 _change restituisce 'planned' solo se row.status == 'not_observed', altrimenti 'not_comparable'; _GLYPHS riga 40-41 assegna '?' a not_comparable e '○' a planned; CSS riga 52 dà a .ie-not_comparable un contorno tratto-punto (8 3 2 3) distinto dal puntinato (2 3) di .ie-planned; _CHANGE_WORDS dà 'non confrontabile' vs 'previsto'; legenda righe 215-217 definisce '○ previsto, non ancora riscontrato (contorno puntinato)' e '? non confrontabile, dato sconosciuto (contorno a tratto e punto)' e 'Piano: ... non confrontabile = dato sconosciuto'. Il test (righe 189-202) forza status not_comparable sulle righe di solo piano e verifica segno '?', data-change 'not-comparable', classe g ie-not_comparable, assenza di ie-planned, testo 'Modifica: non confrontabile' / 'Piano: non confrontabile', assenza della parola 'previsto' e tre segni distinti (○, ?, +). Il '?' del segno e il '?' del badge criticità 'non valutata' sono distinti per posizione e forma (segno sul blocco vs cerchio separato) e la legenda li separa esplicitamente. Correzioni advisory verificate senza regressioni: (a) xmlns presente alla riga 288 e il test lo rimuove per ElementTree (replace su XMLNS) e consente solo http://www.w3.org/2000/svg; (b) _PLAN_WORDS = {**page._ROW_STATUS, 'added': 'fuori piano'} (riga 44) usato solo nel testo della scena, la tabella resta 'aggiunto', stati data-status invariati; legenda definisce 'fuori piano = presente ma non previsto' e il test verifica 'Modifica: aggiunto' + 'Piano: fuori piano' (righe 203-208); coerente con R2.AC4 (aggiunto/non ancora riscontrato/non confrontabile restano distinti); (c) testo dei gruppi: _words ora accoda ' · Piano: N ...' alla riga Avanzamento (righe 133-135) e il test confronta i conteggi con Counter dello status; (d) id: i blocchi usano scena-{piano}-{n}, il test ne verifica l'unicità. Piani distanziati, tessere/blocchi con segno, riempimento a tre altezze, badge criticità separato, connettori (appartenenza puntinata e relazioni tecniche, freccia se orientata) e legenda testuale sono tutti coperti dal test. Modello effettivo: claude-sonnet-5.5."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Stesse prove del supervisore, exit 0. VERIFICA UI SOLO STATICA (nessun browser). tools/impact_scene.py:100-112 _blocks: oltre MAX_BLOCKS=6 raggruppa per modulo, poi per repository, infine in un blocco «altri gruppi», sempre con data-rows e data-count con tutte le righe. Le classi non vengono inventate né sommate: la fixture densa (3 e 8 moduli, due classi per file) verifica len(classes)==2*len(paths), la somma dei data-count e l'uguaglianza degli insiemi di numeri riga per piano; il test con 10 repository verifica 'altri gruppi' con 5 elementi e nessuna riga persa. Nuova fixture 'closed' (spec done) copre la legenda 'consuntivo', data-status e l'assenza dell'avviso con comparison.partial False, chiudendo il rilievo di copertura del giro 1. Nome lungo troncato a sinistra con percorso completo nel <title>. Nessun WebGL, font o script esterno: il test rifiuta <script, http(s):// diversi dal namespace SVG, @import, @font-face, <image, <foreignObject, <iframe, <use, attributi on*/style/src e url() diversi da #ie-arrow; il font è lo stack locale system-ui. Leggibilità effettiva (lunghezza della riga di legenda nel viewBox fisso 1200) non verificabile staticamente: vedi advisory, demandata a T-048-17."
+    }
+  ],
+  "quality_findings": [
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "tools/impact_scene.py:215-217,288",
+      "evidence": "categoria=leggibilita-statica La riga di legenda della Modifica ora è lunga circa 229 caratteri (contati: ~163 fino a '○ ... (contorno puntinato) ·' più i ~66 della voce '? non confrontabile...'), contro le righe da ~160 del giro 1. A 12px system-ui, con circa 5,3-5,8 px per carattere, occupa circa 1.200-1.330 px a partire da x=16 in un viewBox fisso da 1200: la coda, cioè proprio la voce '?' aggiunta per il rilievo bloccante, potrebbe uscire dal viewBox ed essere tagliata (overflow nascosto dell'svg inline). Il significato resta comunque nel testo del blocco ('Modifica: non confrontabile') e nel <title>, quindi non è bloccante e non è provabile senza browser. Smallest fix: spezzare la riga in due (es. '+ ~ − ↔' e '○ ?'), oppure aggiungere un controllo di lunghezza massima nel test. Verificare in T-048-17."
+    },
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "tools/impact_scene.py:133-135",
+      "evidence": "categoria=leggibilita-statica La riga 3 dei gruppi accorpa 'Avanzamento: ...' e 'Piano: ...' con più categorie (es. 'Avanzamento: 2 approvato, 3 consegnato, 1 integrato, 4 nessuno · Piano: 2 fuori piano, 3 non ancora riscontrato, 1 non confrontabile, 2 riscontrato'), fino a circa 150 caratteri da x=520 in un viewBox di 1200 (circa 680 px disponibili, cioè 110-120 caratteri): con molte categorie la coda può essere tagliata. Il <title> del blocco riporta comunque il testo completo. Non verificabile staticamente; per T-048-17, oppure portare 'Piano' su una quinta riga."
+    },
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "tools/impact_scene.py:289-291",
+      "evidence": "categoria=id-non-univoci Restano gli id fissi ie-scene-title e ie-arrow (già segnalati nel giro 1): non sono univoci se la scena viene inclusa più volte nello stesso documento (il marker del connettore e l'aria-labelledby punterebbero al primo). Con una sola scena per pagina non causa difetti; da prevedere un prefisso se in futuro la pagina ospita più scene o export multipli."
+    },
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "tools/impact_scene.py:36-42,92-93",
+      "evidence": "categoria=ambiguita-segni Il carattere '?' è usato sia come segno di modifica non confrontabile (sul blocco) sia come badge di criticità 'non valutata' (nel cerchio): sono distinti per posizione e forma e la legenda li separa (righe 216-217), ma in fixture reali con criticità non valutata quasi tutti i blocchi mostrano '?' nel badge, quindi un blocco not_comparable ha due '?'. Opzionale: un glifo diverso per il badge (es. 'n') o per il segno (es. '≠') per evitare l'omografia."
+    }
+  ],
+  "verdict": "approve"
+}

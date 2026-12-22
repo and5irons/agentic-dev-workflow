@@ -9,6 +9,7 @@ python3 -B - <<'PY'
 import re
 import xml.etree.ElementTree as ET
 from dataclasses import replace
+from collections import Counter
 from html import escape
 from pathlib import Path
 from subprocess import check_output
@@ -27,6 +28,7 @@ from tools.impact_summary import Criticality, Summary
 SID, A, B = 'SPEC-001', 'T-001-01', 'T-001-02'
 HOSTILE = '<img src=x onerror=alert(1)>'
 PATH, CONFIG, PLANNED = 'app/<u>&amp;.py', 'app/demo.json', 'app/plan_only.py'
+XMLNS = ' xmlns="http://www.w3.org/2000/svg"'
 PROJECT = '<script>alert(1)</script>\x00\u202e'
 
 
@@ -92,7 +94,7 @@ class Scene:
     """Lettura XML della scena: blocchi con attributi, righe di testo e titolo."""
 
     def __init__(self, svg):
-        self.svg, self.root = svg, ET.fromstring(svg)
+        self.svg, self.root = svg, ET.fromstring(svg.replace(XMLNS, '', 1))
         self.blocks = []
         for a in self.root.iter('a'):
             self.blocks.append(dict(a.attrib, lines=[t.text for t in a.iter('text') if t.get('class') != 'ie-badge-sign'
@@ -140,7 +142,7 @@ with TemporaryDirectory() as folder:
     svg = render_scene(model, project_name=PROJECT)
     assert svg == render_scene(model, project_name=PROJECT)
     parsed = Scene(svg)
-    assert parsed.root.tag == 'svg' and 'viewBox' in parsed.root.attrib
+    assert svg.startswith('<svg class="ie-scene"' + XMLNS) and 'viewBox' in parsed.root.attrib
 
     # AC-1: piani distanziati, uno sopra l'altro, ognuno con il proprio titolo e conteggio.
     planes = parsed.lines('polygon', 'ie-plane')
@@ -185,10 +187,34 @@ with TemporaryDirectory() as folder:
     assert 'Modifica: previsto' in planned['lines']
     assert 'Avanzamento: nessuno \u00b7 Piano: non ancora riscontrato' in planned['lines']
     assert not planned['node'].findall(".//polygon[@class='ie-fill']")
+    assert planned['data-change'] == 'planned' and planned['data-status'] == 'not-observed'
+    # Riga di solo piano non confrontabile: dato sconosciuto, mai «previsto, non ancora riscontrato».
+    unknown_plan = replace(model, comparison=replace(model.comparison, rows=tuple(
+        replace(r, status='not_comparable', reason='fonte mancante') if not r.observed else r
+        for r in model.comparison.rows)))
+    incomparable = block_of(Scene(render_scene(unknown_plan, project_name='p')), 'componenti', PLANNED)
+    assert sign(incomparable) == '?' and incomparable['data-change'] == 'not-comparable'
+    assert incomparable['node'].find("g[@class='ie-not_comparable']") is not None
+    assert incomparable['node'].find("g[@class='ie-planned']") is None
+    assert 'Modifica: non confrontabile' in incomparable['lines']
+    assert 'Avanzamento: nessuno \u00b7 Piano: non confrontabile' in incomparable['lines']
+    assert not any('previsto' in line for line in incomparable['lines'])
+    assert len({sign(planned), sign(incomparable), sign(added)}) == 3
+    # Riga osservata ma non prevista dal piano: «fuori piano», non la parola della modifica.
+    off_plan = replace(model, comparison=replace(model.comparison, rows=tuple(
+        replace(r, status='added') if r.observed and r.observed.kind == 'file' else r
+        for r in model.comparison.rows)))
+    off = block_of(Scene(render_scene(off_plan, project_name='p')), 'componenti', PATH)
+    assert 'Modifica: aggiunto' in off['lines'] and off['lines'][2].endswith('Piano: fuori piano')
     assert 'Piano: non confrontabile' in block_of(parsed, 'componenti', PATH, 'Demo')['lines'][2]
     assert all(badge(b) == '?' and b['data-criticality'] == 'non-valutata' for b in parsed.blocks)
     assert all(b['lines'][-1] == 'Criticit\u00e0: non valutata' for b in parsed.plane('componenti'))
     assert parsed.plane('moduli')[0]['lines'][-1] == 'Criticit\u00e0: 6 non valutata'
+    counts = Counter(r.status for r in model.comparison.rows)
+    group_plan = parsed.plane('moduli')[0]['lines'][2].split(' \u00b7 Piano: ')[1]
+    assert group_plan == ', '.join(f'{counts[k]} {w}' for k, w in sorted(
+        {'matched': 'riscontrato', 'not_observed': 'non ancora riscontrato',
+         'not_comparable': 'non confrontabile'}.items()) if counts[k]), group_plan
     proof = model.summary.change.proof
     blocking = Criticality(proof.identity, 'bloccante', HOSTILE, proof)
     with patch.object(Summary, 'criticality', return_value=blocking):
@@ -219,7 +245,7 @@ with TemporaryDirectory() as folder:
     # Legenda testuale e provenienza in basso.
     legend = ' '.join(parsed.root.find("g[@class='ie-legend']").itertext())
     for word in ('aggiunto', 'modificato', 'eliminato', 'rinominato', 'previsto', 'consegnato', 'approvato',
-                 'integrato', 'bloccante', 'non valutata', 'Provenienza', 'relazione tecnica', 'appartenenza',
+                 'integrato', 'bloccante', 'non valutata', 'non confrontabile', 'fuori piano', 'Provenienza', 'relazione tecnica', 'appartenenza',
                  model.comparison.revision, SID, 'Attenzione', 'Limiti'):
         assert word in legend, word
     assert float(parsed.root.find("g[@class='ie-legend']/text[2]").get('y')) > max(centers)
@@ -255,7 +281,7 @@ with TemporaryDirectory() as folder:
     # Testo non attendibile e nessuna risorsa esterna: solo SVG locale.
     assert PATH in block_of(parsed, 'componenti', PATH)['title'] and '\x00' not in svg and '\u202e' not in svg
     assert PROJECT.replace('\x00', '\ufffd').replace('\u202e', '\ufffd') in ' '.join(parsed.texts)
-    assert not re.search(r'<script|https?://|javascript:|@import|@font-face|<image|<foreignObject|<iframe|<use', svg, re.I)
+    assert not re.search(r'<script|https?://(?!www\.w3\.org/2000/svg")|javascript:|@import|@font-face|<image|<foreignObject|<iframe|<use', svg, re.I)
     assert all(not name.startswith('on') and name not in ('src', 'style') for e in parsed.root.iter() for name in e.attrib)
     assert all(e.get('href', '#').startswith('#') for e in parsed.root.iter('a'))
     assert set(re.findall(r'url\(([^)]*)\)', svg)) <= {'#ie-arrow'}
@@ -307,6 +333,22 @@ with TemporaryDirectory() as folder:
                          'm0/' + 'x' * 40 + '/profondo_ma_chiaro.py')
     assert long_name['lines'][0].startswith('\u2026') and long_name['lines'][0].endswith('profondo_ma_chiaro.py')
     assert 'm0/' + 'x' * 40 + '/profondo_ma_chiaro.py' in long_name['title']
+
+# Consuntivo (spec done): periodo della legenda, connettori dal periodo chiuso, avviso solo se parziale.
+with TemporaryDirectory() as folder:
+    fixture(folder, 'closed')
+    delivered([CONFIG], {CONFIG: '{"k":1}'})
+    manifest('done')
+    commit()
+    closed = snapshot(A)
+    assert closed.comparison.period == 'done' and closed.closing is not None
+    parsed = Scene(render_scene(closed, project_name='p'))
+    legend = ' '.join(parsed.root.find("g[@class='ie-legend']").itertext())
+    assert 'consuntivo' in legend and 'stato attuale' not in legend
+    assert not closed.comparison.partial and 'Attenzione' not in legend
+    assert {b['data-status'] for b in parsed.blocks} <= {'matched', 'added', 'not-comparable', 'not-observed'}
+    assert all(b['data-status'] == 'matched' for b in parsed.plane('configurazioni')), parsed.plane('configurazioni')
+    print('AC-1: legenda del consuntivo e nessun avviso se i dati non sono parziali')
 
 # Dieci repository: il piano non supera MAX_BLOCKS e un blocco finale conserva il resto.
 fact = lambda repo: Fact(Identity('p', SID, repo, 'm', 'm/f.py'), 'current', 'file', 'A', 'file', 'observed', 's', 'r')

@@ -34,9 +34,10 @@ _LABEL_X, _LINE, _STEP = 520, 15, 72
 _BAND_MIN, _HEAD = 280, 40
 
 _GLYPHS = {'added': '+', 'modified': '~', 'deleted': '\u2212', 'renamed': '\u2194',
-           'planned': '\u25cb', 'unknown': '\u00b7'}
+           'planned': '\u25cb', 'not_comparable': '?', 'unknown': '\u00b7'}
 _CHANGE_CODES = {'A': 'added', 'M': 'modified', 'D': 'deleted', 'R': 'renamed'}
-_CHANGE_WORDS = {'planned': 'previsto', 'unknown': 'n/d'}
+_CHANGE_WORDS = {'planned': 'previsto', 'not_comparable': 'non confrontabile', 'unknown': 'n/d'}
+_PLAN_WORDS = {**page._ROW_STATUS, 'added': 'fuori piano'}
 _STAGE_FILL = {'delivered': 1, 'approved': 2, 'integrated': 3}
 _PLANES = (('moduli', 'Moduli (raggruppamento da percorso)'), ('componenti', 'Componenti'),
            ('configurazioni', 'Configurazioni'))
@@ -51,6 +52,7 @@ _STYLE = '''
 .ie-added .ie-top,.ie-added .ie-face{stroke-width:3}
 .ie-deleted .ie-top,.ie-deleted .ie-face{stroke-dasharray:6 3}
 .ie-planned .ie-top,.ie-planned .ie-face{fill:none;stroke-dasharray:2 3}
+.ie-not_comparable .ie-top,.ie-not_comparable .ie-face{fill:none;stroke-dasharray:8 3 2 3}
 .ie-sign{font-size:15px;font-weight:700;text-anchor:middle}
 .ie-badge{fill:#0b1530;stroke:#ffd166;stroke-width:2}.ie-badge-sign{fill:#ffd166;font-weight:700;text-anchor:middle}
 .ie-leader{stroke:#6f82b8;stroke-width:1}
@@ -79,8 +81,8 @@ class _Block(NamedTuple):
 
 
 def _change(row):
-    if not row.observed:
-        return 'planned'
+    if not row.observed:  # dato assente se il confronto è valido, sconosciuto altrimenti
+        return 'planned' if row.status == 'not_observed' else 'not_comparable'
     code = _CHANGE_CODES.get(row.observed.value, row.observed.value)
     return code if code in _GLYPHS else 'unknown'
 
@@ -130,15 +132,17 @@ def _words(block):
     items = block.items
     change = lambda code: page._VALUES.get(code) or _CHANGE_WORDS[code]
     stage = lambda code: page._STAGES.get(code, 'nessuno')
+    plan = lambda code: _PLAN_WORDS[code]
     if block.grouped:
         return (f'{block.title} \u2014 {_elements(len(items))}',
                 'Modifiche: ' + _counts((i.change for i in items), change),
-                'Avanzamento: ' + _counts((i.stage for i in items), stage),
+                'Avanzamento: ' + _counts((i.stage for i in items), stage)
+                + ' \u00b7 Piano: ' + _counts((i.status for i in items), plan),
                 'Criticit\u00e0: ' + _counts((i.criticality for i in items), str))
     item, = items
     return (f'{item.fact.identity.repo}:{_name(item.fact.identity)}',
             f'Modifica: {change(item.change)}',
-            f'Avanzamento: {stage(item.stage)} \u00b7 Piano: {page._ROW_STATUS[item.status]}',
+            f'Avanzamento: {stage(item.stage)} \u00b7 Piano: {plan(item.status)}',
             f'Criticit\u00e0: {item.criticality}')
 
 
@@ -212,11 +216,14 @@ def _legend(model, project_name, y):
     period = page._PERIODS['done' if comparison.period == 'done' else 'current']
     lines = ['Legenda',
              'Modifica (segno sul blocco): + aggiunto \u00b7 ~ modificato \u00b7 \u2212 eliminato (bordo tratteggiato) '
-             '\u00b7 \u2194 rinominato \u00b7 \u25cb previsto, non ancora riscontrato (contorno puntinato)',
+             '\u00b7 \u2194 rinominato \u00b7 \u25cb previsto, non ancora riscontrato (contorno puntinato) '
+             '\u00b7 ? non confrontabile, dato sconosciuto (contorno a tratto e punto)',
              'Altri segni: il punto indica una modifica n/d \u00b7 \u03a3 gruppo di elementi, con i conteggi nell\'etichetta',
+             'Piano (nel testo): riscontrato \u00b7 fuori piano = presente ma non previsto \u00b7 non ancora riscontrato '
+             '\u00b7 non confrontabile = dato sconosciuto',
              'Avanzamento (riempimento del blocco): un terzo consegnato \u00b7 due terzi approvato \u00b7 pieno integrato '
              '\u00b7 vuoto nessuno; i gruppi riportano i conteggi nel testo',
-             'Criticit\u00e0 (badge separato): ! bloccante \u00b7 ? non valutata \u00b7 # altra valutazione o mista, vedere il testo',
+             'Criticit\u00e0 (badge nel cerchio, separato dal segno): ! bloccante \u00b7 ? non valutata \u00b7 # altra valutazione o mista, vedere il testo',
              'Connettori: linea puntinata = appartenenza a un modulo dedotta dal percorso, non una dipendenza '
              '\u00b7 linea piena = relazione tecnica documentata (freccia se orientata)',
              f'Provenienza: {project_name}, {model.current.version.spec["id"]}, ramo {model.ref}, {period.lower()} '
@@ -283,7 +290,7 @@ def render_scene(model: Snapshot, *, project_name: str) -> str:
         drawing.append(f'<text x="16" y="{_HEAD}">Nessun elemento da rappresentare: la tabella riporta i limiti.</text>')
         y = _BAND_MIN // 2
     legend, bottom = _legend(model, project_name, y)
-    return (f'<svg class="ie-scene" viewBox="0 0 {_WIDTH} {bottom + 16}" role="group" aria-labelledby="ie-scene-title">'
+    return (f'<svg class="ie-scene" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {_WIDTH} {bottom + 16}" role="group" aria-labelledby="ie-scene-title">'
             '<title id="ie-scene-title">Scena isometrica a piani dell\'impatto</title>'
             f'<style>{_STYLE}</style>'
             '<defs><marker id="ie-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" '

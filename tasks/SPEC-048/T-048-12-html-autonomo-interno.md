@@ -2,13 +2,13 @@
 id: T-048-12
 spec: SPEC-048
 title: HTML autonomo interno
-status: in-review
+status: changes-requested
 owner: and5irons/worker04812@andferriw2
 claimed_at: 2026-12-22T09:15Z
 branch: task/T-048-12-html-autonomo-interno
 delivered_commit: fec7f49f1f2111f14f83b4f3f2842f752eba3dd1
 approved_commit: 
-review_round: 1
+review_round: 2
 criteria_format: ids
 depends_on: T-048-11
 covers: R5.AC1
@@ -23,13 +23,13 @@ created_at: 2026-12-21T14:59Z
 review_mode: report
 delivery_base: b60db3c9ee448db8aeceb8103b522882ac294619
 model: claude-sonnet-5.5
-tokens: 449380
-cache_tokens: 7915824
-cost_usd: 2.7701
-credits: 277.01
+tokens: 581000
+cache_tokens: 9654042
+cost_usd: 3.5730
+credits: 357.30
 credit_source: estimated
-usage_breakdown: review|claude-sonnet-5.5|327956|4278183|1.7675|3|0;worker|claude-sonnet-5.5|121424|3637641|1.0026|2|0
-review_report: reviews/T-048-12/round-1.json
+usage_breakdown: review|claude-sonnet-5.5|459576|6016401|2.5704|6|0;worker|claude-sonnet-5.5|121424|3637641|1.0026|2|0
+review_report: reviews/T-048-12/round-2.json
 review_model: claude-sonnet-5.5
 ---
 
@@ -73,3 +73,5 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 - 2026-12-22T09:15Z — and5irons/reviewer04812@andferriw2 — review changes ab7518dbc74fded5e864521548219149977f76c7 — giro 1 — revisore and5irons/reviewer04812@andferriw2 — reviews/T-048-12/round-1.json — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=327956
 - 2026-12-22T09:15Z — and5irons/worker04812@andferriw2 — claim (era changes-requested)
 - 2026-12-22T09:18Z — and5irons/worker04812@andferriw2 — deliver fec7f49f1f2111f14f83b4f3f2842f752eba3dd1 — owner and5irons/worker04812@andferriw2 — Rilavorazione giro 1: omissione credenziali con (?<![A-Za-z0-9]) (GITHUB_TOKEN=, DB_PASSWORD=, OPENAI_API_KEY=), Authorization: Bearer/Basic/Token, query con &amp;/\u0026; layer validato sui piani presenti (scene.present_planes); SVG_NAMESPACE condiviso; File toccati aggiornati. Prove: test-impact-export (anche IMPACT_REQUIRE_NODE=1), controls, scene, page, cmp export/controls/scene/page con scaffold: ok. — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=47010
+- 2026-12-22T09:21Z — and5irons/reviewer04812@andferriw2 — review changes fec7f49f1f2111f14f83b4f3f2842f752eba3dd1 — giro 2 — revisore and5irons/reviewer04812b@andferriw2 — reviews/T-048-12/round-2.json — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=131620
+- 2026-12-22T09:21Z — and5irons/reviewer04812@andferriw2 — escalation: serve una decisione umana per un nuovo giro

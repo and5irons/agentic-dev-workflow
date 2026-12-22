@@ -1,0 +1,39 @@
+{
+  "task": "T-048-12",
+  "round": 2,
+  "sha": "fec7f49f1f2111f14f83b4f3f2842f752eba3dd1",
+  "reviewer": "and5irons/reviewer04812b@andferriw2",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "fallito",
+      "evidence": "Verifica solo statica (ispezione del codice e ragionamento sulle regex di tools/impact_export.py nella worktree T-048-12, punta del ramo = fec7f49f…), senza esecuzione runtime né shell. Prove citate dal supervisore su git archive dello SHA, tutte exit 0: IMPACT_REQUIRE_NODE=1 bash tests/test-impact-export.sh (node presente), test-impact-controls, test-impact-scene, test-impact-page, cmp di export/controls/scene/page con scaffold/common/tools. PASSA: avviso 'Uso interno · riservato' prima di <main>, periodo (Confronto con / Piano Freeze), filtri all'apertura, fonti, nessun form/azione/on*, nessun codice sorgente né valore di configurazione. Bloccante giro 1 RISOLTO per le forme segnalate: _START ((?<![A-Za-z0-9]) più lookbehind \\u003c/\\u003e/\\u0026) fa scattare la regola dopo '_' (GITHUB_TOKEN=, DB_PASSWORD=, OPENAI_API_KEY= -> 'GITHUB_[credenziale omessa]'); Authorization consuma (?:Bearer|Basic|Token)\\s+ prima del valore; _VALUE ammette &amp; e \\u0026 e le query degli URL sono omesse per intero; _omit preserva i backslash finali e i test verificano markup/JSON/script intatti (script == controls.SCRIPT); nessun testo statico dei moduli impact_* viene toccato. RESIDUO FALLISCE: le credenziali tra virgolette nel testo HTML non vengono omesse. html.escape (page._e) rende le virgolette &quot; / &#x27;, mentre la regola (impact_export.py:45-48) ammette solo [\"'] letterali: 'password = &quot;hunter2&quot;', 'api_key: &#x27;abc123&#x27;', '&quot;token&quot;: &quot;abc&quot;' non danno match (_VALUE+ non può iniziare con '&quot;'; \\b\\\\?[\"']?\\s*[:=] si ferma sul '&'). L'avviso dichiara 'non contiene credenziali'. categoria=omissione-credenziali-incompleta. Modello assegnato: claude-sonnet-5.5 (non verificabile dal client)."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Verifica solo statica/ispezione, non runtime; prove del supervisore (test-impact-export.sh con node, exit 0, quindi anche la prova node dei filtri iniziali). Testo con '</script><script>alert(1)</script>' resta inerte (_script_json escapa < > & e HTML via page._e); il test asserisce esattamente 2 <script> e 2 </script, tipi [None, 'application/json'], script == controls.SCRIPT, blob senza [<>&]. Nessun riferimento di rete: niente http(s):, ://, www., xmlns (SVG_NAMESPACE condiviso tolto prima di _omit), @import, url() esterni, meta http-equiv, né link/img/iframe/form/base/use; 'a' solo con href '#...'; nessun fetch/XHR/WebSocket/import() nello script. Fallback senza JS: tabelle complete, toolbar/status/panel hidden finché lo script non parte. Filtro layer ora validato su scene.present_planes (piani realmente disegnati) con test su piano assente/presente. Riapertura offline in browser e uso reale non verificati qui (collaudo T-048-17)."
+    }
+  ],
+  "quality_findings": [
+    {
+      "severity": "blocking",
+      "category": "qualita",
+      "location": "tools/impact_export.py:45-48; tests/test-impact-export.sh (ENV_LEAKS)",
+      "evidence": "categoria=omissione-credenziali-incompleta. Falso negativo sulle assegnazioni con virgolette nel testo HTML: _e usa html.escape (quote=True) quindi \" e ' diventano &quot; e &#x27;, ma la regola [credenziale omessa] accetta solo [\"'] letterali (utili nel JSON incorporato, non nell'HTML). Traccia: 'password = &quot;hunter2&quot;' -> dopo [:=]\\s* il primo carattere è '&' e _VALUE (che ammette solo &amp; e \\u0026) non matcha: nessuna omissione e il segreto resta nel documento; idem 'api_key: &#x27;abc123&#x27;' e '&quot;token&quot;: &quot;abc&quot;' (dopo la parola chiave \\b\\\\?[\"']? non consuma &quot; e [:=] vede '&'). Sono le forme più comuni (snippet YAML/JSON/.env citati in una spec o in un messaggio di errore) e il documento afferma 'non contiene credenziali'. Correzione minima: _Q = r'(?:&quot;|&#x27;|[\"\\'])' e usare {_Q}? al posto di [\"']? dopo la parola chiave, dopo [:=]\\s* e dopo \\\\?; aggiungere a ENV_LEAKS 'password = \"x12345678\"' e '\"token\": \"y12345678\"' con l'attesa in `other`, più _omit('<p>api_key: &quot;abc12345&quot;</p>') == '<p>[credenziale omessa]</p>' (o equivalente con il suffisso del valore)."
+    },
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "tools/impact_export.py:45-48",
+      "evidence": "categoria=omissione-best-effort. (1) SECRET_KEY=… e AWS_SECRET_ACCESS_KEY=… non sono omessi: 'secret' è seguito da '_' e \\b non scatta (un'alternativa secret_?(?:access_)?key la copre). (2) Un valore contenente backslash viene troncato al backslash (documentato nel commento di _VALUE). (3) Restano i falsi negativi advisory del giro 1: corpo PEM, percorsi con spazi, indirizzi senza schema."
+    },
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "tools/impact_export.py:41",
+      "evidence": "categoria=incoerenza-lookbehind. La regola [indirizzo omesso] usa \\b e non _START, quindi nel JSON incorporato '\\u003ehttps://…' non scatta (e e h sono entrambi caratteri di parola) mentre percorsi e credenziali gestiscono le sequenze \\u003c/\\u003e/\\u0026. Idem per \\n JSON prima di un percorso/parola chiave (la n conta come carattere alfanumerico). Caso raro perché il JSON contiene identità e non testo libero; opzionale: usare lo stesso lookbehind _START/_LEFT anche per lo schema."
+    }
+  ],
+  "verdict": "changes"
+}

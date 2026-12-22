@@ -2,11 +2,11 @@
 id: T-048-11
 spec: SPEC-048
 title: Navigazione e dettaglio interattivo
-status: in-progress
+status: in-review
 owner: and5irons/worker04811@andferriw2
 claimed_at: 2026-12-22T08:58Z
 branch: task/T-048-11-navigazione-e-dettaglio-interattivo
-delivered_commit: 
+delivered_commit: 547afd740e07c3b7fe1cb6225ecb9781ee3bd028
 approved_commit: 
 review_round: 1
 criteria_format: ids
@@ -21,14 +21,14 @@ walden_feature:
 walden_task:
 created_at: 2026-12-21T14:59Z
 review_mode: report
-delivery_base: 3adc6af5f8f8785cb56c0bcea64fe361c03d8052
+delivery_base: 99a62053016fd03f73222523d17b8a96204b9108
 model: claude-sonnet-5.5
-tokens: 506147
-cache_tokens: 9765102
-cost_usd: 3.3550
-credits: 335.50
+tokens: 567845
+cache_tokens: 10891462
+cost_usd: 3.7519
+credits: 375.19
 credit_source: estimated
-usage_breakdown: review|claude-sonnet-5.5|387697|5588041|2.2866|3|0;worker|claude-sonnet-5.5|118450|4177061|1.0684|1|0
+usage_breakdown: review|claude-sonnet-5.5|387697|5588041|2.2866|3|0;worker|claude-sonnet-5.5|180148|5303421|1.4653|2|0
 review_report: reviews/T-048-11/round-1.json
 review_model: claude-sonnet-5.5
 ---
@@ -76,3 +76,4 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 - 2026-12-22T08:58Z — and5irons/reviewer04811@andferriw2 — review changes 1ff7beae76e9ca8d77c19323a57927c008290c48 — giro 1 — revisore and5irons/reviewer04811@andferriw2 — reviews/T-048-11/round-1.json — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=387697
 - 2026-12-22T08:58Z — and5irons/worker04811@andferriw2 — claim (era changes-requested)
 - 2026-12-22T08:58Z — and5irons/worker04811@andferriw2 — preflight ok: git python3
+- 2026-12-22T09:01Z — and5irons/worker04811@andferriw2 — deliver 547afd740e07c3b7fe1cb6225ecb9781ee3bd028 — owner and5irons/worker04811@andferriw2 — Giro 2: click listener su 'tr th a' (riselezione stessa riga, Invio-Esc-Invio, test su rowLinkAction e statico), focus dopo Esc dal pannello e zoom al limite, validazione kind e proofsOf con chiavi proprie, 'fuori piano' unico fra tabella/filtro/pannello/scena, test senza node dichiara PROVA SALTATA (IMPACT_REQUIRE_NODE=1 per fallire), File toccati aggiornati. Prove: test-impact-controls/scene/page exit 0, cmp controls/scene/page con scaffold, smoke Chrome headless locale (click1/Esc/click2, focus) non allegato; runtime completo a T-048-17 — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=61698

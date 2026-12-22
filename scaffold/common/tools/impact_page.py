@@ -22,7 +22,7 @@ _CONTROL = re.compile('[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]')
 _PERIODS = {'freeze': 'Freeze', 'current': 'Stato attuale', 'done': 'Consuntivo'}
 _QUALITY = {'planned': 'previsto', 'observed': 'osservato', 'partial': 'parziale', 'unavailable': 'n/d'}
 _STAGES = {'delivered': 'consegnato', 'approved': 'approvato', 'integrated': 'integrato'}
-_ROW_STATUS = {'matched': 'riscontrato', 'added': 'aggiunto', 'not_observed': 'non ancora riscontrato',
+_ROW_STATUS = {'matched': 'riscontrato', 'added': 'fuori piano', 'not_observed': 'non ancora riscontrato',
                'not_comparable': 'non confrontabile'}
 _KINDS = {'configuration': 'configurazione', 'class': 'classe', 'declared_path': 'file dichiarato dal task',
           'depends_on': 'dipendenza tra task', 'technical': 'relazione tecnica',
@@ -35,6 +35,7 @@ _VALUES = {'A': 'aggiunto', 'M': 'modificato', 'D': 'eliminato', 'R': 'rinominat
            'unchanged': 'invariato', 'covered': 'coperto', 'passed': 'superato',
            'failed': 'fallito', 'pending': 'in attesa', 'missing': 'mancante', 'stale': 'obsoleto',
            'not_applicable': 'non applicabile', 'done': 'chiuso'}
+_EXPLORE = ('esplora', 'Esplora')
 _SECTIONS = (('sintesi', 'Sintesi'), ('periodi', 'Periodi'), ('confronto', 'Gerarchia e confronto'),
              ('totali', 'Totali'), ('relazioni', 'Relazioni'), ('prove', 'Esiti e prove'), ('limiti', 'Limiti'))
 
@@ -194,14 +195,19 @@ def _relations(model):
                   rows, 'Nessuna relazione dichiarata o documentata.')
 
 
+def _evidence_checks(model):
+    """Evidenze nell'ordine della tabella Esiti e prove (id prove-N)."""
+    for period in (model.freeze, model.current, model.closing):
+        yield from period.evidence.facts if period else ()
+
+
 def _evidence(model):
     rows = []
-    for period in (model.freeze, model.current, model.closing):
-        for check in period.evidence.facts if period else ():
-            rows.append([_PERIODS[check.period], _e(_KINDS.get(check.kind, check.kind)), _tasks(check.tasks),
-                         _e(', '.join(check.ac)) or '—', _e(check.criterion) or '—',
-                         _e(check.round) if check.round else '—', f'<code>{_e(check.sha)}</code>' if check.sha else '—',
-                         _e(check.proof) or '—', _e(check.location) or '—', _fact(check)])
+    for check in _evidence_checks(model):
+        rows.append([_PERIODS[check.period], _e(_KINDS.get(check.kind, check.kind)), _tasks(check.tasks),
+                     _e(', '.join(check.ac)) or '—', _e(check.criterion) or '—',
+                     _e(check.round) if check.round else '—', f'<code>{_e(check.sha)}</code>' if check.sha else '—',
+                     _e(check.proof) or '—', _e(check.location) or '—', _fact(check)])
     return _table('prove', 'Esiti e prove',
                   ('Periodo', 'Tipo', 'Task', 'AC', 'Criterio', 'Giro', 'SHA', 'Tipo di prova', 'Posizione',
                    'Esito'), rows, 'Nessuna evidenza.')
@@ -213,15 +219,17 @@ def _limits(model):
     return f'<section id="limiti" aria-labelledby="limiti-h"><h2 id="limiti-h">Limiti</h2>{body}</section>'
 
 
-def render_page(model: Snapshot, *, project_name: str) -> str:
+def render_page(model: Snapshot, *, project_name: str, head: str = '', explorer: str = '') -> str:
+    """head ed explorer sono HTML già composto da impact_controls: stili/script e sezione «esplora»."""
     spec = model.current.version.spec
     title = f"{spec['id']} — {spec.get('title') or 'senza titolo'}"
-    nav = ''.join(f'<li><a href="#{key}">{name}</a></li>' for key, name in _SECTIONS)
-    sections = (_summary(model), _periods(model), _comparison(model), _totals(model), _relations(model),
+    nav = ''.join(f'<li><a href="#{key}">{name}</a></li>'
+                  for key, name in ((_EXPLORE,) if explorer else ()) + _SECTIONS)
+    sections = (explorer, _summary(model), _periods(model), _comparison(model), _totals(model), _relations(model),
                 _evidence(model), _limits(model))
     return ('<!doctype html><html lang="it"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width, initial-scale=1">'
-            f'<title>Impact Explorer — {_e(title)}</title><style>{_STYLE}</style></head><body>'
+            f'<title>Impact Explorer — {_e(title)}</title><style>{_STYLE}</style>{head}</head><body>'
             '<a class="skip" href="#contenuto">Vai al contenuto</a>'
             '<header><nav aria-label="Percorso"><ol class="crumbs">'
             f'<li>{_e(project_name)}</li><li>{_e(spec["id"])}</li><li>{_e(model.ref)}</li></ol></nav>'

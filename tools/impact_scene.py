@@ -37,7 +37,7 @@ _GLYPHS = {'added': '+', 'modified': '~', 'deleted': '\u2212', 'renamed': '\u219
            'planned': '\u25cb', 'not_comparable': '?', 'unknown': '\u00b7'}
 _CHANGE_CODES = {'A': 'added', 'M': 'modified', 'D': 'deleted', 'R': 'renamed'}
 _CHANGE_WORDS = {'planned': 'previsto', 'not_comparable': 'non confrontabile', 'unknown': 'n/d'}
-_PLAN_WORDS = {**page._ROW_STATUS, 'added': 'fuori piano'}
+_PLAN_WORDS = page._ROW_STATUS
 _STAGE_FILL = {'delivered': 1, 'approved': 2, 'integrated': 3}
 _PLANES = (('moduli', 'Moduli (raggruppamento da percorso)'), ('componenti', 'Componenti'),
            ('configurazioni', 'Configurazioni'))
@@ -159,12 +159,15 @@ def _points(*points):
     return ' '.join(f'{x:g},{y:g}' for x, y in points)
 
 
-def _plane(cy, title, count):
-    cx, w, h, d = _CENTER_X, _HALF_W, _HALF_H, _SLAB
-    return (f'<text class="ie-heading" x="16" y="{cy - h - 12}">{page._e(title)} \u2014 {_elements(count)}</text>'
+def _plane(plane, title, count, top, height):
+    """Gruppo del piano: data-top e data-height consentono a impact_controls di riallineare i livelli visibili."""
+    cx, cy, w, h, d = _CENTER_X, top + _HEAD + _HALF_H, _HALF_W, _HALF_H, _SLAB
+    return (f'<g class="ie-layer" data-plane="{plane}" data-label="{page._e(title)}" data-top="{top}" '
+            f'data-height="{height}">'
+            f'<text class="ie-heading" x="16" y="{cy - h - 12}">{page._e(title)} \u2014 {_elements(count)}</text>'
             f'<polygon class="ie-slab" points="{_points((cx - w, cy), (cx, cy + h), (cx, cy + h + d), (cx - w, cy + d))}"/>'
             f'<polygon class="ie-slab" points="{_points((cx, cy + h), (cx + w, cy), (cx + w, cy + d), (cx, cy + h + d))}"/>'
-            f'<polygon class="ie-plane" points="{_points((cx, cy - h), (cx + w, cy), (cx, cy + h), (cx - w, cy))}"/>')
+            f'<polygon class="ie-plane" points="{_points((cx, cy - h), (cx + w, cy), (cx, cy + h), (cx - w, cy))}"/></g>')
 
 
 def _box(x, y, fill):
@@ -197,7 +200,8 @@ def _block(plane, number, block, cx, cy, label_y):
                    f'{page._e(_truncate(line) if n == 0 else line)}</text>' for n, line in enumerate(lines))
     repos = ' '.join(sorted({_repo(i) for i in items}))
     svg = (f'<a id="{ident}" class="ie-block" href="#confronto-{items[0].number}" data-plane="{plane}" '
-           f'data-rows="{" ".join(f"confronto-{i.number}" for i in items)}" data-count="{len(items)}" '
+           f'data-label="{page._e(lines[0])}" data-rows="{" ".join(f"confronto-{i.number}" for i in items)}" '
+           f'data-count="{len(items)}" '
            f'data-repo="{page._e(repos)}" data-change="{_tokens(items, "change")}" '
            f'data-stage="{_tokens(items, "stage")}" data-status="{_tokens(items, "status")}" '
            f'data-criticality="{_tokens(items, "criticality")}">'
@@ -208,7 +212,7 @@ def _block(plane, number, block, cx, cy, label_y):
            f'<circle class="ie-badge" cx="{x + _BOX_A}" cy="{y - _BOX_H - _BOX_A / 2 - 4}" r="9"/>'
            f'<text class="ie-badge-sign" x="{x + _BOX_A}" y="{y - _BOX_H - _BOX_A / 2}">{badge}</text>'
            f'{text}</a>')
-    return ident, (x, y - _BOX_H), svg
+    return ident, (x, y - _BOX_H, plane), svg
 
 
 def _legend(model, project_name, y):
@@ -232,7 +236,7 @@ def _legend(model, project_name, y):
         lines.append('Attenzione: dati parziali o non confrontabili, vedere la sezione Limiti.')
     body = ''.join(f'<text class="{"ie-caution" if line.startswith("Attenzione") else "ie-heading" if n == 0 else ""}" '
                    f'x="16" y="{y + n * 20}">{page._e(line)}</text>' for n, line in enumerate(lines))
-    return f'<g class="ie-legend">{body}</g>', y + len(lines) * 20
+    return f'<g class="ie-legend" data-top="{y}">{body}</g>', y + len(lines) * 20
 
 
 def _connectors(model, items, anchors, module_of, placed):
@@ -242,8 +246,9 @@ def _connectors(model, items, anchors, module_of, placed):
     def line(kind, source, target, title, marker=''):
         if source != target and (kind, source, target) not in drawn:
             drawn.add((kind, source, target))
-            (x1, y1), (x2, y2) = anchors[source], anchors[target]
-            lines.append(f'<line class="ie-{kind}" data-from="{source}" data-to="{target}" x1="{x1}" y1="{y1}" '
+            (x1, y1, plane1), (x2, y2, plane2) = anchors[source], anchors[target]
+            same = f' data-plane="{plane1}"' if plane1 == plane2 else ''
+            lines.append(f'<line class="ie-{kind}" data-from="{source}" data-to="{target}"{same} x1="{x1}" y1="{y1}" '
                          f'x2="{x2}" y2="{y2}"{marker}><title>{page._e(title)}</title></line>')
 
     for number, ident in placed.items():
@@ -277,15 +282,16 @@ def render_scene(model: Snapshot, *, project_name: str) -> str:
     for plane, title in _PLANES:
         if not planes[plane]:
             continue
+        height = max(_BAND_MIN, _HEAD + len(planes[plane]) * _STEP + 20)
         cy = y + _HEAD + _HALF_H
-        drawing.append(_plane(cy, title, sum(len(b.items) for b in planes[plane])))
+        drawing.append(_plane(plane, title, sum(len(b.items) for b in planes[plane]), y, height))
         for n, block in enumerate(planes[plane]):
             ident, anchor, svg = _block(plane, n, block, _CENTER_X, cy, y + _HEAD + n * _STEP)
             anchors[ident] = anchor
             blocks.append(svg)
             for item in block.items:
                 (module_of if plane == 'moduli' else placed)[item.number] = ident
-        y += max(_BAND_MIN, _HEAD + len(planes[plane]) * _STEP + 20)
+        y += height
     if not items:
         drawing.append(f'<text x="16" y="{_HEAD}">Nessun elemento da rappresentare: la tabella riporta i limiti.</text>')
         y = _BAND_MIN // 2

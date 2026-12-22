@@ -2,7 +2,7 @@
 id: T-048-11
 spec: SPEC-048
 title: Navigazione e dettaglio interattivo
-status: in-review
+status: done
 owner: and5irons/worker04811@andferriw2
 claimed_at: 2026-12-22T08:58Z
 branch: task/T-048-11-navigazione-e-dettaglio-interattivo
@@ -78,3 +78,4 @@ Scrivere la prova dedicata su fixture sintetiche e mantenere identiche le due co
 - 2026-12-22T08:58Z — and5irons/worker04811@andferriw2 — preflight ok: git python3
 - 2026-12-22T09:01Z — and5irons/worker04811@andferriw2 — deliver 547afd740e07c3b7fe1cb6225ecb9781ee3bd028 — owner and5irons/worker04811@andferriw2 — Giro 2: click listener su 'tr th a' (riselezione stessa riga, Invio-Esc-Invio, test su rowLinkAction e statico), focus dopo Esc dal pannello e zoom al limite, validazione kind e proofsOf con chiavi proprie, 'fuori piano' unico fra tabella/filtro/pannello/scena, test senza node dichiara PROVA SALTATA (IMPACT_REQUIRE_NODE=1 per fallire), File toccati aggiornati. Prove: test-impact-controls/scene/page exit 0, cmp controls/scene/page con scaffold, smoke Chrome headless locale (click1/Esc/click2, focus) non allegato; runtime completo a T-048-17 — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=61698
 - 2026-12-22T09:03Z — and5irons/reviewer04811@andferriw2 — review approve 547afd740e07c3b7fe1cb6225ecb9781ee3bd028 — giro 2 — revisore and5irons/reviewer04811b@andferriw2 — reviews/T-048-11/round-2.json — persona=and5irons — membro=n/d — modello=claude-sonnet-5.5 — token=137959
+- 2026-12-22T09:03Z — and5irons/worker04811@andferriw2 — done

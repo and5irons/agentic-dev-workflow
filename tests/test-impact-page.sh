@@ -149,7 +149,7 @@ with TemporaryDirectory() as folder:
 
     # AC-1: ogni dato del modello è anche in tabella, con unità, qualità, fonte e revisione.
     QUALITY = dict(planned='previsto', observed='osservato', partial='parziale', unavailable='n/d')
-    STATUS = dict(matched='riscontrato', added='aggiunto', not_observed='non ancora riscontrato',
+    STATUS = dict(matched='riscontrato', added='fuori piano', not_observed='non ancora riscontrato',
                   not_comparable='non confrontabile')
 
     CODES = dict(A='aggiunto', M='modificato', D='eliminato', R='rinominato', added='aggiunto',

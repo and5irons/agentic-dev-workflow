@@ -13,7 +13,8 @@ criteria_format: ids
 depends_on: T-048-17
 covers: R1.AC3, R5.AC1, R5.AC2
 level: forte
-requires:
+estimate: 90m
+requires: git, python3
 external_spec:
 external_id:
 walden_feature:
@@ -24,27 +25,37 @@ created_at: 2026-12-22T15:40Z
 # T-048-22 — Correzioni collaudo browser: larghezza ridotta, conteggi filtrati e link offline
 
 ## Obiettivo
-Una frase: cosa esiste/funziona alla fine di questo task.
+Correggere i difetti D-1, D-4 e D-5 emersi dal collaudo `docs/collaudi/SPEC-048-browser.md` senza cambiare i requisiti: nessun taglio a larghezza ridotta, conteggi coerenti con i filtri, HTML salvato autonomo.
 
 ## File toccati
-Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri task paralleli; test nuovi in file dedicati.
-- `path/del/file`
+- `tools/impact_page.py` e `scaffold/common/tools/impact_page.py` (copia identica)
+- `tools/impact_controls.py` e `scaffold/common/tools/impact_controls.py` (copia identica)
+- `tests/test-impact-responsive.sh` (nuovo)
 
 ## Ambiente richiesto
-Senza `requires:` il task chiede solo git e shell. Altrimenti una riga per capacità, con il motivo:
-- `android-emulator`: es. i test strumentali girano su un AVD.
+- `git`: checkout e revisioni di riferimento.
+- `python3`: pagina e verifiche.
+- Facoltativo: Google Chrome headless per la prova a 375 e 320 px; senza browser reale fermarsi e segnalarlo, senza simulare l'esito.
 
 ## Verifica preliminare fattibilità
-Gate obbligatorio pre-implementazione: prima di scrivere codice o consumare token, il worker verifica che build e suite di test richieste dal task siano effettivamente eseguibili nell'ambiente corrente. Se manca la toolchain o un prerequisito bloccante (es. Xcode non aggiornato o SDK assente), si ferma subito e segnala il blocco senza modificare file.
+Prima di modificare file verificare spec congelata, dipendenze, checkout e policy rami. Leggere i difetti D-1, D-4 e D-5 nel documento di collaudo. Se manca un prerequisito obbligatorio fermarsi e segnalare il blocco.
 
 ## Livello del modello
-- `forte`: perché serve un modello forte (es. area nuova, scelte di progetto). Scrivi `level: base` se il lavoro è
-  meccanico e i criteri bastano a guidarlo: costa meno token.
+`forte` — richiede riprodurre i difetti nel browser e verificare l'assenza di regressioni su stampa e tabella.
 
 ## Criteri di accettazione
-- [ ] AC-1: Comportamento osservabile da verificare.
-- [ ] AC-2: Build e test passano, nessuna regressione.
+- [ ] AC-1 (D-1, R1.AC3): A 375 e 320 px la pagina non scorre in orizzontale: le revisioni lunghe vanno a capo e il menu «Livello» resta nella larghezza; tastiera e tabella restano funzionanti. Provato in browser reale con scrollWidth uguale alla larghezza della finestra.
+- [ ] AC-2 (D-4, R5.AC2): Con un filtro attivo i conteggi di piani e blocchi riflettono gli elementi mostrati e un piano senza elementi non è disegnato vuoto; PNG e PDF dichiarano gli stessi conteggi.
+- [ ] AC-3 (D-5, R5.AC1): L'HTML salvato non contiene link che puntano alla postazione (come `/?tab=specs`) né altra risorsa non autonoma; riaperto a server spento non fa richieste oltre al file.
+- [ ] AC-4: Nessuna regressione: test impact esistenti, copie scaffold identiche con `cmp`, stampa invariata.
+
+## Verifica
+```bash
+bash tests/test-impact-responsive.sh && bash tests/test-impact-page.sh && bash tests/test-impact-export.sh && cmp tools/impact_page.py scaffold/common/tools/impact_page.py && cmp tools/impact_controls.py scaffold/common/tools/impact_controls.py
+```
+Esito atteso: codice 0 e riscontro documentato dei criteri.
 
 ## Note
+Fuori perimetro e già dichiarati come limiti noti: D-2 (scena molto piccola a viewport stretto), D-3 (scostamenti estetici), D-6 (colonne del PDF). Aggiungere al documento di collaudo non è richiesto; registrare nel referto SHA, comandi ed esiti. Verifica di blocco comune: T-048-21.
 
 ## Log

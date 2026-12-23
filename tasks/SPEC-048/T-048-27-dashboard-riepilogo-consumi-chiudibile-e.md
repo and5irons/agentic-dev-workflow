@@ -2,12 +2,12 @@
 id: T-048-27
 spec: SPEC-048
 title: Dashboard: riepilogo consumi chiudibile e persistente
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/worker04827@cloud
+claimed_at: 2026-12-23T10:24Z
+branch: task/T-048-27-dashboard-riepilogo-consumi-chiudibile-e
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-048-26
@@ -55,3 +55,4 @@ Esito atteso: codice 0.
 Richiesta dell'utente prima della 0.7.7: con molti agenti il riepilogo occupava tutta la pagina. Il `<details>` nativo espone già lo stato espanso/chiuso alle tecnologie assistive e si comanda con Invio/Spazio; il fallback senza JavaScript è la sola apertura nativa. `level: base`: il livello «medio» richiesto non esiste nel flusso (solo `base` o `forte`).
 
 ## Log
+- 2026-12-23T10:24Z — andrea/worker04827@cloud — claim (era todo)

@@ -3,8 +3,8 @@ id: T-048-21
 spec: SPEC-048
 title: Verifica di blocco prima del rilascio
 status: done
-owner: andrea/worker-sonnet@mac
-claimed_at: 2026-12-23T10:55Z
+owner: Andrea@andferriw2
+claimed_at: 2026-12-23T14:10Z
 branch:
 delivered_commit:
 approved_commit:
@@ -21,14 +21,14 @@ external_id:
 walden_feature:
 walden_task:
 created_at: 2026-12-21T14:59Z
-block_check_status: passed
-block_check_run: bca240af316317fb4c688bfbfeaaac2ce661dc30
-block_check_key: 2dbe295b09805c776d38cab3fd53a6ff201d3d6d
-block_check_commit: 801c75bff8137b1ab32bdeb00382bf49a177855f
-block_check_input: c0e6876d010cdfbabe4920e1d09717702e4dbea2
+block_check_status: running
+block_check_run: bbfee29c17b52ed6c2d11d5c49378032314710c0
+block_check_key: ee9a21becc756024ba97f102408517b4affe9823
+block_check_commit: 3dc9adf3858de58bf6e5b7523a122448f476b2d8
+block_check_input: b1aab53a34da78ff6f41e5e03291583d0f8c545f
 block_check_command: 156abffb4dc16d28851153eb02217ccaf11ddc33
 block_check_environment: git-python3-bash
-block_check_exit: 0
+block_check_exit: 
 ---
 
 # T-048-21 — Verifica di blocco prima del rilascio
@@ -65,3 +65,4 @@ Orchestratore dal ramo base aggiornato. Per il gate aggiungere `--status` subito
 ## Log
 - 2026-12-23T10:55Z — andrea/worker-sonnet@mac — block-check avvio bca240af316317fb4c688bfbfeaaac2ce661dc30 — 801c75bff8137b1ab32bdeb00382bf49a177855f — impact-077 — git-python3-bash — input c0e6876d010cdfbabe4920e1d09717702e4dbea2 — bash -ec for\ t\ in\ tests/test-impact-\*.sh\ tests/test-board-performance.sh\ tests/test-board-sdd.sh\ tests/test-board-in-progress-specs.sh\ tests/test.sh\;\ do\ bash\ \"\$t\"\;\ done 
 - 2026-12-23T11:13Z — andrea/worker-sonnet@mac — block-check passed bca240af316317fb4c688bfbfeaaac2ce661dc30 — 801c75bff8137b1ab32bdeb00382bf49a177855f — exit 0
+- 2026-12-23T14:10Z — Andrea@andferriw2 — block-check avvio bbfee29c17b52ed6c2d11d5c49378032314710c0 — 3dc9adf3858de58bf6e5b7523a122448f476b2d8 — impact-077 — git-python3-bash — input b1aab53a34da78ff6f41e5e03291583d0f8c545f — bash -ec for\ t\ in\ tests/test-impact-\*.sh\ tests/test-board-performance.sh\ tests/test-board-sdd.sh\ tests/test-board-in-progress-specs.sh\ tests/test.sh\;\ do\ bash\ \"\$t\"\;\ done 

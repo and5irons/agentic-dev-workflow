@@ -240,6 +240,9 @@ a.ext-id:hover{background:#164E63;color:#CCFBF1;border-color:#2DD4BF}
 .sdd-doc-details{margin-top:12px;border:1px solid var(--border);border-radius:8px;padding:10px 14px;background:rgba(11,14,20,.45)}
 .sdd-doc-details>summary{cursor:pointer;font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:10px}
 .sdd-doc-details .spec-text{margin-top:10px}
+.consumption-summary>summary{cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;user-select:none}
+.consumption-summary>summary:focus-visible{outline:2px solid var(--accent-hi);outline-offset:3px;border-radius:6px}
+.consumption-summary[open]>summary{margin-bottom:10px}
 @media (max-width:720px){.wrap{padding:0 16px 40px}header{margin:0 -16px 18px;padding:12px 16px}.repo-grid{grid-template-columns:1fr}.ptab-btn{padding:6px 10px;font-size:12px}}
 """
 
@@ -273,6 +276,19 @@ BOARD_JS = r"""(function () {
   window.setInterval(check, pollMs);
   document.addEventListener("visibilitychange", function () {
     if (!document.hidden) check();
+  });
+  // Blocchi chiudibili: la scelta dell'utente resta in localStorage e sopravvive al ricaricamento automatico.
+  var persisted = document.querySelectorAll("details[data-persist-key]");
+  Array.prototype.forEach.call(persisted, function (box) {
+    var key = "adw-open:" + box.getAttribute("data-persist-key");
+    try {
+      var saved = window.localStorage.getItem(key);
+      if (saved === "1") box.open = true;
+      else if (saved === "0") box.open = false;
+    } catch (err) {}
+    box.addEventListener("toggle", function () {
+      try { window.localStorage.setItem(key, box.open ? "1" : "0"); } catch (err) {}
+    });
   });
   // Cambio tab istantaneo lato client (0 ms, senza ricaricare la pagina).
   document.addEventListener("click", function (ev) {
@@ -2172,9 +2188,12 @@ def render_consumption_panel(tasks, specs_list, repo_filter="", credit_usd_rate=
             format_cost_usd(rate))
     )
 
-    out = ['<div class="card">']
-    out.append('<div class="small muted" style="text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px">'
-               'Riepilogo consumi</div>')
+    out = ['<div class="card"><details class="consumption-summary" data-persist-key="consumption-summary">']
+    out.append('<summary><span class="small muted" style="text-transform:uppercase;letter-spacing:.06em">'
+               'Riepilogo consumi</span>'
+               '<span class="pill mono" title="Token netti (input + output + cacheWrite)">Token netti: <b>{}</b></span>'
+               '<span class="pill mono" title="Agenti / macchine con consumi">Agenti: <b>{}</b></span></summary>'.format(
+                   e(format_tokens_exact(total_tok) if measured_tasks else "n/d"), len(by_agent)))
     credits_pill = ('<span class="pill mono" title="{}">{}: <b>{}</b></span>'.format(
         e(cred_title), e(cred_label), e(format_credits(total_credits))) if total_credits > 0 else "")
     cost_pill = ('<span class="pill mono" title="Costo equivalente stimato a listino API">Costo API stimato: <b>{}</b></span>'.format(
@@ -2226,7 +2245,7 @@ def render_consumption_panel(tasks, specs_list, repo_filter="", credit_usd_rate=
             e(a_disp), e(tok_txt), e(extra_c), a_cnt, e(m_hint)))
     out.append('<div class="small"><span class="muted">Per agente / macchina:</span> {}</div>'.format(
         " ".join(agent_pills)))
-    out.append('</div>')
+    out.append('</details></div>')
 
     def spec_sort_key(item):
         sid, tlist = item

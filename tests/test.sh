@@ -3286,9 +3286,13 @@ t "hub: REPOS con due fratelli; check segnala il task senza repo: finché la spe
   printf "%s\n" "if [ -f .fratello ]; then echo \"ok: \$(cat .fratello)\"; exit 0; fi" "echo \"manca: nessun .fratello in \$(pwd -P)\"; exit 1" > tools/probes.local/fratello.sh
   git add -A; git commit -qm init >/dev/null
   worker new-spec "Hub" >/dev/null
-  for n in Mobile Web Hub; do worker new-task SPEC-000 "$n" >/dev/null; done
+  # Con più repo in REPOS new-task richiede --repo <nome|hub> (T-048-26): il repo nasce già sul task.
+  worker new-task SPEC-000 "Mobile" --repo mobile >/dev/null
+  worker new-task SPEC-000 "Web" --repo web >/dev/null
+  worker new-task SPEC-000 "Hub" --repo hub >/dev/null
   for id in T-000-01 T-000-02 T-000-03; do set_field "$(task_of $id)" requires fratello; done
-  add_field "$(task_of T-000-01)" repo mobile; add_field "$(task_of T-000-02)" repo web
+  # Il task dell hub resta senza repo: per provare che check lo segnala finché la spec non indica l hub.
+  sed -i.bak "/^repo:/d" "$(task_of T-000-03)"; rm -f "$(task_of T-000-03).bak"
   check_rejects "T-000-03: senza repo: in un hub con REPOS. Indica repo: <nome> (mobile web) oppure repo: hub (sul task o nella spec SPEC-000)"
   sp=specs/SPEC-000-hub.md; add_field "$sp" repo hub
   bash tools/task.sh check >/dev/null
@@ -3400,9 +3404,6 @@ with_gh() { PATH="$SB/bin:$PATH" "$@"; }
 # Il comando deve fallire (a differenza di ! cmd, vale anche a metà di un caso con set -e).
 refute() { if "$@"; then echo "doveva fallire: $*" >&2; return 1; fi; }
 task_path() { (cd "$H" && ls tasks/SPEC-000/"$1"-*.md); }
-add_repo() { local f; f="$(task_path "$1")"; sed -i.bak "/^id:/a\\
-repo: $2
-" "$H/$f"; rm -f "$H/$f.bak"; }
 # Stato e campi del task letti dal remoto dell'hub.
 state_of() { git -C "$SB/hub.git" show "develop:$(task_path "$1")" | sed -n 's/^status: //p'; }
 field_of() { git -C "$SB/hub.git" show "develop:$(task_path "$1")" | sed -n "s/^$2: //p"; }
@@ -3451,12 +3452,12 @@ t "fratelli: hub con PUSH=1, mobile (merge su develop) e web (pr su trunk, remot
   printf "\nORCHESTRATOR_ID=org@fixture\nHUMAN_ID=andrea@fixture\nMAX_WORKERS=5\nREPOS=\"mobile=../app-mobile web=../app-web\"\nBASE_BRANCH_web=trunk\nFINISH_MODE_web=pr\n" >> .taskflow
   git add -A; git commit -qm init; git push -qu origin develop
   worker new-spec "Fratelli" >/dev/null
-  worker new-task SPEC-000 "Mobile" >/dev/null
-  worker new-task SPEC-000 "Web" --depends T-000-01 >/dev/null
-  worker new-task SPEC-000 "Rifinitura" --depends T-000-02 >/dev/null
-  add_repo T-000-01 mobile; add_repo T-000-02 web; add_repo T-000-03 mobile
+  worker new-task SPEC-000 "Mobile" --repo mobile >/dev/null
+  worker new-task SPEC-000 "Web" --depends T-000-01 --repo web >/dev/null
+  worker new-task SPEC-000 "Rifinitura" --depends T-000-02 --repo mobile >/dev/null
   bash tools/task.sh check >/dev/null
-  git add specs tasks; git commit -qm spec; git push -q
+  # Da SPEC-030 new-spec e new-task con PUSH=1 committano e pubblicano da soli: non resta nulla da committare.
+  test -z "$(git status --porcelain)" && test "$(git rev-parse HEAD)" = "$(git -C "$SB/hub.git" rev-parse develop)"
   human freeze SPEC-000 >/dev/null
   mkdir -p "$SB/bin" "$SB/prs"
   cat > "$SB/bin/gh" <<'"'"'GH'"'"'

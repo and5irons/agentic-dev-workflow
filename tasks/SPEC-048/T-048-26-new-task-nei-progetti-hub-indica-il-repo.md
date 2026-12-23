@@ -2,12 +2,12 @@
 id: T-048-26
 spec: SPEC-048
 title: new-task nei progetti hub indica il repository
-status: todo
-owner:
-claimed_at:
-branch:
+status: in-progress
+owner: andrea/worker-sonnet@mac
+claimed_at: 2026-12-23T08:59Z
+branch: task/T-048-26-new-task-nei-progetti-hub-indica-il-repo
 delivered_commit:
-approved_commit:
+approved_commit: 
 review_round:
 criteria_format: ids
 depends_on: T-048-22
@@ -63,3 +63,4 @@ Esito atteso: codice 0.
 Difetto del motore emerso dai 7 fallimenti della sezione hub di `tests/test.sh` (vedi T-048-24): con `REPOS` e `PUSH=1` `new-task` creava il task senza `repo:` e il pre-commit lo rifiutava (`✗ T-… senza repo: in un hub con REPOS`), senza alcuna opzione per indicarlo. Autorizzato dall'utente come task di correzione della SPEC-048 prima della 0.7.7. Dopo questo task le aspettative di `tests/test.sh` che usano `new-task` in un hub multirepo dovranno passare `--repo <nome>` (o `--repo hub`) invece di aggiungere `repo:` dopo: lavoro di T-048-24. `sync-walden-tasks` (import in blocco) resta fuori perimetro.
 
 ## Log
+- 2026-12-23T08:59Z — andrea/worker-sonnet@mac — claim (era todo)

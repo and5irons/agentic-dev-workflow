@@ -9,6 +9,9 @@ Elenco sintetico di ciò che è stato migliorato in ogni release, con una frase 
 - **Esportazioni a uso interno**: documento HTML autonomo, PNG e stampa PDF della vista filtrata, con credenziali, indirizzi e percorsi assoluti omessi.
 - **Installazione e aggiornamento senza migrazioni**: `install.sh` e `install.sh --update` distribuiscono i moduli `tools/impact_*.py`; nessuna chiave, CLI, rete o dipendenza nuova.
 - **Guida dedicata**: [docs/impact-explorer.md](docs/impact-explorer.md) descrive uso, consultazione isolata di un progetto osservato e limiti noti.
+- **Cambio incompatibile — `new-task` negli hub con più repository**: ora richiede `--repo <nome|hub>`; con un solo repository o con una spec `repo: hub` il valore è dedotto, e senza l'indicazione il comando si ferma subito con un errore che elenca le scelte, senza creare file né consumare numeri di task.
+- **Riepilogo consumi chiudibile in dashboard**: nel tab `Consumi` il riepilogo è compatto per impostazione predefinita (riga con token netti e numero di agenti) e la scelta di apertura resta salvata nel browser, anche dopo il ricaricamento automatico.
+- **Suite di test riallineata**: `tests/test.sh` è allineata al motore corrente e verde sul codice di rilascio.
 - **Prototipo separato `tools/task-auto.sh`**: lancia modelli gratuiti con verifica automatica; è nei sorgenti ma non fa parte dell'Explorer, non è collegato a `task.sh` e `install.sh` non lo distribuisce.
 
 ## v0.7.6

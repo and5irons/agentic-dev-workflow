@@ -1,0 +1,33 @@
+{
+  "task": "T-048-24",
+  "round": 2,
+  "sha": "7b1bbfe6f3018cd8e01e797ad2a501e062dec381",
+  "reviewer": "revisore-indipendente/claude-sonnet-5.5",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Eseguito io, in worktree detached /tmp/rev24 allo SHA 7b1bbfe (sorgente non modificato; modello effettivo claude-sonnet-5.5). Comando: `env -u PI_MODEL -u PI_SESSION_FILE -u TASKFLOW_ME bash tests/test.sh; echo EXIT=$?` -> `Risultato: 713 ok, 0 falliti`, `EXIT=0`, nessuna riga FAIL nel log (923 righe). Rieseguita una seconda volta SENZA togliere PI_MODEL/PI_SESSION_FILE dall'ambiente (PI_MODEL=claude-sonnet-5.5 presente): stesso esito `713 ok, 0 falliti`, `EXIT=0`, 0 FAIL: l'`unset` in testa a tests/test.sh e' efficace e legittimo (SPEC-044 RF-3, _detect_runtime_model task.sh 6693/7312 leggerebbe quelle variabili; nessun test della suite le imposta a mano, grep). Diff 31007c9 (delivery_base)..7b1bbfe: solo tests/test.sh e 3 copie della stessa riga di guida (AGENTIC.md, scaffold/common/AGENTIC.md, dist/SKILL.single.md); AGENTIC.md e scaffold identici (cmp), dist/SKILL.single.md identico a quanto rigenerato da `python3 tools/build-single.py` su copia (nessuna differenza). Conteggio controlli t/nt: 673 prima e 673 dopo; nt 98 -> 97: l'unico nt convertito e' 'freeze con file nuovi non committati si ferma', ora un t che richiede il fallimento E il messaggio 'File nuovi non committati' (task.sh 329) E status: draft nella spec: piu' forte, non piu' debole. check_rejects 11 -> 11. Nessun controllo rimosso, saltato o reso sempre vero (salvo l'advisory sull'asserzione a riga 3460). Aspettative cambiate e giustificazione nel motore: new-spec/new-task con PUSH_META=1 passano da transact e committano/pushano (task.sh 916-935, SPEC-030) -> rimosse add/commit/push manuali, aggiunto publish_install (HEAD e remoto richiesti da require_base); squadra confermata solo mentre nascono i task e poi ripristinata da confermare, cosi' i controlli sul rifiuto con squadra non confermata restano; --repo (task.sh 916, 940-953, T-048-26, base 31007c9) al posto di add_repo, e messaggi 'oppure repo: hub (sul task o nella spec ..)' (4459), '(dichiarati: ..., oppure hub)' (4457), 'PUSH_CODE=1' (6184) corrispondenti al codice; data-poll-ms/ /state-hash/ setInterval (board-view.py, gia' riscontrati al round 1); h3 per cartella; whitelist stdlib con seguito dei moduli impact_* locali (len(seen) > 1 impone che il seguito avvenga); prompt README (SPEC-021 T-021-02); ok_missing esteso a percorsi creati a runtime/segnaposto, con un grep che prova prima che AGENTIC.md li dichiari davvero. Guida: 'bash /percorso/agentic-dev-workflow/install.sh' coerente con il percorso gia' in ok_missing. L'helper add_repo era usato solo alla riga 3406 (rimossa insieme alla definizione); oggi nessun riferimento residuo (grep)."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Nessun difetto del motore mascherato. Le 7 aspettative hub ora provano il comportamento: i task nascono con `new-task --repo mobile|web|hub` (T-048-26 integrato nella base), T-000-03 viene riportato senza `repo:` con sed per provare che check lo segnala finche' la spec non indica l'hub (messaggio uguale a task.sh 4459); il test fratelli usa --repo e verifica albero pulito e HEAD == develop remoto dopo new-spec/new-task con PUSH=1 (comportamento SPEC-030). Il rifiuto del hook con squadra non confermata e' voluto e resta provato dai controlli che lo precedono e li seguono; nessun difetto motore (hub senza opzione repo) resta aperto perche' T-048-26 lo ha risolto nel motore (tests/test-new-task-hub-repo.sh). Nessuna modifica a tools/task.sh o scaffold/common/tools nel diff del task (git diff --stat 31007c9..7b1bbfe -- tools scaffold: solo scaffold/common/AGENTIC.md). Il fallimento 'rm: command not found' segnalato come ambiente cloud non si riproduce sul Mac (suite verde due volte)."
+    }
+  ],
+  "quality_findings": [
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "tests/test.sh:3460",
+      "evidence": "categoria=asserzione-debole. `test -z \"$(git status --porcelain)\" && test \"$(git rev-parse HEAD)\" = \"$(git -C \"$SB/hub.git\" rev-parse develop)\"` gira sotto `set -e` (fr-lib): in una lista && un fallimento del primo termine NON interrompe lo script (verificato: `bash -c 'set -euo pipefail; test -z x && test 1 = 1; echo survived'` stampa survived). Quindi l'albero pulito non e' davvero imposto, solo HEAD==remoto lo e'. Suggerito: due righe separate (`test -z ...` poi `test ...`) oppure `[ ... ] || exit 1`. Non bloccante: un albero sporco romperebbe comunque freeze (File nuovi non committati) piu' avanti e HEAD==remoto resta applicato."
+    },
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "README.md:251",
+      "evidence": "categoria=documentazione. Debito preesistente, gia' segnalato al giro 1 e fuori perimetro: il README descrive ?refresh=off e ?refresh=N ma render_page (board-view.py) ricava l'intervallo solo da --every. Non introdotto ne' nascosto da questo diff."
+    }
+  ],
+  "verdict": "approve"
+}

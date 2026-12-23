@@ -1,0 +1,53 @@
+{
+  "task": "T-048-26",
+  "round": 1,
+  "sha": "69ccb44f59ff87a37b7efa9bb4ec499aca6017f1",
+  "reviewer": "revisore-indipendente/claude-sonnet-5.5",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Verifica eseguita a runtime su hub temporanei (PUSH=1, AGENTIC=1, remoto bare locale, hook install-hooks attivi, REPOS=\"mobile=../app-mobile web=../app-web\"). Commit base delivery_base 203304be: new-task senza repo crea T-000-01 e `check` dà '✗ T-000-01: senza repo: in un hub con REPOS'; con hook attivi il secondo new-task dà '✗ T-000-01/T-000-02 senza repo' e '✗ Commit dei metadati fallito' (difetto riprodotto). Sullo SHA 69ccb44f: `new-task SPEC-000 uno --repo mobile` -> repo: mobile, `--repo=web` -> repo: web, `--repo hub` -> repo: hub; 3 commit di stato riusciti con hook attivi, HEAD locale == develop remoto (31458e3), `check` rc=0 ('Controlli superati'), albero pulito. Verifica runtime, non solo statica."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Runtime sullo SHA. REPOS con un solo repo (mobile), senza --repo: task con repo: mobile, messaggio '→ Repository dedotto da REPOS: mobile (usa --repo hub ...)'; check rc=0. Un solo repo + spec con `repo: hub` (e anche REPOS a due repo + spec `repo: hub`): task senza campo repo (grep -c repo: = 0), check rc=0; `--repo web` esplicito sulla spec hub scrive repo: web. Due repo senza --repo: rc=1 con '✗ SPEC-000: ... Aggiungi --repo <nome> (mobile web) oppure --repo hub per un task dell'hub.'; prima/dopo il rifiuto: commit locali 2->2, remoto 2->2, file in tasks/SPEC-000 0->0, git status vuoto. Dopo tre task creati e un rifiuto, il successivo ha preso T-000-04: nessun numero consumato. Stesso comportamento con PUSH=0 (commit 3->3, nessun file, albero pulito dopo il rifiuto)."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "Runtime sullo SHA, hub multirepo: `--repo nope` e `--repo=nope` -> rc=1 '✗ --repo nope: repository non dichiarato in REPOS (dichiarati: mobile web, oppure hub).'; `--repo \"\"`, `--repo=`, `--repo` finale e `--repo --covers x` -> rc=1 '--repo richiede il nome di un repository di REPOS oppure hub'; dopo la serie stato invariato (commit 2, remoto 2, file 0, porcelain 0). Progetto senza REPOS: `--repo mobile`, `--repo hub`, `--repo=mobile` -> rc=1 '--repo vale solo in un hub con REPOS (.taskflow): questo progetto è mono-repo.', stato invariato (commit 3, file 1); new-task senza --repo in mono-repo crea il task senza repo: e check rc=0 (invariato)."
+    },
+    {
+      "id": "AC-4",
+      "outcome": "passato",
+      "evidence": "Runtime con fixture Walden (.walden/specs/checkout/tasks.md, spec con walden_feature), hub PUSH=1 con hook. Due repo, `--walden-task 1.1` senza --repo: rc=1 con l'elenco dei repo, commit 3->3, nessun file. Con `--repo web`: task con walden_task: 1.1 e repo: web. Dopo aver cambiato a mano repo: in mobile, un nuovo `--walden-task 1.1 --repo web` risponde 'già sincronizzato' e il repo: resta mobile (non sovrascritto). `--walden-task 1.2 --repo hub` -> repo: hub. check rc=0, HEAD locale == remoto. Un solo repo: repo: mobile dedotto con messaggio. Mono-repo Walden: nessun repo:, comportamento invariato. Lettura del diff: il ciclo `for wtf in $walden_files` itera solo sui percorsi stampati dal motore Python su stdout (messaggi su stderr), senza file spuri: verificato dopo le prove (git status pulito, nessun file anomalo nell'hub)."
+    },
+    {
+      "id": "AC-5",
+      "outcome": "passato",
+      "evidence": "`new-task --help` e `task.sh help` mostrano `[--repo <nome|hub>]` più la riga esplicativa (eseguito sullo SHA). WORKFLOW.md, AGENTIC.md, SKILL.md, README.md e CHANGELOG.md citano --repo. `cmp tools/task.sh scaffold/common/tools/task.sh` identici; cmp OK anche per WORKFLOW.md e AGENTIC.md rispetto allo scaffold; `bash -n tools/task.sh` ok. `python3 tools/build-single.py` nella worktree dello SHA: 'dist/SKILL.single.md: 86 blocchi' e `git status`/`git diff` vuoti, cioè dist rigenerato coerente con i sorgenti."
+    },
+    {
+      "id": "AC-6",
+      "outcome": "passato",
+      "evidence": "Rieseguiti sullo SHA (rc=0): tests/test-new-task-hub-repo.sh 47 ok/0 falliti; test-check-isolation-and-hub-repo (PASS 3 controlli); test-hub-multirepo-branches; test-board-json-v062; test-board-multirepo-backport; test-board-v06-config; test-spec-branches; test-worktree-symlinks-and-hooks (47 ok); test-walden-adapter (126 test, 0 falliti). Lo stesso test nuovo copiato sul commit base 203304be è rosso ('FAIL --repo mobile: crea il task con i hook attivi', 'Commit dei metadati fallito'), quindi cattura il difetto. Il test copre PUSH=1, hook, due repo, AC-1…AC-4 e verifica nessun commit/file dopo i rifiuti. Dal diff dei test esistenti: aggiunti `--repo` ai new-task ora ambigui, nessun controllo rimosso. Non eseguiti test-sync-adopt-lock sez.4, test-avvia-port-and-template e pilot.sh (dichiarati dal worker come falliti prima/indipendentemente); tests/test.sh non toccato. Modello del revisore: claude-sonnet-5.5, lo stesso dell'autore (nessun modello distinto disponibile in questa sessione)."
+    }
+  ],
+  "quality_findings": [
+    {
+      "severity": "advisory",
+      "category": "duplicazione",
+      "location": "tools/task.sh:867,953",
+      "evidence": "categoria=duplicazione: la pipeline `repos_entries | sed 's/=.*//' | paste -sd' ' -` compare due volte nel diff (_new_task_repo_value e cmd_new_task) e una terza volta già in tools/task.sh:4365; un piccolo helper `repos_names` la unificherebbe. Non bloccante."
+    },
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "tools/task.sh:864-878,886",
+      "evidence": "categoria=comportamento-limite: in un hub con più repository, `new-task --walden-task <leaf>` per un leaf già sincronizzato senza --repo si ferma con l'errore sul repository anche se non scriverebbe nulla (verificato: con --repo il comando risponde 'già sincronizzato'). Coerente con 'regola a monte' e con il testo dell'AC, quindi solo informativo."
+    }
+  ],
+  "verdict": "approve"
+}

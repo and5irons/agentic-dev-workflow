@@ -40,7 +40,7 @@ Per progetti con `AGENTIC=1` in `.taskflow`, usa la modalità C per prenotazione
   sigilla ogni fase (operazione umana) con `tools/task.sh approve-phase SPEC-NNN requirements|design|tasks`.
   In `SPEC_ENGINE=legacy` (o `new-spec --legacy`) la spec resta un singolo file `specs/SPEC-NNN-*.md`. Prima del
   freeze committa e pusha.
-- **Task atomici autonomi**: `new-task SPEC-NNN "Titolo" [--depends T-..,T-..] [--covers "R1.AC1, R1.AC2"]`.
+- **Task atomici autonomi**: `new-task SPEC-NNN "Titolo" [--depends T-..,T-..] [--covers "R1.AC1, R1.AC2"] [--repo <nome|hub>]` (`--repo` serve negli hub con `REPOS` di più repository).
   1 task = 1 file autonomo `tasks/SPEC-NNN/T-NNN-NN-*.md` = 1 ramo = 1 PR, ≤ 1 giorno, "File toccati" precisi,
   criteri verificabili, claim/worktree/review/finish invariati. Due task sullo stesso file → dipendenza esplicita o accorpali.
 - **Freeze e tracciabilità**: `freeze SPEC-NNN` in SDD verifica `validate-spec`, le 3 fasi approvate e la copertura

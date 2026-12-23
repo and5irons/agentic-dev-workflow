@@ -9,6 +9,8 @@
   - `install.sh` e `install.sh --update` distribuiscono i moduli accanto alla dashboard; nessuna chiave, migrazione, CLI, rete o dipendenza nuova. Senza i moduli il link non compare.
   - Dopo il collaudo in browser: niente taglio a 375 e 320 px, conteggi coerenti con i filtri, documento salvato senza link alla postazione (`T-048-22`); script del ritorno alla dashboard spostato in `impact_export` (`T-048-23`); lato osservato presente anche con i rami risolti dalla dashboard (`T-048-25`).
   - Limiti noti e guida in `docs/impact-explorer.md`; prove in `docs/collaudi/SPEC-048-browser.md`.
+- **Correzione hub multi-repo (`T-048-26`)**:
+  - `task.sh new-task` accetta `--repo <nome|hub>` e scrive `repo:` nel task. Con `REPOS` di un solo repository, o con la spec `repo: hub`, il valore è dedotto; con più repository l'indicazione è obbligatoria e il comando si ferma con un errore che li elenca, prima di creare file o commit, invece di lasciare un task che `check` e il pre-commit rifiutano. Senza `REPOS` nulla cambia. Dopo la correzione, nei flussi hub con più repository `new-task` senza `--repo` fallisce: i test e gli script che aggiungevano `repo:` a mano dopo la creazione vanno aggiornati.
 - **Prototipo `tools/task-auto.sh`, separato dall'Explorer**:
   - Lancia un brief con modelli gratuiti (`agy`, `grok`, `codex`) e verifica automatica; è arrivato con i commit `e28c9ba` e `6a0197f`. Resta nei sorgenti, non è collegato a `task.sh`, non è distribuito da `install.sh` né incluso in `dist/`.
 - **Manutenzione**:

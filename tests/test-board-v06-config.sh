@@ -40,22 +40,13 @@ CFG
 git add -- .
 git commit -qm 'hub multi-repo'
 
-add_fm_line() {
-  awk -v line="$2" '/^---$/{if (++n==2) print line} {print}' "$1" > "$TMP/fm.md"
-  mv "$TMP/fm.md" "$1"
-}
-
 # SPEC-000 hotfix in bozza: due task android e uno ios. SPEC-001 congelata (non modificabile dalla postazione).
 bash tools/task.sh new-spec 'Hotfix in bozza' --type hotfix >/dev/null
-bash tools/task.sh new-task SPEC-000 'Fix Android' >/dev/null
-bash tools/task.sh new-task SPEC-000 'Fix Android bis' >/dev/null
-bash tools/task.sh new-task SPEC-000 'Fix iOS' >/dev/null
-add_fm_line tasks/SPEC-000/T-000-01-*.md 'repo: android'
-add_fm_line tasks/SPEC-000/T-000-02-*.md 'repo: android'
-add_fm_line tasks/SPEC-000/T-000-03-*.md 'repo: ios'
+bash tools/task.sh new-task SPEC-000 'Fix Android' --repo android >/dev/null
+bash tools/task.sh new-task SPEC-000 'Fix Android bis' --repo android >/dev/null
+bash tools/task.sh new-task SPEC-000 'Fix iOS' --repo ios >/dev/null
 bash tools/task.sh new-spec 'Gia congelata' >/dev/null
-bash tools/task.sh new-task SPEC-001 'Task iOS' >/dev/null
-add_fm_line tasks/SPEC-001/T-001-01-*.md 'repo: ios'
+bash tools/task.sh new-task SPEC-001 'Task iOS' --repo ios >/dev/null
 git add -- specs tasks
 git commit -qm 'spec e task multi-repo'
 bash tools/task.sh check >/dev/null

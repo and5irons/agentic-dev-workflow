@@ -143,17 +143,9 @@ g "$HUB" push -q origin develop 2>/dev/null
   cd "$HUB"
   export TASKFLOW_ME="tester@mac"
   bash tools/task.sh new-spec "Spec multi-repo adopt" >/dev/null
-  # Con REPOS attivo, new-task crea lo stub senza repo:; aggiungiamo repo: fratello prima di committare.
-  git config --unset core.hooksPath || true
-  bash tools/task.sh new-task SPEC-000 "Task fratello remoto" >/dev/null
-  bash tools/task.sh new-task SPEC-000 "Task fratello locale" >/dev/null
-  for tf in tasks/SPEC-000/T-000-01-*.md tasks/SPEC-000/T-000-02-*.md; do
-    awk '/^spec:/ { print; print "repo: fratello"; next } { print }' "$tf" > "$tf.tmp" && mv "$tf.tmp" "$tf"
-  done
-  g "$HUB" add tasks
-  g "$HUB" commit -qm "assegna repo fratello ai task"
-  g "$HUB" push -q origin develop 2>/dev/null
-  git config core.hooksPath tools/hooks
+  # Con REPOS attivo new-task dichiara il repo con --repo: i commit di stato passano con l'hook attivo.
+  bash tools/task.sh new-task SPEC-000 "Task fratello remoto" --repo fratello >/dev/null
+  bash tools/task.sh new-task SPEC-000 "Task fratello locale" --repo fratello >/dev/null
   bash tools/task.sh check >/dev/null
   bash tools/task.sh freeze SPEC-000 >/dev/null
 )

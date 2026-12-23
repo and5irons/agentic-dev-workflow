@@ -857,6 +857,26 @@ cmd_new_spec() {
   fi
 }
 
+# Valore di repo: del nuovo task (T-048-26). Senza REPOS il progetto è mono-repo: nessun campo.
+# In un hub con REPOS: --repo esplicito; altrimenti la spec con repo: hub lascia il task all'hub (nessun campo);
+# altrimenti l'unico repository dichiarato; con più repository l'indicazione è obbligatoria.
+# Stampa il valore (vuoto = nessun campo); l'errore esce su stderr prima che lo stub sia creato.
+_new_task_repo_value() {
+  local sf="$1" names count
+  [ -n "$REPOS" ] || return 0
+  names="$(repos_entries | sed 's/=.*//' | paste -sd' ' -)"
+  if [ -n "${NEW_TASK_REPO:-}" ]; then printf '%s\n' "$NEW_TASK_REPO"; return 0; fi
+  if [ "$(fm_get "$sf" repo)" = "$REPO_HUB" ]; then return 0; fi
+  count="$(printf '%s\n' "$names" | wc -w | tr -d ' ')"
+  if [ "$count" = 1 ]; then
+    echo "→ Repository dedotto da REPOS: $names (usa --repo $REPO_HUB per un task dell'hub)." >&2
+    printf '%s\n' "$names"
+    return 0
+  fi
+  echo "✗ $NEW_TASK_SPEC: in un hub con REPOS il task deve dichiarare il repository. Aggiungi --repo <nome> ($names) oppure --repo $REPO_HUB per un task dell'hub." >&2
+  return 1
+}
+
 # Primo ID T-NNN-NN libero della spec sullo stato corrente: crea lo stub e stampa il file creato.
 _new_task_apply() {
   local sf; sf="$(spec_file "$NEW_TASK_SPEC")" || return 1
@@ -864,13 +884,22 @@ _new_task_apply() {
   local st; st="$(fm_get "$sf" status)"
   [ "$st" = "done" ] && { echo "✗ $NEW_TASK_SPEC è chiusa: apri una nuova spec (amends: $NEW_TASK_SPEC)." >&2; return 1; }
   [ "$st" = "frozen" ] && echo "→ Attenzione: $NEW_TASK_SPEC è congelata. Aggiungi solo task che non cambiano i requisiti." >&2
+  local task_repo_value; task_repo_value="$(_new_task_repo_value "$sf")" || return 1
   if [ -n "${NEW_TASK_WALDEN_TASK:-}" ]; then
     local wf; wf="$(fm_get "$sf" walden_feature)"
     [ -n "$wf" ] || { echo "✗ $NEW_TASK_SPEC non ha walden_feature: configurato: impossibile usare --walden-task." >&2; return 1; }
     _walden_valid_feature_slug "$wf" || { echo "✗ $NEW_TASK_SPEC: walden_feature '$wf' non valido." >&2; return 1; }
     [ -f ".walden/specs/$wf/tasks.md" ] || { echo "✗ File .walden/specs/$wf/tasks.md non trovato." >&2; return 1; }
-    _walden_sync_tasks_py "$NEW_TASK_SPEC" "$wf" "$TASKS_DIR" "$NEW_TASK_WALDEN_TASK" "$NEW_TASK_TITLE" "$NEW_TASK_DEPS" "$(now)"
-    return $?
+    local walden_files wtf
+    walden_files="$(_walden_sync_tasks_py "$NEW_TASK_SPEC" "$wf" "$TASKS_DIR" "$NEW_TASK_WALDEN_TASK" "$NEW_TASK_TITLE" "$NEW_TASK_DEPS" "$(now)")" || return 1
+    # Un repo: già scritto sul task Walden resta com'è; altrimenti vale la regola di new-task.
+    if [ -n "$task_repo_value" ]; then
+      for wtf in $walden_files; do
+        [ -n "$(fm_get "$wtf" repo)" ] || fm_set "$wtf" repo "$task_repo_value"
+      done
+    fi
+    [ -z "$walden_files" ] || printf '%s\n' "$walden_files"
+    return 0
   fi
   local num="${NEW_TASK_SPEC#SPEC-}" dir="$TASKS_DIR/$NEW_TASK_SPEC" last n
   mkdir -p "$dir"
@@ -879,12 +908,13 @@ _new_task_apply() {
   local id="T-$num-$n" f="$dir/T-$num-$n-$(slug "$NEW_TASK_TITLE").md"
   sed -e "s/{{ID}}/$id/g" -e "s/{{SPEC}}/$NEW_TASK_SPEC/g" -e "s/{{TITLE}}/$(esc "$NEW_TASK_TITLE")/g" -e "s/{{DEPS}}/$NEW_TASK_DEPS/g" -e "s/{{DATE}}/$(now)/g" "$TASKS_DIR/_TEMPLATE.md" > "$f"
   [ -z "${NEW_TASK_COVERS:-}" ] || fm_set "$f" covers "$NEW_TASK_COVERS"
+  [ -z "$task_repo_value" ] || fm_set "$f" repo "$task_repo_value"
   echo "$f"
 }
 
 cmd_new_task() {
-  local usage='Uso: task.sh new-task SPEC-NNN "Titolo" [--depends T-..,T-..] [--covers "R1.AC1, R1.AC2"] [--walden-task <leaf-id>]'
-  local spec="${1:-}" title="${2:-}" deps="" covers="" walden_task=""
+  local usage='Uso: task.sh new-task SPEC-NNN "Titolo" [--depends T-..,T-..] [--covers "R1.AC1, R1.AC2"] [--walden-task <leaf-id>] [--repo <nome|hub>]'
+  local spec="${1:-}" title="${2:-}" deps="" covers="" walden_task="" repo=""
   [ "$#" -ge 2 ] && [ -n "$spec" ] && [ -n "$title" ] || die "$usage"
   shift 2
   while [ "$#" -gt 0 ]; do
@@ -907,10 +937,22 @@ cmd_new_task() {
         walden_task="${1#--walden-task=}"
         [ -n "$walden_task" ] || die "$usage"
         shift ;;
+      --repo)
+        [ "$#" -ge 2 ] && [ -n "${2:-}" ] && [[ "$2" != --* ]] || die "--repo richiede il nome di un repository di REPOS oppure $REPO_HUB. $usage"
+        repo="$2"; shift 2 ;;
+      --repo=*)
+        repo="${1#--repo=}"
+        [ -n "$repo" ] || die "--repo richiede il nome di un repository di REPOS oppure $REPO_HUB. $usage"
+        shift ;;
       *) die "$usage" ;;
     esac
   done
-  NEW_TASK_SPEC="$spec"; NEW_TASK_TITLE="$title"; NEW_TASK_DEPS="$deps"; NEW_TASK_COVERS="$covers"; NEW_TASK_WALDEN_TASK="$walden_task"
+  if [ -n "$repo" ]; then
+    [ -n "$REPOS" ] || die "--repo vale solo in un hub con REPOS (.taskflow): questo progetto è mono-repo."
+    [ "$repo" = "$REPO_HUB" ] || repo_declared "$repo" ||
+      die "--repo $repo: repository non dichiarato in REPOS (dichiarati: $(repos_entries | sed 's/=.*//' | paste -sd' ' -), oppure $REPO_HUB)."
+  fi
+  NEW_TASK_SPEC="$spec"; NEW_TASK_TITLE="$title"; NEW_TASK_DEPS="$deps"; NEW_TASK_COVERS="$covers"; NEW_TASK_WALDEN_TASK="$walden_task"; NEW_TASK_REPO="$repo"
   local f=""
   if [ "$PUSH_META" = 1 ]; then
     # Prenotazione atomica: pull → primo ID libero → stub → commit → push; se il push è rifiutato si ricalcola l'ID.
@@ -9441,7 +9483,8 @@ Uso: tools/task.sh <comando>
 
   new-spec "Titolo" [--type <tipo>] [--base <ramo>] [--merge-into <rami|none>] [--legacy] [--walden-feature <slug>] [--wizard]
                                        crea una bozza (tipi: standard, hotfix, standalone, custom)
-  new-task SPEC-NNN "Titolo" [--depends T-..,T-..] [--covers "R1.AC1, R1.AC2"] [--walden-task <leaf-id>]
+  new-task SPEC-NNN "Titolo" [--depends T-..,T-..] [--covers "R1.AC1, R1.AC2"] [--walden-task <leaf-id>] [--repo <nome|hub>]
+                                       in un hub con REPOS scrive repo: (--repo; dedotto se REPOS ha un solo repo o la spec è repo: hub)
   sync-walden-tasks SPEC-NNN           importa/sincronizza in modo idempotente i leaf task da .walden/specs/<feature>/tasks.md
   validate-spec SPEC-NNN [--json] [--phase requirements|design|tasks]
                                        valida requirements.md (EARS), design.md (5 sezioni + copertura) e covers: dei task
@@ -9548,7 +9591,7 @@ _want_subcmd_help() {
 _subcmd_usage() {
   case "$1" in
     new-spec) echo 'Uso: task.sh new-spec "Titolo" [--type standard|hotfix|standalone|custom] [--base <ramo>] [--merge-into <rami|none>] [--legacy] [--walden-feature <slug>] [--wizard]' ;;
-    new-task) echo 'Uso: task.sh new-task SPEC-NNN "Titolo" [--depends T-..,T-..] [--covers "R1.AC1, R1.AC2"] [--walden-task <leaf-id>]' ;;
+    new-task) echo 'Uso: task.sh new-task SPEC-NNN "Titolo" [--depends T-..,T-..] [--covers "R1.AC1, R1.AC2"] [--walden-task <leaf-id>] [--repo <nome|hub>]' ;;
     approve-phase) echo 'Uso: task.sh approve-phase SPEC-NNN requirements|design|tasks' ;;
     freeze) echo 'Uso: task.sh freeze SPEC-NNN [--target corrente|futura|<versione>] [--skip-sdd-check "<motivo>"] [--skip-walden-check "<motivo>"]' ;;
     validate-spec) echo 'Uso: task.sh validate-spec SPEC-NNN [--json]' ;;

@@ -3,6 +3,9 @@
 set -uo pipefail
 # I cloni di prova usano le proprie identità Git salvo dove il caso imposta un owner.
 unset TASKFLOW_ME
+# Il rilevamento automatico del modello (SPEC-044 RF-3, _detect_runtime_model) legge queste variabili e scriverebbe
+# un modello al posto di n/d nei registri: la suite non deve dipendere dalla sessione del client che la lancia.
+unset TASKFLOW_MODEL PI_MODEL CLAUDE_MODEL ANTHROPIC_MODEL CODEX_MODEL OPENAI_MODEL TASKFLOW_SESSION_FILE PI_SESSION_FILE
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
 PASS=0; FAILN=0
@@ -1617,7 +1620,7 @@ finally:
 PY
   BV="$HERE/scaffold/common/tools/board-view.py"
   cd "$BY"
-  t "pagina: solo 127.0.0.1, GET, 405 per gli altri metodi, 403 per altri host, aggiornamento 20 s" python3 "$T/bv.py" "$BV" basic "$BY"
+  t "pagina: solo 127.0.0.1, GET, 405 per gli altri metodi, 403 per altri host, data-poll-ms 15000 con --every predefinito (20, limitato a 15)" python3 "$T/bv.py" "$BV" basic "$BY"
   t "pagina: intervallo di aggiornamento configurabile" python3 "$T/bv.py" "$BV" every "$BY"
   mkdir -p "$T/non-flusso"
   t "pagina: più cartelle, e una senza flusso non rompe la pagina" python3 "$T/bv.py" "$BV" multi "$BY" "$BX" "$T/non-flusso"
@@ -2605,7 +2608,7 @@ report() {
 }
 STATE_LIB
 export STATE_SANDBOX="$T/stato"
-t "stato: installazione con --state-branch e progetto di prova" bash -c '
+t "stato: installazione, adozione del ramo di stato con --update e progetto di prova" bash -c '
   set -euo pipefail
   mkdir "$STATE_SANDBOX"; . "$1"
   git init -q --bare "$R"; git -C "$R" symbolic-ref HEAD refs/heads/develop

@@ -10567,7 +10567,7 @@ commento iniziale che la identifica come bozza generata.
 
 I preset `--team kmp|godot|web|generic` configurano una squadra multi-client
 come standard. Chi usa un solo abbonamento può installare la variante
-`bash install.sh --agentic --team <stack> --client claude /percorso/progetto`:
+`bash /percorso/agentic-dev-workflow/install.sh --agentic --team <stack> --client claude /percorso/progetto`:
 tutti i membri usano `claude` con modello calibrato per ruolo (forte per
 specialista e revisore, medio `base, forte` per i worker, leggero solo `base`
 per i task meccanici), così i modelli più costosi si riservano ad analisi,

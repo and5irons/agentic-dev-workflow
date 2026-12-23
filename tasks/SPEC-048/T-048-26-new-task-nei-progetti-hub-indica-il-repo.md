@@ -13,7 +13,8 @@ criteria_format: ids
 depends_on: T-048-22
 covers: R7.AC2
 level: forte
-requires:
+estimate: 60m
+requires: git, python3
 external_spec:
 external_id:
 walden_feature:
@@ -24,27 +25,41 @@ created_at: 2026-12-23T08:56Z
 # T-048-26 — new-task nei progetti hub indica il repository
 
 ## Obiettivo
-Una frase: cosa esiste/funziona alla fine di questo task.
+In un hub con `REPOS`, `task.sh new-task` scrive `repo:` nel task (opzione `--repo <nome|hub>` o deduzione dal contesto) oppure si ferma con un errore chiaro prima di prenotare l'ID, invece di creare un task che `check` e l'hook di pre-commit rifiutano a posteriori.
 
 ## File toccati
-Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri task paralleli; test nuovi in file dedicati.
-- `path/del/file`
+- `tools/task.sh` (copia identica in `scaffold/common/tools/task.sh`): `cmd_new_task`, `_new_task_apply`, aiuto.
+- `WORKFLOW.md`, `SKILL.md`, `README.md`, `CHANGELOG.md` (e i mirror `scaffold/common/WORKFLOW.md`, `dist/SKILL.single.md`): uso di `--repo`.
+- `tests/test-new-task-hub-repo.sh` (nuovo) e, solo per i `new-task` ora ambigui, i test dedicati già esistenti che creano task in hub multirepo.
+- Fuori perimetro: `tests/test.sh` (lo riallinea T-048-24).
 
 ## Ambiente richiesto
-Senza `requires:` il task chiede solo git e shell. Altrimenti una riga per capacità, con il motivo:
-- `android-emulator`: es. i test strumentali girano su un AVD.
+- `git`: remoto locale e cloni di prova.
+- `python3`: motore e fixture.
 
 ## Verifica preliminare fattibilità
-Gate obbligatorio pre-implementazione: prima di scrivere codice o consumare token, il worker verifica che build e suite di test richieste dal task siano effettivamente eseguibili nell'ambiente corrente. Se manca la toolchain o un prerequisito bloccante (es. Xcode non aggiornato o SDK assente), si ferma subito e segnala il blocco senza modificare file.
+Prima di modificare file verificare spec congelata, dipendenze, checkout e policy rami. Se manca un prerequisito obbligatorio fermarsi e segnalare il blocco.
 
 ## Livello del modello
-- `forte`: perché serve un modello forte (es. area nuova, scelte di progetto). Scrivi `level: base` se il lavoro è
-  meccanico e i criteri bastano a guidarlo: costa meno token.
+`forte` — correzione del motore con regole di deduzione e compatibilità con i test esistenti.
 
 ## Criteri di accettazione
-- [ ] AC-1: Comportamento osservabile da verificare.
-- [ ] AC-2: Build e test passano, nessuna regressione.
+- [ ] AC-1: In un hub con `REPOS`, `new-task SPEC-NNN "T" --repo <nome>` (anche `--repo=<nome>`) crea il task con `repo: <nome>` e, con `PUSH=1` e hook di pre-commit attivi, il commit di stato riesce e `check` passa; `--repo hub` scrive `repo: hub`.
+- [ ] AC-2: Senza `--repo`, in un hub con `REPOS` di un solo repository (spec non `repo: hub`) il task riceve quel repository e il comando dice quale ha dedotto; con la spec `repo: hub` non si scrive nulla e il task resta dell'hub; con più repository e nessuna indicazione il comando termina con errore non zero che elenca i repository dichiarati e `hub`, senza creare file, commit né consumare un numero di task.
+- [ ] AC-3: `--repo` con nome non dichiarato in `REPOS`, vuoto o senza valore, oppure in un progetto senza `REPOS`, fallisce con messaggio chiaro e nessun file o commit; senza `REPOS` il comportamento di `new-task` è invariato.
+- [ ] AC-4: `new-task --walden-task` in un hub applica la stessa regola ai task creati, senza sovrascrivere un `repo:` già presente.
+- [ ] AC-5: L'aiuto (`new-task --help`, uso in `task.sh help`) e la documentazione citano `--repo`; `tools/task.sh` e la copia in `scaffold/common/tools/` restano identici.
+- [ ] AC-6: Un test di regressione dedicato (`tests/test-new-task-hub-repo.sh`, con `PUSH=1`, hook attivi e più repository) copre AC-1…AC-4 e passa; i test dedicati già esistenti toccati dalla nuova regola passano; nessun controllo rimosso o reso sempre vero.
+
+## Verifica
+```bash
+bash tests/test-new-task-hub-repo.sh
+bash tests/test-check-isolation-and-hub-repo.sh
+bash tests/test-hub-multirepo-branches.sh
+```
+Esito atteso: codice 0.
 
 ## Note
+Difetto del motore emerso dai 7 fallimenti della sezione hub di `tests/test.sh` (vedi T-048-24): con `REPOS` e `PUSH=1` `new-task` creava il task senza `repo:` e il pre-commit lo rifiutava (`✗ T-… senza repo: in un hub con REPOS`), senza alcuna opzione per indicarlo. Autorizzato dall'utente come task di correzione della SPEC-048 prima della 0.7.7. Dopo questo task le aspettative di `tests/test.sh` che usano `new-task` in un hub multirepo dovranno passare `--repo <nome>` (o `--repo hub`) invece di aggiungere `repo:` dopo: lavoro di T-048-24. `sync-walden-tasks` (import in blocco) resta fuori perimetro.
 
 ## Log

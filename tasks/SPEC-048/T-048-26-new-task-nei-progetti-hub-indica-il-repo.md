@@ -2,11 +2,11 @@
 id: T-048-26
 spec: SPEC-048
 title: new-task nei progetti hub indica il repository
-status: in-progress
+status: in-review
 owner: andrea/worker-sonnet@mac
 claimed_at: 2026-12-23T08:59Z
 branch: task/T-048-26-new-task-nei-progetti-hub-indica-il-repo
-delivered_commit:
+delivered_commit: 69ccb44f59ff87a37b7efa9bb4ec499aca6017f1
 approved_commit: 
 review_round:
 criteria_format: ids
@@ -20,6 +20,15 @@ external_id:
 walden_feature:
 walden_task:
 created_at: 2026-12-23T08:56Z
+review_mode: report
+delivery_base: 203304be29c953642308fcbf2fc1da6bfd2d6b3a
+model: claude-sonnet-5.5
+tokens: 68290
+cache_tokens: 2726960
+cost_usd: 0.6172
+credits: 61.72
+credit_source: estimated
+usage_breakdown: worker|claude-sonnet-5.5|68290|2726960|0.6172|1|0
 ---
 
 # T-048-26 — new-task nei progetti hub indica il repository
@@ -65,3 +74,4 @@ Difetto del motore emerso dai 7 fallimenti della sezione hub di `tests/test.sh` 
 ## Log
 - 2026-12-23T08:59Z — andrea/worker-sonnet@mac — claim (era todo)
 - 2026-12-23T08:59Z — andrea/worker-sonnet@mac — preflight ok: git python3
+- 2026-12-23T09:10Z — andrea/worker-sonnet@mac — deliver 69ccb44f59ff87a37b7efa9bb4ec499aca6017f1 — owner andrea/worker-sonnet@mac — Nuovo tests/test-new-task-hub-repo.sh (47 ok; rosso sul motore precedente), test dedicati hub aggiornati con --repo (test-board-json-v062, -multirepo-backport, -v06-config, test-hub-multirepo-branches, test-spec-branches, test-sync-adopt-lock, test-worktree-symlinks-and-hooks) tutti verdi; test-check-isolation-and-hub-repo, test-walden-adapter ok. Preesistenti e non legati: test-sync-adopt-lock sez.4, test-avvia-port-and-template (1), pilot.sh. tests/test.sh non toccato. — persona=andrea — membro=n/d — modello=claude-sonnet-5.5 — token=68290

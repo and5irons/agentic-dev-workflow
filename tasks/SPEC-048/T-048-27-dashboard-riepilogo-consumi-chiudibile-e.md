@@ -2,11 +2,11 @@
 id: T-048-27
 spec: SPEC-048
 title: Dashboard: riepilogo consumi chiudibile e persistente
-status: in-progress
+status: in-review
 owner: andrea/worker04827@cloud
 claimed_at: 2026-12-23T10:24Z
 branch: task/T-048-27-dashboard-riepilogo-consumi-chiudibile-e
-delivered_commit:
+delivered_commit: 0fb8f4f1437053ebc83e0f37ef17b398dcaf822a
 approved_commit: 
 review_round:
 criteria_format: ids
@@ -19,6 +19,15 @@ external_id:
 walden_feature:
 walden_task:
 created_at: 2026-12-23T10:23Z
+review_mode: report
+delivery_base: cdf5e2200b23690422536cc7e004847f319cbf75
+model: claude-sonnet-5.5
+tokens: 18331
+cache_tokens: 706117
+cost_usd: 0.1717
+credits: 17.17
+credit_source: estimated
+usage_breakdown: worker|claude-sonnet-5.5|18331|706117|0.1717|1|0
 ---
 
 # T-048-27 — Dashboard: riepilogo consumi chiudibile e persistente
@@ -57,3 +66,4 @@ Richiesta dell'utente prima della 0.7.7: con molti agenti il riepilogo occupava 
 ## Log
 - 2026-12-23T10:24Z — andrea/worker04827@cloud — claim (era todo)
 - 2026-12-23T10:24Z — andrea/worker04827@cloud — preflight ok: git python3
+- 2026-12-23T10:33Z — andrea/worker04827@cloud — deliver 0fb8f4f1437053ebc83e0f37ef17b398dcaf822a — owner andrea/worker04827@cloud — Test: test-board-consumption-collapse (nuovo, rosso sul codice precedente, verde ora; include run JS con node), tutti i tests/test-board-*.sh e test-impact-board.sh verdi (26 file, ~6 min totali, nessuno >60s); build-single senza diff; copie tools/scaffold identiche. Suite completa non eseguita. — persona=andrea — membro=n/d — modello=claude-sonnet-5.5 — token=18331

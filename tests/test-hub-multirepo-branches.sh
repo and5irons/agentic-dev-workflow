@@ -194,18 +194,15 @@ CFG
 
   # 5a. Singola SPEC hotfix senza base_branch/merge_into espliciti, con due task su android e ios.
   bash tools/task.sh new-spec 'Hotfix condiviso' --type hotfix >/dev/null
-  bash tools/task.sh new-task SPEC-000 'Fix Android' >/dev/null
-  bash tools/task.sh new-task SPEC-000 'Fix iOS' >/dev/null
+  bash tools/task.sh new-task SPEC-000 'Fix Android' --repo android >/dev/null
+  bash tools/task.sh new-task SPEC-000 'Fix iOS' --repo ios >/dev/null
   t_and=(tasks/SPEC-000/T-000-01-*.md)
   t_ios=(tasks/SPEC-000/T-000-02-*.md)
-  add_fm_line "${t_and[0]}" 'repo: android'
-  add_fm_line "${t_ios[0]}" 'repo: ios'
 
   # 5b. Seconda SPEC standard con task dotato di override esplicito base_branch/merge_into.
   bash tools/task.sh new-spec 'Feature con override' --type standard >/dev/null
-  bash tools/task.sh new-task SPEC-001 'Override Android' >/dev/null
+  bash tools/task.sh new-task SPEC-001 'Override Android' --repo android >/dev/null
   t_ovr=(tasks/SPEC-001/T-001-01-*.md)
-  add_fm_line "${t_ovr[0]}" 'repo: android'
   add_fm_line "${t_ovr[0]}" 'base_branch: custom-branch'
   add_fm_line "${t_ovr[0]}" 'merge_into: custom-branch, develop'
 

@@ -257,6 +257,13 @@ mostra lo stepper compatto (`Req · Des · Tasks`), il riepilogo copertura AC e 
    ssh -N -L 4790:127.0.0.1:4790 utente@macchina-con-il-progetto
    ```
 
+### Impact Explorer 3D
+
+Da ogni spec della postazione il link **Impact Explorer 3D** apre, in una nuova scheda e solo su richiesta, una vista in sola lettura
+dell'impatto della spec: piano al freeze, stato attuale, confronto e consuntivo, con classi, configurazioni, criticità e dati mancanti dichiarati.
+Si può esportare per uso interno (HTML, PNG, PDF). Non scrive nel progetto e non autorizza merge o release. Guida operativa,
+consultazione in sola lettura di un progetto osservato, limiti noti e piano post-release: [`docs/impact-explorer.md`](docs/impact-explorer.md).
+
 ## Attivazione nel progetto
 
 Da questa cartella, per un progetto nuovo:

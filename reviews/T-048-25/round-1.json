@@ -1,0 +1,27 @@
+{
+  "task": "T-048-25",
+  "round": 1,
+  "sha": "9bc6d4758f52837aa44da4d87258a2cd0924339d",
+  "reviewer": "revisore-indipendente/claude-opus-5-6",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "`bash tests/test-impact-board.sh` sulla copia dello SHA: rc=0; usa read_board reale (quindi add_branches) senza sostituzioni e trova il delta per il task senza merge_into. Con tools/impact_sources.py di origin/develop lo stesso test dà rc=1: T-000-01 'destinazione non valida'. Prova aggiuntiva su hub temporaneo con fratello app (read_board reale): BRANCH_DEV_app=dev -> delta dev.py; hotfix con HOTFIX_MERGE_INTO_app=rilascio,dev -> delta rilascio.py; task hub -> delta h.py. Prima della correzione tutti e tre 'destinazione non valida'. Verifica solo da riga di comando, nessuna prova nel browser."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Nella prova hub _merge_policy sceglie lo stesso primo ramo di add_branches nei casi standard e hotfix; merge_into esplicito 'main, dev' -> delta su main; '../x' e 'none' -> 'destinazione non verificabile'; merge_into vuoto -> regola della configurazione. impact_snapshot.py:133 (_diff, periodo done) non riceve più la lista: prima AttributeError 'list' object has no attribute 'partition', ora completa. test-impact-diff, test-impact-sources, test-impact-route, test-impact-snapshot: rc=0; cmp delle due copie: rc=0; git diff --check origin/develop...9bc6d475: rc=0."
+    }
+  ],
+  "quality_findings": [
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "tests/test-impact-board.sh:40-68",
+      "evidence": "qualita=copertura: il test copre solo il progetto singolo. I casi hub con fratello (BRANCH_DEV_<repo>, HOTFIX_MERGE_INTO_<repo>) e il periodo done di impact_snapshot.py:133, anch'essi corretti dal diff, li ho verificati a mano ma non hanno un test con read_board reale."
+    }
+  ],
+  "verdict": "approve"
+}

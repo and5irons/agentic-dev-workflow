@@ -2,13 +2,13 @@
 id: T-048-18
 spec: SPEC-048
 title: Guida operativa e piano post release
-status: changes-requested
+status: done
 owner: andrea/worker04818@cloud
-claimed_at: 2026-12-22T20:08Z
+claimed_at: 2026-12-22T20:40Z
 branch: task/T-048-18-guida-operativa-e-piano-post-release
-delivered_commit: ea3d037375a7678c89fe468f412e93263b15364b
-approved_commit: 
-review_round: 3
+delivered_commit: ba64d123460bc15819914965706b60bc31bc79f6
+approved_commit: ba64d123460bc15819914965706b60bc31bc79f6
+review_round: 4
 criteria_format: ids
 depends_on: T-048-17
 covers: R7.AC1, R7.AC3
@@ -21,7 +21,7 @@ walden_feature:
 walden_task:
 created_at: 2026-12-21T14:59Z
 review_mode: report
-delivery_base: fc41c020124a04b2f5132cc52061341e90a344e4
+delivery_base: a5eee85df18cc174c2df9f7018f5f29c85baa0a0
 model: claude-opus-5-6
 tokens: 96487
 cache_tokens: 2156043
@@ -29,7 +29,7 @@ cost_usd: 0.6797
 credits: 67.97
 credit_source: estimated
 usage_breakdown: worker|claude-sonnet-5.5|96487|2156043|0.6797|2|0
-review_report: reviews/T-048-18/round-3.json
+review_report: reviews/T-048-18/round-4.json
 review_model: claude-opus-5-6
 authorized_review_round: 
 ---
@@ -82,3 +82,8 @@ Ripercorrere la guida su una fixture e revisionare a tavolino la procedura ester
 - 2026-12-22T20:10Z — andrea/orchestratore@cloud — deliver ea3d037375a7678c89fe468f412e93263b15364b — owner andrea/worker04818@cloud — Giro 3 (autorizzato da Andrea), solo doc: configurazioni = solo .json, YAML nei limiti, 503 finche non si apre la dashboard, simbolo ? chiarito. Ramo allineato a develop. git diff --check, test-doc-graphify-multirepo, test-impact-install, test-impact-isolation ok. — persona=andrea — membro=n/d — modello=claude-opus-5-6
 - 2026-12-22T20:15Z — andrea/orchestratore@cloud — review changes ea3d037375a7678c89fe468f412e93263b15364b — giro 3 — revisore revisore-indipendente/claude-opus-5-6 — reviews/T-048-18/round-3.json — persona=revisore-indipendente/claude-opus-5-6 — membro=n/d — modello=claude-opus-5-6
 - 2026-12-22T20:15Z — andrea/orchestratore@cloud — escalation: serve una decisione umana per un nuovo giro
+- 2026-12-22T20:40Z — andrea — decisione umana: autorizzato giro 4 — Andrea autorizza in chat i giri necessari fino alle 21:59 del 22/12, solo correzioni di testo (registrato da Claude)
+- 2026-12-22T20:40Z — andrea/worker04818@cloud — claim (era changes-requested)
+- 2026-12-22T20:40Z — andrea/orchestratore@cloud — deliver ba64d123460bc15819914965706b60bc31bc79f6 — owner andrea/worker04818@cloud — Giro 4, solo doc: Esc, criticita e 18 correzioni da un controllo riga per riga sul codice e in Chrome. git diff --check e test-doc-graphify-multirepo ok. Presuppone T-048-25 (lato osservato con la dashboard reale). — persona=andrea — membro=n/d — modello=claude-opus-5-6
+- 2026-12-22T20:43Z — andrea/orchestratore@cloud — review approve ba64d123460bc15819914965706b60bc31bc79f6 — giro 4 — revisore revisore-indipendente/claude-opus-5-6 — reviews/T-048-18/round-4.json — persona=revisore-indipendente/claude-opus-5-6 — membro=n/d — modello=claude-opus-5-6
+- 2026-12-22T20:44Z — andrea/worker04818@cloud — done

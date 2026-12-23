@@ -290,7 +290,7 @@ Con `AGENTIC=1`, `.taskflow` sceglie dove vive lo stato del flusso e come si int
    BRANCHES=1
    AGENTIC=1
    ```
-3. **Hub con repository fratelli (`REPOS`):** spec, task, referti e postazione stanno nell'hub; il codice sta nei repo dichiarati in `REPOS`. Ogni task dichiara `repo: <nome>` (una spec con `repo: hub` vale per i task dell'hub); `worktree` apre il checkout del fratello e dalla worktree si invoca sempre `tools/task.sh` dell'hub. Per integrare su `main`/`master` occorre `FINISH_MODE_<nome>=pr`.
+3. **Hub con repository fratelli (`REPOS`):** spec, task, referti e postazione stanno nell'hub; il codice sta nei repo dichiarati in `REPOS`. Ogni task dichiara `repo: <nome>` (`new-task --repo <nome|hub>` lo scrive alla creazione; una spec con `repo: hub` vale per i task dell'hub); `worktree` apre il checkout del fratello e dalla worktree si invoca sempre `tools/task.sh` dell'hub. Per integrare su `main`/`master` occorre `FINISH_MODE_<nome>=pr`.
    ```bash
    # .taskflow (hub + fratelli)
    BASE_BRANCH=develop

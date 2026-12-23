@@ -64,15 +64,11 @@ add_fm_line() {
 
 # SPEC-000 hotfix su android e ios (consegnata, con backport pendenti); SPEC-001 hotfix in bozza con override.
 bash tools/task.sh new-spec 'Hotfix condiviso' --type hotfix >/dev/null
-bash tools/task.sh new-task SPEC-000 'Fix Android' >/dev/null
-bash tools/task.sh new-task SPEC-000 'Fix iOS' >/dev/null
-add_fm_line tasks/SPEC-000/T-000-01-*.md 'repo: android'
-add_fm_line tasks/SPEC-000/T-000-02-*.md 'repo: ios'
+bash tools/task.sh new-task SPEC-000 'Fix Android' --repo android >/dev/null
+bash tools/task.sh new-task SPEC-000 'Fix iOS' --repo ios >/dev/null
 bash tools/task.sh new-spec 'Hotfix in bozza' --type hotfix >/dev/null
-bash tools/task.sh new-task SPEC-001 'Bozza Android' >/dev/null
-bash tools/task.sh new-task SPEC-001 'Bozza iOS <b>' >/dev/null
-add_fm_line tasks/SPEC-001/T-001-01-*.md 'repo: android'
-add_fm_line tasks/SPEC-001/T-001-02-*.md 'repo: ios'
+bash tools/task.sh new-task SPEC-001 'Bozza Android' --repo android >/dev/null
+bash tools/task.sh new-task SPEC-001 'Bozza iOS <b>' --repo ios >/dev/null
 add_fm_line tasks/SPEC-001/T-001-02-*.md 'base_branch: develop'
 add_fm_line tasks/SPEC-001/T-001-02-*.md 'merge_into: develop'
 git add -- specs tasks

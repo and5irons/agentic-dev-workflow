@@ -56,3 +56,4 @@ Richiesta dell'utente prima della 0.7.7: con molti agenti il riepilogo occupava 
 
 ## Log
 - 2026-12-23T10:24Z — andrea/worker04827@cloud — claim (era todo)
+- 2026-12-23T10:24Z — andrea/worker04827@cloud — preflight ok: git python3

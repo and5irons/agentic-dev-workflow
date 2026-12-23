@@ -8,8 +8,8 @@ estimate: 35m
 owner: andrea/opus@mac
 claimed_at: 2026-12-10T14:28Z
 branch: task/T-026-02-ui-board-view-py-grafo-svg-inline-delle
-delivered_commit: 73a90557d815a5d453da1f2f30747d28b39db6f4
-approved_commit: 73a90557d815a5d453da1f2f30747d28b39db6f4
+delivered_commit: 69606fd0adcf60bfe2fab90857da403990ef9f09
+approved_commit: 69606fd0adcf60bfe2fab90857da403990ef9f09
 review_round: 1
 criteria_format: ids
 depends_on: T-026-01
@@ -18,7 +18,7 @@ external_spec:
 external_id:
 created_at: 2026-12-10T14:15Z
 review_mode: report
-delivery_base: 495ae68854edea96237cc7dd58d897da3fa5a9d0
+delivery_base: 2b81ff52e73b6e7c7c6baa129abddaabe3740a56
 review_report: reviews/T-026-02/round-1.json
 ---
 
@@ -43,6 +43,6 @@ Atomico: 1–2 file applicativi logici, disgiunti dagli altri task paralleli; te
 ## Log
 - 2026-12-10T14:28Z — andrea/opus@mac — claim (era todo)
 - 2026-12-10T14:29Z — andrea/opus@mac — preflight ok
-- 2026-12-10T14:40Z — andrea/orchestratore@mac — deliver 73a90557d815a5d453da1f2f30747d28b39db6f4 — owner andrea/opus@mac — grafo SVG inline dipendenze cross-repo in board-view.py (CSP-safe, layout topologico, frecce cross-repo); test-board-dep-graph + test-board-filters/estimate/ui-polish + check ok — persona=andrea — membro=n/d — modello=github-copilot/claude-opus-5.5
-- 2026-12-10T14:43Z — andrea/orchestratore@mac — review approve 73a90557d815a5d453da1f2f30747d28b39db6f4 — giro 1 — revisore andrea/codex@mac — reviews/T-026-02/round-1.json — persona=andrea — membro=n/d — modello=github-copilot/gpt-5.3-codex
+- 2026-12-10T14:40Z — andrea/orchestratore@mac — deliver 69606fd0adcf60bfe2fab90857da403990ef9f09 — owner andrea/opus@mac — grafo SVG inline dipendenze cross-repo in board-view.py (CSP-safe, layout topologico, frecce cross-repo); test-board-dep-graph + test-board-filters/estimate/ui-polish + check ok — persona=andrea — membro=n/d — modello=github-copilot/claude-opus-5.5
+- 2026-12-10T14:43Z — andrea/orchestratore@mac — review approve 69606fd0adcf60bfe2fab90857da403990ef9f09 — giro 1 — revisore andrea/codex@mac — reviews/T-026-02/round-1.json — persona=andrea — membro=n/d — modello=github-copilot/gpt-5.3-codex
 - 2026-12-10T14:44Z — andrea/opus@mac — done

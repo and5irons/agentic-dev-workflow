@@ -1,13 +1,13 @@
 {
   "task": "T-008-02",
   "round": 1,
-  "sha": "90e7b207221adc116a8e2c613dc7d030861792ad",
+  "sha": "c8f8575cecdde4f48977667a27724b37570e225a",
   "reviewer": "andrea/revisore@cloud",
   "criteria": [
     {
       "id": "AC-1",
       "outcome": "passato",
-      "evidence": "git diff --stat origin/develop...90e7b20: solo docs/release/v0.2.0.md (+67). Novità = esattamente i task integrati in git log v0.1.0..origin/develop (T-000-04, T-003-04, T-006-01, T-006-02, T-000-12; T-008-01 è il README): tutte figuravano 'in arrivo' in v0.1.0.md, nessuna voce di v0.1.0 ripresentata come nuova, nessuna novità omessa (git diff --stat v0.1.0 origin/develop su scaffold, install.sh, tools). Voce per voce coerente con README di develop righe 51-56 (referto, esiti, rifiuti, reviews/T-…/round-N.json, budget di due, authorize-review per un giro, pause/claim non azzerano, review <SHA> solo prima di deliver) e 76-78 (--team, colonne team.tsv, # confermato:, check, mobile-dev, who-can --mine, level, In arrivo T-006-03/04/05, T-003-05/06, T-000-06/07). In arrivo davvero assenti: T-000-05..11, T-002-02/04/05, T-003-05/06, T-006-03/04/05, T-001-05 tutti status todo; nessun lane-sync/promote in task.sh. Aggiornamento con --update e --update --team presente (RF-2)."
+      "evidence": "git diff --stat origin/develop...c8f8575: solo docs/release/v0.2.0.md (+67). Novità = esattamente i task integrati in git log v0.1.0..origin/develop (T-000-04, T-003-04, T-006-01, T-006-02, T-000-12; T-008-01 è il README): tutte figuravano 'in arrivo' in v0.1.0.md, nessuna voce di v0.1.0 ripresentata come nuova, nessuna novità omessa (git diff --stat v0.1.0 origin/develop su scaffold, install.sh, tools). Voce per voce coerente con README di develop righe 51-56 (referto, esiti, rifiuti, reviews/T-…/round-N.json, budget di due, authorize-review per un giro, pause/claim non azzerano, review <SHA> solo prima di deliver) e 76-78 (--team, colonne team.tsv, # confermato:, check, mobile-dev, who-can --mine, level, In arrivo T-006-03/04/05, T-003-05/06, T-000-06/07). In arrivo davvero assenti: T-000-05..11, T-002-02/04/05, T-003-05/06, T-006-03/04/05, T-001-05 tutti status todo; nessun lane-sync/promote in task.sh. Aggiornamento con --update e --update --team presente (RF-2)."
     },
     {
       "id": "AC-2",

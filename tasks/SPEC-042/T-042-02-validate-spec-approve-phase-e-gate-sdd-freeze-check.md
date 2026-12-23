@@ -6,8 +6,8 @@ status: done
 owner: andrea/worker-1@mac
 claimed_at: 2026-12-14T16:52Z
 branch: task/T-042-02-validate-spec-approve-phase-e-gate-sdd-freeze-check
-delivered_commit: b12064b3c07d612b9ec4a26743e99a04044a085b
-approved_commit: b12064b3c07d612b9ec4a26743e99a04044a085b
+delivered_commit: 8cc2cc06ec99e9e3b5ead0ce0b3b9ce8d505ccef
+approved_commit: 8cc2cc06ec99e9e3b5ead0ce0b3b9ce8d505ccef
 review_round: 1
 criteria_format: ids
 depends_on: T-042-01
@@ -18,7 +18,7 @@ external_spec:
 external_id:
 created_at: 2026-12-14T16:19Z
 review_mode: report
-delivery_base: d8aa1b530afd1b31f9c8ca56c3bbafd0365b3103
+delivery_base: 6fd4ff95c7b5e257530e322183bf6bd2660ade81
 review_report: reviews/T-042-02/round-1.json
 ---
 
@@ -53,6 +53,6 @@ Verificare che `bash`, `git` e `python3` siano eseguibili nell'ambiente corrente
 - 2026-12-14T16:52Z — andrea/worker-1@mac — claim (era todo)
 - 2026-12-14T16:52Z — andrea/worker-1@mac — preflight ok
 - 2026-12-14T16:52Z — andrea/worker-1@mac — preflight ok
-- 2026-12-14T17:27Z — andrea/orchestratore@mac — deliver b12064b3c07d612b9ec4a26743e99a04044a085b — owner andrea/worker-1@mac — test-sdd-spec-phases.sh 143/143 e task.sh check ok — persona=andrea — membro=n/d — modello=n/d
-- 2026-12-14T17:33Z — andrea/orchestratore@mac — review approve b12064b3c07d612b9ec4a26743e99a04044a085b — giro 1 — revisore andrea/revisore@mac — reviews/T-042-02/round-1.json — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-14T17:27Z — andrea/orchestratore@mac — deliver 8cc2cc06ec99e9e3b5ead0ce0b3b9ce8d505ccef — owner andrea/worker-1@mac — test-sdd-spec-phases.sh 143/143 e task.sh check ok — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-14T17:33Z — andrea/orchestratore@mac — review approve 8cc2cc06ec99e9e3b5ead0ce0b3b9ce8d505ccef — giro 1 — revisore andrea/revisore@mac — reviews/T-042-02/round-1.json — persona=andrea — membro=n/d — modello=n/d
 - 2026-12-14T17:33Z — andrea/worker-1@mac — done

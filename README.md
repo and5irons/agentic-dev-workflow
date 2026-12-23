@@ -170,7 +170,7 @@ Nei nuovi progetti la factory adotta come **default lo Spec-Driven Development n
   - `bash tools/task.sh approve-phase SPEC-NNN requirements|design|tasks` (operazione umana, identità persona senza `/agente`) sigilla progressivamente le fasi nel manifest;
   - `bash tools/task.sh freeze SPEC-NNN` verifica validazione SDD, tutte le fasi approvate e copertura completa degli AC (bypass registrato nel log: `--skip-sdd-check "<motivo>"`).
 - **Tracciabilità nativa:** `bash tools/task.sh trace SPEC-NNN [--json|--markdown]` ricostruisce la matrice `R*.AC* → Task (T-NNN-NN) → Stato & Referto di revisione`, evidenziando eventuali buchi. `task.sh brief` include automaticamente `requirements.md`, `design.md` e gli AC `covers:` del task; alla chiusura dell'ultimo task, `finish` inserisce il riepilogo `trace` in `docs/retrospettive/SPEC-NNN.md`.
-- **Continuità integrale dei task atomici autonomi:** ogni task resta un file autonomo `tasks/SPEC-NNN/T-NNN-NN-*.md` (creato con `new-task SPEC-NNN "Titolo" --covers "R1.AC1, R1.AC2"`), con claim Git, worktree, `repo:`, `depends_on:`, `level:`, `requires:`, `skills:`, `estimate:`, revisione indipendente e `finish`.
+- **Continuità integrale dei task atomici autonomi:** ogni task resta un file autonomo `tasks/SPEC-NNN/T-NNN-NN-*.md` (creato con `new-task SPEC-NNN "Titolo" --covers "R1.AC1, R1.AC2"`, più `--repo <nome|hub>` negli hub con `REPOS`), con claim Git, worktree, `repo:`, `depends_on:`, `level:`, `requires:`, `skills:`, `estimate:`, revisione indipendente e `finish`.
 - **Adapter opzionale Walden (`SPEC_ENGINE=walden` o `new-spec --walden-feature <slug>`):** per progetti che già usano la CLI `walden` (`>= v0.10.4`), verificata dalla sonda `tools/probes/walden.sh`. Supporta `task.sh sync-walden-tasks SPEC-NNN` (import idempotente dei leaf task in task autonomi Taskflow), `new-task --walden-task <leaf-id>`, validazione in `freeze` (`walden status --json` + `walden validate --all --json`, bypass `--skip-walden-check "<motivo>"`) ed evidenze in `finish` via CLI Walden. **La CLI `walden` non viene mai installata o scaricata automaticamente e i file sotto `.walden/` non vengono mai modificati a mano.**
 - **Fallback `SPEC_ENGINE=legacy`:** spec a file singolo `specs/SPEC-NNN-*.md` (o `new-spec --legacy`). I progetti esistenti privi di `SPEC_ENGINE` restano in modalità `legacy` senza migrazioni forzate; `install.sh --upgrade` mantiene `legacy` e propone l'attivazione opt-in di `sdd` (o `walden`).
 
@@ -256,6 +256,13 @@ mostra lo stepper compatto (`Req · Des · Tasks`), il riepilogo copertura AC e 
    ```bash
    ssh -N -L 4790:127.0.0.1:4790 utente@macchina-con-il-progetto
    ```
+
+### Impact Explorer 3D
+
+Da ogni spec della postazione il link **Impact Explorer 3D** apre, in una nuova scheda e solo su richiesta, una vista in sola lettura
+dell'impatto della spec: piano al freeze, stato attuale, confronto e consuntivo, con classi, configurazioni, criticità e dati mancanti dichiarati.
+Si può esportare per uso interno (HTML, PNG, PDF). Non scrive nel progetto e non autorizza merge o release. Guida operativa,
+consultazione in sola lettura di un progetto osservato, limiti noti e piano post-release: [`docs/impact-explorer.md`](docs/impact-explorer.md).
 
 ## Attivazione nel progetto
 

@@ -6,8 +6,8 @@ status: done
 owner: andrea/worker-1@mac
 claimed_at: 2026-12-16T15:06Z
 branch: task/T-046-01-separazione-token-netti-e-cache-tokens-i
-delivered_commit: 98eb9d92b4ec52697b521348a1955a6dbfc364fe
-approved_commit: 98eb9d92b4ec52697b521348a1955a6dbfc364fe
+delivered_commit: 28f56a1640ced43556333a3eb90a1ce763a5c77a
+approved_commit: 28f56a1640ced43556333a3eb90a1ce763a5c77a
 review_round: 1
 criteria_format: ids
 depends_on: 
@@ -20,7 +20,7 @@ walden_feature:
 walden_task:
 created_at: 2026-12-16T15:06Z
 review_mode: report
-delivery_base: a8a2b17458b6958a04bf4dbf016cfad563acb337
+delivery_base: 64612d2a5801f8b88df7d07024d35a8e95ddc64a
 model: gemini-4-neon
 tokens: 3568162
 review_report: reviews/T-046-01/round-1.json
@@ -62,6 +62,6 @@ Gate obbligatorio pre-implementazione: prima di scrivere codice o consumare toke
 ## Log
 - 2026-12-16T15:06Z — andrea/worker-1@mac — claim (era todo)
 - 2026-12-16T15:06Z — andrea/worker-1@mac — preflight ok
-- 2026-12-16T15:11Z — andrea/worker-1@mac — deliver 98eb9d92b4ec52697b521348a1955a6dbfc364fe — owner andrea/worker-1@mac — Separazione token netti e cache_tokens in task.sh, board-view.py e SKILL.single.md — persona=andrea — membro=n/d — modello=gemini-4-neon — token=3568162
-- 2026-12-16T15:11Z — and5irons@andferriw2 — review approve 98eb9d92b4ec52697b521348a1955a6dbfc364fe — giro 1 — revisore andrea/reviewer@mac — reviews/T-046-01/round-1.json — persona=andrea — membro=n/d — modello=gemini-4-neon
+- 2026-12-16T15:11Z — andrea/worker-1@mac — deliver 28f56a1640ced43556333a3eb90a1ce763a5c77a — owner andrea/worker-1@mac — Separazione token netti e cache_tokens in task.sh, board-view.py e SKILL.single.md — persona=andrea — membro=n/d — modello=gemini-4-neon — token=3568162
+- 2026-12-16T15:11Z — and5irons@andferriw2 — review approve 28f56a1640ced43556333a3eb90a1ce763a5c77a — giro 1 — revisore andrea/reviewer@mac — reviews/T-046-01/round-1.json — persona=andrea — membro=n/d — modello=gemini-4-neon
 - 2026-12-16T15:11Z — andrea/worker-1@mac — done

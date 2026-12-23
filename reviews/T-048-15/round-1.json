@@ -1,0 +1,33 @@
+{
+  "task": "T-048-15",
+  "round": 1,
+  "sha": "f872860ffba842423de234c2946ea0520a07bb73",
+  "reviewer": "revisore-indipendente/claude-sonnet-5.5",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Runtime, non statico. `bash tests/test-impact-isolation.sh && bash tests/test-board-performance.sh` sullo SHA nel worktree: rc=0 (isolation ~28s, ripetuta 3 volte + 2 in parallelo con 6 burner CPU: tutte ok). Il test avvia un ThreadingHTTPServer reale su 127.0.0.1, sospende read_board con un Event: durante la lettura sospesa '/', '/state-hash' (hash invariato), '/status.json', '/board.js' e '/impact' (da snapshot in memoria) rispondono 200 in <10s e si verifica un solo refresh avviato; dopo sblocco il refresh termina. Prima lettura sospesa: /impact risponde subito 503 controllato senza accodarsi sul lock. Moduli sentinella: refresh scaduti e comandi ordinari (home, status, state-hash, spec-doc, graphify, 404, POST) non importano mai impact_snapshot/impact_export; con Explorer reale build_snapshot non e' mai chiamata da refresh/comandi. Timeout: _git rallentato + IMPACT_TIMEOUT=0.5 -> 504 'tempo massimo' mentre home/state-hash rispondono <3s. Eccesso: IMPACT_SLOTS richieste trattenute, 5 extra respinte subito con 503 'Altre analisi sono in corso', home/state-hash 200, slot liberati dopo. Comandi task (list/available/check/validate-spec/mine) identici con e senza moduli Explorer mentre un /impact e' trattenuto. Mutazioni mie su copia scratch rilevate: refresh che carica l'Explorer (AssertionError), slot disattivati (RemoteDisconnected), timeout ignorato (AssertionError), guardia cold-start rimossa (TimeoutError)."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Runtime sulle fixture sintetiche neutre mono e hub (nessun riferimento a progetti reali: grep Telemedicina/IRT/SIP- vuoto). Input non validi: 20 URL (project/spec/tab/path invalidi, ripetuti, CRLF, NUL, 5000/70000 char, ID enorme, metodi POST/PUT/DELETE) -> 400/404/414 o non-200, nessun comando Git eseguito (contatore Popen invariato), nessuna modifica. Symlink esterno: graph.json, cartella graphify-out, .taskflow dell'hub, fratello collegamento, documenti Walden (file e cartella) -> vista parziale/503 controllato, LEAK-MARKER mai nel corpo, file esterno mai aperto (builtins.open sorvegliato). Grafo enorme: 9MB, 25000 archi, annidamento 200000, campi duplicati, NaN -> limite dichiarato in pagina 200 entro 12s; snapshot con 300 task/25000 righe e documento 600KB -> 503 controllato. Clone incompleto: oggetto rimosso, commit di stato inesistente, fratello senza oggetti, storia troncata (shallow), checkout assente/remoto -> 'Integrazione non verificabile' puntuale, fratello sano intatto. Nessuna rete: connect/getaddrinfo non loopback intercettati e comandi Git verificati contro allowlist di sole letture (worktree solo 'list'). Immutabilita': fingerprint completo (contenuto, mtime, mode, symlink) di tutti i progetti e .git (oggetti, indice, ref) prima/dopo ogni probe e a fine AC-1/AC-2; markup/comandi ostili non interpretati (nessun PWNED, nessun <img>/<b> grezzo). Mutazioni mie rilevate: scrittura file nel progetto, tentativo rete getaddrinfo, symlink seguito (O_NOFOLLOW tolto: LEAK nel corpo). Perimetro: il diff da delivery_base tocca solo tests/test-impact-isolation.sh (+712)."
+    }
+  ],
+  "quality_findings": [
+    {
+      "severity": "advisory",
+      "category": "duplicazione",
+      "location": "tests/test-impact-isolation.sh:blocked/blocked_final",
+      "evidence": "I due wrapper di build_snapshot trattenuto da gate (blocked, blocked_final) e il setup gate/entered sono quasi identici; estraibili in un helper. Non bloccante."
+    },
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "tests/test-impact-isolation.sh:verifica dipendenze workflow",
+      "evidence": "TOOLS.parent / 'tools' equivale a TOOLS (ridondante); il ciclo sugli hook usa glob su cartella eventualmente assente. Inoltre tests/test-board-performance.sh (preesistente, fuori scope) modifica il file tracciato tools/__pycache__/board-view.cpython-315.pyc nel worktree. Non bloccante."
+    }
+  ],
+  "verdict": "approve"
+}

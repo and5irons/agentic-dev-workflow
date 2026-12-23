@@ -12,7 +12,7 @@ lane_branch:
 
 # SPEC-026 — Postazione multi-repo: dettaglio branch/worker, filtro per repo e grafo SVG dipendenze
 
-Origine: esigenza di visibilità completa sui progetti multi-repo (Hub + repo fratelli, es. un progetto multi-repo). Nella dashboard `board-view.py` occorre capire a colpo d'occhio quali repo e branch sono impattati da ciascuna spec, chi sta lavorando su quale repo/branch e come si concatenano le dipendenze tra progetti e task.
+Origine: esigenza di visibilità completa sui progetti multi-repo (Hub + repo fratelli). Nella dashboard `board-view.py` occorre capire a colpo d'occhio quali repo e branch sono impattati da ciascuna spec, chi sta lavorando su quale repo/branch e come si concatenano le dipendenze tra progetti e task.
 
 *(Nota numerazione: `SPEC-025` è riservata al lavoro parallelo di Luca.)*
 

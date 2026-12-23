@@ -10,10 +10,10 @@ depends_on: T-015-01
 level: forte
 requires:
 created_at: 2026-12-09T07:57Z
-approved_commit: 803c373ba1699e9ed299e6d852654906bdcc7017
+approved_commit: 39fd6533eeff0fe5666ad3e5f2a13c35be28a1d8
 review_mode: report
-delivered_commit: 803c373ba1699e9ed299e6d852654906bdcc7017
-delivery_base: 4d72a9d2b68b8d0db49a1074160871554890fd2c
+delivered_commit: 39fd6533eeff0fe5666ad3e5f2a13c35be28a1d8
+delivery_base: 2682c739db71b882d8d63adb724f79969087f2fe
 review_round: 2
 review_report: reviews/T-015-02/round-2.json
 ---
@@ -44,9 +44,9 @@ Con FINISH_MODE=pr il finish apre o aggiorna una PR invece di fare push sul ramo
 - 2026-12-09T12:04Z — andrea/opus2@cloud — claim (era todo)
 - 2026-12-09T12:04Z — andrea/opus2@cloud — preflight ok
 - 2026-12-10T08:26Z — andrea/opus2@cloud — preflight ok
-- 2026-12-10T08:53Z — andrea/orchestratore@mac — deliver 16c6bcaa1af11937bb2405c1ce116fe3fdc517ac — owner andrea/opus2@cloud — FINISH_MODE=pr + task.sh sync + board/board-view.py + install.sh --finish-mode; 664 ok, 0 falliti — persona=andrea — membro=n/d — modello=github-copilot/claude-opus-5.5
-- 2026-12-10T08:58Z — andrea/orchestratore@mac — review changes 16c6bcaa1af11937bb2405c1ce116fe3fdc517ac — giro 1 — revisore andrea/codex@mac — reviews/T-015-02/round-1.json — persona=andrea — membro=n/d — modello=github-copilot/gpt-5.3-codex
+- 2026-12-10T08:53Z — andrea/orchestratore@mac — deliver 02fb2b1b43f8b0d1dc3333f0a12a2dfb64582ee2 — owner andrea/opus2@cloud — FINISH_MODE=pr + task.sh sync + board/board-view.py + install.sh --finish-mode; 664 ok, 0 falliti — persona=andrea — membro=n/d — modello=github-copilot/claude-opus-5.5
+- 2026-12-10T08:58Z — andrea/orchestratore@mac — review changes 02fb2b1b43f8b0d1dc3333f0a12a2dfb64582ee2 — giro 1 — revisore andrea/codex@mac — reviews/T-015-02/round-1.json — persona=andrea — membro=n/d — modello=github-copilot/gpt-5.3-codex
 - 2026-12-10T09:03Z — andrea/opus2@cloud — claim (era changes-requested)
-- 2026-12-10T09:04Z — andrea/orchestratore@mac — deliver 803c373ba1699e9ed299e6d852654906bdcc7017 — owner andrea/opus2@cloud — giro 2: FINISH_MODE=pr richiede STATE_BRANCH != BASE_BRANCH in motore e installer; 11/11 test sezione PR ok — persona=andrea — membro=n/d — modello=github-copilot/claude-opus-5.5
-- 2026-12-10T09:08Z — andrea/orchestratore@mac — review approve 803c373ba1699e9ed299e6d852654906bdcc7017 — giro 2 — revisore andrea/codex@mac — reviews/T-015-02/round-2.json — persona=andrea — membro=n/d — modello=github-copilot/gpt-5.3-codex
+- 2026-12-10T09:04Z — andrea/orchestratore@mac — deliver 39fd6533eeff0fe5666ad3e5f2a13c35be28a1d8 — owner andrea/opus2@cloud — giro 2: FINISH_MODE=pr richiede STATE_BRANCH != BASE_BRANCH in motore e installer; 11/11 test sezione PR ok — persona=andrea — membro=n/d — modello=github-copilot/claude-opus-5.5
+- 2026-12-10T09:08Z — andrea/orchestratore@mac — review approve 39fd6533eeff0fe5666ad3e5f2a13c35be28a1d8 — giro 2 — revisore andrea/codex@mac — reviews/T-015-02/round-2.json — persona=andrea — membro=n/d — modello=github-copilot/gpt-5.3-codex
 - 2026-12-10T09:08Z — andrea/opus2@cloud — done

@@ -6,8 +6,8 @@ status: done
 owner: andrea/worker-1@mac
 claimed_at: 2026-12-16T08:46Z
 branch: task/T-044-03-check-automatico-nuove-release-github-al
-delivered_commit: 8b06c0f50eb1b22d87e10f6b3a90beb765712bbb
-approved_commit: 8b06c0f50eb1b22d87e10f6b3a90beb765712bbb
+delivered_commit: 1f3fd48270ca66e85e3e763795519b0f831f7d5f
+approved_commit: 1f3fd48270ca66e85e3e763795519b0f831f7d5f
 review_round: 1
 criteria_format: ids
 depends_on: T-044-02
@@ -20,7 +20,7 @@ walden_feature:
 walden_task:
 created_at: 2026-12-16T08:38Z
 review_mode: report
-delivery_base: 61f51aa54d7396e20eb67af6d14fd720ce0a09b2
+delivery_base: 52054613b8c4ba2f861d7a1e64808a5d5bf9a4cc
 model: gemini-4-neon
 tokens: 2460262
 review_report: reviews/T-044-03/round-1.json
@@ -60,6 +60,6 @@ Gate obbligatorio pre-implementazione: prima di scrivere codice o consumare toke
 ## Log
 - 2026-12-16T08:46Z — andrea/worker-1@mac — claim (era todo)
 - 2026-12-16T08:46Z — andrea/worker-1@mac — preflight ok
-- 2026-12-16T08:48Z — andrea/worker-1@mac — deliver 8b06c0f50eb1b22d87e10f6b3a90beb765712bbb — owner andrea/worker-1@mac — Check automatico release GitHub in task.sh e avvia.sh con cache TTL 24h — persona=andrea — membro=n/d — modello=gemini-4-neon — token=2460262
-- 2026-12-16T08:49Z — and5irons@andferriw2 — review approve 8b06c0f50eb1b22d87e10f6b3a90beb765712bbb — giro 1 — revisore andrea/reviewer@mac — reviews/T-044-03/round-1.json — persona=andrea — membro=n/d — modello=gemini-4-neon
+- 2026-12-16T08:48Z — andrea/worker-1@mac — deliver 1f3fd48270ca66e85e3e763795519b0f831f7d5f — owner andrea/worker-1@mac — Check automatico release GitHub in task.sh e avvia.sh con cache TTL 24h — persona=andrea — membro=n/d — modello=gemini-4-neon — token=2460262
+- 2026-12-16T08:49Z — and5irons@andferriw2 — review approve 1f3fd48270ca66e85e3e763795519b0f831f7d5f — giro 1 — revisore andrea/reviewer@mac — reviews/T-044-03/round-1.json — persona=andrea — membro=n/d — modello=gemini-4-neon
 - 2026-12-16T08:49Z — andrea/worker-1@mac — done

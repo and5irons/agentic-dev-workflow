@@ -1,13 +1,13 @@
 {
   "task": "T-015-01",
   "round": 1,
-  "sha": "90ed7aa522a57aa56a3f05e17a88b057617dc46b",
+  "sha": "8947595549b9b7ed55f18606a55f14d292b1dd77",
   "reviewer": "andrea/revisore@cloud",
   "criteria": [
     {
       "id": "AC-1",
       "outcome": "passato",
-      "evidence": "Giro completo senza STATE_BRANCH eseguito con il codice di 90c5a4c (merge-base) e con 90ed7aa, in remoti bare separati. Agentico (freeze, claim, worktree, submit, deliver, review, finish, claim, pause) e classico (freeze, claim, finish, claim, pause): dump normalizzato dei rami remoti (messaggi, numero di genitori, file per commit, first-parent) identico; output dei comandi identico a meno degli SHA; .taskflow identico; nessun ramo in più."
+      "evidence": "Giro completo senza STATE_BRANCH eseguito con il codice di 12ce5d5 (merge-base) e con 8947595, in remoti bare separati. Agentico (freeze, claim, worktree, submit, deliver, review, finish, claim, pause) e classico (freeze, claim, finish, claim, pause): dump normalizzato dei rami remoti (messaggi, numero di genitori, file per commit, first-parent) identico; output dei comandi identico a meno degli SHA; .taskflow identico; nessun ramo in più."
     },
     {
       "id": "AC-2",
@@ -27,7 +27,7 @@
     {
       "id": "AC-5",
       "outcome": "passato",
-      "evidence": "bash tests/test.sh su 90ed7aa: 'Risultato: 638 ok, 0 falliti', exit 0 (log /tmp/rev-T-015-01-test-16275.log, 3m52s). tools/task.sh e tools/board-view.py identici alle copie in scaffold/common/tools (cmp). Diff limitato ai 'File toccati'. Rifiuti con STATE_BRANCH chiari e senza commit: freeze --target futura, lane-sync, promote, BRANCHES=0. Rilievo minore: freeze --target futura lascia 'target: futura' non committato nella spec, perché fm_set avviene prima del rifiuto, e i comandi successivi si fermano su 'Modifiche non committate'."
+      "evidence": "bash tests/test.sh su 8947595: 'Risultato: 638 ok, 0 falliti', exit 0 (log /tmp/rev-T-015-01-test-16275.log, 3m52s). tools/task.sh e tools/board-view.py identici alle copie in scaffold/common/tools (cmp). Diff limitato ai 'File toccati'. Rifiuti con STATE_BRANCH chiari e senza commit: freeze --target futura, lane-sync, promote, BRANCHES=0. Rilievo minore: freeze --target futura lascia 'target: futura' non committato nella spec, perché fm_set avviene prima del rifiuto, e i comandi successivi si fermano su 'Modifiche non committate'."
     }
   ],
   "verdict": "changes"

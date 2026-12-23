@@ -8,9 +8,9 @@ claimed_at: 2026-12-06T23:27Z
 branch: task/T-008-02-note-di-release-v0-2-0
 depends_on: T-008-01
 created_at: 2026-12-06T09:28Z
-approved_commit: 90e7b207221adc116a8e2c613dc7d030861792ad
+approved_commit: c8f8575cecdde4f48977667a27724b37570e225a
 review_mode: report
-delivered_commit: 90e7b207221adc116a8e2c613dc7d030861792ad
+delivered_commit: c8f8575cecdde4f48977667a27724b37570e225a
 review_round: 1
 review_report: reviews/T-008-02/round-1.json
 ---
@@ -32,6 +32,6 @@ Le note di v0.2.0 sono pronte per la GitHub Release.
 ## Log
 - 2026-12-06T23:27Z — andrea/claude@mac — claim (era todo)
 - 2026-12-06T23:27Z — andrea/claude@mac — preflight ok
-- 2026-12-06T23:28Z — andrea/claude@mac — deliver 90e7b207221adc116a8e2c613dc7d030861792ad — owner andrea/claude@mac — note di release v0.2.0
-- 2026-12-06T23:29Z — andrea/revisore@cloud — review approve 90e7b207221adc116a8e2c613dc7d030861792ad — giro 1 — revisore andrea/revisore@cloud — reviews/T-008-02/round-1.json
+- 2026-12-06T23:28Z — andrea/claude@mac — deliver c8f8575cecdde4f48977667a27724b37570e225a — owner andrea/claude@mac — note di release v0.2.0
+- 2026-12-06T23:29Z — andrea/revisore@cloud — review approve c8f8575cecdde4f48977667a27724b37570e225a — giro 1 — revisore andrea/revisore@cloud — reviews/T-008-02/round-1.json
 - 2026-12-06T23:29Z — andrea/claude@mac — done

@@ -6,8 +6,8 @@ status: done
 owner: andrea/worker-2@mac
 claimed_at: 2026-12-14T21:44Z
 branch: task/T-042-06-dashboard-board-json-e-board-view-fasi-sdd-walden
-delivered_commit: 26aa50289539b7f5e0dc772dcd07e467bee9fe26
-approved_commit: 26aa50289539b7f5e0dc772dcd07e467bee9fe26
+delivered_commit: c8a092de43ea77099d52e46f6032c246a0b20db5
+approved_commit: c8a092de43ea77099d52e46f6032c246a0b20db5
 review_round: 1
 criteria_format: ids
 depends_on: T-042-03, T-042-04
@@ -18,7 +18,7 @@ external_spec:
 external_id:
 created_at: 2026-12-14T16:19Z
 review_mode: report
-delivery_base: c05a426edc8fc33ce0e8b946ec54060d223239e7
+delivery_base: 2e2c832e138f330a2e107054f375585b5b11af52
 review_report: reviews/T-042-06/round-1.json
 ---
 
@@ -55,6 +55,6 @@ Verificare che `bash`, `git` e `python3` siano eseguibili nell'ambiente corrente
 - 2026-12-14T21:44Z — andrea/worker-2@mac — claim (era todo)
 - 2026-12-14T21:44Z — andrea/worker-2@mac — preflight ok
 - 2026-12-14T21:44Z — andrea/worker-2@mac — preflight ok
-- 2026-12-14T22:37Z — andrea/orchestratore@mac — deliver 26aa50289539b7f5e0dc772dcd07e467bee9fe26 — owner andrea/worker-2@mac — test-board-sdd.sh 13/13, test-board-v064-ui.sh e task.sh check ok — persona=andrea — membro=n/d — modello=n/d
-- 2026-12-14T23:10Z — andrea/orchestratore@mac — review approve 26aa50289539b7f5e0dc772dcd07e467bee9fe26 — giro 1 — revisore andrea/revisore@mac — reviews/T-042-06/round-1.json — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-14T22:37Z — andrea/orchestratore@mac — deliver c8a092de43ea77099d52e46f6032c246a0b20db5 — owner andrea/worker-2@mac — test-board-sdd.sh 13/13, test-board-v064-ui.sh e task.sh check ok — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-14T23:10Z — andrea/orchestratore@mac — review approve c8a092de43ea77099d52e46f6032c246a0b20db5 — giro 1 — revisore andrea/revisore@mac — reviews/T-042-06/round-1.json — persona=andrea — membro=n/d — modello=n/d
 - 2026-12-14T23:11Z — andrea/worker-2@mac — done

@@ -1,0 +1,39 @@
+{
+  "task": "T-048-19",
+  "round": 1,
+  "sha": "a944eff93de214168fa80dbd2272b64605e52d6b",
+  "reviewer": "revisore-indipendente/claude-opus-5-6",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Lettura del codice allo SHA, nessuna suite rieseguita. board-view.py: link per spec solo se i moduli sono presenti, GET /impact su richiesta, IMPACT_TIMEOUT=8 con 504, CSP per hash. I 12 moduli impact_*.py esistono, con i ruoli descritti nelle docstring, e sono identici alle copie scaffold (cmp). impact_symbols riconosce come configurazioni solo .json; impact_history dà 'spec non chiusa' per il consuntivo. install.sh copia impact_*.py con 'always' e il diff non aggiunge chiavi. T-048-22, 23 e 25 corrispondono a task e referti approvati. Limiti rinviati alla guida, uso interno dichiarato, nessun esito post release anticipato. git diff --check pulito; modificati solo RELEASE_NOTES.md e CHANGELOG.md."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Diff riconciliato da eda8b6f (merge v0.7.6): il tag v0.7.6 non è disponibile nel checkout, quindi il comando di verifica del task con v0.7.6..HEAD non è eseguibile alla lettera. git merge-base --is-ancestor conferma e28c9ba e 6a0197f antenati dello SHA; tools/task-auto.sh è presente. Le note lo descrivono come prototipo separato: grep non lo trova in install.sh, task.sh, scaffold o dist/. Modelli agy, grok, codex e verifica corrispondono allo script. La rimozione dei riferimenti e il riallineamento degli SHA corrispondono a c0623a3 e 8e7cbca."
+    }
+  ],
+  "quality_findings": [
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "RELEASE_NOTES.md, v0.7.7, Esportazioni a uso interno",
+      "evidence": "qualita=precisione: 'credenziali, indirizzi e percorsi assoluti omessi' è più assoluto del codice e del CHANGELOG ('riconosciuti'). Provato _omit di impact_export.py: password=, AKIA, URL e percorsi sono sostituiti, ma un IP e un nome host senza schema restano. Suggerito 'riconosciuti', come nella guida."
+    },
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "CHANGELOG.md, 0.7.7, Dopo il collaudo in browser",
+      "evidence": "qualita=precisione: 'documento salvato senza link alla postazione' vale per il sorgente della risposta di /impact; salvando la pagina già aperta il link resta, come dice la guida (sezioni 7 e 10). Utile precisarlo."
+    },
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "CHANGELOG.md, 0.7.7, Manutenzione",
+      "evidence": "qualita=perimetro: il bytecode 'tolto dal repository' non era in eda8b6f; è entrato con 8e7cbca e uscito con dc749ee, quindi rispetto alla 0.7.6 la sola novità è l'esclusione in .gitignore."
+    }
+  ],
+  "verdict": "approve"
+}

@@ -1,0 +1,45 @@
+{
+  "task": "T-048-18",
+  "round": 3,
+  "sha": "ea3d037375a7678c89fe468f412e93263b15364b",
+  "reviewer": "revisore-indipendente/claude-opus-5-6",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "fallito",
+      "evidence": "Rilievo blocking del giro 2 RISOLTO, provato a runtime con l'harness di docs/collaudi/SPEC-048-browser.md in /tmp/rev18c: con config/settings.json Totali alpha/configurazione = 1 previsto e 1 osservato; con config/settings.yaml = 0 e 0 e il file compare solo come 'file', come ora scrivono sez. 4 e 10 (impact_symbols.py _suffix/_configuration, impact_snapshot.py _plan: solo .json, maiuscole comprese). curl su /impact: 503 prima di GET /, 200 dopo (anche con board-view.py reale su SPEC-048), come sez. 2 e 7. Glifo '?' coerente con impact_scene.py. Tabella di sez. 8 riscontrata riga per riga; HTML salvato riaperto da file in Chrome senza link alla dashboard. FALLITO sulla criticità: la valutazione locale esplicita descritta in sez. 5 non è raggiungibile dalla pagina (vedi quality_findings); inoltre sez. 2 descrive in modo errato Esc."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Procedura di sez. 9 eseguita su un clone temporaneo senza remoti (/tmp/rev18c/copia), strumenti da git archive dello SHA in cartella separata, utente non privilegiato, chmod -R a-w: home 200, /impact?project=0&spec=SPEC-048 200; dopo stop e chmod u+w `diff prima.txt dopo2.txt` vuoto. POST 405. Limite della prova: nessun isolamento di rete dedicato. Isolamento, confronto, limiti e 'non eseguito' descritti. Lettura integrale e grep mirato: nessun progetto specifico. `git diff --check origin/develop...ea3d0373` codice 0; perimetro: solo README.md e docs/impact-explorer.md."
+    }
+  ],
+  "quality_findings": [
+    {
+      "severity": "blocking",
+      "category": "qualita",
+      "location": "docs/impact-explorer.md:90",
+      "evidence": "categoria=guida-non-veritiera. Sez. 5 (righe 90-91) dice che è accettata una 'valutazione locale esplicita (per esempio un livello dichiarato nelle fonti del progetto)'. Nessuna fonte la alimenta: Summary.criticality ha il parametro assessment, ma l'unico chiamante di prodotto (tools/impact_page.py:146) non lo passa e nessun modulo crea un Fact 'criticality'; lo usa solo tests/test-impact-summary.sh:151-155. A runtime, task con criticality/criticita/risk nel frontmatter: la pagina mostra solo 'bloccante' e 'non valutata'. Chi dichiara un livello non lo vedrà mai. Correzione: dire che oggi la pagina mostra solo 'bloccante' o 'non valutata' e che la valutazione locale non è ancora alimentata da alcuna fonte (anche in sez. 10). Difetto già presente nei giri 1 e 2 e non rilevato allora."
+    },
+    {
+      "severity": "blocking",
+      "category": "qualita",
+      "location": "docs/impact-explorer.md:46",
+      "evidence": "categoria=guida-non-veritiera. '`Esc` o Torna alla sintesi azzera selezione e filtri' è falso per Esc: impact_controls.py:100 e :415 azzerano solo la selezione, e solo se ce n'è una. Chrome reale: filtro beta = 5 di 11 elementi; dopo Esc, con o senza selezione, ancora 5 di 11 e filtro beta; dopo Torna alla sintesi 11 di 11. Chi si fida di Esc può leggere o esportare una vista ancora filtrata. Correzione: 'Esc annulla la selezione; Torna alla sintesi azzera selezione, filtri, periodo e zoom'. Difetto già presente nei giri 1 e 2 e non rilevato allora."
+    },
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "docs/impact-explorer.md:206",
+      "evidence": "categoria=prerequisito-mancante. chmod -R a-w non ferma root: eseguita da root, la procedura ha lasciato nella copia un .git/FETCH_HEAD vuoto e il confronto prima/dopo lo ha segnalato (65 -> 66 file); da utente normale il confronto è vuoto. Precisare di non eseguirla come root."
+    },
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "tasks/SPEC-048/T-048-18-guida-operativa-e-piano-post-release.md (sezione Verifica)",
+      "evidence": "categoria=verifica-task-errata. docs/collaudi/SPEC-048-procedura.md non esiste ed è fuori perimetro: difetto noto del testo del task, non del diff."
+    }
+  ],
+  "verdict": "changes"
+}

@@ -1,0 +1,27 @@
+{
+  "task": "T-048-01",
+  "round": 3,
+  "sha": "6c955a74c98a959d59832470471c94e8d07e35bc",
+  "reviewer": "and5irons/reviewer04801r3@andferriw2",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Verificati checkout separato allo SHA consegnato, worktree pulita, SPEC-048 congelata e autorizzazione umana al giro 3. Esaminati integralmente i tre file del diff a997d32634ad4ec88a6110204021aefdcb2e9b01..6c955a74c98a959d59832470471c94e8d07e35bc, gli helper e la compatibilità con il formato board e la risoluzione dei repository di tools/task.sh. Replica del supervisore su git archive dello SHA consegnato, documentata in /tmp/review04801r3.6rr0vfzN/prove.txt: bash tests/test-impact-sources.sh exit 0, AC-1 OK; cmp tools/impact_sources.py scaffold/common/tools/impact_sources.py exit 0. Le fixture in tests/test-impact-sources.sh:81-163 confermano identità separate per progetti, repository, moduli e simboli omonimi, riferimenti ai task originali, risoluzione dei fratelli dal checkout principale, compatibilità legacy/SDD/Walden locale, immutabilità della board e mancata esecuzione della CLI Walden. Nessuna regressione introdotta dalla correzione del giro 3. Modello di revisione: gpt-6.3-astra."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Replica del supervisore sul medesimo archivio temporaneo: bash tests/test-impact-sources.sh exit 0, AC-2 OK; cmp tools/impact_sources.py scaffold/common/tools/impact_sources.py exit 0. Verificata la chiusura del rilievo bloccante di reviews/T-048-01/round-2.json: tools/impact_sources.py:250-258 interroga esplicitamente il padre tasks mediante git ls-tree -z alla revisione richiesta, con limite di 128 byte e deadline condivisa. Un oggetto presente diverso da 040000 tree genera SourceError prima della produzione di task_count; l'assenza legittima resta ammessa. Rimane attivo anche il controllo sul percorso tasks/<spec>. Le regressioni in tests/test-impact-sources.sh:173-200 verificano revisioni distinte con tasks file ordinario, symlink, assente, contenente soltanto un'altra spec e con symlink al posto della directory della spec. Solo i due casi legittimamente vuoti producono task_count=0 observed. Le ulteriori prove alle righe 165-172 e 201-232 confermano la distinzione tra parziale, null motivato e zero, il rifiuto di percorsi non consentiti, symlink e input eccessivi, nonché la lettura alla revisione di stato. Correzione proporzionata, senza nuova duplicazione logica o codice morto. La verifica integrata T-048-21 resta separata, in stato todo."
+    }
+  ],
+  "quality_findings": [
+    {
+      "severity": "advisory",
+      "category": "architettura",
+      "location": "tools/impact_sources.py:368-375",
+      "evidence": "categoria=worktree-fratello. Rimane il suggerimento non bloccante del giro 2: il controllo git_dir.is_dir() esclude un fratello configurato come worktree Git collegata, il cui .git è un file regolare, mentre tools/task.sh:4683-4686 lo riconosce tramite git rev-parse --git-dir. Il lettore segnala correttamente l'indisponibilità senza sostituire il fratello con l'hub. Valutare una fixture dedicata e il riconoscimento controllato di tali checkout, preservando autorizzazione delle radici e sola lettura."
+    }
+  ],
+  "verdict": "approve"
+}

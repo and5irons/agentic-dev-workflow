@@ -9,10 +9,10 @@ claimed_at: 2026-12-10T08:14Z
 branch: task/T-017-01-profilo-mobile-dev-tempi-di-build-e-test
 depends_on:
 created_at: 2026-12-10T08:12Z
-approved_commit: 212a2ed7379367de7e157c122c440136938d2c3c
+approved_commit: 275e2b9bb86ea951dd51fc1bc612493a210d55c5
 review_mode: report
-delivered_commit: 212a2ed7379367de7e157c122c440136938d2c3c
-delivery_base: 79f561eb03ca241ac699079c05505a3688935219
+delivered_commit: 275e2b9bb86ea951dd51fc1bc612493a210d55c5
+delivery_base: 7b981306943ad6b78aac743b4a0982481715860a
 review_round: 1
 review_report: reviews/T-017-01/round-1.json
 ---
@@ -37,6 +37,6 @@ Task completamente disgiunto da `tools/task.sh`: lavorabile in parallelo a quals
 ## Log
 - 2026-12-10T08:14Z — andrea/sonnet@mac — claim (era todo)
 - 2026-12-10T08:14Z — andrea/sonnet@mac — preflight ok
-- 2026-12-10T08:26Z — andrea/orchestratore@mac — deliver 212a2ed7379367de7e157c122c440136938d2c3c — owner andrea/sonnet@mac — mobile-dev.md + mobile-dev.toml (build-codex.py); task.sh check ok; tests/test.sh 654 ok 0 fail — persona=andrea — membro=n/d — modello=github-copilot/claude-sonnet-5.5
-- 2026-12-10T08:29Z — andrea/sonnet@mac — review approve 212a2ed7379367de7e157c122c440136938d2c3c — giro 1 — revisore andrea/codex@mac — reviews/T-017-01/round-1.json — persona=andrea — membro=n/d — modello=github-copilot/gpt-5.3-codex
+- 2026-12-10T08:26Z — andrea/orchestratore@mac — deliver 275e2b9bb86ea951dd51fc1bc612493a210d55c5 — owner andrea/sonnet@mac — mobile-dev.md + mobile-dev.toml (build-codex.py); task.sh check ok; tests/test.sh 654 ok 0 fail — persona=andrea — membro=n/d — modello=github-copilot/claude-sonnet-5.5
+- 2026-12-10T08:29Z — andrea/sonnet@mac — review approve 275e2b9bb86ea951dd51fc1bc612493a210d55c5 — giro 1 — revisore andrea/codex@mac — reviews/T-017-01/round-1.json — persona=andrea — membro=n/d — modello=github-copilot/gpt-5.3-codex
 - 2026-12-10T08:29Z — andrea/sonnet@mac — done

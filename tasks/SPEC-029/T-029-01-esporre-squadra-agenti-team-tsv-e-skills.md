@@ -8,8 +8,8 @@ estimate: 10m
 owner: andrea/sonnet@mac
 claimed_at: 2026-12-10T15:28Z
 branch: task/T-029-01-esporre-squadra-agenti-team-tsv-e-skills
-delivered_commit: 91cb0cfe4067f3e71f374177873eb821e2bec814
-approved_commit: 91cb0cfe4067f3e71f374177873eb821e2bec814
+delivered_commit: 18618d09c13bfa6df7dd16b568902b1e144ca5aa
+approved_commit: 18618d09c13bfa6df7dd16b568902b1e144ca5aa
 review_round: 2
 criteria_format: ids
 depends_on:
@@ -18,7 +18,7 @@ external_spec:
 external_id:
 created_at: 2026-12-10T14:55Z
 review_mode: report
-delivery_base: aef11b122090f35edeb5de3394adfef0f228c67c
+delivery_base: ef2a4a78f69c23f67b39f3d8c753e23760f16901
 review_report: reviews/T-029-01/round-2.json
 ---
 
@@ -42,10 +42,10 @@ Esporre in `task.sh board --json` il blocco `team` letto da `team.tsv` (preset, 
 ## Log
 - 2026-12-10T15:18Z — andrea/sonnet@mac — claim (era todo)
 - 2026-12-10T15:18Z — andrea/sonnet@mac — preflight ok
-- 2026-12-10T15:23Z — andrea/orchestratore@mac — deliver 2e79ce7c341fc8ce64d36b1a0745b255d03f44e6 — owner andrea/sonnet@mac — team (team.tsv) + skills per task in board --json; test-board-team-skills + check ok — persona=andrea — membro=n/d — modello=github-copilot/claude-sonnet-5.5
-- 2026-12-10T15:28Z — andrea/orchestratore@mac — review changes 2e79ce7c341fc8ce64d36b1a0745b255d03f44e6 — giro 1 — revisore andrea/codex@mac — reviews/T-029-01/round-1.json — persona=andrea — membro=n/d — modello=github-copilot/gpt-5.3-codex
-- 2026-12-10T15:28Z — andrea/orchestratore@mac — risalita livello: base → forte dopo review changes dello SHA 2e79ce7c341fc8ce64d36b1a0745b255d03f44e6
+- 2026-12-10T15:23Z — andrea/orchestratore@mac — deliver 34080e4f99bf15d2be2c17e6ab55c13f2be62df8 — owner andrea/sonnet@mac — team (team.tsv) + skills per task in board --json; test-board-team-skills + check ok — persona=andrea — membro=n/d — modello=github-copilot/claude-sonnet-5.5
+- 2026-12-10T15:28Z — andrea/orchestratore@mac — review changes 34080e4f99bf15d2be2c17e6ab55c13f2be62df8 — giro 1 — revisore andrea/codex@mac — reviews/T-029-01/round-1.json — persona=andrea — membro=n/d — modello=github-copilot/gpt-5.3-codex
+- 2026-12-10T15:28Z — andrea/orchestratore@mac — risalita livello: base → forte dopo review changes dello SHA 34080e4f99bf15d2be2c17e6ab55c13f2be62df8
 - 2026-12-10T15:28Z — andrea/sonnet@mac — claim (era changes-requested)
-- 2026-12-10T15:30Z — andrea/orchestratore@mac — deliver 91cb0cfe4067f3e71f374177873eb821e2bec814 — owner andrea/sonnet@mac — giro 2: match skill anche su owner persona/modello-sanitizzato@macchina e client (default); test-board-team-skills + check ok — persona=andrea — membro=n/d — modello=github-copilot/claude-sonnet-5.5
-- 2026-12-10T15:33Z — andrea/orchestratore@mac — review approve 91cb0cfe4067f3e71f374177873eb821e2bec814 — giro 2 — revisore andrea/codex@mac — reviews/T-029-01/round-2.json — persona=andrea — membro=n/d — modello=github-copilot/gpt-5.3-codex
+- 2026-12-10T15:30Z — andrea/orchestratore@mac — deliver 18618d09c13bfa6df7dd16b568902b1e144ca5aa — owner andrea/sonnet@mac — giro 2: match skill anche su owner persona/modello-sanitizzato@macchina e client (default); test-board-team-skills + check ok — persona=andrea — membro=n/d — modello=github-copilot/claude-sonnet-5.5
+- 2026-12-10T15:33Z — andrea/orchestratore@mac — review approve 18618d09c13bfa6df7dd16b568902b1e144ca5aa — giro 2 — revisore andrea/codex@mac — reviews/T-029-01/round-2.json — persona=andrea — membro=n/d — modello=github-copilot/gpt-5.3-codex
 - 2026-12-10T15:34Z — andrea/sonnet@mac — done

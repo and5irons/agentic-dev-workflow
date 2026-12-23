@@ -10,10 +10,10 @@ branch: task/T-031-01-preset-team-ios-profilo-ios-dev-claude-e
 claimed_at: 2026-12-10T15:26Z
 depends_on:
 created_at: 2026-12-10T16:10Z
-approved_commit: 71474e1c08bb6c4cf34cac65987fc7d3f13212d8
+approved_commit: 5e8180030f3afdd93722b1a7f3be8fb8c5e541c3
 review_mode: report
-delivered_commit: 71474e1c08bb6c4cf34cac65987fc7d3f13212d8
-delivery_base: 98873e9d76d97c7fa2cb00bb605afea301ccfead
+delivered_commit: 5e8180030f3afdd93722b1a7f3be8fb8c5e541c3
+delivery_base: b3f8b1e0381b923cf8e137ee66f5f930fa76cb2e
 review_round: 1
 review_report: reviews/T-031-01/round-1.json
 ---
@@ -44,6 +44,6 @@ Test isolati in `tests/test-team-ios.sh`.
 ## Log
 - 2026-12-10T15:26Z — valerio/claude@mac — claim (era todo)
 - 2026-12-10T15:26Z — valerio/claude@mac — preflight ok
-- 2026-12-10T15:33Z — valerio/claude@mac — deliver 71474e1c08bb6c4cf34cac65987fc7d3f13212d8 — owner valerio/claude@mac — Aggiunto preset --team ios (scaffold/stacks/ios/team.tsv), profilo ios-dev (Markdown Claude Code + TOML Codex generato da build-codex.py), supporto in install.sh e init-wizard.sh, suite tests/test-team-ios.sh (19/19 ok), test-init-wizard.sh e task.sh check verdi. — persona=valerio — membro=n/d — modello=n/d
-- 2026-12-10T15:33Z — valerio/revisore@mac — review approve 71474e1c08bb6c4cf34cac65987fc7d3f13212d8 — giro 1 — revisore valerio/revisore@mac — reviews/T-031-01/round-1.json — persona=valerio — membro=n/d — modello=n/d
+- 2026-12-10T15:33Z — valerio/claude@mac — deliver 5e8180030f3afdd93722b1a7f3be8fb8c5e541c3 — owner valerio/claude@mac — Aggiunto preset --team ios (scaffold/stacks/ios/team.tsv), profilo ios-dev (Markdown Claude Code + TOML Codex generato da build-codex.py), supporto in install.sh e init-wizard.sh, suite tests/test-team-ios.sh (19/19 ok), test-init-wizard.sh e task.sh check verdi. — persona=valerio — membro=n/d — modello=n/d
+- 2026-12-10T15:33Z — valerio/revisore@mac — review approve 5e8180030f3afdd93722b1a7f3be8fb8c5e541c3 — giro 1 — revisore valerio/revisore@mac — reviews/T-031-01/round-1.json — persona=valerio — membro=n/d — modello=n/d
 - 2026-12-10T15:33Z — valerio/claude@mac — done

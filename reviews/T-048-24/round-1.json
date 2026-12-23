@@ -1,0 +1,39 @@
+{
+  "task": "T-048-24",
+  "round": 1,
+  "sha": "4dc635b3795e6b09bf08e3ae619c9b7fdc523043",
+  "reviewer": "revisore-indipendente/claude-opus-5-6",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "non verificabile",
+      "evidence": "Suite non terminata: alle 21:55:49 il log ha 534 ok e 0 falliti, senza riga Risultato; codice di uscita 0 non dimostrato (suite lanciata dall'orchestratore sullo stesso SHA, log /home/claude/logs/suite24.log; non rieseguita dal revisore). Diff letto hunk per hunk (e68b245..4dc635b, solo tests/test.sh; 665 righe di controllo t/nt prima e dopo, nessuna rimossa o resa sempre vera). Giustificazioni riscontrate nel codice: new-spec/new-task passano da transact con PUSH_META=1 (tools/task.sh 841-842 e 917-918, SPEC-030 RF-1); segnaposto tu@macchina rifiutato con squadra confermata (4524-4525); data-poll-ms e /state-hash (board-view.py 3904, 3974; stessi valori in tests/test-board-v064-ui.sh 104-110); messaggi hub (4415, 4417) e PUSH_CODE (6142). I messaggi hub e la sostituzione di tu@macchina non hanno un commento che citi il motore, ma la corrispondenza col codice è esatta. "
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Verifica statica: nessun difetto del motore risulta mascherato dal diff. Squadra provvisoria: il rifiuto con team.tsv non confermato è voluto (task.sh 4513) e i controlli che lo provano restano, perché la squadra torna da confermare prima di essi. Whitelist: solo moduli della libreria standard; i moduli impact_* locali sono seguiti e controllati anche loro, quindi il controllo è più ampio. Titoli h3: ogni cartella deve comparire una volta e in ordine. Freeze con file nuovi: ora verifica anche messaggio e status draft. adopt_state: l'installazione diretta con --state-branch resta provata dai test in modalità locale (riga 2803) e con --finish-mode pr su remoto (riga 3034), quest'ultimo con new-spec che nasce sul ramo di stato. ok_missing: percorsi creati a runtime o segnaposto. Prompt README: coerente con SPEC-021 RF-2."
+    }
+  ],
+  "quality_findings": [
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "tests/test.sh:2608",
+      "evidence": "categoria=nome. Il test si chiama ancora 'installazione con --state-branch', ma ora installa senza e adotta il ramo con --update. Resta scoperta solo l'installazione diretta classica (non agentica) su remoto: riga 2836 usa adopt_state."
+    },
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "tests/test.sh:1620",
+      "evidence": "categoria=nome. Il titolo dice ancora 'aggiornamento 20 s', ma si verifica data-poll-ms=15000, valore uguale per ogni --every da 15 in su: il predefinito di 20 s non è più controllato qui."
+    },
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "README.md:251",
+      "evidence": "categoria=documentazione. Debito preesistente fuori perimetro: il README descrive ?refresh=off e ?refresh=N, ma render_page (board-view.py 3904) calcola l'intervallo solo da --every. Nessun test di questo diff lo copriva o lo nasconde; va segnalato a parte."
+    }
+  ],
+  "verdict": "changes"
+}

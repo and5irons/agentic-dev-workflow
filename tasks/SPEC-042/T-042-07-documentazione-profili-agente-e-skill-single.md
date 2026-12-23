@@ -6,8 +6,8 @@ status: done
 owner: andrea/worker-1@mac
 claimed_at: 2026-12-14T23:11Z
 branch: task/T-042-07-documentazione-profili-agente-e-skill-single
-delivered_commit: f30e63e423067b86e5e7dce3c12ed03cbd7e2814
-approved_commit: f30e63e423067b86e5e7dce3c12ed03cbd7e2814
+delivered_commit: 25e6fccbff4b8c27718e1abe044a8a18a6a29911
+approved_commit: 25e6fccbff4b8c27718e1abe044a8a18a6a29911
 review_round: 1
 criteria_format: ids
 depends_on: T-042-05, T-042-06
@@ -18,7 +18,7 @@ external_spec:
 external_id:
 created_at: 2026-12-14T16:19Z
 review_mode: report
-delivery_base: 543f5b50bad9b9d8142d9535389e8b900b65ccb2
+delivery_base: 8ef898d32d4df9ef8b0d8f2e1013845c90960b80
 review_report: reviews/T-042-07/round-1.json
 ---
 
@@ -59,6 +59,6 @@ Verificare che `python3 tools/build-single.py` e `bash tools/task.sh check` sian
 - 2026-12-14T23:11Z — andrea/worker-1@mac — claim (era todo)
 - 2026-12-14T23:11Z — andrea/worker-1@mac — preflight ok
 - 2026-12-14T23:11Z — andrea/worker-1@mac — preflight ok
-- 2026-12-14T23:17Z — andrea/orchestratore@mac — deliver f30e63e423067b86e5e7dce3c12ed03cbd7e2814 — owner andrea/worker-1@mac — docs, parita' scaffold/common, dist/SKILL.single.md (86 blocchi) e task.sh check ok — persona=andrea — membro=n/d — modello=n/d
-- 2026-12-14T23:18Z — andrea/orchestratore@mac — review approve f30e63e423067b86e5e7dce3c12ed03cbd7e2814 — giro 1 — revisore andrea/revisore@mac — reviews/T-042-07/round-1.json — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-14T23:17Z — andrea/orchestratore@mac — deliver 25e6fccbff4b8c27718e1abe044a8a18a6a29911 — owner andrea/worker-1@mac — docs, parita' scaffold/common, dist/SKILL.single.md (86 blocchi) e task.sh check ok — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-14T23:18Z — andrea/orchestratore@mac — review approve 25e6fccbff4b8c27718e1abe044a8a18a6a29911 — giro 1 — revisore andrea/revisore@mac — reviews/T-042-07/round-1.json — persona=andrea — membro=n/d — modello=n/d
 - 2026-12-14T23:18Z — andrea/worker-1@mac — done

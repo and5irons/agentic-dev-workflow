@@ -27,6 +27,7 @@ Prenotare, approvare e integrare si fa con task.sh.
 2 argomenti sbagliati.
 """
 import argparse
+import base64
 import datetime
 import hashlib
 import html
@@ -239,6 +240,9 @@ a.ext-id:hover{background:#164E63;color:#CCFBF1;border-color:#2DD4BF}
 .sdd-doc-details{margin-top:12px;border:1px solid var(--border);border-radius:8px;padding:10px 14px;background:rgba(11,14,20,.45)}
 .sdd-doc-details>summary{cursor:pointer;font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:10px}
 .sdd-doc-details .spec-text{margin-top:10px}
+.consumption-summary>summary{cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;user-select:none}
+.consumption-summary>summary:focus-visible{outline:2px solid var(--accent-hi);outline-offset:3px;border-radius:6px}
+.consumption-summary[open]>summary{margin-bottom:10px}
 @media (max-width:720px){.wrap{padding:0 16px 40px}header{margin:0 -16px 18px;padding:12px 16px}.repo-grid{grid-template-columns:1fr}.ptab-btn{padding:6px 10px;font-size:12px}}
 """
 
@@ -272,6 +276,19 @@ BOARD_JS = r"""(function () {
   window.setInterval(check, pollMs);
   document.addEventListener("visibilitychange", function () {
     if (!document.hidden) check();
+  });
+  // Blocchi chiudibili: la scelta dell'utente resta in localStorage e sopravvive al ricaricamento automatico.
+  var persisted = document.querySelectorAll("details[data-persist-key]");
+  Array.prototype.forEach.call(persisted, function (box) {
+    var key = "adw-open:" + box.getAttribute("data-persist-key");
+    try {
+      var saved = window.localStorage.getItem(key);
+      if (saved === "1") box.open = true;
+      else if (saved === "0") box.open = false;
+    } catch (err) {}
+    box.addEventListener("toggle", function () {
+      try { window.localStorage.setItem(key, box.open ? "1" : "0"); } catch (err) {}
+    });
   });
   // Cambio tab istantaneo lato client (0 ms, senza ricaricare la pagina).
   document.addEventListener("click", function (ev) {
@@ -2171,9 +2188,12 @@ def render_consumption_panel(tasks, specs_list, repo_filter="", credit_usd_rate=
             format_cost_usd(rate))
     )
 
-    out = ['<div class="card">']
-    out.append('<div class="small muted" style="text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px">'
-               'Riepilogo consumi</div>')
+    out = ['<div class="card"><details class="consumption-summary" data-persist-key="consumption-summary">']
+    out.append('<summary><span class="small muted" style="text-transform:uppercase;letter-spacing:.06em">'
+               'Riepilogo consumi</span>'
+               '<span class="pill mono" title="Token netti (input + output + cacheWrite)">Token netti: <b>{}</b></span>'
+               '<span class="pill mono" title="Agenti / macchine con consumi">Agenti: <b>{}</b></span></summary>'.format(
+                   e(format_tokens_exact(total_tok) if measured_tasks else "n/d"), len(by_agent)))
     credits_pill = ('<span class="pill mono" title="{}">{}: <b>{}</b></span>'.format(
         e(cred_title), e(cred_label), e(format_credits(total_credits))) if total_credits > 0 else "")
     cost_pill = ('<span class="pill mono" title="Costo equivalente stimato a listino API">Costo API stimato: <b>{}</b></span>'.format(
@@ -2225,7 +2245,7 @@ def render_consumption_panel(tasks, specs_list, repo_filter="", credit_usd_rate=
             e(a_disp), e(tok_txt), e(extra_c), a_cnt, e(m_hint)))
     out.append('<div class="small"><span class="muted">Per agente / macchina:</span> {}</div>'.format(
         " ".join(agent_pills)))
-    out.append('</div>')
+    out.append('</details></div>')
 
     def spec_sort_key(item):
         sid, tlist = item
@@ -3292,6 +3312,79 @@ def render_sdd_trace_badge(trace):
         cls=(" " + cls) if cls else "", title=e(title), text=e(text))
 
 
+IMPACT_DIR = os.path.dirname(os.path.abspath(__file__))
+IMPACT_FILES = ("impact_snapshot.py", "impact_export.py")
+IMPACT_TIMEOUT = 8
+IMPACT_SLOTS = 2
+IMPACT_MAX_BYTES = 16 * 1024 * 1024
+_impact_import_lock = threading.Lock()
+
+
+def impact_available():
+    """True se i moduli dell'Impact Explorer sono presenti accanto alla dashboard (non li importa)."""
+    return all(os.path.isfile(os.path.join(IMPACT_DIR, name)) for name in IMPACT_FILES)
+
+
+def render_impact_link(index, spec_id, tab="specs"):
+    """Link in una nuova scheda alla pagina su richiesta dell'Explorer; vuoto se manca l'ID o il modulo."""
+    if not isinstance(spec_id, str) or not SDD_SPEC_ID_RE.fullmatch(spec_id) or tab not in PORTAL_TABS \
+            or not impact_available():
+        return ""
+    href = "/impact?" + urlencode({"project": str(index), "spec": spec_id, "tab": tab})
+    return ('<a class="pill" href="{}" target="_blank" rel="noopener noreferrer" '
+            'title="Apre in una nuova scheda, sola lettura">Impact Explorer 3D</a>'.format(e(href)))
+
+
+def impact_link_row(index, spec_id):
+    link = render_impact_link(index, spec_id)
+    return '<div class="views small" style="margin:6px 0 0">{}</div>'.format(link) if link else ""
+
+
+def load_impact_modules():
+    """Importa i moduli dell'Explorer solo alla prima richiesta valida, senza scrivere bytecode."""
+    with _impact_import_lock:
+        added = IMPACT_DIR not in sys.path
+        if added:
+            sys.path.insert(0, IMPACT_DIR)
+        previous = sys.dont_write_bytecode
+        sys.dont_write_bytecode = True
+        try:
+            import impact_export
+            import impact_snapshot
+        finally:
+            sys.dont_write_bytecode = previous
+            if added and IMPACT_DIR in sys.path:
+                sys.path.remove(IMPACT_DIR)
+    return impact_snapshot, impact_export
+
+
+def render_impact_error(message):
+    return ('<!doctype html><html lang="it"><head><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width,initial-scale=1">'
+            '<title>Impact Explorer non disponibile</title>'
+            '<style>body{{margin:0;padding:2rem;background:#0b1530;color:#e8eefc;font:1rem/1.5 system-ui,sans-serif}}'
+            'a{{color:#9cc2ff}}</style></head><body><main><h1>Impact Explorer non disponibile</h1>'
+            '<p>{}</p><p><a href="/">Torna alla dashboard</a></p></main></body></html>').format(e(message))
+
+
+def impact_page_html(model, impact_export, project_name, tab):
+    """Pagina su richiesta: l'HTML interno dell'Explorer con il ritorno esplicito alla dashboard.
+
+    Il ritorno lo crea uno script solo se la pagina arriva da http o https: il documento salvato e riaperto
+    da file resta autonomo, senza link alla postazione."""
+    html = impact_export.render_export(model, project_name=project_name)
+    return impact_export.with_dashboard_return(html, "/?" + urlencode({"tab": tab}))
+
+
+def impact_script_csp(html):
+    """CSP della pagina: solo gli script inline dell'Explorer, identificati per hash; nessuna rete."""
+    bodies = [m[1] for m in re.findall(r"<(script)>(.*?)</\1>", html, re.S)]
+    hashes = ["'sha256-{}'".format(base64.b64encode(hashlib.sha256(b.encode("utf-8")).digest()).decode("ascii"))
+              for b in bodies]
+    return ("default-src 'none'; script-src {}; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; "
+            "form-action 'none'; frame-ancestors 'none'; base-uri 'none'".format(" ".join(hashes) or "'none'"))
+
+
 def render_sdd_summary(spec, index=0, include_doc_link=True):
     """Riga compatta per spec SDD/Walden: motore, stepper fasi, copertura AC e link documenti."""
     sdd = spec.get("sdd") if isinstance(spec, dict) else None
@@ -3415,7 +3508,7 @@ def render_in_progress_specs(specs, tasks, external_id_url="", index=0):
         ext_pill = external_id_pill(s.get("external_id"), external_id_url)
         flow = spec_branch_label(s, "")
         flow_pill = ' <span class="pill mono">{}</span>'.format(e(flow)) if flow else ""
-        sdd_html = render_sdd_summary(s, index)
+        sdd_html = render_sdd_summary(s, index) + impact_link_row(index, s.get("id"))
         out.append(
             '<div class="row" style="display:block"><div style="display:flex;justify-content:space-between;gap:12px">'
             '<span><span class="mono muted">{}</span> {}{}{}</span>'
@@ -3698,6 +3791,7 @@ def render_project(entry, query=None, index=0, token=None, known_authors=None, f
         impacted = ('<div class="views small" style="margin:6px 0 0">{}</div>'.format("".join(pills))) if pills else ""
         if repos and s.get("status") != "done":
             impacted += spec_repo_lines(s.get("repo_branches") or [], by_id)
+        impacted += impact_link_row(index, s.get("id"))
         sdd_html = render_sdd_summary(s, index)
         if sdd_html:
             impacted = sdd_html + impacted
@@ -3722,8 +3816,9 @@ def render_project(entry, query=None, index=0, token=None, known_authors=None, f
                        len(parked_tasks)))
         for spec in parked_specs:
             ext_pill = external_id_pill(spec.get("external_id"), external_id_url)
-            out.append('<div class="row"><span><span class="mono muted">{}</span> {}{}</span></div>'.format(
-                e(spec.get("id")), e(spec.get("title")), (" " + ext_pill) if ext_pill else ""))
+            out.append('<div class="row"><span><span class="mono muted">{}</span> {}{}</span>{}</div>'.format(
+                e(spec.get("id")), e(spec.get("title")), (" " + ext_pill) if ext_pill else "",
+                render_impact_link(index, spec.get("id"))))
         for tid in parked_tasks:
             if tid in by_id:
                 out.append(task_line(by_id[tid], external_id_url=external_id_url))
@@ -3854,6 +3949,7 @@ def render_page(entries, every, query=None, token=None, restart=None, freeze_tok
 def make_handler(cache, every, restart=None, allow_freeze=False, readonly=False):
     token = secrets.token_urlsafe(32)
     token_bytes = token.encode('ascii')
+    impact_slots = threading.BoundedSemaphore(IMPACT_SLOTS)
 
     class Handler(BaseHTTPRequestHandler):
         server_version = "board-view"
@@ -3865,7 +3961,7 @@ def make_handler(cache, every, restart=None, allow_freeze=False, readonly=False)
             host = (self.headers.get("Host") or "").rsplit(":", 1)[0].strip("[]")
             return host in (HOST, "localhost")
 
-        def _send(self, code, ctype, body, location=None):
+        def _send(self, code, ctype, body, location=None, csp=None):
             data = body.encode("utf-8")
             try:
                 self.send_response(code)
@@ -3873,7 +3969,7 @@ def make_handler(cache, every, restart=None, allow_freeze=False, readonly=False)
                 self.send_header("Content-Length", str(len(data)))
                 self.send_header("Cache-Control", "no-store")
                 self.send_header("X-Content-Type-Options", "nosniff")
-                self.send_header("Content-Security-Policy",
+                self.send_header("Content-Security-Policy", csp or
                                  "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; "
                                  "connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
                 if location is not None:
@@ -3902,7 +3998,63 @@ def make_handler(cache, every, restart=None, allow_freeze=False, readonly=False)
                 return self._serve_graphify_html(parse_qs(self.path.partition("?")[2]))
             if path == "/spec-doc":
                 return self._serve_spec_doc(parse_qs(self.path.partition("?")[2]))
+            if path == "/impact":
+                return self._serve_impact(parse_qs(self.path.partition("?")[2], keep_blank_values=True))
             return self._send(404, "text/plain; charset=utf-8", "Non trovato.\n")
+
+        def _impact_error(self, code, message):
+            return self._send(code, "text/html; charset=utf-8", render_impact_error(message))
+
+        def _serve_impact(self, q):
+            """GET /impact?project=<indice>&spec=<ID>[&tab=<tab>]: analisi su richiesta, in sola lettura.
+
+            Nessuna scrittura né token; le analisi girano solo nel thread della richiesta, mai con il lock
+            della cache, e in numero limitato. Ogni errore resta confinato in questa pagina."""
+            if set(q) - {"project", "spec", "tab"} or any(len(v) != 1 for v in q.values()):
+                return self._impact_error(400, "Parametri non validi o ripetuti.")
+            proj = (q.get("project") or [""])[0]
+            spec_id = (q.get("spec") or [""])[0]
+            tab = (q.get("tab") or ["specs"])[0]
+            if not re.fullmatch(r"[0-9]{1,8}", proj) or not SDD_SPEC_ID_RE.fullmatch(spec_id) or tab not in PORTAL_TABS:
+                return self._impact_error(400, "Progetto, specifica o scheda non validi.")
+            index = int(proj)
+            if not 0 <= index < len(cache.folders):
+                return self._impact_error(404, "Progetto non configurato.")
+            if cache.value is None:
+                return self._impact_error(503, "Lo stato dei progetti non è ancora disponibile: "
+                                               "apri la dashboard, poi riprova.")
+            entries = cache.get()
+            entry = entries[index] if 0 <= index < len(entries) else None
+            data = entry.get("data") if isinstance(entry, dict) else None
+            if not isinstance(data, dict):
+                return self._impact_error(404, "Stato del progetto non disponibile.")
+            specs = [s for s in (data.get("specs") or []) if isinstance(s, dict) and s.get("id") == spec_id]
+            if len(specs) != 1:
+                return self._impact_error(404, "Specifica non trovata in questo progetto.")
+            if not impact_slots.acquire(blocking=False):
+                return self._impact_error(503, "Altre analisi sono in corso: riprova tra poco.")
+            try:
+                folder = cache.folders[index]
+                try:
+                    snapshot, export = load_impact_modules()
+                except Exception:
+                    return self._impact_error(503, "Impact Explorer non è disponibile in questa installazione. "
+                                                   "La dashboard non è interessata.")
+                deadline = time.monotonic() + IMPACT_TIMEOUT
+                try:
+                    model = snapshot.build_snapshot(folder, data, spec_id, deadline=deadline)
+                    html = impact_page_html(model, export, os.path.basename(os.path.abspath(folder)) or folder, tab)
+                except Exception as exc:
+                    if time.monotonic() >= deadline:
+                        return self._impact_error(504, "Analisi interrotta: tempo massimo superato.")
+                    if isinstance(exc, snapshot.src.SourceError):
+                        return self._impact_error(503, "Le fonti locali non permettono l'analisi di questa specifica.")
+                    return self._impact_error(500, "Analisi non riuscita.")
+            finally:
+                impact_slots.release()
+            if len(html) > IMPACT_MAX_BYTES:
+                return self._impact_error(500, "Risultato troppo grande.")
+            return self._send(200, "text/html; charset=utf-8", html, csp=impact_script_csp(html))
 
         def _serve_spec_doc(self, q):
             plain = "text/plain; charset=utf-8"

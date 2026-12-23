@@ -1,7 +1,7 @@
 {
   "task": "T-027-04",
   "round": 1,
-  "sha": "4fc04351d20a6f27b1b92e969ca0c1a553a2cb0f",
+  "sha": "cae1cf32773209402d92c722ab8ef3a57e5bb545",
   "reviewer": "gentili76/pi-review@mac",
   "criteria": [
     {
@@ -17,7 +17,7 @@
     {
       "id": "AC-3",
       "outcome": "passato",
-      "evidence": "cmp tools/board-view.py scaffold/common/tools/board-view.py -> identici (CMP_OK). PYTHONPYCACHEPREFIX=<tmp> python3 -m py_compile tools/board-view.py -> exit 0. bash tests/test-board-spec-branches.sh -> exit 0 ('OK: badge del flusso rami e decisioni di backport leggibili'). bash tools/task.sh check -> exit 0 ('Controlli superati.'). Tutte e quattro le prove eseguite localmente sul checkout a 4fc0435, albero pulito."
+      "evidence": "cmp tools/board-view.py scaffold/common/tools/board-view.py -> identici (CMP_OK). PYTHONPYCACHEPREFIX=<tmp> python3 -m py_compile tools/board-view.py -> exit 0. bash tests/test-board-spec-branches.sh -> exit 0 ('OK: badge del flusso rami e decisioni di backport leggibili'). bash tools/task.sh check -> exit 0 ('Controlli superati.'). Tutte e quattro le prove eseguite localmente sul checkout a cae1cf3, albero pulito."
     }
   ],
   "verdict": "approve"

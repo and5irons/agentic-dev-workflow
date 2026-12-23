@@ -6,8 +6,8 @@ status: done
 owner: andrea/worker-1@mac
 claimed_at: 2026-12-14T21:43Z
 branch: task/T-042-05-wizard-e-install-sh-default-sdd-opzione-walden-upgrade
-delivered_commit: 2bbef5f122b023120631362ca4da05b3a7ef0f15
-approved_commit: 2bbef5f122b023120631362ca4da05b3a7ef0f15
+delivered_commit: be0376575908f00030c3abdb15dfb8ffc151d307
+approved_commit: be0376575908f00030c3abdb15dfb8ffc151d307
 review_round: 1
 criteria_format: ids
 depends_on: T-042-01, T-042-04
@@ -18,7 +18,7 @@ external_spec:
 external_id:
 created_at: 2026-12-14T16:19Z
 review_mode: report
-delivery_base: 6d954f3bde7b695a3d01763575effaf0c163036b
+delivery_base: 2509fe2dd5af1c45aba36a2ebb4af2a4c81a7d7d
 review_report: reviews/T-042-05/round-1.json
 ---
 
@@ -54,6 +54,6 @@ Verificare che `bash`, `git` e `python3` siano eseguibili nell'ambiente corrente
 - 2026-12-14T21:43Z — andrea/worker-1@mac — claim (era todo)
 - 2026-12-14T21:43Z — andrea/worker-1@mac — preflight ok
 - 2026-12-14T21:44Z — andrea/worker-1@mac — preflight ok
-- 2026-12-14T22:37Z — andrea/orchestratore@mac — deliver 2bbef5f122b023120631362ca4da05b3a7ef0f15 — owner andrea/worker-1@mac — test-sdd-wizard-install.sh 91/91 e task.sh check ok — persona=andrea — membro=n/d — modello=n/d
-- 2026-12-14T23:10Z — andrea/orchestratore@mac — review approve 2bbef5f122b023120631362ca4da05b3a7ef0f15 — giro 1 — revisore andrea/revisore@mac — reviews/T-042-05/round-1.json — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-14T22:37Z — andrea/orchestratore@mac — deliver be0376575908f00030c3abdb15dfb8ffc151d307 — owner andrea/worker-1@mac — test-sdd-wizard-install.sh 91/91 e task.sh check ok — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-14T23:10Z — andrea/orchestratore@mac — review approve be0376575908f00030c3abdb15dfb8ffc151d307 — giro 1 — revisore andrea/revisore@mac — reviews/T-042-05/round-1.json — persona=andrea — membro=n/d — modello=n/d
 - 2026-12-14T23:10Z — andrea/worker-1@mac — done

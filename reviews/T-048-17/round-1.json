@@ -1,0 +1,39 @@
+{
+  "task": "T-048-17",
+  "round": 1,
+  "sha": "fdd1b4fc6d7229b29263681a1f88b14b12a7e3f3",
+  "reviewer": "revisore-indipendente/claude-sonnet-5.5",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Runtime, non statico. Ricostruita la fixture dal harness.py incluso nel documento (hub + 2 fratelli, server reale board-view su 127.0.0.1) sul worktree fdd1b4f e pilotato Google Chrome 159.0.8154.108 headless via DevTools (versione identica a quella dichiarata). Il documento riporta browser, versione, SHA (74c4dff, tools=e32c68f e board-view=9590585 verificati con git rev-parse; diff tools/scaffold/tests tra 74c4dff e fdd1b4f vuoto), comandi e risultati per tutti e cinque i percorsi (desktop, stretto, tastiera, filtri+reset, senza JS), limiti dichiarati con onesta (un solo browser, dialoghi di stampa non azionati, consuntivo non provato, script non versionati). Riprodotti: D-1 a 375px scrollWidth=388>375 (320px: 388, menu Livello sporge a 333), causa = dd/p/section con SHA da 40 cifre non a capo (clientWidth 339 vs scrollWidth 363-370), esattamente come descritto; D-2 scala scena 0,28 a 375px e 0,24 a 320px; senza JS a 1440px 61 righe di tabella, scrollW=1440, a 375px scrollW=388 (D-1 anche li). bash tests/test-impact-install.sh: OK, rc=0. Perimetro: il diff tocca solo docs/collaudi/SPEC-048-browser.md; grep Telemedicina/IRT/SIP- vuoto."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Runtime. Salvato /impact dal browser-server (83.720 byte, come nel documento), server terminato (curl rc=7 connessione rifiutata), riaperto da file:// in Chrome: richieste di rete = solo il file stesso, 0 errori/eccezioni in console, nessun http(s):// nel DOM, 61 righe di tabella. Filtro Repository=beta + 'Stato attuale' sul file offline: '4 di 11 elementi mostrati'. Click su Scarica PNG: impact-explorer-SPEC-001.png 2496x2784 (identico al dichiarato), aperto e guardato: titolo, progetto/specifica/ramo, periodo piano e confronto con data+SHA, fonti, 'Vista esportata ... Filtri: Repository: beta', avviso riservatezza, tre piani, legenda, 'Attenzione: dati parziali', Limiti; nessun controllo ne taglio. Nota: nel click PNG compare una richiesta data:image/svg+xml (rasterizzazione locale, non rete). PDF da Page.printToPDF: 11 pagine, letto con PDFKit e pagina 1 resa in immagine: titolo, avviso, periodi con SHA, fonti, 'Vista stampata: 4 di 11 ... Repository: beta'; assenti Scarica PNG/Stampa/Ingrandisci/Torna alla, token, segreto, percorsi /Users. Riprodotti anche D-4 (piano Configurazioni vuoto disegnato, intestazioni 'Moduli — 11 elementi' e 'Componenti — 10 elementi' con un solo blocco 5 elementi/4 righe) e D-6 (parola 'Repo|sitor|y' spezzata a pagina 5 del PDF)."
+    }
+  ],
+  "quality_findings": [
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "docs/collaudi/SPEC-048-browser.md:Esito (conteggio ultima esecuzione)",
+      "evidence": "I totali di testata (120 superati/7 falliti live; 91/1 offline) non si ricostruiscono sommando i conteggi per percorso riportati nelle sezioni 5-7 (103 superati live: 24+17+17+16+8+11+10). Probabilmente includono asserzioni non tabulate; gli script del pilota non sono versionati, quindi non verificabili. Non cambia gli esiti per percorso, tutti riprodotti. Utile chiarire in nota di chiusura."
+    },
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "docs/collaudi/SPEC-048-browser.md:sezione 7 (richieste di rete)",
+      "evidence": "'Una sola richiesta' vale per il caricamento; al click su Scarica PNG il browser richiede anche un data: URI locale (non rete). Impreciso ma innocuo."
+    },
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "docs/collaudi/SPEC-048-browser.md:D-5",
+      "evidence": "Il documento nota che non esiste un comando 'Esporta HTML': il file e il salvataggio della pagina. Da valutare contro R5.AC1 ('WHEN si esporta HTML') dal responsabile; non e un difetto del documento."
+    }
+  ],
+  "verdict": "approve"
+}

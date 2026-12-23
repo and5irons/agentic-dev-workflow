@@ -8,9 +8,9 @@ claimed_at: 2026-12-06T23:34Z
 branch: task/T-000-06-brief-e-contesto
 depends_on: T-000-04
 created_at: 2026-12-04
-approved_commit: d6ad019fa8b510e96b41888ed938e078b19ca999
+approved_commit: 6c51f7337815a4d4e6228dcae1245e5041f5f7fc
 review_mode: report
-delivered_commit: d6ad019fa8b510e96b41888ed938e078b19ca999
+delivered_commit: 6c51f7337815a4d4e6228dcae1245e5041f5f7fc
 review_round: 1
 review_report: reviews/T-000-06/round-1.json
 ---
@@ -41,6 +41,6 @@ RF-1, RF-4, RF-7. L’eventuale nome del profilo indica una responsabilità, sen
 ## Log
 - 2026-12-06T23:34Z — andrea/codex@mac — claim (era todo)
 - 2026-12-06T23:34Z — andrea/codex@mac — preflight ok
-- 2026-12-06T23:39Z — andrea/codex@mac — deliver d6ad019fa8b510e96b41888ed938e078b19ca999 — owner andrea/codex@mac — bash tests/test.sh su macOS: 425 passati, 0 falliti. Frontmatter validato; due cloni freschi producono lo stesso brief con fonti da Git e installer verificato per guida, istruzioni e schema. Prova di portabilità dei materiali senza avviare i client.
-- 2026-12-06T23:56Z — andrea/revisore@cloud — review approve d6ad019fa8b510e96b41888ed938e078b19ca999 — giro 1 — revisore andrea/revisore@cloud — reviews/T-000-06/round-1.json
+- 2026-12-06T23:39Z — andrea/codex@mac — deliver 6c51f7337815a4d4e6228dcae1245e5041f5f7fc — owner andrea/codex@mac — bash tests/test.sh su macOS: 425 passati, 0 falliti. Frontmatter validato; due cloni freschi producono lo stesso brief con fonti da Git e installer verificato per guida, istruzioni e schema. Prova di portabilità dei materiali senza avviare i client.
+- 2026-12-06T23:56Z — andrea/revisore@cloud — review approve 6c51f7337815a4d4e6228dcae1245e5041f5f7fc — giro 1 — revisore andrea/revisore@cloud — reviews/T-000-06/round-1.json
 - 2026-12-06T23:58Z — andrea/codex@mac — done

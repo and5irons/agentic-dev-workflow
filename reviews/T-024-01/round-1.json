@@ -1,7 +1,7 @@
 {
   "task": "T-024-01",
   "round": 1,
-  "sha": "8cca5048882efc29740d784ec7383dbe5ba3a58b",
+  "sha": "595cbb76970ac8aabe109e159a30b958c5fc4d21",
   "reviewer": "andrea/codex@mac",
   "criteria": [
     {
@@ -17,7 +17,7 @@
     {
       "id": "AC-3",
       "outcome": "passato",
-      "evidence": "Artefatti orchestratore sullo SHA 8cca5048882efc29740d784ec7383dbe5ba3a58b: diff -u tools/board-view.py scaffold/common/tools/board-view.py con exit 0 (identici); python3 -m py_compile tools/board-view.py OK; bash tools/task.sh check OK; bash tests/test-board-ui-polish.sh OK; bash tests/test-board-estimate.sh OK; bash tests/test-board-filters.sh OK."
+      "evidence": "Artefatti orchestratore sullo SHA 595cbb76970ac8aabe109e159a30b958c5fc4d21: diff -u tools/board-view.py scaffold/common/tools/board-view.py con exit 0 (identici); python3 -m py_compile tools/board-view.py OK; bash tools/task.sh check OK; bash tests/test-board-ui-polish.sh OK; bash tests/test-board-estimate.sh OK; bash tests/test-board-filters.sh OK."
     }
   ],
   "verdict": "approve"

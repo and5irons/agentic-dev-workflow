@@ -1,0 +1,44 @@
+{
+  "task": "T-048-27",
+  "round": 1,
+  "sha": "0fb8f4f1437053ebc83e0f37ef17b398dcaf822a",
+  "reviewer": "revisore-indipendente/claude-sonnet-5.5",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Verifica RUNTIME (non solo statica). Worktree detached dello SHA; progetto sintetico /tmp/syn27 (git develop + origin/develop locale, 48 task SPEC-048 riscritti con owner persona*/worker*@host* e modelli 'modello-<x&y>-N', 47 agenti, 13.082.447 token netti); `python3 tools/board-view.py --readonly --port 8765 --every 2`, pagina ?tab=consumi resa con Chrome 159 headless (CDP). HTML: `<details class=\"consumption-summary\" data-persist-key=\"consumption-summary\">` senza attributo open, `<summary>` con 'Riepilogo consumi' + pill 'Token netti: 13.082.447' + 'Agenti: 47'; contenuto per modello/persona/agente nel DOM (HTMLParser: 0 tag non bilanciati; `</details></div>` chiude prima della sezione per spec); testi escapati ('&lt;x&amp;y&gt;' presente, '<x&y>' assente). Chrome: default open=false, altezza chiuso 23,4px contro 1727px aperto; da tastiera (focus su summary, Invio) open=true, Spazio open=false, Invio di nuovo open=true, senza JavaScript necessario per il comportamento nativo; screenshot: riga compatta 'RIEPILOGO CONSUMI · Token netti · Agenti' e subito dopo i blocchi per spec."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Runtime in Chrome headless sul server avviato. Persistenza: dopo Invio localStorage['adw-open:consumption-summary']='1', dopo chiusura '0'; ricaricamento manuale (Page.navigate) -> open=true se salvato aperto, open=false se salvato chiuso. Ricaricamento automatico: marcatore window.__marker, commit nuovo su origin/develop -> /state-hash cambiato, la pagina si è ricaricata da sola (data-poll-ms=3000, dopo ~16 s con --every 2) e dopo il reload automatico open=true e LS='1' (non azzerato). Storage negato: override di window.localStorage che lancia SecurityError (Page.addScriptToEvaluateOnNewDocument): il riepilogo resta apribile con click, 0 eccezioni (Runtime.exceptionThrown) e ptab-btn presenti. Nessuno script inline: regex sulla pagina reale -> solo `<script src=\"/board.js\" defer>`; header CSP identico (`default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; ...`); il diff non tocca CSP né tab: `?tab=repos|specs|decisioni|consumi` rendono tutti, un solo details.consumption-summary, nessun errore console. /board.js servito contiene il blocco details[data-persist-key] con try/catch intorno a getItem e setItem e listener 'toggle'. Pagina Impact/HTML autonomo (impact_page_html) non usa render_consumption_panel né board.js: non toccata dal diff. Stampa (advisory): non esiste @media print; emulata in print, chiuso = solo riga di sintesi (23 px), aperto = contenuto completo (PDF generato con printToPDF senza errori); la stampa riflette lo stato aperto/chiuso corrente."
+    },
+    {
+      "id": "AC-3",
+      "outcome": "passato",
+      "evidence": "`bash tests/test-board-consumption-collapse.sh` sullo SHA: rc=0, 'PASS: riepilogo consumi chiudibile ...' e 'PASS: persistenza localStorage ... (node)'. Lo stesso test copiato nella worktree del delivery_base cdf5e22: rc=1, 'AssertionError: Riepilogo consumi non è un <details class=consumption-summary> con <summary>' (rosso sul codice precedente). Eseguiti singolarmente sullo SHA tutti i tests/test-board-*.sh (26 file) + tests/test-impact-board.sh: tutti rc=0, durata max 60 s (json-v062), incluse consumption-tab (0 s), sdd (11 s), ui-polish (0 s), v064-ui (9 s). `cmp tools/board-view.py scaffold/common/tools/board-view.py` identici; diff del task = 3 file (2 board-view.py + test nuovo), dist/ non toccato (nessun file dist nel diff). Suite completa tests/test.sh non eseguita (fuori perimetro). Modello del revisore: claude-sonnet-5.5 (stesso dell'autore, nessun modello distinto in questa sessione). level: base accettato (task.sh ammette solo base/forte); assenza di aria-expanded accettabile con <details> nativo (nessuna evidenza contraria)."
+    }
+  ],
+  "quality_findings": [
+    {
+      "severity": "advisory",
+      "category": "duplicazione",
+      "location": "tools/board-view.py:2192-2216",
+      "evidence": "categoria=duplicazione: il totale token netti compare due volte (pill 'Token netti' nella summary e pill 'Token netti totali' nel corpo con lo stesso formato/titolo); da aperto l'informazione è ripetuta. Accettabile perché la summary serve da sintesi da chiuso; si potrebbe estrarre la stringa del totale in una variabile."
+    },
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "tools/board-view.py:285-290",
+      "evidence": "categoria=comportamento-limite: il ripristino avviene in board.js (defer) dopo il primo render, quindi al ricaricamento automatico con la scelta 'aperto' il riepilogo può mostrare un attimo chiuso prima di aprirsi (flash/scatto di layout); lo stato è comunque corretto. Inoltre `else if (saved === \"0\") box.open = false` è ridondante finché il server rende sempre chiuso. Entrambi non bloccanti."
+    },
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "tests/test-board-consumption-collapse.sh:67-91",
+      "evidence": "categoria=copertura: il test node usa un DOM finto minimale (solo querySelectorAll/addEventListener), quindi il ripristino reale in un browser e l'evento 'toggle' non sono coperti dal test; verificati qui a runtime con Chrome headless. Il test è comunque rosso sul codice base. Stampa: nessun @media print dedicato, la stampa dipende dallo stato aperto/chiuso corrente (info)."
+    }
+  ],
+  "verdict": "approve"
+}

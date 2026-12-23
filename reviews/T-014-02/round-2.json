@@ -1,7 +1,7 @@
 {
   "task": "T-014-02",
   "round": 2,
-  "sha": "fdfdd227c45279ecc83f723a3e9d37e052f68896",
+  "sha": "85261bf55ac922312437672d7a480b3ee879cfac",
   "reviewer": "andrea/revisore@cloud",
   "criteria": [
     {
@@ -37,7 +37,7 @@
     {
       "id": "AC-7",
       "outcome": "passato",
-      "evidence": "`bash tests/test.sh` intero su fdfdd227: 'Risultato: 594 ok, 0 falliti', exit 0 (/tmp/rev-T-014-02-r2-test.out). AGENTIC.md e scaffold/common/AGENTIC.md identici, tools/task.sh e scaffold/common/tools/task.sh identici; test di allineamento verde. Diff 0375e99..fdfdd22 solo AGENTIC.md x2 e tests/test.sh: nessuna regressione. File toccati: il diff complessivo sta nella lista del task; AGENTIC.md e la copia scaffold sono state aggiunte con 2184d94, giustificato da RF-4 (brief mostra il collegamento) e dalla riga AGENTIC.md nella tabella d'impatto della spec."
+      "evidence": "`bash tests/test.sh` intero su 85261bf5: 'Risultato: 594 ok, 0 falliti', exit 0 (/tmp/rev-T-014-02-r2-test.out). AGENTIC.md e scaffold/common/AGENTIC.md identici, tools/task.sh e scaffold/common/tools/task.sh identici; test di allineamento verde. Diff b1025fe..85261bf solo AGENTIC.md x2 e tests/test.sh: nessuna regressione. File toccati: il diff complessivo sta nella lista del task; AGENTIC.md e la copia scaffold sono state aggiunte con 518c525, giustificato da RF-4 (brief mostra il collegamento) e dalla riga AGENTIC.md nella tabella d'impatto della spec."
     }
   ],
   "verdict": "approve"

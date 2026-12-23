@@ -1,0 +1,45 @@
+{
+  "task": "T-048-18",
+  "round": 1,
+  "sha": "f58e87779d36b6ba6b164872217ad116dc69f810",
+  "reviewer": "revisore-indipendente/claude-sonnet-5.5",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "fallito",
+      "evidence": "Copertura completa su ingresso, periodi, config/classi, criticita, dati mancanti, export, esempio sintetico (sez. 2-8) e nomi/etichette riscontrati nel codice di develop (Scarica PNG, Stampa o salva PDF, Riduci/Ingrandisci, Torna alla sintesi, sezioni Uso interno/Esplora/Sintesi/Periodi/Gerarchia e confronto/Totali/Relazioni/Esiti e prove/Limiti, esiti riscontrato/fuori piano/non ancora riscontrato/non confrontabile, 'spec non chiusa', [credenziale|indirizzo|percorso omesso]). Pero due affermazioni sono contraddette dal comportamento reale: (a) sez. 2 punto 3 dice 'In fondo alla pagina, Torna alla dashboard': eseguita la pagina /impact servita da develop su progetto sintetico (HTML 54839 byte), il link e creato dallo script inserito subito dopo <body> (posizione 32584 contro body a 32338, prima di header e h1) quindi sta IN CIMA e compare solo con JavaScript su http/https; senza JS o da file non esiste. (b) sez. 7 riga HTML: 'Salva la pagina dal browser. E un solo documento ... autonomo': con --dump-dom di Chrome su http (equivalente di 'salva pagina completa', che serializza il DOM) il documento contiene <a href=\"/?tab=specs\"> (link alla postazione, il difetto D-5); e autonomo solo se si salva il sorgente/risposta HTTP. Lo stesso rischio era gia stato segnalato come advisory nel referto di T-048-22 ('dichiarare nei limiti noti') e la guida non lo dichiara."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Procedura sez. 9 ESEGUITA alla lettera su un progetto sintetico temporaneo (/tmp/rev48: repo git con flusso installato da install.sh --local --spec-engine legacy, SPEC-000 congelata, un task, file app/orders.py e un file non tracciato). Strumenti da git archive di develop in cartella separata; cp -a copia; snap() della guida (GIT_OPTIONAL_LOCKS=0) -> prima.txt; chmod -R a-w copia; python3 -B tools/board-view.py --readonly --no-auto-graphify --port 4791 ../copia: home 200, 2 link 'Impact Explorer 3D' /impact?project=0&spec=SPEC-000, /impact 200 con tutte le sezioni; spec inesistente 404; POST 405; stop server, chmod -R u+w, snap -> dopo.txt: diff prima/dopo VUOTO (HEAD, for-each-ref, status, hash indice, digest contenuti, 104 file in .git invariati). Percorsi e comandi della guida esistono (tools/avvia.sh, install.sh --update, flag --readonly/--no-auto-graphify/--port, /impact?project=0&spec=ID, docs/collaudi/SPEC-048-browser.md). Guida generica: grep Telemedicina|IRT|SIP-|sip sul file e sul diff = nessun riscontro; il prototipo task-auto e dichiarato estraneo; accesso/isolamento/release mancanti = 'non eseguito', non successo. git diff --check pulito; perimetro del diff = solo README.md e docs/impact-explorer.md."
+    }
+  ],
+  "quality_findings": [
+    {
+      "severity": "blocking",
+      "category": "qualita",
+      "location": "docs/impact-explorer.md:41",
+      "evidence": "Sez. 2 punto 3: 'In fondo alla pagina, Torna alla dashboard riporta alla tab di partenza' e falso sul codice di develop (tools/board-view.py:3351-3367, impact_page_html): il nav e creato da script subito dopo <body>, quindi in cima, e solo con JavaScript su http/https. Correggere in 'In cima alla pagina (con JavaScript, quando e servita dalla postazione)' e dire che il documento salvato non lo contiene."
+    },
+    {
+      "severity": "blocking",
+      "category": "qualita",
+      "location": "docs/impact-explorer.md:~139",
+      "evidence": "Sez. 7, riga HTML: 'Salva la pagina dal browser. E un solo documento interattivo e autonomo' e contraddetta se si usa 'salva pagina completa' (serializzazione DOM): il file contiene <a href=\"/?tab=specs\"> (verificato con Chrome --dump-dom su http://127.0.0.1:4791/impact?...). Precisare di salvare il sorgente HTML (risposta di /impact, es. 'solo HTML'/curl) e verificare riaprendo il file; aggiungere il caso tra i limiti noti (sez. 10) come limite ancora vero."
+    },
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "tasks/SPEC-048/T-048-18-guida-operativa-e-piano-post-release.md (sezione Verifica)",
+      "evidence": "La Verifica del task richiede 'test -s docs/collaudi/SPEC-048-procedura.md': il file non esiste su develop ne nel diff (verificato rc=1) ed e fuori dal perimetro autorizzato (solo README.md e docs/impact-explorer.md); la guida rimanda correttamente a docs/collaudi/SPEC-048-browser.md. Difetto del testo del task, non della guida: l'orchestratore deve allineare la Verifica (o decidere il file); il worker non l'ha segnalato nel log. Non blocca il diff della guida."
+    },
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "docs/impact-explorer.md:~84",
+      "evidence": "Sez. 5: 'Sulla scena ! indica bloccante, ? non valutata': nel codice (impact_scene.py:37,198) '?' e anche il glifo dello stato 'non confrontabile'; il badge di criticita e distinto ma la dicitura puo confondere. Facoltativo precisare 'nel badge di criticita'."
+    }
+  ],
+  "verdict": "changes"
+}

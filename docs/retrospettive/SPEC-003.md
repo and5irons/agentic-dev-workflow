@@ -2,7 +2,7 @@
 
 Finalizzata il 2026-12-10 dopo la revisione approvata di T-003-07 (giro 3). I due rilievi sono risolti; non occorre aprire nuovi task.
 
-Misure dallo snapshot Git 5467a4d268e72a54ea1089a063c5f364976db000. Tempi in secondi.
+Misure dallo snapshot Git c443abe1f8810ae4aa5597b461e940ed67016ba7. Tempi in secondi.
 
 | task | attivo_s | attesa_s | totale_s | attesa_revisione_s | attesa_umana_s | rilavorazione_s | preflight_falliti_s | sessioni_abbandonate_s | sprecato_s | coordinamento_s | giri_respinti | preflight_falliti | sessioni_abbandonate | token | token_misure | token_mancanti | livello | modello |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |

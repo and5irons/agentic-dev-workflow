@@ -1,13 +1,13 @@
 {
   "task": "T-028-01",
   "round": 1,
-  "sha": "97d7ae33f0e918e5b3534e303c0ef088a39c6280",
+  "sha": "a444a4727e64fac80c81fcb593fad27b429e32d1",
   "reviewer": "gentili76/pi-review@mac",
   "criteria": [
     {
       "id": "AC-1",
       "outcome": "passato",
-      "evidence": "Diff di tools/board-view.py (cfa475f..97d7ae3): tutte le sezioni informative (main, Decisioni tue, Repo fratelli, Chi lavora, Spec) e le sezioni laterali usano open_board_section() con <details class=\"board-details\" open><summary><h2>titolo + contatore</summary>; il titolo e il contatore restano nel summary. Grafo e Sviluppi futuri non sono modificati. `bash tests/test-board-sections-and-authors.sh` eseguito: exit 0, output \"OK: sezioni richiudibili e filtro multi-autore, inclusi link e refresh\"."
+      "evidence": "Diff di tools/board-view.py (5461594..a444a47): tutte le sezioni informative (main, Decisioni tue, Repo fratelli, Chi lavora, Spec) e le sezioni laterali usano open_board_section() con <details class=\"board-details\" open><summary><h2>titolo + contatore</summary>; il titolo e il contatore restano nel summary. Grafo e Sviluppi futuri non sono modificati. `bash tests/test-board-sections-and-authors.sh` eseguito: exit 0, output \"OK: sezioni richiudibili e filtro multi-autore, inclusi link e refresh\"."
     },
     {
       "id": "AC-2",

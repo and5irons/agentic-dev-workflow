@@ -6,8 +6,8 @@ status: done
 owner: andrea/worker-1@mac
 claimed_at: 2026-12-16T08:03Z
 branch: task/T-043-03-versione-factory-sempre-visibile-e-ui-bo
-delivered_commit: 814d9e9172398fbf0b6acfad708951acc8a3b770
-approved_commit: 814d9e9172398fbf0b6acfad708951acc8a3b770
+delivered_commit: bc71d0c3c0344ae91b832c7d5a279ad5bc333d36
+approved_commit: bc71d0c3c0344ae91b832c7d5a279ad5bc333d36
 review_round: 1
 criteria_format: ids
 depends_on: T-043-02
@@ -20,7 +20,7 @@ walden_feature:
 walden_task:
 created_at: 2026-12-16T07:53Z
 review_mode: report
-delivery_base: 06e24270da09089412298a78d74f315c80d157df
+delivery_base: 8b1a7dc9e58737f7a72b8e11fdae8122d8bf9e0e
 review_report: reviews/T-043-03/round-1.json
 ---
 
@@ -61,6 +61,6 @@ Gate obbligatorio pre-implementazione: prima di scrivere codice o consumare toke
 ## Log
 - 2026-12-16T08:03Z — andrea/worker-1@mac — claim (era todo)
 - 2026-12-16T08:04Z — andrea/worker-1@mac — preflight ok
-- 2026-12-16T08:08Z — andrea/worker-1@mac — deliver 814d9e9172398fbf0b6acfad708951acc8a3b770 — owner andrea/worker-1@mac — Versione factory sempre visibile in dashboard e badge changes qualita vs funzionale — persona=andrea — membro=n/d — modello=n/d
-- 2026-12-16T08:08Z — and5irons@andferriw2 — review approve 814d9e9172398fbf0b6acfad708951acc8a3b770 — giro 1 — revisore andrea/reviewer@mac — reviews/T-043-03/round-1.json — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-16T08:08Z — andrea/worker-1@mac — deliver bc71d0c3c0344ae91b832c7d5a279ad5bc333d36 — owner andrea/worker-1@mac — Versione factory sempre visibile in dashboard e badge changes qualita vs funzionale — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-16T08:08Z — and5irons@andferriw2 — review approve bc71d0c3c0344ae91b832c7d5a279ad5bc333d36 — giro 1 — revisore andrea/reviewer@mac — reviews/T-043-03/round-1.json — persona=andrea — membro=n/d — modello=n/d
 - 2026-12-16T08:08Z — andrea/worker-1@mac — done

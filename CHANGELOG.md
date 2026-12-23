@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.7.7
+
+- **Impact Explorer 3D (`SPEC-048`)**:
+  - `tools/board-view.py` aggiunge a ogni spec il link **Impact Explorer 3D** e la rotta `GET /impact`: analisi solo su richiesta, in sola lettura, con limite di 8 secondi (oltre, `504`) e CSP per hash; nessun lavoro in più al refresh, in `board --json`, `freeze` o `finish`.
+  - Nuovi moduli `tools/impact_*.py`: fonti locali (`impact_sources`), piano al freeze e chiusura dalla storia Git (`impact_history`), differenze attribuibili ai task per repository (`impact_diff`), classi Python, Kotlin, Java e Swift e configurazioni `.json` (`impact_symbols`), relazioni (`impact_links`), prove e gate (`impact_evidence`), criticità e sintesi (`impact_summary`), modello (`impact_snapshot`), pagina, scena isometrica, controlli ed esportazioni (`impact_page`, `impact_scene`, `impact_controls`, `impact_export`).
+  - Periodi Freeze, Stato attuale, Confronto e Consuntivo; dati mancanti sempre `n/d` con motivo. HTML autonomo, PNG e stampa PDF a uso interno, con credenziali, indirizzi e percorsi assoluti riconosciuti sostituiti.
+  - `install.sh` e `install.sh --update` distribuiscono i moduli accanto alla dashboard; nessuna chiave, migrazione, CLI, rete o dipendenza nuova. Senza i moduli il link non compare.
+  - Dopo il collaudo in browser: niente taglio a 375 e 320 px, conteggi coerenti con i filtri, documento salvato senza link alla postazione (`T-048-22`); script del ritorno alla dashboard spostato in `impact_export` (`T-048-23`); lato osservato presente anche con i rami risolti dalla dashboard (`T-048-25`).
+  - Limiti noti e guida in `docs/impact-explorer.md`; prove in `docs/collaudi/SPEC-048-browser.md`.
+- **Correzione hub multi-repo (`T-048-26`) — CAMBIO INCOMPATIBILE**:
+  - In un hub con più repository in `REPOS`, `task.sh new-task` richiede ora `--repo <nome|hub>` (anche `--repo=<nome>`) e scrive `repo:` nel task. Senza l'indicazione il comando termina con errore non zero che elenca i repository dichiarati e `hub`, a monte: nessun file, nessun commit e nessun numero di task consumato (prima lasciava un task che `check` e il pre-commit rifiutavano a posteriori).
+  - Il valore è dedotto senza `--repo` quando `REPOS` dichiara un solo repository (il comando dice quale ha scelto) o quando la spec è `repo: hub` (il task resta dell'hub). `--repo` con nome non dichiarato, vuoto o senza valore, oppure in un progetto senza `REPOS`, fallisce con messaggio chiaro; senza `REPOS` nulla cambia.
+  - Migrazione: script e test che nei flussi hub con più repository aggiungevano `repo:` a mano dopo `new-task` vanno aggiornati passando `--repo`.
+- **Dashboard: riepilogo consumi chiudibile (`T-048-27`)**:
+  - Nel tab `Consumi` il «Riepilogo consumi» è un `<details class="consumption-summary">` nativo, compatto (chiuso) per impostazione predefinita, con riga di sintesi di token netti totali e numero di agenti/macchine; il contenuto resta nel DOM, completo e con testi escapati.
+  - Lo stato aperto/chiuso è salvato in `localStorage` da `/board.js` (con `try/catch`, quindi senza errori se lo storage è negato) e ripristinato anche dopo il ricaricamento automatico; nessuno script inline, CSP e altri tab invariati.
+- **Suite di test (`T-048-24`)**: `tests/test.sh` riallineata al motore corrente; la suite completa è verde (713 controlli, 0 falliti) e la verifica di blocco `T-048-21` è registrata sullo SHA di rilascio.
+- **Prototipo `tools/task-auto.sh`, separato dall'Explorer**:
+  - Lancia un brief con modelli gratuiti (`agy`, `grok`, `codex`) e verifica automatica; è arrivato con i commit `e28c9ba` e `6a0197f`. Resta nei sorgenti, non è collegato a `task.sh`, non è distribuito da `install.sh` né incluso in `dist/`.
+- **Manutenzione**:
+  - Rimossi dalla factory i riferimenti a progetti specifici, con la storia riscritta e gli SHA citati nei documenti riallineati; bytecode Python tolto dal repository ed escluso da `.gitignore`.
+
 ## 0.7.6
 
 - **Consumi subagenti Pi, modelli reali e chiarezza AI credits**:

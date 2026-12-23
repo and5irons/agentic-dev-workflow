@@ -6,8 +6,8 @@ status: done
 owner: andrea/worker-1@mac
 claimed_at: 2026-12-16T09:47Z
 branch: task/T-045-01-board-view-py-cambio-tab-istantaneo-clie
-delivered_commit: 7e07dfad63b1c5e2a9502070bbdf5e7db71fc377
-approved_commit: 7e07dfad63b1c5e2a9502070bbdf5e7db71fc377
+delivered_commit: d16687a1219e413045e0b625f78d77d4b7b5975c
+approved_commit: d16687a1219e413045e0b625f78d77d4b7b5975c
 review_round: 1
 criteria_format: ids
 depends_on: 
@@ -20,7 +20,7 @@ walden_feature:
 walden_task:
 created_at: 2026-12-16T09:46Z
 review_mode: report
-delivery_base: 66d316dbe89a6881fa9c0952e4255ae71b97fde8
+delivery_base: 1ef77915205ac8178ac5e6fc60e9ec132c357644
 model: gemini-4-neon
 tokens: 1853337
 review_report: reviews/T-045-01/round-1.json
@@ -58,6 +58,6 @@ Gate obbligatorio pre-implementazione: prima di scrivere codice o consumare toke
 ## Log
 - 2026-12-16T09:47Z — andrea/worker-1@mac — claim (era todo)
 - 2026-12-16T09:47Z — andrea/worker-1@mac — preflight ok
-- 2026-12-16T09:49Z — andrea/worker-1@mac — deliver 7e07dfad63b1c5e2a9502070bbdf5e7db71fc377 — owner andrea/worker-1@mac — Cambio tab client-side 0ms e Cache stale-while-revalidate — persona=andrea — membro=n/d — modello=gemini-4-neon — token=1853337
-- 2026-12-16T09:49Z — and5irons@andferriw2 — review approve 7e07dfad63b1c5e2a9502070bbdf5e7db71fc377 — giro 1 — revisore andrea/reviewer@mac — reviews/T-045-01/round-1.json — persona=andrea — membro=n/d — modello=gemini-4-neon
+- 2026-12-16T09:49Z — andrea/worker-1@mac — deliver d16687a1219e413045e0b625f78d77d4b7b5975c — owner andrea/worker-1@mac — Cambio tab client-side 0ms e Cache stale-while-revalidate — persona=andrea — membro=n/d — modello=gemini-4-neon — token=1853337
+- 2026-12-16T09:49Z — and5irons@andferriw2 — review approve d16687a1219e413045e0b625f78d77d4b7b5975c — giro 1 — revisore andrea/reviewer@mac — reviews/T-045-01/round-1.json — persona=andrea — membro=n/d — modello=gemini-4-neon
 - 2026-12-16T09:49Z — andrea/worker-1@mac — done

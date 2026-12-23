@@ -1,7 +1,7 @@
 {
   "task": "T-003-07",
   "round": 1,
-  "sha": "87956be71839df85381625ac77c8f4fa12e01499",
+  "sha": "ec0143c690b1a69db1491c9cd5ab7c777ed1507c",
   "reviewer": "andrea/revisore@cloud",
   "criteria": [
     {
@@ -22,7 +22,7 @@
     {
       "id": "AC-4",
       "outcome": "fallito",
-      "evidence": "categoria=test-broken-pipe. Worktree allo SHA 87956be (Linux, cloud): bash -n tests/test.sh ok; cmp tools/task.sh e tools/probes/*.sh con scaffold/common identici (task-herdr.sh differisce ma non è toccato dalla consegna, già così su develop). bash tests/test.sh ripetuto 3 volte: 500 ok, 1 fallito, sempre 'le metriche registrano i KO senza stimare il lavoro evitato' con 'retro: [Errno 32] Broken pipe'. Causa: con set -o pipefail il consumer python esce dopo next() senza leggere tutto lo stdout di `retro --metrics`, che riceve EPIPE. Prova: stessa suite con `rows = list(csv.DictReader(...))` → 501 ok, 0 falliti (le asserzioni sono vere). Correzione: consumare tutto l'input nel test. Il dato '501 ok' del log di consegna vale solo su macOS."
+      "evidence": "categoria=test-broken-pipe. Worktree allo SHA ec0143c (Linux, cloud): bash -n tests/test.sh ok; cmp tools/task.sh e tools/probes/*.sh con scaffold/common identici (task-herdr.sh differisce ma non è toccato dalla consegna, già così su develop). bash tests/test.sh ripetuto 3 volte: 500 ok, 1 fallito, sempre 'le metriche registrano i KO senza stimare il lavoro evitato' con 'retro: [Errno 32] Broken pipe'. Causa: con set -o pipefail il consumer python esce dopo next() senza leggere tutto lo stdout di `retro --metrics`, che riceve EPIPE. Prova: stessa suite con `rows = list(csv.DictReader(...))` → 501 ok, 0 falliti (le asserzioni sono vere). Correzione: consumare tutto l'input nel test. Il dato '501 ok' del log di consegna vale solo su macOS."
     }
   ],
   "verdict": "changes"

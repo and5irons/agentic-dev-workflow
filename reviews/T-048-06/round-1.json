@@ -1,0 +1,39 @@
+{
+  "task": "T-048-06",
+  "round": 1,
+  "sha": "9e61a5fe5272bbc8cca7de5b049ee93b51542fba",
+  "reviewer": "and5irons/reviewer04806@andferriw2",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "fallito",
+      "evidence": "Verificati HEAD del checkout separato, SPEC-048 frozen, dipendenza T-048-01 done e intervallo 067693ccf3857c6ef357e507c71147e21f69bd29..9e61a5fe5272bbc8cca7de5b049ee93b51542fba. Esaminati integralmente i tre file modificati, tools/impact_sources.py e i contratti di tools/task.sh. Replica del supervisore su git archive dello SHA consegnato, documentata in /tmp/review048.PADAcLjB/06/prove.txt: bash tests/test-impact-evidence.sh exit 0, AC-1 OK; cmp tools/impact_evidence.py scaffold/common/tools/impact_evidence.py exit 0. La fixture distingue correttamente i cinque ostacoli richiesti, ma non verifica lo SHA della PR: nella stessa fixture lo SHA esposto è quello della consegna anziché quello dell'integrazione. Inoltre il riconoscimento degli AC SDD accetta righe di prosa escluse dal motore autoritativo, potendo occultare AC realmente scoperti. Dettagli nei rilievi bloccanti. Modello effettivo: gpt-6.3-astra."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Replica del supervisore sul medesimo archivio temporaneo: bash tests/test-impact-evidence.sh exit 0, AC-2 OK; cmp tools/impact_evidence.py scaffold/common/tools/impact_evidence.py exit 0. Le prove in tests/test-impact-evidence.sh:102-161 verificano gate disattivato, distinzione statica/runtime/ignoto, conferma sullo SHA corretto o superato, validità del block-check separata dall'esito registrato, referti incoerenti o non leggibili, storico e timeout. Ispezionati _reader, _gates, _proof, _review e _block, oltre a impact_sources._git: la lettura usa oggetti Git alla revisione richiesta, senza eseguire configurazioni, comandi di workflow o prove registrate. La verifica integrata comune T-048-21 resta separata."
+    }
+  ],
+  "quality_findings": [
+    {
+      "severity": "blocking",
+      "category": "qualita",
+      "location": "tools/impact_evidence.py:286-295",
+      "evidence": "categoria=sha-integrazione-pr. check usa sha=delivered come default e le due emissioni pr non lo sostituiscono. La fixture tests/test-impact-evidence.sh:73-75 imposta delivered_commit=SHA e integration_commit=OLD, ma alla riga 97 controlla soltanto tasks: il fatto pr.pending restituisce SHA anziché OLD. tools/task.sh:7933-7949,7963-7965 pubblica invece il commit di integrazione, distinto dalla consegna approvata come dimostrato in tests/test.sh:3057-3063. Il collegamento fra PR e SHA richiesto da R4.AC1 risulta quindi errato anche nel percorso ordinario. Passare esplicitamente lo SHA validato di integration_commit per PR pendente e chiusa senza merge, senza ripiegare sulla consegna se manca, e aggiungere le relative asserzioni nella fixture e la correzione nella copia scaffold."
+    },
+    {
+      "severity": "blocking",
+      "category": "architettura",
+      "location": "tools/impact_evidence.py:98-123",
+      "evidence": "categoria=parsing-ac-sdd. _requirements rende facoltativo il marcatore di elenco, mentre validate-spec e trace lo richiedono in tools/task.sh:1329-1331,1896-1898. Un requirements.md con «- R1.AC1: requisito», «- R1.AC2: requisito scoperto» e una successiva nota di prosa «R1.AC1: chiarimento» produce gli ID R1.AC1, R1.AC2, R1.AC1. _coverage rileva il duplicato e ritorna una sola coverage unknown, perdendo l'ostacolo R1.AC2 missing, che il motore Taskflow identifica correttamente. Allineare il riconoscimento SDD alla grammatica autoritativa, mantenendo separato l'eventuale formato Walden, e aggiungere una regressione con una nota di prosa e un AC realmente scoperto in entrambe le copie."
+    },
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "tools/impact_evidence.py:310-317",
+      "evidence": "categoria=conferma-legacy. Il confronto obbligatorio approved != delivered rende sempre sconosciuta la conferma per i task storici con approved_commit valido ma senza delivered_commit, anche quando manual_test_commit coincide con approved_commit. tools/task.sh:4159-4163 documenta esplicitamente il formato 0.1.0 e _confirm_test_apply alle righe 7525-7534 ammette il caso approved senza consegna. Valutare una distinzione circoscritta ai task legacy compatibili, mantenendo rigoroso il confronto per il flusso moderno, con una fixture mirata."
+    }
+  ],
+  "verdict": "changes"
+}

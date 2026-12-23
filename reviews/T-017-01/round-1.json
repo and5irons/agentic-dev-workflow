@@ -1,7 +1,7 @@
 {
   "task": "T-017-01",
   "round": 1,
-  "sha": "212a2ed7379367de7e157c122c440136938d2c3c",
+  "sha": "275e2b9bb86ea951dd51fc1bc612493a210d55c5",
   "reviewer": "andrea/codex@mac",
   "criteria": [
     {
@@ -17,7 +17,7 @@
     {
       "id": "AC-3",
       "outcome": "passato",
-      "evidence": "Artefatti orchestratore sul commit 212a2ed7379367de7e157c122c440136938d2c3c: bash tools/task.sh check => '✓ Controlli superati.' (exit 0) e bash tests/test.sh => 'Risultato: 654 ok, 0 falliti' (exit 0), senza regressioni."
+      "evidence": "Artefatti orchestratore sul commit 275e2b9bb86ea951dd51fc1bc612493a210d55c5: bash tools/task.sh check => '✓ Controlli superati.' (exit 0) e bash tests/test.sh => 'Risultato: 654 ok, 0 falliti' (exit 0), senza regressioni."
     }
   ],
   "verdict": "approve"

@@ -1,13 +1,13 @@
 {
   "task": "T-010-04",
   "round": 1,
-  "sha": "bd9cd681cd9bb352ccdcd2a8724415b3f0c6090b",
+  "sha": "e74dbd955d1d053337e19725182aa3c1ce738915",
   "reviewer": "andrea/codex@mac",
   "criteria": [
     {
       "id": "AC-1",
       "outcome": "passato",
-      "evidence": "Base diff verificata: 72d4ea7d1733a31019eb05971066669a6cd63428..bd9cd681cd9bb352ccdcd2a8724415b3f0c6090b. Comandi eseguiti: `git diff --stat` (5 file toccati, tutti nella lista del task), `diff -u AGENTIC.md scaffold/common/AGENTIC.md` (exit 0), `bash tools/task.sh check` (exit 0, \"✓ Controlli superati.\"), verifica dedicata AC-1 su repo nuovo con `bash install.sh --ci none --agentic` (exit 0, \"AC-1 OK\"). Evidenza contenuto: `AGENTIC.md` righe 23-24 (assenza `docs/decisioni.md`/`docs/retrospettive/` e regola \"se mancano, saltali\") e riga 89 (\"se il file manca, crealo\"). Modello effettivo non disponibile (client: inlay-pi/Codex)."
+      "evidence": "Base diff verificata: 82201c6f2c997a828ecfe75ae7310613c84a1d4f..e74dbd955d1d053337e19725182aa3c1ce738915. Comandi eseguiti: `git diff --stat` (5 file toccati, tutti nella lista del task), `diff -u AGENTIC.md scaffold/common/AGENTIC.md` (exit 0), `bash tools/task.sh check` (exit 0, \"✓ Controlli superati.\"), verifica dedicata AC-1 su repo nuovo con `bash install.sh --ci none --agentic` (exit 0, \"AC-1 OK\"). Evidenza contenuto: `AGENTIC.md` righe 23-24 (assenza `docs/decisioni.md`/`docs/retrospettive/` e regola \"se mancano, saltali\") e riga 89 (\"se il file manca, crealo\"). Modello effettivo non disponibile (client: inlay-pi/Codex)."
     },
     {
       "id": "AC-2",

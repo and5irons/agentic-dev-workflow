@@ -1,13 +1,13 @@
 {
   "task": "T-015-01",
   "round": 2,
-  "sha": "249545c81814daef0cd6db7518bdf046693880af",
+  "sha": "eb80076e20a21706acd025eaf1a5df51ec363606",
   "reviewer": "andrea/revisore@cloud",
   "criteria": [
     {
       "id": "AC-1",
       "outcome": "passato",
-      "evidence": "Giro completo senza STATE_BRANCH con gli strumenti di origin/develop (0d1fab1) e con quelli di 249545c8, in remoti bare separati (/tmp/rv2s/f-dev-*, /tmp/rv2s/f-new-*). Classico: freeze, claim, spunte sul ramo del task, finish, claim, pause. Agentico: freeze, claim, worktree, submit, deliver, review, finish, claim. Output dei comandi, rc e dump dei rami remoti (messaggi, genitori, file per commit) identici a meno di SHA, ordine di commit con lo stesso timestamp e tools/clients.sh, che arriva da T-014-03 su develop. Senza STATE_BRANCH le spunte arrivano su develop con il merge di finish, come prima. Nel diff del giro 2 ogni ramo nuovo è dietro state_split, e la riga di brief non cambia senza copia temporanea. check senza STATE_BRANCH non stampa avvisi, nemmeno con .taskflow modificato."
+      "evidence": "Giro completo senza STATE_BRANCH con gli strumenti di origin/develop (2990adb) e con quelli di eb80076e, in remoti bare separati (/tmp/rv2s/f-dev-*, /tmp/rv2s/f-new-*). Classico: freeze, claim, spunte sul ramo del task, finish, claim, pause. Agentico: freeze, claim, worktree, submit, deliver, review, finish, claim. Output dei comandi, rc e dump dei rami remoti (messaggi, genitori, file per commit) identici a meno di SHA, ordine di commit con lo stesso timestamp e tools/clients.sh, che arriva da T-014-03 su develop. Senza STATE_BRANCH le spunte arrivano su develop con il merge di finish, come prima. Nel diff del giro 2 ogni ramo nuovo è dietro state_split, e la riga di brief non cambia senza copia temporanea. check senza STATE_BRANCH non stampa avvisi, nemmeno con .taskflow modificato."
     },
     {
       "id": "AC-2",
@@ -27,7 +27,7 @@
     {
       "id": "AC-5",
       "outcome": "passato",
-      "evidence": "bash tests/test.sh su 249545c8: 'Risultato: 640 ok, 0 falliti', exit 0, 3m07s, nessun FAIL (log /tmp/rev-T-015-01-r2-test-29853.log). I test nuovi coprono il rifiuto di finish nel classico, check verde dopo le spunte sul ramo di stato, l'avviso su .taskflow, BRANCHES=0, freeze futura e il clone superficiale. tools/task.sh e tools/board-view.py sono identici a scaffold/common/tools (cmp). Il diff 90ed7aa5..249545c8 tocca solo scaffold/common/tools/task.sh, tools/task.sh e tests/test.sh, tutti in 'File toccati'. Il merge con origin/develop è pulito (merge-tree). freeze SPEC-002 --target futura rifiuta prima di toccare la spec: git status vuoto, HEAD invariato, target e status non cambiati. Il rifiuto vale anche con target: futura già nel front matter."
+      "evidence": "bash tests/test.sh su eb80076e: 'Risultato: 640 ok, 0 falliti', exit 0, 3m07s, nessun FAIL (log /tmp/rev-T-015-01-r2-test-29853.log). I test nuovi coprono il rifiuto di finish nel classico, check verde dopo le spunte sul ramo di stato, l'avviso su .taskflow, BRANCHES=0, freeze futura e il clone superficiale. tools/task.sh e tools/board-view.py sono identici a scaffold/common/tools (cmp). Il diff 89475955..eb80076e tocca solo scaffold/common/tools/task.sh, tools/task.sh e tests/test.sh, tutti in 'File toccati'. Il merge con origin/develop è pulito (merge-tree). freeze SPEC-002 --target futura rifiuta prima di toccare la spec: git status vuoto, HEAD invariato, target e status non cambiati. Il rifiuto vale anche con target: futura già nel front matter."
     }
   ],
   "verdict": "approve"

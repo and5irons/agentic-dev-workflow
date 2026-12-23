@@ -10,10 +10,10 @@ depends_on: T-014-01,T-014-02
 level: forte
 requires:
 created_at: 2026-12-09T07:57Z
-approved_commit: 7875579d12c6d4b9f2f9776ba2b7d0fdf76d45dd
+approved_commit: 001612fe4a4b9d1be3d08a0a22b2ec2d8aeb647f
 review_mode: report
-delivered_commit: 7875579d12c6d4b9f2f9776ba2b7d0fdf76d45dd
-delivery_base: 92fa14724e999a6cf0467e40655d20352dbabf5d
+delivered_commit: 001612fe4a4b9d1be3d08a0a22b2ec2d8aeb647f
+delivery_base: 4b1e1c281ecdd88e945755e38c69deadcde0e47b
 review_round: 2
 review_report: reviews/T-014-03/round-2.json
 ---
@@ -55,11 +55,11 @@ I client si leggono da una mappa estendibile dal progetto e la guida spiega come
 ## Log
 - 2026-12-09T11:21Z — andrea/haiku3@cloud — claim (era todo)
 - 2026-12-09T11:22Z — andrea/haiku3@cloud — preflight ok
-- 2026-12-09T11:34Z — andrea/orchestratore@cloud — deliver d8a5cba1872b26f15f395c7b5b46f29ce1b34d7d — owner andrea/haiku3@cloud — mappa client e guida all'adozione, 625 verdi — persona=andrea — membro=n/d — modello=haiku
-- 2026-12-09T11:38Z — andrea/orchestratore@cloud — review changes d8a5cba1872b26f15f395c7b5b46f29ce1b34d7d — giro 1 — revisore andrea/revisore@cloud — reviews/T-014-03/round-1.json — persona=andrea — membro=n/d — modello=sonnet
-- 2026-12-09T11:38Z — andrea/orchestratore@cloud — risalita livello: base → forte dopo review changes dello SHA d8a5cba1872b26f15f395c7b5b46f29ce1b34d7d
+- 2026-12-09T11:34Z — andrea/orchestratore@cloud — deliver e24cb0ae707bf3f3fe1e816ba311572c0c66b1db — owner andrea/haiku3@cloud — mappa client e guida all'adozione, 625 verdi — persona=andrea — membro=n/d — modello=haiku
+- 2026-12-09T11:38Z — andrea/orchestratore@cloud — review changes e24cb0ae707bf3f3fe1e816ba311572c0c66b1db — giro 1 — revisore andrea/revisore@cloud — reviews/T-014-03/round-1.json — persona=andrea — membro=n/d — modello=sonnet
+- 2026-12-09T11:38Z — andrea/orchestratore@cloud — risalita livello: base → forte dopo review changes dello SHA e24cb0ae707bf3f3fe1e816ba311572c0c66b1db
 - 2026-12-09T11:38Z — andrea/haiku3@cloud — claim (era changes-requested)
 - 2026-12-09T11:38Z — andrea/haiku3@cloud — preflight ok
-- 2026-12-09T11:48Z — andrea/orchestratore@cloud — deliver 7875579d12c6d4b9f2f9776ba2b7d0fdf76d45dd — owner andrea/haiku3@cloud — giro 2: guida corretta, README, test, 627 verdi — persona=andrea — membro=n/d — modello=haiku
-- 2026-12-09T11:52Z — andrea/orchestratore@cloud — review approve 7875579d12c6d4b9f2f9776ba2b7d0fdf76d45dd — giro 2 — revisore andrea/revisore@cloud — reviews/T-014-03/round-2.json — persona=andrea — membro=n/d — modello=sonnet
+- 2026-12-09T11:48Z — andrea/orchestratore@cloud — deliver 001612fe4a4b9d1be3d08a0a22b2ec2d8aeb647f — owner andrea/haiku3@cloud — giro 2: guida corretta, README, test, 627 verdi — persona=andrea — membro=n/d — modello=haiku
+- 2026-12-09T11:52Z — andrea/orchestratore@cloud — review approve 001612fe4a4b9d1be3d08a0a22b2ec2d8aeb647f — giro 2 — revisore andrea/revisore@cloud — reviews/T-014-03/round-2.json — persona=andrea — membro=n/d — modello=sonnet
 - 2026-12-09T11:55Z — andrea/orchestratore@cloud — done

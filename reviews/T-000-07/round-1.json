@@ -1,13 +1,13 @@
 {
  "task": "T-000-07",
  "round": 1,
- "sha": "f0c87dc168b73fdcb0f23a1f38d675288cc6c83e",
+ "sha": "d2fcbc7f918be25d6b64de0bd214aff8180067ba",
  "reviewer": "andrea/revisore@cloud",
  "criteria": [
   {
    "id": "AC-1",
    "outcome": "passato",
-   "evidence": "Worktree separata a f0c87dc (Linux, bash 5.2). tests/test-herdr.sh (rc 0) confronta byte per byte gli argomenti per codex/claude/cursor/grok: Herdr riceve 'workspace create --cwd <checkout con spazio> --label reviewer --no-focus --env TASKFLOW_ME=...', 'agent start --kind K --pane w1:p1 -- <flag> <modello>' e 'agent prompt reviewer <brief>' con il brief identico (righe finali incluse); con --direct il client parte con cwd = checkout, stesso TASKFLOW_ME e argomenti '<flag> <modello> -- <brief>'. Prova mia: con --direct e PATH senza jq ne herdr il client parte (rc 0); in modalita Herdr senza jq il launcher si ferma prima di creare il workspace. AGENTIC.md descrive shell, Herdr e IDE con lo stesso checkout e brief. Sintassi Herdr coerente con https://herdr.dev/tui/docs/cli-reference/ (workspace create --cwd/--label/--no-focus/--env, .result.root_pane.pane_id, agent start ... [-- <agent-args>]). Rischio non verificabile qui: nessun client reale avviato in modalita diretta; la prova reale del worker con Herdr 0.9.5 si e fermata a agent_not_ready, quindi l'instradamento del brief su Herdr reale resta da confermare nel pilota (come da Note)."
+   "evidence": "Worktree separata a d2fcbc7 (Linux, bash 5.2). tests/test-herdr.sh (rc 0) confronta byte per byte gli argomenti per codex/claude/cursor/grok: Herdr riceve 'workspace create --cwd <checkout con spazio> --label reviewer --no-focus --env TASKFLOW_ME=...', 'agent start --kind K --pane w1:p1 -- <flag> <modello>' e 'agent prompt reviewer <brief>' con il brief identico (righe finali incluse); con --direct il client parte con cwd = checkout, stesso TASKFLOW_ME e argomenti '<flag> <modello> -- <brief>'. Prova mia: con --direct e PATH senza jq ne herdr il client parte (rc 0); in modalita Herdr senza jq il launcher si ferma prima di creare il workspace. AGENTIC.md descrive shell, Herdr e IDE con lo stesso checkout e brief. Sintassi Herdr coerente con https://herdr.dev/tui/docs/cli-reference/ (workspace create --cwd/--label/--no-focus/--env, .result.root_pane.pane_id, agent start ... [-- <agent-args>]). Rischio non verificabile qui: nessun client reale avviato in modalita diretta; la prova reale del worker con Herdr 0.9.5 si e fermata a agent_not_ready, quindi l'instradamento del brief su Herdr reale resta da confermare nel pilota (come da Note)."
   },
   {
    "id": "AC-2",

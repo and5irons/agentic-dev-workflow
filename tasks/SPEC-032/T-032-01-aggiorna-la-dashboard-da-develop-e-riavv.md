@@ -6,8 +6,8 @@ status: done
 owner: gentili76/pi@mac
 claimed_at: 2026-12-10T15:44Z
 branch: task/T-032-01-aggiorna-la-dashboard-da-develop-e-riavv
-delivered_commit: ce30407503ff76fa58a2ee723600808ff83bd236
-approved_commit: ce30407503ff76fa58a2ee723600808ff83bd236
+delivered_commit: d0d7bff09e174a51e317495871a85f13e7b14482
+approved_commit: d0d7bff09e174a51e317495871a85f13e7b14482
 review_round: 1
 criteria_format: ids
 depends_on:
@@ -18,7 +18,7 @@ external_spec:
 external_id:
 created_at: 2026-12-10T15:42Z
 review_mode: report
-delivery_base: b9d7c7e01b6c8ba1ba2b1378b1b08b45ecf10382
+delivery_base: dc61b836c6a4f88800c5ae41a767ac2fc8a179d0
 review_report: reviews/T-032-01/round-1.json
 ---
 
@@ -51,6 +51,6 @@ Git, Bash e Python 3, con porta loopback e repository temporanei per le prove.
 ## Log
 - 2026-12-10T15:44Z — gentili76/pi@mac — claim (era todo)
 - 2026-12-10T15:45Z — gentili76/pi@mac — preflight ok
-- 2026-12-10T15:52Z — gentili76/pi@mac — deliver ce30407503ff76fa58a2ee723600808ff83bd236 — owner gentili76/pi@mac — Passati test-board-restart.sh (refresh, pull e cambio versione, concorrenza, mantenimento del servizio dopo errore), test-board-develop-sync.sh e task.sh check dopo il riallineamento. — persona=gentili76 — membro=n/d — modello=n/d
-- 2026-12-10T15:53Z — gentili76/pi-review@mac — review approve ce30407503ff76fa58a2ee723600808ff83bd236 — giro 1 — revisore gentili76/pi-review@mac — reviews/T-032-01/round-1.json — persona=gentili76 — membro=n/d — modello=n/d
+- 2026-12-10T15:52Z — gentili76/pi@mac — deliver d0d7bff09e174a51e317495871a85f13e7b14482 — owner gentili76/pi@mac — Passati test-board-restart.sh (refresh, pull e cambio versione, concorrenza, mantenimento del servizio dopo errore), test-board-develop-sync.sh e task.sh check dopo il riallineamento. — persona=gentili76 — membro=n/d — modello=n/d
+- 2026-12-10T15:53Z — gentili76/pi-review@mac — review approve d0d7bff09e174a51e317495871a85f13e7b14482 — giro 1 — revisore gentili76/pi-review@mac — reviews/T-032-01/round-1.json — persona=gentili76 — membro=n/d — modello=n/d
 - 2026-12-10T15:54Z — gentili76/pi@mac — done

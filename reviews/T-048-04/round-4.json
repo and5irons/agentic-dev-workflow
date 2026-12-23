@@ -1,0 +1,20 @@
+{
+  "task": "T-048-04",
+  "round": 4,
+  "sha": "cf095451feed351edc2371c43ee1d2ececa0761c",
+  "reviewer": "and5irons/reviewer04804r4@andferriw2",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Verificati HEAD, SPEC-048 congelata (R3.AC2), range.diff dalla base 83d3df741d4f9e10fbade369e127c007f51cf834, fix.diff, i tre file modificati integrali e gli helper impact_diff e impact_sources. Replica del supervisore su git archive dello SHA: bash tests/test-impact-symbols.sh, exit 0; cmp tools/impact_symbols.py scaffold/common/tools/impact_symbols.py, exit 0. Le fixture verificano Python, Kotlin, Swift e Java, più dichiarazioni, identità qualificate, omonimi, rinomine ed estremi vuoti; subtotali integrati: 32 aggiunte, 4 modifiche, 6 invariate, 14 eliminazioni e 5 rinomine (tests/test-impact-symbols.sh:135-177). Chiuso il rilievo del giro 3: tools/impact_symbols.py:87-93,170-174 verifica il confine del nome nel sorgente per tutti e tre i linguaggi con parentesi graffe, conservando i separatori specifici. Entrambe le chiamate Swift _braces con Cafe+U+0301+Bar/Baz nella replica restituiscono SourceError esplicito, senza attribuire modifiche al prefisso Cafe. Modello: gpt-6.3-astra."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Replica del supervisore su git archive: bash tests/test-impact-symbols.sh e cmp tools/impact_symbols.py scaffold/common/tools/impact_symbols.py entrambi con exit 0. Confermate tre configurazioni distinte per repository e percorso, con rinomina JSON tracciata, deduplicazione per stadio e nessuna lettura dei valori mediante read_blob (tools/impact_symbols.py:37-49,233-244,259-263; tests/test-impact-symbols.sh:127-132,179-207). Le regressioni sugli identificatori non supportati verificano assenza di fatti di classe, limite motivato con qualità unavailable e subtotale modified pari a None anziché zero (tests/test-impact-symbols.sh:76-89,160-167,188-200). Confermata la separazione fra zero dimostrato e indisponibilità per stadio, sintassi non supportata, budget esaurito e fonti mancanti (tests/test-impact-symbols.sh:208-224). Il riconoscimento conservativo è coerente con il design congelato. La verifica integrata T-048-21 resta separata."
+    }
+  ],
+  "quality_findings": [],
+  "verdict": "approve"
+}

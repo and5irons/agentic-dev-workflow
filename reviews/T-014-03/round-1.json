@@ -1,7 +1,7 @@
 {
   "task": "T-014-03",
   "round": 1,
-  "sha": "d8a5cba1872b26f15f395c7b5b46f29ce1b34d7d",
+  "sha": "e24cb0ae707bf3f3fe1e816ba311572c0c66b1db",
   "reviewer": "andrea/revisore@cloud",
   "criteria": [
     {"id": "AC-1", "outcome": "passato", "evidence": "Confronto prima/dopo (task-herdr.sh di origin/develop contro quello del commit, con CLI simulate claude, codex, cursor-agent, grok e herdr simulato): per 4 client x con/senza --model x 3 prompt (nessuno, normale, che inizia con '-') in modo --direct e in modo Herdr gli argomenti dei comandi sono byte per byte identici (diff vuoto su 100 e 88 righe); ripiego cursor-agent -> agent invariato. Cambiano solo i testi di usage e dell'errore per client sconosciuto (ora indicano clients.local.sh). tools/clients.sh definisce comando, flag, modo prompt (arg) e ripiego dei 4 client; test-herdr.sh li asserisce."},

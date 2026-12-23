@@ -12,7 +12,7 @@ lane_branch:
 
 # SPEC-037 — Dashboard v0.6: configurazione rami per-repo da UI e stato Knowledge Graph (Graphify)
 
-Origine: evolutive pianificate per la **v0.6.0** (dopo il primo giro reale di `v0.5.0` su un ecosistema multi-repo come un progetto multi-repo). Si appoggia direttamente a `SPEC-035` (rami permanenti per-repo + backport) e `SPEC-036` (dialog ampio + azioni asincrone CSRF-safe).
+Origine: evolutive pianificate per la **v0.6.0** (dopo il primo giro reale di `v0.5.0` su un ecosistema multi-repo). Si appoggia direttamente a `SPEC-035` (rami permanenti per-repo + backport) e `SPEC-036` (dialog ampio + azioni asincrone CSRF-safe).
 
 ## 1. Requisito funzionale
 

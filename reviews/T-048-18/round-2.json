@@ -1,0 +1,45 @@
+{
+  "task": "T-048-18",
+  "round": 2,
+  "sha": "624a5a33a4b0394085726230c8f8e14fa8f727d1",
+  "reviewer": "revisore-indipendente/claude-opus-5-6",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "fallito",
+      "evidence": "I due blocking del giro 1 sono RISOLTI, provato a runtime: progetto sintetico in /tmp/rev18, board-view.py --readonly --no-auto-graphify --port 4791; dopo l'apertura della home, `curl -fsS -o impatto.html .../impact?project=0&spec=SPEC-000` -> 200, 48958 byte, nessun <a> verso la dashboard ne nav.ie-back (il testo compare solo dentro lo script); DOM reso da Chrome headless via http: link presente; stesso file riaperto da file:// a server spento: link assente. Coerente con impact_page_html e con sez. 2, 7 e 10. Esempio di sez. 8 rieseguito con l'harness del collaudo: le righe della tabella della guida corrispondono. FALLITO sulla distinzione config/classi: sez. 4 (riga 74) porta YAML come esempio di configurazione riconosciuta, ma il codice riconosce solo .json. Stessa fixture con config/settings.yaml al posto di config/settings.json: Totali alpha/configurazione = 0 file previsti e 0 osservati (con JSON: 1 e 1), nessuna riga 'configurazione', totale classi 'parziale: file non classificabile'. Difetto gia presente nella consegna del giro 1 e non rilevato allora. Modello: claude-opus-5-6."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Procedura di sez. 9 eseguita su progetto sintetico con flusso installato, spec congelata, task chiuso e un file non tracciato: strumenti da git archive dello SHA in cartella separata, cp -a, snap() della guida, chmod -R a-w, server --readonly: home 200 con link a /impact, /impact 200, POST 405; server fermato, permessi ripristinati, `diff prima.txt dopo.txt` vuoto. Limite della prova: ambiente eseguito senza isolamento di rete dedicato; il progetto non ha remoti. Isolamento, confronto prima/dopo, limiti e 'non eseguito' se manca l'accesso sono descritti. Nessun riferimento a progetti specifici: grep mirato senza riscontri e lettura integrale della guida. `git diff --check 96d9012 624a5a3` codice 0; perimetro: solo README.md e docs/impact-explorer.md."
+    }
+  ],
+  "quality_findings": [
+    {
+      "severity": "blocking",
+      "category": "qualita",
+      "location": "docs/impact-explorer.md:74",
+      "evidence": "categoria=guida-non-veritiera. 'per esempio file JSON o YAML di impostazioni' e falso: tools/impact_symbols.py:1 e 234-259 e tools/impact_snapshot.py:209 riconoscono come configurazione solo il suffisso .json. A runtime un .yaml previsto e consegnato da 0 configurazioni: chi segue la guida leggerebbe quello zero come 'nessuna configurazione toccata'. Correzione: dichiarare solo .json (anche maiuscolo), dire che YAML e altri formati restano file e non entrano nel totale configurazioni, e aggiungerlo ai limiti di sez. 10."
+    },
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "docs/impact-explorer.md:118",
+      "evidence": "categoria=prerequisito-mancante. Il comando curl, lanciato a postazione appena avviata senza aver aperto la dashboard, fallisce con 503 (curl rc=22), anche dopo 6 s di attesa: la cache si popola aprendo la home (_serve_impact, cache.value None). Dopo GET / funziona. Precisare 'dopo aver aperto la dashboard'; anche riga 31 ('lascia che la postazione completi la prima lettura e riprova') va allineata al messaggio reale 'apri la dashboard, poi riprova'."
+    },
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "docs/impact-explorer.md:95",
+      "evidence": "categoria=dicitura-ambigua. Rilievo facoltativo del giro 1 ancora aperto: in impact_scene.py:37 '?' e anche il glifo dello stato 'non confrontabile'; precisare 'nel badge di criticita'."
+    },
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "tasks/SPEC-048/T-048-18-guida-operativa-e-piano-post-release.md (sezione Verifica)",
+      "evidence": "categoria=verifica-task-errata. docs/collaudi/SPEC-048-procedura.md non esiste ed e fuori perimetro: difetto noto del testo del task, non del diff."
+    }
+  ],
+  "verdict": "changes"
+}

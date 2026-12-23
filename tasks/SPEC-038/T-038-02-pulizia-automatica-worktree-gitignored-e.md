@@ -6,8 +6,8 @@ status: done
 owner: andrea/worker-1@mac
 claimed_at: 2026-12-11T15:18Z
 branch: task/T-038-02-pulizia-automatica-worktree-gitignored-e
-delivered_commit: c3f2cff575111dce4e11d84159e7aa27f99c4434
-approved_commit: c3f2cff575111dce4e11d84159e7aa27f99c4434
+delivered_commit: 3daa7a825fc69b53e989a82da88a910be9ce18eb
+approved_commit: 3daa7a825fc69b53e989a82da88a910be9ce18eb
 review_round: 1
 criteria_format: ids
 depends_on: T-038-01
@@ -17,7 +17,7 @@ external_spec:
 external_id:
 created_at: 2026-12-11T14:26Z
 review_mode: report
-delivery_base: fb94669cf3b9b65cdc53e17ef4e1295befa24510
+delivery_base: f92f330548bee14efe845e42ab7eeb5f7413962b
 review_report: reviews/T-038-02/round-1.json
 ---
 
@@ -48,6 +48,6 @@ Solo git, bash e python3.
 ## Log
 - 2026-12-11T15:18Z — andrea/worker-1@mac — claim (era todo)
 - 2026-12-11T15:18Z — andrea/worker-1@mac — preflight ok
-- 2026-12-11T15:33Z — andrea/orchestratore@mac — deliver c3f2cff575111dce4e11d84159e7aa27f99c4434 — owner andrea/worker-1@mac — test-worktree-branch-cleanup.sh (55 ok) e test-prune-branches.sh (40 ok) ok — persona=andrea — membro=n/d — modello=n/d
-- 2026-12-11T15:36Z — andrea/orchestratore@mac — review approve c3f2cff575111dce4e11d84159e7aa27f99c4434 — giro 1 — revisore andrea/revisore@mac — reviews/T-038-02/round-1.json — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-11T15:33Z — andrea/orchestratore@mac — deliver 3daa7a825fc69b53e989a82da88a910be9ce18eb — owner andrea/worker-1@mac — test-worktree-branch-cleanup.sh (55 ok) e test-prune-branches.sh (40 ok) ok — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-11T15:36Z — andrea/orchestratore@mac — review approve 3daa7a825fc69b53e989a82da88a910be9ce18eb — giro 1 — revisore andrea/revisore@mac — reviews/T-038-02/round-1.json — persona=andrea — membro=n/d — modello=n/d
 - 2026-12-11T15:36Z — andrea/worker-1@mac — done

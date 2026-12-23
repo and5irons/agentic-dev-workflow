@@ -6,8 +6,8 @@ status: done
 owner: andrea/worker-1@mac
 claimed_at: 2026-12-16T08:08Z
 branch: task/T-043-04-allineamento-scaffold-rigenerazione-skil
-delivered_commit: c77a7b40fdd1e492c78db5355f22660877e40be3
-approved_commit: c77a7b40fdd1e492c78db5355f22660877e40be3
+delivered_commit: 3d57b5d47f97a5903d4b759e48d1786cd39b7459
+approved_commit: 3d57b5d47f97a5903d4b759e48d1786cd39b7459
 review_round: 1
 criteria_format: ids
 depends_on: T-043-03
@@ -20,7 +20,7 @@ walden_feature:
 walden_task:
 created_at: 2026-12-16T07:53Z
 review_mode: report
-delivery_base: 386446257782a93be708209053e74e0be3e3dbca
+delivery_base: 07020467db2a6048da7905bc68180b1746e53695
 review_report: reviews/T-043-04/round-1.json
 ---
 
@@ -57,6 +57,6 @@ Gate obbligatorio pre-implementazione: prima di scrivere codice o consumare toke
 ## Log
 - 2026-12-16T08:08Z — andrea/worker-1@mac — claim (era todo)
 - 2026-12-16T08:08Z — andrea/worker-1@mac — preflight ok
-- 2026-12-16T08:21Z — andrea/worker-1@mac — deliver c77a7b40fdd1e492c78db5355f22660877e40be3 — owner andrea/worker-1@mac — Autonomia post-claim, allineamento scaffold, dist/SKILL.single.md e preparazione 0.7.1 — persona=andrea — membro=n/d — modello=n/d
-- 2026-12-16T08:21Z — and5irons@andferriw2 — review approve c77a7b40fdd1e492c78db5355f22660877e40be3 — giro 1 — revisore andrea/reviewer@mac — reviews/T-043-04/round-1.json — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-16T08:21Z — andrea/worker-1@mac — deliver 3d57b5d47f97a5903d4b759e48d1786cd39b7459 — owner andrea/worker-1@mac — Autonomia post-claim, allineamento scaffold, dist/SKILL.single.md e preparazione 0.7.1 — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-16T08:21Z — and5irons@andferriw2 — review approve 3d57b5d47f97a5903d4b759e48d1786cd39b7459 — giro 1 — revisore andrea/reviewer@mac — reviews/T-043-04/round-1.json — persona=andrea — membro=n/d — modello=n/d
 - 2026-12-16T08:21Z — andrea/worker-1@mac — done

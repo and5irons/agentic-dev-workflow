@@ -227,17 +227,14 @@ CFG
   # - T-000-01: android (ha BRANCH_RELEASE_android=release) -> nessun avviso
   # - T-000-02: ios (senza BRANCH_RELEASE_ios e senza base_branch:) -> avviso guidato
   # - T-000-03: ios (senza BRANCH_RELEASE_ios ma CON base_branch:/merge_into: espliciti) -> nessun avviso
-  bash tools/task.sh new-spec "Hotfix un progetto multi-repo" --type hotfix >/dev/null
-  bash tools/task.sh new-task SPEC-000 "Fix Android" >/dev/null
-  bash tools/task.sh new-task SPEC-000 "Fix iOS senza release" >/dev/null
-  bash tools/task.sh new-task SPEC-000 "Fix iOS con override" >/dev/null
+  bash tools/task.sh new-spec "Hotfix esempio" --type hotfix >/dev/null
+  bash tools/task.sh new-task SPEC-000 "Fix Android" --repo android >/dev/null
+  bash tools/task.sh new-task SPEC-000 "Fix iOS senza release" --repo ios >/dev/null
+  bash tools/task.sh new-task SPEC-000 "Fix iOS con override" --repo ios >/dev/null
 
   t_and=(tasks/SPEC-000/T-000-01-*.md)
   t_ios_warn=(tasks/SPEC-000/T-000-02-*.md)
   t_ios_ovr=(tasks/SPEC-000/T-000-03-*.md)
-  add_fm_line "${t_and[0]}" 'repo: android'
-  add_fm_line "${t_ios_warn[0]}" 'repo: ios'
-  add_fm_line "${t_ios_ovr[0]}" 'repo: ios'
   add_fm_line "${t_ios_ovr[0]}" 'base_branch: hotfix-ios'
   add_fm_line "${t_ios_ovr[0]}" 'merge_into: hotfix-ios, develop'
 

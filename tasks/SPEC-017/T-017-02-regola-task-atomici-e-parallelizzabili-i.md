@@ -9,10 +9,10 @@ claimed_at: 2026-12-10T08:14Z
 branch: task/T-017-02-regola-task-atomici-e-parallelizzabili-i
 depends_on:
 created_at: 2026-12-10T08:12Z
-approved_commit: ce2bb47d95d8e1027e81e3221bc91d0de9cf94ea
+approved_commit: 3cd09e47e1470b6f1b3372d6bc00737f6087e29c
 review_mode: report
-delivered_commit: ce2bb47d95d8e1027e81e3221bc91d0de9cf94ea
-delivery_base: 575bf082973184af83cc282606e64a1750143935
+delivered_commit: 3cd09e47e1470b6f1b3372d6bc00737f6087e29c
+delivery_base: f45dc24a2b656dec030adc6eca9f7f62970111a0
 review_round: 1
 review_report: reviews/T-017-02/round-1.json
 ---
@@ -39,6 +39,6 @@ Task completamente disgiunto da `tools/task.sh`: lavorabile in parallelo a quals
 ## Log
 - 2026-12-10T08:14Z — andrea/sonnet2@mac — claim (era todo)
 - 2026-12-10T08:14Z — andrea/sonnet2@mac — preflight ok
-- 2026-12-10T08:26Z — andrea/orchestratore@mac — deliver ce2bb47d95d8e1027e81e3221bc91d0de9cf94ea — owner andrea/sonnet2@mac — WORKFLOW.md + _TEMPLATE.md radice e scaffold allineati; task.sh check ok; tests/test.sh 654 ok 0 fail — persona=andrea — membro=n/d — modello=github-copilot/claude-sonnet-5.5
-- 2026-12-10T08:29Z — andrea/sonnet2@mac — review approve ce2bb47d95d8e1027e81e3221bc91d0de9cf94ea — giro 1 — revisore andrea/codex@mac — reviews/T-017-02/round-1.json — persona=andrea — membro=n/d — modello=github-copilot/gpt-5.3-codex
-- 2026-12-10T08:31Z — andrea/orchestratore@mac — finish (merge 14bb042 dal ramo base perché tocca tasks/_TEMPLATE.md)
+- 2026-12-10T08:26Z — andrea/orchestratore@mac — deliver 3cd09e47e1470b6f1b3372d6bc00737f6087e29c — owner andrea/sonnet2@mac — WORKFLOW.md + _TEMPLATE.md radice e scaffold allineati; task.sh check ok; tests/test.sh 654 ok 0 fail — persona=andrea — membro=n/d — modello=github-copilot/claude-sonnet-5.5
+- 2026-12-10T08:29Z — andrea/sonnet2@mac — review approve 3cd09e47e1470b6f1b3372d6bc00737f6087e29c — giro 1 — revisore andrea/codex@mac — reviews/T-017-02/round-1.json — persona=andrea — membro=n/d — modello=github-copilot/gpt-5.3-codex
+- 2026-12-10T08:31Z — andrea/orchestratore@mac — finish (merge acab46a dal ramo base perché tocca tasks/_TEMPLATE.md)

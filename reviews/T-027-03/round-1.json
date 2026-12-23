@@ -1,7 +1,7 @@
 {
   "task": "T-027-03",
   "round": 1,
-  "sha": "06f7d0cea515464087bc02f5d0b09dbf2dc4d394",
+  "sha": "7217e7383b22c6033d6f87ce80f2dbe64438d8bf",
   "reviewer": "andrea/codex@mac",
   "criteria": [
     {
@@ -17,7 +17,7 @@
     {
       "id": "AC-3",
       "outcome": "passato",
-      "evidence": "Artefatti orchestratore sullo SHA `06f7d0c...`: `bash -n tools/init-wizard.sh` exit 0; `bash tests/test-init-wizard.sh` exit 0 con messaggio OK comprensivo dei nuovi casi rami permanenti/politica fix; `bash tools/task.sh check` exit 0 (`✓ Controlli superati.`)."
+      "evidence": "Artefatti orchestratore sullo SHA `7217e73...`: `bash -n tools/init-wizard.sh` exit 0; `bash tests/test-init-wizard.sh` exit 0 con messaggio OK comprensivo dei nuovi casi rami permanenti/politica fix; `bash tools/task.sh check` exit 0 (`✓ Controlli superati.`)."
     }
   ],
   "verdict": "approve"

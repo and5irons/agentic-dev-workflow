@@ -8,8 +8,8 @@ estimate: 15m
 owner: andrea/sonnet@mac
 claimed_at: 2026-12-10T10:51Z
 branch: task/T-019-01-esporre-completed-at-in-board-json-e-ord
-delivered_commit: 242a3857ad3c958c25155392c7a959c2b99e0287
-approved_commit: 242a3857ad3c958c25155392c7a959c2b99e0287
+delivered_commit: 0a85a99692b78d24e55d6cc3aab2dc38d3e364bd
+approved_commit: 0a85a99692b78d24e55d6cc3aab2dc38d3e364bd
 review_round: 1
 criteria_format: ids
 depends_on: T-018-02
@@ -18,7 +18,7 @@ external_spec:
 external_id:
 created_at: 2026-12-10T10:09Z
 review_mode: report
-delivery_base: fe9fd4203383bae0a370d1e4a95708a60d889ca0
+delivery_base: dde8432ef2c6cc5a6d123c13e58ddb6a30450eac
 review_report: reviews/T-019-01/round-1.json
 ---
 
@@ -45,6 +45,6 @@ Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri 
 ## Log
 - 2026-12-10T10:51Z — andrea/sonnet@mac — claim (era todo)
 - 2026-12-10T10:52Z — andrea/sonnet@mac — preflight ok
-- 2026-12-10T11:23Z — andrea/orchestratore@mac — deliver 242a3857ad3c958c25155392c7a959c2b99e0287 — owner andrea/sonnet@mac — completed_at in board --json + ordinamento fatti dal più recente in board-view.py; test-board-done-order + test-board-estimate + check ok — persona=andrea — membro=n/d — modello=github-copilot/claude-sonnet-5.5
-- 2026-12-10T12:05Z — valerio/revisore@mac — review approve 242a3857ad3c958c25155392c7a959c2b99e0287 — giro 1 — revisore valerio/revisore@mac — reviews/T-019-01/round-1.json — persona=valerio — membro=n/d — modello=n/d
+- 2026-12-10T11:23Z — andrea/orchestratore@mac — deliver 0a85a99692b78d24e55d6cc3aab2dc38d3e364bd — owner andrea/sonnet@mac — completed_at in board --json + ordinamento fatti dal più recente in board-view.py; test-board-done-order + test-board-estimate + check ok — persona=andrea — membro=n/d — modello=github-copilot/claude-sonnet-5.5
+- 2026-12-10T12:05Z — valerio/revisore@mac — review approve 0a85a99692b78d24e55d6cc3aab2dc38d3e364bd — giro 1 — revisore valerio/revisore@mac — reviews/T-019-01/round-1.json — persona=valerio — membro=n/d — modello=n/d
 - 2026-12-10T13:48Z — andrea/sonnet@mac — done

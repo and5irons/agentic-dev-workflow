@@ -1,13 +1,13 @@
 {
   "task": "T-003-07",
   "round": 2,
-  "sha": "1af6ea8919bb138769a5b9ad17307bb083bd9603",
+  "sha": "e1ff47feedf889fa7f9e38af03620d9c0b4e1acd",
   "reviewer": "andrea/revisore@cloud",
   "criteria": [
     {
       "id": "AC-1",
       "outcome": "passato",
-      "evidence": "categoria=collaudo-reale. Clone isolato allo SHA 1af6ea8 (merge-base f503a44, diff solo su docs/retrospettive/SPEC-003.md e tests/test.sh, dentro i File toccati). La retrospettiva ora riporta comandi ed exit code del KO reale: ANDROID_AVD_HOME vuoto → `emulator -list-avds` vuoto, `preflight T-003-01` exit=1 'manca android-emulator nessun AVD', `worktree` exit=1 'Checkout non aperto' e `test ! -e .../work`. I messaggi coincidono riga per riga con tools/probes/android-emulator.sh (suggerimento avdmanager con arm64-v8a coerente con uname -m arm64) e con cmd_preflight/cmd_worktree (task.sh righe 1525-1561); gli eventi 'preflight ko' delle 06:16Z sono coerenti con l'ora del commit (07:19 CET). Il meccanismo è coperto anche dalla suite (sonda finta senza AVD, nessun checkout aperto). Riserva di provenienza: vedi AC-2 su sw_vers."
+      "evidence": "categoria=collaudo-reale. Clone isolato allo SHA e1ff47f (merge-base 58d4651, diff solo su docs/retrospettive/SPEC-003.md e tests/test.sh, dentro i File toccati). La retrospettiva ora riporta comandi ed exit code del KO reale: ANDROID_AVD_HOME vuoto → `emulator -list-avds` vuoto, `preflight T-003-01` exit=1 'manca android-emulator nessun AVD', `worktree` exit=1 'Checkout non aperto' e `test ! -e .../work`. I messaggi coincidono riga per riga con tools/probes/android-emulator.sh (suggerimento avdmanager con arm64-v8a coerente con uname -m arm64) e con cmd_preflight/cmd_worktree (task.sh righe 1525-1561); gli eventi 'preflight ko' delle 06:16Z sono coerenti con l'ora del commit (07:19 CET). Il meccanismo è coperto anche dalla suite (sonda finta senza AVD, nessun checkout aperto). Riserva di provenienza: vedi AC-2 su sw_vers."
     },
     {
       "id": "AC-2",
@@ -17,12 +17,12 @@
     {
       "id": "AC-3",
       "outcome": "fallito",
-      "evidence": "categoria=retro-non-generata. docs/retrospettive/SPEC-003.md non è una bozza di `task.sh retro`: manca la prima riga DRAFT_MARKER '<!-- taskflow: retrospettiva in bozza -->', il titolo non ha '(bozza)', sotto 'Stato: aperta.' le righe '- <evidenza>' che draft_report genera sono state tolte (restano due righe vuote) ed è aggiunta a mano la sezione 'Evidenze del collaudo sul Mac'. Prova: nel clone `bash tools/task.sh retro SPEC-003` → 'retro: docs/retrospettive/SPEC-003.md contiene una retrospettiva redatta a mano', exit=1. Rimosso il file, lo stesso comando genera la bozza reale (snapshot 0f28ebc) con righe T-003-01..T-003-08 del vero SPEC-003 e 'I log letti non contengono problemi ricorrenti', preflight_falliti=0 per T-003-07. La tabella consegnata (solo T-003-01, snapshot a1e6c70) è quella dello 'SPEC-003' omonimo di un repository di prova: collide con il nome della retrospettiva del vero giro e la rende non riproducibile. Anche `retro SPEC-003 --metrics` compare nella trascrizione senza output. Il tempo evitato resta n/d/0 s. Correzione: tenere la retrospettiva del repo generata da retro (non editata) e mettere le evidenze del collaudo in un file separato o nel log del task; oppure far emergere i KO nei log del vero SPEC-003."
+      "evidence": "categoria=retro-non-generata. docs/retrospettive/SPEC-003.md non è una bozza di `task.sh retro`: manca la prima riga DRAFT_MARKER '<!-- taskflow: retrospettiva in bozza -->', il titolo non ha '(bozza)', sotto 'Stato: aperta.' le righe '- <evidenza>' che draft_report genera sono state tolte (restano due righe vuote) ed è aggiunta a mano la sezione 'Evidenze del collaudo sul Mac'. Prova: nel clone `bash tools/task.sh retro SPEC-003` → 'retro: docs/retrospettive/SPEC-003.md contiene una retrospettiva redatta a mano', exit=1. Rimosso il file, lo stesso comando genera la bozza reale (snapshot cd7a0c3) con righe T-003-01..T-003-08 del vero SPEC-003 e 'I log letti non contengono problemi ricorrenti', preflight_falliti=0 per T-003-07. La tabella consegnata (solo T-003-01, snapshot a1e6c70) è quella dello 'SPEC-003' omonimo di un repository di prova: collide con il nome della retrospettiva del vero giro e la rende non riproducibile. Anche `retro SPEC-003 --metrics` compare nella trascrizione senza output. Il tempo evitato resta n/d/0 s. Correzione: tenere la retrospettiva del repo generata da retro (non editata) e mettere le evidenze del collaudo in un file separato o nel log del task; oppure far emergere i KO nei log del vero SPEC-003."
     },
     {
       "id": "AC-4",
       "outcome": "passato",
-      "evidence": "categoria=test. Il test 'le metriche registrano i KO senza stimare il lavoro evitato' usa ora `rows = list(csv.DictReader(sys.stdin, delimiter=\"\\t\"))` con set -o pipefail: il rilievo broken pipe del giro 1 è risolto. Su Linux (cloud) allo SHA 1af6ea8: `bash -n tests/test.sh` ok; `bash tests/test.sh` exit=0, 'Risultato: 506 ok, 0 falliti', nessun 'Broken pipe'. Nuovi test 'who-can propone un membro con emulatore e git' e 'retro riprende i preflight Android falliti e propone una decisione aperta' verdi; motore e sonde identici allo scaffold."
+      "evidence": "categoria=test. Il test 'le metriche registrano i KO senza stimare il lavoro evitato' usa ora `rows = list(csv.DictReader(sys.stdin, delimiter=\"\\t\"))` con set -o pipefail: il rilievo broken pipe del giro 1 è risolto. Su Linux (cloud) allo SHA e1ff47f: `bash -n tests/test.sh` ok; `bash tests/test.sh` exit=0, 'Risultato: 506 ok, 0 falliti', nessun 'Broken pipe'. Nuovi test 'who-can propone un membro con emulatore e git' e 'retro riprende i preflight Android falliti e propone una decisione aperta' verdi; motore e sonde identici allo scaffold."
     }
   ],
   "verdict": "changes"

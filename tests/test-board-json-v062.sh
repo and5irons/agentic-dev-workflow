@@ -152,23 +152,17 @@ git commit -qm 'reset SHOW_MERGE_MAIN'
 
 # Macro-spec SPEC-000 multi-repo con stati misti e backport_pending
 bash tools/task.sh new-spec 'Macro hotfix multi-repo' --type hotfix >/dev/null
-bash tools/task.sh new-task SPEC-000 'Android hotfix con backport' >/dev/null
-bash tools/task.sh new-task SPEC-000 'Android fix solo release' >/dev/null
-bash tools/task.sh new-task SPEC-000 'iOS in corso' >/dev/null
-bash tools/task.sh new-task SPEC-000 'iOS in review' >/dev/null
-bash tools/task.sh new-task SPEC-000 'iOS da fare' >/dev/null
-add_fm_line tasks/SPEC-000/T-000-01-*.md 'repo: android'
-add_fm_line tasks/SPEC-000/T-000-02-*.md 'repo: android'
+bash tools/task.sh new-task SPEC-000 'Android hotfix con backport' --repo android >/dev/null
+bash tools/task.sh new-task SPEC-000 'Android fix solo release' --repo android >/dev/null
+bash tools/task.sh new-task SPEC-000 'iOS in corso' --repo ios >/dev/null
+bash tools/task.sh new-task SPEC-000 'iOS in review' --repo ios >/dev/null
+bash tools/task.sh new-task SPEC-000 'iOS da fare' --repo ios >/dev/null
 add_fm_line tasks/SPEC-000/T-000-02-*.md 'base_branch: develop'
 add_fm_line tasks/SPEC-000/T-000-02-*.md 'merge_into: develop'
-add_fm_line tasks/SPEC-000/T-000-03-*.md 'repo: ios'
-add_fm_line tasks/SPEC-000/T-000-04-*.md 'repo: ios'
-add_fm_line tasks/SPEC-000/T-000-05-*.md 'repo: ios'
 
 # SPEC-001 completata senza backport_pending -> missing_to_close deve essere []
 bash tools/task.sh new-spec 'Spec gia chiusa' >/dev/null
-bash tools/task.sh new-task SPEC-001 'Fix chiuso Android' >/dev/null
-add_fm_line tasks/SPEC-001/T-001-01-*.md 'repo: android'
+bash tools/task.sh new-task SPEC-001 'Fix chiuso Android' --repo android >/dev/null
 
 git add -- specs tasks
 git commit -qm 'create SPEC-000 and SPEC-001'

@@ -1,7 +1,7 @@
 {
   "task": "T-003-07",
   "round": 3,
-  "sha": "0ae24fc867c6a172ca8e9237e40bf3745273aa72",
+  "sha": "6e9487d8c13b876ebec1b6ee15398529b6ab5926",
   "reviewer": "andrea/codex@mac",
   "criteria": [
     {
@@ -22,7 +22,7 @@
     {
       "id": "AC-4",
       "outcome": "passato",
-      "evidence": "Artefatti orchestratore: `git diff --stat 58bbf75..0ae24fc` limitato ai 2 file autorizzati; `bash -n tests/test.sh` exit 0; `bash tools/task.sh check` => `✓ Controlli superati.` (exit 0); test specifici T-003-07 in `tests/test.sh` verdi. Nessuna regressione segnalata."
+      "evidence": "Artefatti orchestratore: `git diff --stat f4e51ba..6e9487d` limitato ai 2 file autorizzati; `bash -n tests/test.sh` exit 0; `bash tools/task.sh check` => `✓ Controlli superati.` (exit 0); test specifici T-003-07 in `tests/test.sh` verdi. Nessuna regressione segnalata."
     }
   ],
   "verdict": "approve"

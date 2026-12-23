@@ -1,0 +1,27 @@
+{
+  "task": "T-048-08",
+  "round": 2,
+  "sha": "67aa1e6e86481d968a3cfe077054a2a91506e230",
+  "reviewer": "and5irons/reviewer04808r2@andferriw2",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "HEAD verificato allo SHA consegnato. Replica del supervisore in git archive, documentata in /tmp/review04808r2.ZNMn13bt/prove.txt: bash tests/test-impact-snapshot.sh exit 0; cmp tools/impact_snapshot.py scaffold/common/tools/impact_snapshot.py exit 0. Verificati range.diff dalla base 269a0bf2921b51a656738da32abdcd4b11dc86bd, fix.diff, file modificati integrali e helper. tests/test-impact-snapshot.sh:101-145,192-216,285-296 conferma confronto parziale e residui su ready, chiusura ed evidenze stabili allo SHA storico anche dopo modifiche successive, esclusione delle destinazioni storiche non dimostrate e assenza di consuntivo senza transizione valida. tools/impact_snapshot.py:109-178,363-380 mantiene separati i periodi e privilegia la chiusura dimostrata. Verifica comune T-048-21 ancora todo, non assegnata a questa revisione. Modello effettivo: GPT-6.3 Astra."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Replica del supervisore: bash tests/test-impact-snapshot.sh exit 0; cmp tools/impact_snapshot.py scaffold/common/tools/impact_snapshot.py exit 0. Verificato reviews/T-048-08/round-1.json contro fix.diff: nessuna asserzione preesistente rimossa o indebolita. tests/test-impact-snapshot.sh:101-121,147-190 conferma deduplicazione, conservazione dei task, stadi distinti, classificazione delle righe e assenza di scarti da subtotali. Le nuove fixture alle righe 218-283 verificano piano storico incerto con REPOS ripetuto e CRLF, revisioni integrate distinte per hub e fratello, rinomina JSON→TXT con configurazione sul percorso storico. tools/impact_snapshot.py:114-118,184-216 propaga i limiti declared_path e impedisce che un piano indisponibile diventi zero; le righe 159-167 correggono la classificazione della rinomina senza alterare il netto. Resta un rilievo di qualità bloccante sulla provenienza dei totali intermedi, distinto dal calcolo degli scarti numerici."
+    }
+  ],
+  "quality_findings": [
+    {
+      "severity": "blocking",
+      "category": "qualita",
+      "location": "tools/impact_snapshot.py:235-249,336-356",
+      "evidence": "categoria=provenienza-revisione La correzione del giro 1 risolve i totali integrati per repository, ma _count usa indistintamente TaskDiff.revision anche per delivered e approved. tools/impact_diff.py:51,168,220,304-315 distingue esplicitamente la punta della destinazione dalla consegna usata come estremo del git diff-tree. Nella fixture esistente tests/test-impact-snapshot.sh:147-164, app/Main.py esiste soltanto nel commit tip del ramo work, non nel commit di develop che registra i due task. Entrambi i totali intermedi hanno valore 1 ma vengono attribuiti a git diff-tree alla revisione di develop, senza riferimenti ai task, mentre le rispettive righe indicano correttamente tip. La revisione dichiarata non è quindi quella della fonte del conteggio, in contrasto con tools/impact_sources.py:56 e R2.AC1. Selezionare le prove per stadio: per delivered e approved usare gli SHA effettivi delle consegne pertinenti, oppure una fonte esplicita di aggregazione con i relativi ID quando non esiste una revisione unica. Conservare il comportamento verificato per integrated, estendere la fixture stages con asserzioni sulla provenienza e mantenere identico lo scaffold."
+    }
+  ],
+  "verdict": "changes"
+}

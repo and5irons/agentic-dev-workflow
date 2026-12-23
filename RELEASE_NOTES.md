@@ -2,6 +2,18 @@
 
 Elenco sintetico di ciò che è stato migliorato in ogni release, con una frase per ogni novità (per il dettaglio tecnico completo vedi [CHANGELOG.md](CHANGELOG.md)).
 
+## v0.7.7
+
+- **Impact Explorer 3D**: ogni spec della dashboard ha un link che apre, su richiesta e in sola lettura, una pagina con scena isometrica e tabelle equivalenti su piano, stato attuale e impatto fino a classi, configurazioni e prove.
+- **Quattro periodi a confronto**: Freeze (ricostruito dalla storia Git), Stato attuale, Confronto e Consuntivo (solo a spec chiusa); un dato mancante è `n/d` con il motivo, mai zero.
+- **Esportazioni a uso interno**: documento HTML autonomo, PNG e stampa PDF della vista filtrata, con credenziali, indirizzi e percorsi assoluti omessi.
+- **Installazione e aggiornamento senza migrazioni**: `install.sh` e `install.sh --update` distribuiscono i moduli `tools/impact_*.py`; nessuna chiave, CLI, rete o dipendenza nuova.
+- **Guida dedicata**: [docs/impact-explorer.md](docs/impact-explorer.md) descrive uso, consultazione isolata di un progetto osservato e limiti noti.
+- **Cambio incompatibile — `new-task` negli hub con più repository**: ora richiede `--repo <nome|hub>`; con un solo repository o con una spec `repo: hub` il valore è dedotto, e senza l'indicazione il comando si ferma subito con un errore che elenca le scelte, senza creare file né consumare numeri di task.
+- **Riepilogo consumi chiudibile in dashboard**: nel tab `Consumi` il riepilogo è compatto per impostazione predefinita (riga con token netti e numero di agenti) e la scelta di apertura resta salvata nel browser, anche dopo il ricaricamento automatico.
+- **Suite di test riallineata**: `tests/test.sh` è allineata al motore corrente e verde sul codice di rilascio.
+- **Prototipo separato `tools/task-auto.sh`**: lancia modelli gratuiti con verifica automatica; è nei sorgenti ma non fa parte dell'Explorer, non è collegato a `task.sh` e `install.sh` non lo distribuisce.
+
 ## v0.7.6
 
 - **Raccolta ricorsiva consumi subagenti Pi**: `task.sh` somma i log dei subagenti `pi-subagents` (worker, reviewer con modelli diversi e tentativi falliti/in timeout) senza doppi conteggi ed espone `usage_breakdown` in `board --json`.

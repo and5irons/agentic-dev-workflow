@@ -1,0 +1,57 @@
+{
+  "task": "T-048-18",
+  "round": 4,
+  "sha": "ba64d123460bc15819914965706b60bc31bc79f6",
+  "reviewer": "revisore-indipendente/claude-opus-5-6",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Guida confrontata con il codice di /home/claude/rev25 (9bc6d47, T-048-25). Fixture di docs/collaudi/SPEC-048-browser.md servita da board-view.py (`python3 -B h.py /home/claude/rev25 ...`, curl /impact: 503 prima della dashboard, 200 dopo) e pilotata in Chrome headless. Esiti: Confronto 11/11 righe, Freeze 6, Stato attuale 9 (billing.py e legacy.py assenti); filtro beta 5 righe in confronto, Totali 6, Relazioni 18, Prove 23 invariate; clic sul link in prima colonna seleziona, clic su un'altra cella no; Torna alla sintesi riporta 11/11; Esc toglie solo la selezione, zoom invariato a 125% (filtri: letto in impact_controls.py, azione 'clear' cambia solo selected). Tabella di sez. 8 riscontrata riga per riga. Varianti: commit estraneo assente da righe e Limiti; .YAML e .ts righe file, .JSON configurazione, motivo 'file non classificabile' in Limiti; fratello e ramo di destinazione mancanti presenti in Limiti; spec chiusa con osservato n/d sui fratelli anche in Confronto. Limite di tempo ridotto in prova: risposta 504; valore di prodotto IMPACT_TIMEOUT = 8. Rinomina, tessere fino a sei, dieci limiti nel PNG e omissioni per formato verificati solo leggendo il codice. HTML salvato e riaperto da file: nessun link alla dashboard. Rilievi blocking del giro 3 chiusi: sez. 5 e 10 dicono che la pagina mostra solo bloccante o non valutata; sez. 2 distingue Esc da Torna alla sintesi."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Procedura di sez. 9 ripetuta con la postazione reale (`board-view.py --readonly --no-auto-graphify`, read_board non sostituito) su una copia di un mono-repo sintetico, strumenti in cartella separata: /impact 503 all'avvio, home 200, poi 200 con lato osservato presente (file e classe integrati); POST 405; `diff prima.txt dopo.txt` vuoto. Limiti della prova: eseguita da root, quindi chmod non ha protetto la copia; nessun isolamento di rete dedicato; hub con la postazione reale non provato. Non-root, fratelli da copiare e inadeguatezza della sola fixture di sez. 8 ora sono scritti. Lettura integrale e grep mirato: nessun progetto specifico. `git diff --check origin/develop...ba64d123` codice 0; perimetro: solo README.md e docs/impact-explorer.md."
+    }
+  ],
+  "quality_findings": [
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "docs/impact-explorer.md:58",
+      "evidence": "categoria=dipendenza-di-integrazione. Il lato osservato descritto dalla guida con la postazione reale presuppone T-048-25 (9bc6d47), non ancora in questo SHA: integrare T-048-25 prima di questo task."
+    },
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "docs/impact-explorer.md:247",
+      "evidence": "categoria=misura-superata. 'Circa un quarto' a 375 px deriva dal collaudo (0,28); con il codice attuale, dopo T-048-22, la misura in Chrome e' 0,34, circa un terzo. Il limite resta vero."
+    },
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "docs/impact-explorer.md:261",
+      "evidence": "categoria=imprecisione. Il 504 arriva solo se la scadenza interrompe l'analisi con un errore; se una singola lettura Git esaurisce il tempo il risultato puo' essere una vista parziale con 'tempo esaurito', come gia' dicono sez. 2 e 6."
+    },
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "docs/impact-explorer.md:65",
+      "evidence": "categoria=imprecisione. Con il ramo di destinazione mancante il limite compare, ma il motivo e' generico: 'oggetto Git non disponibile o tempo esaurito', non nomina il ramo."
+    },
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "docs/impact-explorer.md:75",
+      "evidence": "categoria=imprecisione. Un .json compare sia come configurazione sia come file ed entra in entrambi i totali (alpha: 1 configurazione, 2 file osservati); la guida dice che le unita' non si sommano ma non spiega la doppia riga."
+    },
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "tasks/SPEC-048/T-048-18-guida-operativa-e-piano-post-release.md (sezione Verifica)",
+      "evidence": "categoria=verifica-task-errata. docs/collaudi/SPEC-048-procedura.md non esiste ed e' fuori perimetro: difetto noto del testo del task, non del diff."
+    }
+  ],
+  "verdict": "approve"
+}

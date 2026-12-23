@@ -9,6 +9,7 @@ di test. Quando emerge lo stesso problema, aggiorna la voce e aggiungi la nuova 
 | Bootstrap di SPEC-000 | [Bootstrap locale](bootstrap.md) | Codice di uscita di `available`, verifica Herdr reale |
 | Pilota di SPEC-000 | [SPEC-000](SPEC-000.md) | Aggiungere `categoria=nome` ai rilievi del referto (A-2); merge di `develop` e prove mirate prima di `deliver` (A-3); raccogliere token, modello effettivo, build e baseline reali, oggi `n/d` (A-4); task di collaudo atomici con prerequisiti dichiarati (A-5) |
 | Collaudo Android di SPEC-003 | [SPEC-003](SPEC-003.md) | Conservare comandi, versioni e output del collaudo reale; separare le metriche della spec da quelle del repository di prova; lasciare `n/d` i dati non misurati. |
+| Impact Explorer di SPEC-048 (bozza rivista da agente, decisioni aperte) | [SPEC-048](SPEC-048.md) | Eseguire la suite completa e un collaudo reale (browser, dashboard vera) sul codice integrato prima della verifica di blocco, non solo in coda: qui i 104 fallimenti di `tests/test.sh`, un difetto di `new-task` negli hub e tre difetti del browser (D-1, D-4, D-5) sono emersi tardi (T-048-22…T-048-27); revisori con strumenti di esecuzione e un solo referto per giro (T-048-18); consumi dichiarati «stimati, 22 task su 27» (8.111,12 AI credits, non validati; Astra ≈ 49 % del costo). |
 
 Per una nuova voce registra:
 

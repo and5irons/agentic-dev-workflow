@@ -3,6 +3,9 @@
 set -uo pipefail
 # I cloni di prova usano le proprie identità Git salvo dove il caso imposta un owner.
 unset TASKFLOW_ME
+# Il rilevamento automatico del modello (SPEC-044 RF-3, _detect_runtime_model) legge queste variabili e scriverebbe
+# un modello al posto di n/d nei registri: la suite non deve dipendere dalla sessione del client che la lancia.
+unset TASKFLOW_MODEL PI_MODEL CLAUDE_MODEL ANTHROPIC_MODEL CODEX_MODEL OPENAI_MODEL TASKFLOW_SESSION_FILE PI_SESSION_FILE
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
 PASS=0; FAILN=0
@@ -11,6 +14,15 @@ if command -v timeout >/dev/null; then TO="timeout 30"; elif command -v gtimeout
 t() { local name="$1"; shift; if $TO "$@" >"$T/out" 2>&1; then PASS=$((PASS+1)); echo "  ok   $name"; else FAILN=$((FAILN+1)); echo "  FAIL $name"; sed 's/^/       /' "$T/out" | tail -8; fi; }
 nt() { local name="$1"; shift; if $TO "$@" >"$T/out" 2>&1; then FAILN=$((FAILN+1)); echo "  FAIL $name (doveva fallire)"; else PASS=$((PASS+1)); echo "  ok   $name"; fi; }
 g() { git -C "$1" "${@:2}"; }
+
+# Progetto appena installato: primo commit del flusso e ramo base pubblicato, come chiede l'installer
+# ("git add -A && git commit … && git push" prima di new-spec). Da SPEC-030 new-spec e new-task con PUSH=1
+# prenotano l'ID con pull, commit e push: servono HEAD e un remoto.
+publish_install() { # cartella ramo-base
+  git init -q --bare "$1.git"; git -C "$1.git" symbolic-ref HEAD "refs/heads/$2"
+  g "$1" symbolic-ref HEAD "refs/heads/$2"; g "$1" remote add origin "$1.git"
+  g "$1" add -A; g "$1" commit -qm "chore: flusso spec/task" --no-verify; g "$1" push -q -u origin "$2" 2>/dev/null
+}
 
 write_review_report() {
   local file="$1"; shift
@@ -79,8 +91,13 @@ t "check accetta le dipendenze in tabella complete" bash tools/task.sh check
 cp "$T/dep-spec" "$DEP_SPEC"
 cp "$T/dep-task" "$DEP_TASK"
 t "check"                  bash tools/task.sh check
-nt "freeze con file nuovi non committati si ferma" bash tools/task.sh freeze SPEC-000
-g $A add -A; g $A commit -qm "spec draft"; g $A push -q
+# SPEC-030: new-spec e new-task hanno già committato e pushato; il file nuovo va creato a mano (require_base).
+cp "$DEP_TASK" tasks/SPEC-000/bozza-a-mano.md
+t "freeze con file nuovi non committati si ferma" bash -c '
+  output="$(bash tools/task.sh freeze SPEC-000 2>&1)" && exit 1
+  grep -Fq "File nuovi non committati" <<<"$output" && grep -Fxq "status: draft" specs/SPEC-000-prima-spec.md
+'
+rm -f tasks/SPEC-000/bozza-a-mano.md
 t "freeze"                 bash tools/task.sh freeze SPEC-000
 nt "spec congelata non modificabile (hook)" bash -c "cd $A && echo x >> specs/SPEC-000-*.md && git add -A && git commit -qm hack"
 g $A reset -q --hard origin/develop
@@ -122,7 +139,7 @@ t "spec passa a done"      bash -c "bash $A/tools/task.sh list | grep -q 'SPEC-0
 echo "Corsa: due colleghi prenotano insieme lo stesso task"
 cd $A; g $A pull -q origin develop 2>/dev/null
 bash tools/task.sh new-spec "Corsa" >/dev/null; bash tools/task.sh new-task SPEC-001 "Contesa" >/dev/null
-g $A add -A; g $A commit -qm "spec corsa"; g $A push -q; bash tools/task.sh freeze SPEC-001 >/dev/null
+bash tools/task.sh freeze SPEC-001 >/dev/null
 g $L pull -q origin develop 2>/dev/null
 ( cd $A && bash tools/task.sh claim T-001-01 --no-branch >"$T/ra" 2>&1; echo $? >"$T/ra.rc" ) &
 ( cd $L && bash tools/task.sh claim T-001-01 --no-branch >"$T/rl" 2>&1; echo $? >"$T/rl.rc" ) &
@@ -305,6 +322,7 @@ t "update mantiene PUSH=0 e il cap configurato" bash -c '
 echo "Ambiente richiesto: requires e catalogo delle capacità"
 t "template comune con requires e Ambiente richiesto" bash -c "grep -q '^requires:$' '$L2/tasks/_TEMPLATE.md' && grep -q '^## Ambiente richiesto' '$L2/tasks/_TEMPLATE.md'"
 t "template godot chiede godot4 e dice perché" bash -c "grep -q '^requires: godot4$' '$G/tasks/_TEMPLATE.md' && grep -q '^- \`godot4\`: ' '$G/tasks/_TEMPLATE.md'"
+publish_install "$G" main
 cd "$G"; bash tools/task.sh new-spec "Gioco" >/dev/null; bash tools/task.sh new-task SPEC-000 "Livello" >/dev/null
 t "un task godot nuovo con requires: godot4 è valido" bash -c "grep -q '^requires: godot4$' tasks/SPEC-000/T-000-01-*.md && bash tools/task.sh check"
 cd "$L2"; bash tools/task.sh new-spec "Ambiente" >/dev/null; bash tools/task.sh new-task SPEC-000 "Con emulatore" >/dev/null
@@ -946,12 +964,18 @@ t "mobile-dev: Koin, design system atomico con preview, showcase, Kover" bash -c
 nt "check fallisce finché team.tsv non è confermato" bash tools/task.sh check
 t "check dice cosa fare" bash -c "bash tools/task.sh check 2>&1 | grep -q 'team.tsv non confermato'"
 g "$QX" add -A; g "$QX" commit -qm setup --no-verify; g "$QX" push -q -u origin develop
+# Da SPEC-030 new-spec e new-task committano passando dall'hook, che con la squadra da confermare rifiuta:
+# la squadra è confermata mentre nascono i task, poi torna da confermare per i controlli che seguono.
+cp team.tsv "$T/team-da-confermare"
+sed -i.bak -e 's/^# confermato:$/# confermato: alice 2026-12-06/' -e 's/tu@macchina/prova@mac/' team.tsv && rm -f team.tsv.bak
+g "$QX" commit -qam "squadra provvisoria"; g "$QX" push -q
 bash tools/task.sh new-spec "App" >/dev/null
 bash tools/task.sh new-task SPEC-000 "Schermata" >/dev/null; bash tools/task.sh new-task SPEC-000 "Solo shell" >/dev/null; bash tools/task.sh new-task SPEC-000 "iOS" >/dev/null
 QT1="$(ls tasks/SPEC-000/T-000-01-*.md)"; QT3="$(ls tasks/SPEC-000/T-000-03-*.md)"
 awk '/^requires:/ { print "requires: jdk17, android-emulator"; next } { print }' "$QT1" > "$QT1.new" && mv "$QT1.new" "$QT1"
 awk '/^requires:/ { print "requires: xcode"; next } { print }' "$QT3" > "$QT3.new" && mv "$QT3.new" "$QT3"
-g "$QX" add specs tasks; g "$QX" commit -qm spec --no-verify; g "$QX" push -q
+cp "$T/team-da-confermare" team.tsv
+g "$QX" add specs tasks team.tsv; g "$QX" commit -qm spec --no-verify; g "$QX" push -q
 sed -i.bak 's/^status: draft/status: frozen/; s/^frozen_at:.*/frozen_at: 2026-12-06T09:00Z/' specs/SPEC-000-*.md && rm -f specs/*.bak
 g "$QX" commit -qam freeze --no-verify; g "$QX" push -q
 nt "la modalità agentica non assegna task con la squadra da confermare" bash tools/task.sh claim T-000-01
@@ -1029,7 +1053,7 @@ echo "Squadra su un solo client"
 for preset in generic godot web kmp; do
   PC="$T/team-claude-$preset"; git init -q "$PC"; g "$PC" config user.name p; g "$PC" config user.email p@x.it
   t "squadra $preset su claude: specialista e revisore opus, worker sonnet, un worker haiku solo base" bash -c "bash '$HERE/install.sh' --local --team $preset --client claude --ci none '$PC' >/dev/null 2>&1 && bash '$T/check-one-client.sh' '$PC'"
-  t "squadra $preset su claude passa il controllo una volta confermata" bash -c "sed 's/^# confermato:\$/# confermato: prova/' '$PC/team.tsv' > '$PC/t' && mv '$PC/t' '$PC/team.tsv' && (cd '$PC' && bash tools/task.sh check >/dev/null)"
+  t "squadra $preset su claude passa il controllo una volta confermata" bash -c "sed -e 's/^# confermato:\$/# confermato: prova/' -e 's/tu@macchina/prova@mac/' '$PC/team.tsv' > '$PC/t' && mv '$PC/t' '$PC/team.tsv' && (cd '$PC' && bash tools/task.sh check >/dev/null)"
   PP="$T/team-plain-$preset"; git init -q "$PP"; g "$PP" config user.name p; g "$PP" config user.email p@x.it
   src="$HERE/scaffold/stacks/$preset/team.tsv"; [ "$preset" != generic ] || src="$HERE/scaffold/common/team.tsv"
   t "senza --client la squadra $preset resta quella del preset" bash -c "bash '$HERE/install.sh' --local --team $preset --ci none '$PP' >/dev/null 2>&1 && cmp '$src' '$PP/team.tsv'"
@@ -1125,6 +1149,7 @@ echo "Disponibilità, metadati di revisione e ID dei criteri"
 V="$T/review-metadata"
 git init -q "$V"; g "$V" config user.name validator; g "$V" config user.email validator@x.it
 t "installazione per validare i metadati" bash "$HERE/install.sh" --agentic --ci none --spec-engine legacy "$V"
+publish_install "$V" develop
 cd "$V"
 bash tools/task.sh new-spec "Metadati" >/dev/null
 bash tools/task.sh new-task SPEC-000 "Da revisionare" >/dev/null
@@ -1441,10 +1466,10 @@ bash "$HERE/install.sh" --ci none --spec-engine legacy "$CX" >/dev/null; g "$CX"
 cd "$CX"
 bash tools/task.sh new-spec "Vecchia" >/dev/null; bash tools/task.sh new-task SPEC-000 "Vecchio" >/dev/null
 sed -i.bak '/^target:/d;/^lane_branch:/d' specs/SPEC-000-*.md && rm -f specs/*.bak
+g "$CX" commit -qam "spec scritta prima delle corsie"; g "$CX" push -q
 bash tools/task.sh new-spec "Futura" >/dev/null; bash tools/task.sh new-task SPEC-001 "Anticipo" >/dev/null
 bash tools/task.sh new-spec "Versione" >/dev/null; bash tools/task.sh new-task SPEC-002 "Per la 2.0" >/dev/null
 bash tools/task.sh new-spec "Ancora corrente" >/dev/null; bash tools/task.sh new-task SPEC-003 "Corrente" >/dev/null
-g "$CX" add specs tasks; g "$CX" commit -qm specs --no-verify; g "$CX" push -q
 t "il template delle spec ha target corrente e lane_branch" bash -c "grep -q '^target: corrente$' specs/SPEC-001-*.md && grep -q '^lane_branch:$' specs/SPEC-001-*.md"
 t "una spec senza target si congela come corrente" bash tools/task.sh freeze SPEC-000
 t "senza target: nessun ramo di corsia" bash -c "! grep -q '^lane_branch: lane/' specs/SPEC-000-*.md && test -z \"\$(git ls-remote '$CR' 'refs/heads/lane/*')\""
@@ -1537,15 +1562,25 @@ g "$IX" config user.name ada
 echo "Postazione: pagina locale"
 if command -v python3 >/dev/null; then
   cat > "$T/bv.py" <<'PY'
-import subprocess, sys, time, urllib.request, urllib.error, json, ast
+import subprocess, sys, time, urllib.request, urllib.error, json, ast, os, re
 view, mode, folders = sys.argv[1], sys.argv[2], sys.argv[3:]
 if mode == "stdlib":
-    allowed = {"argparse","html","json","os","subprocess","sys","threading","time","webbrowser","http","http.server","re","concurrent.futures","urllib.parse"}
-    mods = set()
-    for n in ast.walk(ast.parse(open(view).read())):
-        if isinstance(n, ast.Import): mods |= {a.name for a in n.names}
-        elif isinstance(n, ast.ImportFrom): mods.add(n.module)
-    assert mods <= allowed, mods - allowed
+    allowed = {"__future__","argparse","ast","base64","collections","concurrent.futures","contextlib","dataclasses","datetime","hashlib","html","http","http.server","json","os","pathlib","re","secrets","shlex","shutil","signal","socket","stat","subprocess","sys","tempfile","threading","time","typing","urllib.parse","urllib.request","webbrowser"}
+    # Impact Explorer (SPEC-048): board-view importa i moduli impact_*.py che ha accanto; si controllano anche quelli.
+    mods, todo, seen = set(), [view], set()
+    while todo:
+        path = todo.pop()
+        if path in seen: continue
+        seen.add(path); found = set()
+        for n in ast.walk(ast.parse(open(path, encoding="utf-8").read())):
+            if isinstance(n, ast.Import): found |= {a.name for a in n.names}
+            elif isinstance(n, ast.ImportFrom) and n.module: found.add(n.module)
+            elif isinstance(n, ast.ImportFrom): found |= {a.name for a in n.names}
+        for name in found:
+            local = os.path.join(os.path.dirname(view), name + ".py")
+            if name.startswith("impact_") and os.path.isfile(local): todo.append(local)
+            else: mods.add(name)
+    assert len(seen) > 1 and mods <= allowed, mods - allowed
     sys.exit(0)
 extra = ["--every", "5"] if mode == "every" else []
 p = subprocess.Popen([sys.executable, view, "--port", "0"] + extra + folders, stdout=subprocess.PIPE, text=True)
@@ -1563,13 +1598,21 @@ try:
         assert code == 200 and "In corso" in page and "Lavorabili adesso" in page, code
         assert get(method="POST")[0] == 405 and get(method="DELETE")[0] == 405
         assert get(host="evil.example")[0] == 403
-        assert 'http-equiv="refresh" content="20"' in page
+        # Niente più meta refresh: la pagina interroga /state-hash ogni --every secondi, tra 3 e 15 (render_page, BOARD_JS).
+        assert 'data-poll-ms="15000"' in page
+        script = re.search(r'<script src="([^"]+)"', page)
+        assert script and "window.setInterval(check, pollMs)" in get(script.group(1))[1], script
+        code, state = get("/state-hash")
+        assert code == 200 and json.loads(state)["hash"], state
     elif mode == "every":
-        assert 'http-equiv="refresh" content="5"' in page
+        assert 'data-poll-ms="5000"' in page
     elif mode == "multi":
         st = json.loads(get("/status.json")[1])
         assert len(st) == len(folders) and "data" in st[0] and "error" in st[-1], st
-        assert page.count("<h3>") == len(folders)
+        # Un titolo per cartella (render_project); gli altri <h3> sono sezioni interne al progetto.
+        names = [os.path.basename(f) for f in folders]
+        titles = re.findall(r"<h3>(?:<span>)?([^<]*)</", page)
+        assert [t for t in titles if t in names] == names, titles
     elif mode == "escape":
         assert "<script>alert(1)</script>" not in page and "&lt;script&gt;alert(1)&lt;/script&gt;" in page
 finally:
@@ -1577,7 +1620,7 @@ finally:
 PY
   BV="$HERE/scaffold/common/tools/board-view.py"
   cd "$BY"
-  t "pagina: solo 127.0.0.1, GET, 405 per gli altri metodi, 403 per altri host, aggiornamento 20 s" python3 "$T/bv.py" "$BV" basic "$BY"
+  t "pagina: solo 127.0.0.1, GET, 405 per gli altri metodi, 403 per altri host, data-poll-ms 15000 con --every predefinito (20, limitato a 15)" python3 "$T/bv.py" "$BV" basic "$BY"
   t "pagina: intervallo di aggiornamento configurabile" python3 "$T/bv.py" "$BV" every "$BY"
   mkdir -p "$T/non-flusso"
   t "pagina: più cartelle, e una senza flusso non rompe la pagina" python3 "$T/bv.py" "$BV" multi "$BY" "$BX" "$T/non-flusso"
@@ -1605,10 +1648,11 @@ cd "$GC"
 t "installazione per i gate agentici" bash "$HERE/install.sh" --agentic --ci none --spec-engine legacy "$GC"
 printf '\nORCHESTRATOR_ID=orchestratore@fixture\nHUMAN_ID=persona@fixture\n' >> .taskflow
 printf 'base iniziale\n' > base.txt
-bash tools/task.sh new-spec "Gate integrazione" >/dev/null
-bash tools/task.sh new-task SPEC-000 "Lavoro protetto" >/dev/null
+git symbolic-ref HEAD refs/heads/develop
 git add -A; git commit -qm setup
 git push -qu origin develop
+bash tools/task.sh new-spec "Gate integrazione" >/dev/null
+bash tools/task.sh new-task SPEC-000 "Lavoro protetto" >/dev/null
 
 # Il banco di prova inietta il ruolo che sul remoto reale deriva dalla credenziale
 # autenticata. L'hook ignora TASKFLOW_ME e autore del commit.
@@ -1770,9 +1814,8 @@ rejects() { if "$@" >"$sandbox/rejected" 2>&1; then echo "Doveva essere rifiutat
 worker new-spec "Evolutiva" >/dev/null
 worker new-task SPEC-000 "Prima parte" >/dev/null
 worker new-task SPEC-000 "Seconda parte" --depends T-000-01 >/dev/null
-git add specs tasks
-git commit -qm spec
-if [ "$mode" = remoto ]; then git push -q; fi
+# In remoto new-spec e new-task hanno già committato e pushato (SPEC-030); in locale restano da committare.
+if [ "$mode" != remoto ]; then git add specs tasks; git commit -qm spec; fi
 human freeze SPEC-000 --target futura >/dev/null
 lane=lane/SPEC-000-evolutiva
 lane_ref="refs/heads/$lane"
@@ -2016,9 +2059,8 @@ human() { TASKFLOW_ME=andrea@fixture bash tools/task.sh "$@"; }
 rejects() { if "$@" > "$sandbox/rejected" 2>&1; then echo "Doveva essere rifiutato: $*" >&2; exit 1; fi; }
 human new-spec "Promozione" >/dev/null
 human new-task SPEC-000 "Lavoro futuro" >/dev/null
-git add -- specs tasks
-git commit -qm spec
-if [ "$mode" = remoto ]; then git push -q; fi
+# In remoto new-spec e new-task hanno già committato e pushato (SPEC-030); in locale restano da committare.
+if [ "$mode" != remoto ]; then git add -- specs tasks; git commit -qm spec; fi
 human freeze SPEC-000 --target futura >/dev/null
 lane=lane/SPEC-000-promozione
 spec=specs/SPEC-000-promozione.md
@@ -2454,6 +2496,7 @@ Il resto della specifica vive in `.walden/specs/pagamenti.md`.
 | T-001-01 | Registra | — |
 | T-001-02 | Ripeti | T-001-01 |
 EXTBODY
+g "$TA" commit -qam "corpo della spec esterna"; g "$TA" push -q # new-task chiede specs/ e tasks/ committati
 bash tools/task.sh new-task SPEC-001 "Registra" >/dev/null
 bash tools/task.sh new-task SPEC-001 "Ripeti" --depends T-001-01 >/dev/null
 EXT_TASK1="$(ls tasks/SPEC-001/T-001-01-*.md)"
@@ -2552,21 +2595,27 @@ develop_clean() {
   local mb; mb="$(git -C "$R" merge-base develop "$ST")"
   [ -z "$(git -C "$R" log --format=%H "$mb..develop" -- specs tasks reviews .taskflow)" ]
 }
+# Progetto già avviato che passa al ramo di stato: $1 è la cartella del motore, poi le opzioni dell'installer.
+adopt_state() {
+  local engine="$1"; shift
+  bash "$engine/install.sh" --update "$@" --state-branch "$ST" "$PWD" >/dev/null 2>&1
+  grep -qx "STATE_BRANCH=$ST" .taskflow
+  git add -A; git commit -qm "adotta il ramo di stato" --no-verify; git push -q
+}
 state_has() { git -C "$R" show "$ST:$1" | grep -Fxq "$2"; }
 report() {
   printf '{"task":"%s","round":1,"sha":"%s","reviewer":"reviewer@fixture","verdict":"approve","criteria":[{"id":"AC-1","outcome":"passato","evidence":"codice corretto"},{"id":"AC-2","outcome":"passato","evidence":"prova eseguita"}]}\n' "$1" "$2" > "$SB/report.json"
 }
 STATE_LIB
 export STATE_SANDBOX="$T/stato"
-t "stato: installazione con --state-branch e progetto di prova" bash -c '
+t "stato: installazione, adozione del ramo di stato con --update e progetto di prova" bash -c '
   set -euo pipefail
   mkdir "$STATE_SANDBOX"; . "$1"
   git init -q --bare "$R"; git -C "$R" symbolic-ref HEAD refs/heads/develop
   git clone -q "$R" "$C1" 2>/dev/null; cd "$C1"
   git config user.name uno; git config user.email uno@x.it
   git switch -q -c develop
-  bash "$2/install.sh" --agentic --ci none --spec-engine legacy --state-branch "$ST" "$C1" >/dev/null
-  grep -qx "STATE_BRANCH=$ST" .taskflow
+  bash "$2/install.sh" --agentic --ci none --spec-engine legacy "$C1" >/dev/null
   printf "\nORCHESTRATOR_ID=org@fixture\nHUMAN_ID=andrea@fixture\nMAX_WORKERS=2\n" >> .taskflow
   printf "base\n" > app.txt
   git add -A; git commit -qm init; git push -qu origin develop
@@ -2574,7 +2623,9 @@ t "stato: installazione con --state-branch e progetto di prova" bash -c '
   worker new-task SPEC-000 "Primo" >/dev/null
   worker new-task SPEC-000 "Secondo" >/dev/null
   worker new-task SPEC-000 "Terzo" >/dev/null
-  git add specs tasks; git commit -qm spec; git push -q
+  # Da SPEC-030 anche new-spec crea il ramo di stato: per provarne la nascita dal base le spec
+  # nascono su develop e il ramo di stato si adotta dopo, con un aggiornamento.
+  adopt_state "$2" --agentic
 ' _ "$T/stato-lib.sh" "$HERE"
 t "stato: check segnala il ramo di stato mancante" bash -c '
   . "$1"; cd "$C1"
@@ -2785,10 +2836,10 @@ t "stato: flusso classico (senza agentica), ramo del task dal codice e chiusura 
   git init -q --bare "$CR"; git -C "$CR" symbolic-ref HEAD refs/heads/develop
   git clone -q "$CR" "$CK" 2>/dev/null; cd "$CK"; git config user.name c; git config user.email c@x.it
   git switch -q -c develop
-  bash "$2/install.sh" --ci none --spec-engine legacy --state-branch "$ST" "$CK" >/dev/null 2>&1
+  bash "$2/install.sh" --ci none --spec-engine legacy "$CK" >/dev/null 2>&1
   printf "base\n" > app.txt; git add -A; git commit -qm init; git push -qu origin develop
   bash tools/task.sh new-spec "Classica" >/dev/null; bash tools/task.sh new-task SPEC-000 "Uno" >/dev/null
-  git add specs tasks; git commit -qm spec; git push -q
+  adopt_state "$2"
   bash tools/task.sh freeze SPEC-000 >/dev/null
   dev="$(git -C "$CR" rev-parse develop)"
   bash tools/task.sh claim T-000-01 >/dev/null
@@ -2840,7 +2891,6 @@ block_profile: completo
 t "stato: freeze verso una corsia futura rifiutato senza lasciare modifiche nella spec" bash -c '
   set -euo pipefail; . "$1"; cd "$C1"; git pull -q
   worker new-spec "Futura" >/dev/null; worker new-task SPEC-001 "Dopo" >/dev/null
-  git add specs tasks; git commit -qm "spec futura"; git push -q origin "$ST"
   rejects human freeze SPEC-001 --target futura
   grep -Fq "corsie future non sono disponibili con STATE_BRANCH" "$SB/rejected"
   [ -z "$(git status --porcelain)" ]
@@ -2864,11 +2914,12 @@ state_project() {
   git init -q --bare "$dir.git"; git -C "$dir.git" symbolic-ref HEAD refs/heads/develop
   git clone -q "$dir.git" "$dir" 2>/dev/null; cd "$dir"
   git config user.name p; git config user.email p@x.it; git switch -q -c develop
-  bash "$HERE_DIR/install.sh" --agentic --ci none --spec-engine legacy --state-branch "$ST" "$dir" >/dev/null 2>&1
+  bash "$HERE_DIR/install.sh" --agentic --ci none --spec-engine legacy "$dir" >/dev/null 2>&1
   printf '\n%s\n' "$extra" >> .taskflow
   printf "base\n" > app.txt; git add -A; git commit -qm init; git push -qu origin develop
   worker new-spec "Progetto" >/dev/null
   worker new-task SPEC-000 "Primo" >/dev/null; worker new-task SPEC-000 "Secondo" >/dev/null; worker new-task SPEC-000 "Terzo" >/dev/null
+  adopt_state "$HERE_DIR" --agentic
 }
 STATE_LIB2
 t "stato: BRANCH_TEMPLATE senza prefisso, il task si ritrova dal campo branch anche dalla worktree" bash -c '
@@ -2877,7 +2928,6 @@ t "stato: BRANCH_TEMPLATE senza prefisso, il task si ritrova dal campo branch an
   state_project "$P" "ORCHESTRATOR_ID=org@fixture
 HUMAN_ID=andrea@fixture
 BRANCH_TEMPLATE='"'"'{date}-{slug}'"'"'"
-  git add specs tasks; git commit -qm spec; git push -q
   human freeze SPEC-000 >/dev/null
   test "$(git branch --show-current)" = "$ST"
   worker claim T-000-01 >/dev/null
@@ -3236,10 +3286,14 @@ t "hub: REPOS con due fratelli; check segnala il task senza repo: finché la spe
   printf "%s\n" "if [ -f .fratello ]; then echo \"ok: \$(cat .fratello)\"; exit 0; fi" "echo \"manca: nessun .fratello in \$(pwd -P)\"; exit 1" > tools/probes.local/fratello.sh
   git add -A; git commit -qm init >/dev/null
   worker new-spec "Hub" >/dev/null
-  for n in Mobile Web Hub; do worker new-task SPEC-000 "$n" >/dev/null; done
+  # Con più repo in REPOS new-task richiede --repo <nome|hub> (T-048-26): il repo nasce già sul task.
+  worker new-task SPEC-000 "Mobile" --repo mobile >/dev/null
+  worker new-task SPEC-000 "Web" --repo web >/dev/null
+  worker new-task SPEC-000 "Hub" --repo hub >/dev/null
   for id in T-000-01 T-000-02 T-000-03; do set_field "$(task_of $id)" requires fratello; done
-  add_field "$(task_of T-000-01)" repo mobile; add_field "$(task_of T-000-02)" repo web
-  check_rejects "T-000-03: senza repo: in un hub con REPOS. Indica repo: <nome> (mobile web) oppure, se il task è dell'"'"'hub, repo: hub nella spec SPEC-000"
+  # Il task dell hub resta senza repo: per provare che check lo segnala finché la spec non indica l hub.
+  sed -i.bak "/^repo:/d" "$(task_of T-000-03)"; rm -f "$(task_of T-000-03).bak"
+  check_rejects "T-000-03: senza repo: in un hub con REPOS. Indica repo: <nome> (mobile web) oppure repo: hub (sul task o nella spec SPEC-000)"
   sp=specs/SPEC-000-hub.md; add_field "$sp" repo hub
   bash tools/task.sh check >/dev/null
   git add -A; git commit -qm spec >/dev/null
@@ -3284,7 +3338,7 @@ t "hub: check rifiuta repo: non dichiarato o spec con repo: non valido; senza RE
   set -euo pipefail; . "$1"; cd "$H"
   t3="$(task_of T-000-03)"; sp=specs/SPEC-000-hub.md
   add_field "$t3" repo ios
-  check_rejects "T-000-03: repo '"'"'ios'"'"' non dichiarato in REPOS (dichiarati: mobile web)"
+  check_rejects "T-000-03: repo '"'"'ios'"'"' non dichiarato in REPOS (dichiarati: mobile web, oppure hub)"
   git checkout -q -- "$t3"
   set_field "$sp" repo mobile
   check_rejects "repo '"'"'mobile'"'"' non valido nella spec (vuoto oppure hub)"
@@ -3296,7 +3350,7 @@ t "hub: check rifiuta repo: non dichiarato o spec con repo: non valido; senza RE
   # Senza REPOS: i task senza repo: sono validi, un repo: dichiarato nel task no.
   sed -i.bak "/^REPOS=/d; /^BASE_BRANCH_/d" .taskflow; rm -f .taskflow.bak
   set_field "$sp" repo ""
-  check_rejects "T-000-01: repo '"'"'mobile'"'"' non dichiarato in REPOS (dichiarati: nessuno)"
+  check_rejects "T-000-01: repo '"'"'mobile'"'"' non dichiarato in REPOS (dichiarati: nessuno, oppure hub)"
   out="$(bash tools/task.sh check 2>&1)" || true
   ! grep -Fq "T-000-03" <<<"$out"
   git checkout -q -- .taskflow "$sp"
@@ -3314,7 +3368,8 @@ t "hub: BASE_BRANCH_<nome>, FINISH_MODE_<nome> e REPOS letti e validati (check l
   cfg "FINISH_MODE_web=squash"
   check_rejects "FINISH_MODE_web deve essere merge o pr (valore: '"'"'squash'"'"')"
   cfg "FINISH_MODE_web=pr"
-  check_rejects "FINISH_MODE_web=pr richiede PUSH=1"
+  # PUSH_CODE separa il push del codice da quello dei metadati; senza valore proprio segue PUSH.
+  check_rejects "FINISH_MODE_web=pr richiede PUSH_CODE=1"
   cfg "BASE_BRANCH_mobil=main" "FINISH_MODE_ios=pr"
   check_rejects "BASE_BRANCH_mobil: repo '"'"'mobil'"'"' non dichiarato in REPOS"
   check_rejects "FINISH_MODE_ios: repo '"'"'ios'"'"' non dichiarato in REPOS"
@@ -3349,9 +3404,6 @@ with_gh() { PATH="$SB/bin:$PATH" "$@"; }
 # Il comando deve fallire (a differenza di ! cmd, vale anche a metà di un caso con set -e).
 refute() { if "$@"; then echo "doveva fallire: $*" >&2; return 1; fi; }
 task_path() { (cd "$H" && ls tasks/SPEC-000/"$1"-*.md); }
-add_repo() { local f; f="$(task_path "$1")"; sed -i.bak "/^id:/a\\
-repo: $2
-" "$H/$f"; rm -f "$H/$f.bak"; }
 # Stato e campi del task letti dal remoto dell'hub.
 state_of() { git -C "$SB/hub.git" show "develop:$(task_path "$1")" | sed -n 's/^status: //p'; }
 field_of() { git -C "$SB/hub.git" show "develop:$(task_path "$1")" | sed -n "s/^$2: //p"; }
@@ -3400,12 +3452,12 @@ t "fratelli: hub con PUSH=1, mobile (merge su develop) e web (pr su trunk, remot
   printf "\nORCHESTRATOR_ID=org@fixture\nHUMAN_ID=andrea@fixture\nMAX_WORKERS=5\nREPOS=\"mobile=../app-mobile web=../app-web\"\nBASE_BRANCH_web=trunk\nFINISH_MODE_web=pr\n" >> .taskflow
   git add -A; git commit -qm init; git push -qu origin develop
   worker new-spec "Fratelli" >/dev/null
-  worker new-task SPEC-000 "Mobile" >/dev/null
-  worker new-task SPEC-000 "Web" --depends T-000-01 >/dev/null
-  worker new-task SPEC-000 "Rifinitura" --depends T-000-02 >/dev/null
-  add_repo T-000-01 mobile; add_repo T-000-02 web; add_repo T-000-03 mobile
+  worker new-task SPEC-000 "Mobile" --repo mobile >/dev/null
+  worker new-task SPEC-000 "Web" --depends T-000-01 --repo web >/dev/null
+  worker new-task SPEC-000 "Rifinitura" --depends T-000-02 --repo mobile >/dev/null
   bash tools/task.sh check >/dev/null
-  git add specs tasks; git commit -qm spec; git push -q
+  # Da SPEC-030 new-spec e new-task con PUSH=1 committano e pubblicano da soli: non resta nulla da committare.
+  test -z "$(git status --porcelain)" && test "$(git rev-parse HEAD)" = "$(git -C "$SB/hub.git" rev-parse develop)"
   human freeze SPEC-000 >/dev/null
   mkdir -p "$SB/bin" "$SB/prs"
   cat > "$SB/bin/gh" <<'"'"'GH'"'"'
@@ -3743,9 +3795,13 @@ t "--no-claude-md non modifica un CLAUDE.md esistente" bash -c '
   test "$(cat "$2/CLAUDE.md")" = "# CLAUDE del progetto" && test "$(grep -c "<!-- taskflow -->" "$2/CLAUDE.md")" = 0
 ' _ "$HERE" "$NE"
 
-# AC-4 · prompt guidato del README
-t "README: il prompt guidato propone --team accanto a --stack" bash -c '
-  grep -Fq "stack (godot o generic, con \`--stack\`), squadra (\`--team kmp|godot|web|generic\`)" "$1/README.md"
+# AC-4 · prompt guidato del README. Da SPEC-021 (T-021-02) il prompt passa dal wizard: chiede preset e squadra
+# e mostra team.tsv in anteprima, invece di elencare i flag --stack e --team.
+t "README: il prompt guidato propone il preset della squadra e l'anteprima del wizard" bash -c '
+  prompt="$(awk "/^\`\`\`text\$/{p=1;next} p&&/^\`\`\`\$/{exit} p" "$1/README.md")"
+  grep -Fq "Quale preset (generic, godot, kmp, web) e quali persone/macchine formano la squadra?" <<<"$prompt" &&
+  grep -Fq "install.sh --wizard <progetto> --dry-run" <<<"$prompt" && grep -Fq "Fammi vedere .taskflow, team.tsv" <<<"$prompt" &&
+  grep -Fq -- "--team kmp|godot|web|generic" "$1/README.md"
 ' _ "$HERE"
 
 # SPEC-014 RF-3 · mappa dei client (AC-2, AC-3, AC-6)
@@ -3802,7 +3858,10 @@ t "T-010-04 AC-1: in un progetto nuovo i percorsi citati da AGENTIC.md esistono 
   bash "$1/install.sh" --ci none --agentic "$P" >/dev/null 2>&1 || exit 1
   cd "$P" || exit 1
   # percorsi che la guida stessa spiega: sorgente della skill, esempi, ramo, opzioni, file creati a runtime
-  ok_missing="|.claude/agents/|.codex/agents/|/percorso/agentic-dev-workflow/install.sh|agents/reviewer.md|feat/T-000-01-checkout-carta|install.sh|origin/HEAD|docs/retrospettive/SPEC-NNN.md|integra/<ID>|reviews/<task>/|scaffold/common/review-report.schema.json|scaffold/common/tools/task-herdr.sh|taskflow/state|team.tsv|tools/clients.local.sh|"
+  # (new-spec e new-task creano manifest, requirements, design e task; .walden/ nasce solo con SPEC_ENGINE=walden;
+  # /agente è il suffisso dell identità, non un percorso)
+  grep -Fq "\`new-spec\` crea il manifest \`specs/SPEC-NNN-<slug>.md\`" AGENTIC.md && grep -Fq "\`new-spec\` collega \`.walden/specs/<slug>/\`" AGENTIC.md || exit 1
+  ok_missing="|.walden/|.walden/specs/<slug>/|/agente|specs/SPEC-NNN-<slug>.md|specs/SPEC-NNN/design.md|specs/SPEC-NNN/requirements.md|tasks/SPEC-NNN/T-NNN-NN-*.md|.claude/agents/|.codex/agents/|/percorso/agentic-dev-workflow/install.sh|agents/reviewer.md|feat/T-000-01-checkout-carta|install.sh|origin/HEAD|docs/retrospettive/SPEC-NNN.md|integra/<ID>|reviews/<task>/|scaffold/common/review-report.schema.json|scaffold/common/tools/task-herdr.sh|taskflow/state|team.tsv|tools/clients.local.sh|"
   bad=0
   while IFS= read -r p; do
     [ -e "${p%%[<\[]*}" ] && continue
@@ -3829,6 +3888,7 @@ t "AC-1 motivo con a capo resta una riga nel log, senza toccare il front matter"
 AC_DIR="$T/ac-input"; rm -rf "$AC_DIR"; mkdir -p "$AC_DIR"
 git init -q "$AC_DIR"; g "$AC_DIR" config user.name luca; g "$AC_DIR" config user.email luca@x.it
 t "AC-2 e AC-3: installazione per i test di input" bash "$HERE/install.sh" --ci none --spec-engine legacy "$AC_DIR"
+publish_install "$AC_DIR" develop
 cd "$AC_DIR"
 bash tools/task.sh new-spec "Input" >/dev/null 2>&1 && bash tools/task.sh new-task SPEC-000 "Glob" >/dev/null 2>&1
 AC_TASK="$(ls tasks/SPEC-000/T-000-01-*.md)"

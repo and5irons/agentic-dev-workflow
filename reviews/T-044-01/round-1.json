@@ -1,7 +1,7 @@
 {
   "task": "T-044-01",
   "round": 1,
-  "sha": "c0be32795d475a1a4b7f0692b9fb905a443abf8c",
+  "sha": "39605d8c50c8642f3eecd76467c1adde31564c5a",
   "reviewer": "andrea/reviewer@mac",
   "criteria": [
     {"id": "AC-1", "outcome": "passato", "evidence": "deliver, review e release --done auto-rilevano il modello da env senza sovrascrivere --model esplicito (test-consumption-tracking.sh PASS)"},

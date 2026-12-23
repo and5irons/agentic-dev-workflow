@@ -6,14 +6,14 @@ status: done
 owner: andrea/codex@mac
 claimed_at: 2026-12-09T05:59Z
 branch: task/T-006-05-misure-per-livello
-delivered_commit: aebafbf3598330beadcfa93b0f81e5a770ed8333
-approved_commit: aebafbf3598330beadcfa93b0f81e5a770ed8333
+delivered_commit: 49598a6a26758b34c811e9f43c35f54a305b7471
+approved_commit: 49598a6a26758b34c811e9f43c35f54a305b7471
 review_round: 2
 criteria_format: ids
 depends_on: T-006-03,T-003-05
 created_at: 2026-12-06
 review_mode: report
-delivery_base: e16fbc3067e509e9ff1c11ab08b941f6e19a7b4b
+delivery_base: e90e734d7e77f3b48ecadaa15d37a4b95d504f14
 review_report: reviews/T-006-05/round-2.json
 ---
 
@@ -37,10 +37,10 @@ La retrospettiva dice se i task base convengono davvero.
 ## Log
 - 2026-12-08T23:05Z — andrea/codex@mac — claim (era todo)
 - 2026-12-08T23:05Z — andrea/codex@mac — preflight ok
-- 2026-12-08T23:09Z — andrea/codex@mac — deliver a495f249c43f5f0b34e9edeacc9f87ec809b3210 — owner andrea/codex@mac — Suite macOS Bash 3.2: 502 ok. Misure per modello e livello del giro, token dal TSV e proposta aperta soltanto con baseline comparabile. — persona=andrea — membro=n/d — modello=n/d
-- 2026-12-09T05:46Z — andrea/revisore@cloud — review approve a495f249c43f5f0b34e9edeacc9f87ec809b3210 — giro 1 — revisore andrea/revisore@cloud — reviews/T-006-05/round-1.json — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-08T23:09Z — andrea/codex@mac — deliver 7ff5090f8ab424f5c4d0388cc64d213426a6c8c3 — owner andrea/codex@mac — Suite macOS Bash 3.2: 502 ok. Misure per modello e livello del giro, token dal TSV e proposta aperta soltanto con baseline comparabile. — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-09T05:46Z — andrea/revisore@cloud — review approve 7ff5090f8ab424f5c4d0388cc64d213426a6c8c3 — giro 1 — revisore andrea/revisore@cloud — reviews/T-006-05/round-1.json — persona=andrea — membro=n/d — modello=n/d
 - 2026-12-09T05:59Z — andrea/codex@mac — suspended: Riallineamento a develop dopo T-010-01; nuova revisione dello SHA risultante.
 - 2026-12-09T05:59Z — andrea/codex@mac — claim (era suspended)
-- 2026-12-09T06:00Z — andrea/codex@mac — deliver aebafbf3598330beadcfa93b0f81e5a770ed8333 — owner andrea/codex@mac — Merge di develop dopo T-010-01. Risolto il conflitto in tests/test.sh preservando entrambe le sezioni; prove mirate della retrospettiva e check superati. — persona=andrea — membro=n/d — modello=n/d
-- 2026-12-09T06:31Z — andrea/revisore@cloud — review approve aebafbf3598330beadcfa93b0f81e5a770ed8333 — giro 2 — revisore andrea/revisore@cloud — reviews/T-006-05/round-2.json — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-09T06:00Z — andrea/codex@mac — deliver 49598a6a26758b34c811e9f43c35f54a305b7471 — owner andrea/codex@mac — Merge di develop dopo T-010-01. Risolto il conflitto in tests/test.sh preservando entrambe le sezioni; prove mirate della retrospettiva e check superati. — persona=andrea — membro=n/d — modello=n/d
+- 2026-12-09T06:31Z — andrea/revisore@cloud — review approve 49598a6a26758b34c811e9f43c35f54a305b7471 — giro 2 — revisore andrea/revisore@cloud — reviews/T-006-05/round-2.json — persona=andrea — membro=n/d — modello=n/d
 - 2026-12-09T06:43Z — andrea/orchestratore@cloud — done

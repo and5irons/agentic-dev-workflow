@@ -1,13 +1,13 @@
 {
   "task": "T-017-03",
   "round": 1,
-  "sha": "ef08c9b0d602241faed05c2de60079befa396a04",
+  "sha": "b6ae3a0fc9cf29ec90b42b453a4367c1c829c9de",
   "reviewer": "gentili76/pi-review@mac",
   "criteria": [
     {
       "id": "AC-1",
       "outcome": "passato",
-      "evidence": "git diff adcdc08..ef08c9b: scaffold/common/.taskflow aggiunge la riga commentata IGNORE_BRANCHES=\"release develop_avant 3.1.*\" con documentazione; default vuoto (nessuna assegnazione attiva). Modello effettivo dal client: PI_MODEL=claude-haiku-5.5."
+      "evidence": "git diff 2fc3dac..b6ae3a0: scaffold/common/.taskflow aggiunge la riga commentata IGNORE_BRANCHES=\"release develop_avant 3.1.*\" con documentazione; default vuoto (nessuna assegnazione attiva). Modello effettivo dal client: PI_MODEL=claude-haiku-5.5."
     },
     {
       "id": "AC-2",
@@ -17,7 +17,7 @@
     {
       "id": "AC-3",
       "outcome": "passato",
-      "evidence": "Comando: cmp tools/task.sh scaffold/common/tools/task.sh -> exit 0 (identici; stesso blob 0ce2ed3). Comando: bash tools/task.sh check -> '✓ Controlli superati.', exit 0. Test di AC-3 eseguito come sopra con esito OK. git status del checkout invariato prima e dopo le prove; diff --check pulito; base adcdc08 è antenata di ef08c9b; il ramo task/T-017-03-... e origin/... puntano a ef08c9b."
+      "evidence": "Comando: cmp tools/task.sh scaffold/common/tools/task.sh -> exit 0 (identici; stesso blob 0ce2ed3). Comando: bash tools/task.sh check -> '✓ Controlli superati.', exit 0. Test di AC-3 eseguito come sopra con esito OK. git status del checkout invariato prima e dopo le prove; diff --check pulito; base 2fc3dac è antenata di b6ae3a0; il ramo task/T-017-03-... e origin/... puntano a b6ae3a0."
     }
   ],
   "verdict": "approve"

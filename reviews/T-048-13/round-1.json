@@ -1,0 +1,39 @@
+{
+  "task": "T-048-13",
+  "round": 1,
+  "sha": "8fb7e06c519002c300b6b78be0ef6a357a562e65",
+  "reviewer": "and5irons/reviewer04813@andferriw2",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "passato",
+      "evidence": "Verifica solo statica (lettura integrale di tools/impact_export.py, impact_controls.py render_explorer/render()/STYLE, impact_scene.py, impact_page.py e dei due test nella worktree T-048-13), senza shell né runtime browser; PNG e canvas reali restano al collaudo T-048-17. Prove del supervisore su git archive dello SHA, tutte exit 0: IMPACT_REQUIRE_NODE=1 tests/test-impact-print.sh, tests/test-impact-export.sh, test-impact-controls/scene/page, cmp export/controls/scene/page con scaffold/common/tools. PASSA. (a) Contenuto del PNG: titolo (h1), righe dell'avviso (Progetto, Specifica, Ramo, Piano, Confronto con, Fonti), vista corrente con filtri attivi (#ie-status + label/option dei select), avviso e limiti (primi 10, poi 'e altri N') sono tutti letti dal DOM del documento già minimizzato; la scena è la clone di svg.ie-scene (legenda con Provenienza e 'Attenzione: dati parziali' dentro l'SVG). (b) Minimizzazione: _omit agisce sul documento finale prima che il JS legga il DOM; la selezione (rowById/blockById label) e il JSON vengono dal documento omesso. I testi concatenati dal JS usano solo etichette fisse (nessuna parola chiave di credenziale), quindi nessun testo non omesso entra nel canvas; il test ha la prova end-to-end solo su DOM finto (assert !/\\/Users|ghp_|GITHUB_TOKEN=/ sul testo disegnato e riga Progetto '[percorso omesso] GITHUB_[credenziale omessa]'). (c) Locale e senza rete: serializzazione XMLSerializer -> data:image/svg+xml, canvas.toBlob -> URL.createObjectURL/revokeObjectURL, link <a download> creato a runtime; _SCRIPT/_STYLE senza https?:, ://, xmlns, @import, url(, fetch/XHR/WebSocket/sendBeacon/import()/eval/open()/storage (assert nei test). (d) Senza JS: #ie-export e #ie-export-msg hanno hidden e [hidden]{display:none!important} (controls.STYLE:36) prevale su .ie-export{display:flex}; restano scena e tabelle. (e) Canvas o scena assenti: se (!surface || !svg) pulsante disabilitato, say(UNAVAILABLE) con link <a href=\"#confronto\"> sempre presente nel markup; rifiuto del browser (onerror/blob null) -> FAILED, nessun download; coperti dal DOM finto di test-impact-print.sh. (f) .ie-off rimossi dalla clone (la regola display:none sta in controls.STYLE e non vale in un SVG-immagine), larghezza/altezza esplicite, scala limitata da fitScale. Il tag-name check e il conteggio 'doc.count(export._SCRIPT)==1' confermano che _omit non corrompe lo script."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Verifica solo statica/ispezione del CSS e del markup, più la logica JS eseguita da node con DOM finto; nessuna stampa o PDF reale (T-048-17). Prove del supervisore su git archive dello SHA, tutte exit 0 (test-impact-print.sh con IMPACT_REQUIRE_NODE=1, test-impact-export/controls/scene/page, cmp scaffold). PASSA. Foglio @media print: @page{size:A4 landscape;margin:12mm}, tema chiaro (body #fff/#000), nascosti con !important .skip, nav[aria-label=Sezioni], #ie-toolbar, #ie-status, #ie-panel, .ie-export (pulsanti e messaggio); .ie-viewport/.scroll overflow:visible e max-height:none, table min-width:0, overflow-wrap:anywhere, scena width:100%!important con max-height:165mm e sfondo scuro forzato con print-color-adjust:exact (testo chiaro leggibile); thead display:table-header-group (intestazioni ripetute), tr{break-inside:avoid}, h2/h3/caption break-after:avoid, .notice break-inside:avoid; il test asserisce assenza di overflow:hidden/position:fixed/nth-child/altezze fisse e 45 righe nel documento. Specificità e ordine nel <head> (export dopo page/controls) garantiscono che le regole di stampa prevalgano; .ie-active .ie-layout{display:block} ribalta la griglia. Periodo (Confronto con ... al ...), provenienza (Fonti, legenda con 'Provenienza:', fonte per fatto) e avvisi (avviso interno, 'Attenzione: dati parziali', sezione Limiti) restano in stampa. Riga «Vista stampata»: #ie-print-view è .ie-print-only (display:none, :not(:empty) in print), valorizzato da beforeprint con currentView() e svuotato da afterprint; testato col DOM finto. Senza JS: riga vuota e non stampata, scena e tabelle complete stampabili con lo stesso foglio e filtri iniziali nell'avviso. Limite dichiarato: l'accettazione reale (aprire PDF e PNG da vista filtrata) è demandata a T-048-17."
+    }
+  ],
+  "quality_findings": [
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "tools/impact_export.py:exportPng (image.onload / toBlob)",
+      "evidence": "categoria=gestione-errori-canvas. ctx.drawImage/toBlob sono dentro image.onload senza try/catch: se il browser contamina il canvas (SecurityError sincrono) l'errore non è catturato e l'utente non vede né il download né il messaggio FAILED. Inoltre non c'è guardia di rientro: un doppio clic avvia due esportazioni sulla stessa superficie e produce due download identici. Rischio basso (data: SVG senza foreignObject non contamina), ma un try/catch che chiami say(FAILED) e un flag 'in corso' renderebbero il fallback coerente con l'AC-1."
+    },
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "tools/impact_export.py:exportPng; tools/impact_controls.py:53-57",
+      "evidence": "categoria=selezione-non-evidenziata. Nel PNG la selezione corrente compare solo come testo in 'Vista esportata: … · Selezione: X' (da #ie-status). Non è evidenziata nella scena: la clone serializzata come SVG-immagine non eredita le regole .ie-selected/.ie-related/.ie-has-focus perché stanno in controls.STYLE e non nel <style> della scena. R5.AC2 chiede la 'vista selezionata' (periodo/filtri), quindi è conforme; documentare il limite o spostare quelle regole nella scena se si vuole l'evidenziazione."
+    },
+    {
+      "severity": "advisory",
+      "category": "qualita",
+      "location": "tests/test-impact-print.sh (CHECK, build())",
+      "evidence": "categoria=prova-con-dom-finto. Il test del percorso PNG usa un DOM finto in cui #ie-status, le etichette dei filtri e le opzioni sono stringhe fisse costruite dal test, non prodotte dallo script dei controlli sul documento reale: non dimostra quindi che lo stato reale (stringa 'Vista: …' + etichetta di selezione) contenga solo testo già omesso. La garanzia vale per costruzione (tutto il testo arriva dal documento minimizzato); la prova su browser reale è comunque rinviata a T-048-17."
+    }
+  ],
+  "verdict": "approve"
+}

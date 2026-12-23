@@ -1,0 +1,27 @@
+{
+  "task": "T-048-07",
+  "round": 1,
+  "sha": "f69366fdc748df1071df90746ae16e5671899bae",
+  "reviewer": "and5irons/reviewer04807@andferriw2",
+  "criteria": [
+    {
+      "id": "AC-1",
+      "outcome": "fallito",
+      "evidence": "Replica del supervisore su git archive dello SHA consegnato: bash tests/test-impact-summary.sh e cmp tools/impact_summary.py scaffold/common/tools/impact_summary.py, entrambi exit 0. La fixture verifica correttamente obiettivo versionato, configurazione integrata, lavoro residuo, cautela e assenza di obiettivo. L'ispezione indipendente del diff 9bac7d3354ad3e61784f66ee0bdc55fb85605ff1..f69366fdc748df1071df90746ae16e5671899bae rileva però un caso non coperto: con il template Godot non compilato, _paragraph accetta il testo istruttivo come obiettivo documentato e _objective lo presenta come risultato atteso anziché n/d."
+    },
+    {
+      "id": "AC-2",
+      "outcome": "passato",
+      "evidence": "Replica del supervisore su git archive: bash tests/test-impact-summary.sh, exit 0, AC-2 OK; confronto delle copie con cmp, exit 0. Ispezionati collect_evidence, validazione del referto, _open_review e Summary.criticality: il blocco richiede referto negativo corrente, stato changes-requested, giro, SHA e percorso canonico coerenti. L'attribuzione distingue task, repository, percorso e simbolo qualificato; la prova conserva fonte, giro e SHA. Le fixture escludono propagazione a simboli estranei, rilievi advisory, consegne superate e deduzioni dal solo avanzamento o dall'eliminazione."
+    }
+  ],
+  "quality_findings": [
+    {
+      "severity": "blocking",
+      "category": "qualita",
+      "location": "tools/impact_summary.py:97-100",
+      "evidence": "Il filtro dei segnaposto riconosce il template generico ma non quello Godot, installato da install.sh:539-547. In scaffold/stacks/godot/specs/_TEMPLATE.md:13-14 la sezione riconosciuta contiene «Cosa deve poter fare il giocatore / il sistema. Comportamenti osservabili, casi limite.». Senza obiettivo compilato, anche nel fallback dal documento SDD, _objective alle righe 119-121 restituisce questo testo come fatto planned. Ciò contraddice AC-1 sull'obiettivo mancante. Escludere anche il segnaposto Godot nelle due copie e aggiungere una fixture di regressione che verifichi n/d, valore nullo e motivo."
+    }
+  ],
+  "verdict": "changes"
+}

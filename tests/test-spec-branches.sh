@@ -22,10 +22,6 @@ install_local() {
 }
 new_spec() { bash tools/task.sh new-spec "$@" >/dev/null; }
 new_task() { bash tools/task.sh new-task "$@" >/dev/null; }
-set_repo() { # Scrive il metadato del task di prova, prima del freeze.
-  awk -v repo="$2" '/^---$/{if (++n==2) print "repo: " repo} {print}' "$1" > "$TMP/task.md"
-  mv "$TMP/task.md" "$1"
-}
 expect_error() {
   local text="$1"; shift
   if "$@" > "$TMP/out" 2>&1; then
@@ -108,11 +104,8 @@ cd "$hub"
 install_local
 printf '\nREPOS="app=../sibling rem=file://%s"\nBASE_BRANCH_rem=ramo-default-assente\n' "$remote" >> .taskflow
 new_spec 'Fix sui fratelli' --type custom --base release/qa --merge-into develop
-new_task SPEC-000 'Locale'
-new_task SPEC-000 'Da clonare'
-paths=(tasks/SPEC-000/T-000-01-*.md tasks/SPEC-000/T-000-02-*.md)
-set_repo "${paths[0]}" app
-set_repo "${paths[1]}" rem
+new_task SPEC-000 'Locale' --repo app
+new_task SPEC-000 'Da clonare' --repo rem
 git add -- .taskflow specs tasks
 git commit -qm 'Fixture hub e fratelli'
 bash tools/task.sh check

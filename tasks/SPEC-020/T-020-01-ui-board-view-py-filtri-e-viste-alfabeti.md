@@ -8,8 +8,8 @@ estimate: 20m
 owner: andrea/sonnet@mac
 claimed_at: 2026-12-10T13:48Z
 branch: task/T-020-01-ui-board-view-py-filtri-e-viste-alfabeti
-delivered_commit: 3031adadeeca5276a24d061bbb9b0bb07b7cf46b
-approved_commit: 3031adadeeca5276a24d061bbb9b0bb07b7cf46b
+delivered_commit: a9b6cee5d837e4f17243e8a100c7f8eae09744e5
+approved_commit: a9b6cee5d837e4f17243e8a100c7f8eae09744e5
 review_round: 1
 criteria_format: ids
 depends_on: T-019-01
@@ -18,7 +18,7 @@ external_spec:
 external_id:
 created_at: 2026-12-10T10:11Z
 review_mode: report
-delivery_base: 9d34ffb38a09b3ac22ee6848c9533706774e2313
+delivery_base: 5151f379fc027a238b4272605275a907a0ce6e87
 review_report: reviews/T-020-01/round-1.json
 ---
 
@@ -43,6 +43,6 @@ Atomico: 1–2 file applicativi logici (≤ 10–15 min), disgiunti dagli altri 
 ## Log
 - 2026-12-10T13:48Z — andrea/sonnet@mac — claim (era todo)
 - 2026-12-10T13:48Z — andrea/sonnet@mac — preflight ok
-- 2026-12-10T13:52Z — andrea/orchestratore@mac — deliver 3031adadeeca5276a24d061bbb9b0bb07b7cf46b — owner andrea/sonnet@mac — viste recent/alpha/author/duration + filtro done_author HTML puro CSP-safe; test-board-filters + test-board-done-order + test-board-estimate + check ok — persona=andrea — membro=n/d — modello=github-copilot/claude-sonnet-5.5
-- 2026-12-10T13:56Z — andrea/orchestratore@mac — review approve 3031adadeeca5276a24d061bbb9b0bb07b7cf46b — giro 1 — revisore andrea/codex@mac — reviews/T-020-01/round-1.json — persona=andrea — membro=n/d — modello=github-copilot/gpt-5.3-codex
+- 2026-12-10T13:52Z — andrea/orchestratore@mac — deliver a9b6cee5d837e4f17243e8a100c7f8eae09744e5 — owner andrea/sonnet@mac — viste recent/alpha/author/duration + filtro done_author HTML puro CSP-safe; test-board-filters + test-board-done-order + test-board-estimate + check ok — persona=andrea — membro=n/d — modello=github-copilot/claude-sonnet-5.5
+- 2026-12-10T13:56Z — andrea/orchestratore@mac — review approve a9b6cee5d837e4f17243e8a100c7f8eae09744e5 — giro 1 — revisore andrea/codex@mac — reviews/T-020-01/round-1.json — persona=andrea — membro=n/d — modello=github-copilot/gpt-5.3-codex
 - 2026-12-10T13:56Z — andrea/sonnet@mac — done

@@ -43,7 +43,7 @@ Se `.taskflow` ha `PUSH=0` e `BRANCHES=0` (installazione con `--local`):
     con SPEC_ENGINE=sdd (default): crea manifest specs/SPEC-NNN-*.md +
     specs/SPEC-NNN/requirements.md (EARS: R1.AC1 + Acceptance check:) + design.md (5 sezioni)
     approvazione umana per fase: task.sh approve-phase SPEC-NNN requirements|design
- 2. TASK                task.sh new-task SPEC-NNN "Titolo" [--depends T-..] [--covers "R1.AC1, R1.AC2"]
+ 2. TASK                task.sh new-task SPEC-NNN "Titolo" [--depends T-..] [--covers "R1.AC1, R1.AC2"] [--repo <nome|hub>]
     atomici e autonomi: 1 task = 1 ramo = 1 PR, criteri verificabili (vedi «Task atomici e parallelizzabili»)
     validazione + approvazione: task.sh validate-spec SPEC-NNN [--json] ; task.sh approve-phase SPEC-NNN tasks
     → commit + push della spec in draft, revisione dei colleghi
@@ -193,6 +193,10 @@ FINISH_MODE_web=pr
 - `REPOS` è `nome=percorso-o-URL`; il nome ha lettere, cifre e `_`, e non può essere `hub`. Richiede `AGENTIC=1`.
 - Ogni task dichiara `repo: <nome>` nel front matter. Una spec con `repo: hub` indica che i suoi task senza `repo:`
   sono dell'hub. In un hub, un task senza `repo:` è segnalato da `check`.
+- `new-task SPEC-NNN "Titolo" --repo <nome|hub>` scrive `repo:` alla creazione. Senza `--repo` il repository è dedotto
+  se `REPOS` ne dichiara uno solo o se la spec è `repo: hub` (il task resta dell'hub, nessun campo); con più
+  repository `new-task` si ferma con un errore che li elenca, prima di creare file o commit. `--repo` senza `REPOS`
+  è un errore. Con `--walden-task` vale la stessa regola e un `repo:` già presente non viene sovrascritto.
 - `BASE_BRANCH_<nome>` e `FINISH_MODE_<nome>` valgono per quel repo; senza, valgono `BASE_BRANCH` e `FINISH_MODE`.
 - `worktree` apre il checkout del repo del task (clone locale se manca); `submit`, `deliver`, `review` e `finish`
   operano su rami e SHA di quel repo. Dallo stesso fratello si lancia sempre `tools/task.sh` dell'hub.

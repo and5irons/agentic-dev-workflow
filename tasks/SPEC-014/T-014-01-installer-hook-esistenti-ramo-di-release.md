@@ -10,10 +10,10 @@ depends_on:
 level: base
 requires:
 created_at: 2026-12-09T07:57Z
-approved_commit: 69091f5f36c35c231375b47b44e4a52df25068c6
+approved_commit: defe01e0bdaf2a21e12f4d8e856b22f2e03c4a51
 review_mode: report
-delivered_commit: 69091f5f36c35c231375b47b44e4a52df25068c6
-delivery_base: 6590349b22d360b676ca092e9ca768dbc783ca6a
+delivered_commit: defe01e0bdaf2a21e12f4d8e856b22f2e03c4a51
+delivery_base: 89abb2d303755c5b3f81be3b6caaa83e91d5a376
 review_round: 1
 review_report: reviews/T-014-01/round-1.json
 ---
@@ -41,6 +41,6 @@ L'installer non disattiva più hook esistenti, usa il ramo di release reale e tr
 ## Log
 - 2026-12-09T08:08Z — andrea/haiku@cloud — claim (era todo)
 - 2026-12-09T08:08Z — andrea/haiku@cloud — preflight ok
-- 2026-12-09T08:18Z — andrea/orchestratore@cloud — deliver 69091f5f36c35c231375b47b44e4a52df25068c6 — owner andrea/haiku@cloud — installer: hook, ramo di release, AGENTS/CLAUDE.md, 540 verdi — persona=andrea — membro=n/d — modello=haiku
-- 2026-12-09T08:23Z — andrea/orchestratore@cloud — review approve 69091f5f36c35c231375b47b44e4a52df25068c6 — giro 1 — revisore andrea/revisore@cloud — reviews/T-014-01/round-1.json — persona=andrea — membro=n/d — modello=sonnet
+- 2026-12-09T08:18Z — andrea/orchestratore@cloud — deliver defe01e0bdaf2a21e12f4d8e856b22f2e03c4a51 — owner andrea/haiku@cloud — installer: hook, ramo di release, AGENTS/CLAUDE.md, 540 verdi — persona=andrea — membro=n/d — modello=haiku
+- 2026-12-09T08:23Z — andrea/orchestratore@cloud — review approve defe01e0bdaf2a21e12f4d8e856b22f2e03c4a51 — giro 1 — revisore andrea/revisore@cloud — reviews/T-014-01/round-1.json — persona=andrea — membro=n/d — modello=sonnet
 - 2026-12-09T08:26Z — andrea/orchestratore@cloud — done

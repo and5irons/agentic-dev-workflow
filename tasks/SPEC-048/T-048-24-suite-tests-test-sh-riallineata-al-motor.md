@@ -2,7 +2,7 @@
 id: T-048-24
 spec: SPEC-048
 title: Suite tests/test.sh riallineata al motore corrente
-status: in-review
+status: done
 owner: andrea/worker-sonnet@mac
 claimed_at: 2026-12-23T08:52Z
 branch: task/T-048-24-suite-tests-test-sh-riallineata-al-motor
@@ -78,3 +78,4 @@ Stato al 22/12 21:57, SHA 4dc635b: 94 dei 104 fallimenti risolti (misura per sez
 - 2026-12-23T08:53Z — andrea/worker-sonnet@mac — preflight ok: git python3
 - 2026-12-23T10:19Z — andrea/worker-sonnet@mac — deliver 7b1bbfe6f3018cd8e01e797ad2a501e062dec381 — owner andrea/worker-sonnet@mac — Giro 2: suite intera 713 ok, 0 falliti, exit 0 (log /tmp/suite24d.log). Guida con percorso installer corretto, suite indipendente da PI_MODEL, hub con new-task --repo (T-048-26), titoli test rinominati. — persona=andrea — membro=n/d — modello=claude-sonnet-5.5 — token=205220
 - 2026-12-23T10:53Z — Andrea@andferriw2 — review approve 7b1bbfe6f3018cd8e01e797ad2a501e062dec381 — giro 2 — revisore revisore-indipendente/claude-sonnet-5.5 — reviews/T-048-24/round-2.json — persona=revisore-indipendente/claude-sonnet-5.5 — membro=n/d — modello=claude-sonnet-5.5
+- 2026-12-23T10:55Z — andrea/worker-sonnet@mac — done

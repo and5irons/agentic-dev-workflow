@@ -64,3 +64,4 @@ Difetto del motore emerso dai 7 fallimenti della sezione hub di `tests/test.sh` 
 
 ## Log
 - 2026-12-23T08:59Z — andrea/worker-sonnet@mac — claim (era todo)
+- 2026-12-23T08:59Z — andrea/worker-sonnet@mac — preflight ok: git python3

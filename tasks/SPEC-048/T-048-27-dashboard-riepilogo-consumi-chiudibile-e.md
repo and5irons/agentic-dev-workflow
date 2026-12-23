@@ -7,8 +7,8 @@ owner: andrea/worker04827@cloud
 claimed_at: 2026-12-23T10:24Z
 branch: task/T-048-27-dashboard-riepilogo-consumi-chiudibile-e
 delivered_commit: 0fb8f4f1437053ebc83e0f37ef17b398dcaf822a
-approved_commit: 
-review_round:
+approved_commit: 0fb8f4f1437053ebc83e0f37ef17b398dcaf822a
+review_round: 1
 criteria_format: ids
 depends_on: T-048-26
 covers: R7.AC2
@@ -28,6 +28,8 @@ cost_usd: 0.1717
 credits: 17.17
 credit_source: estimated
 usage_breakdown: worker|claude-sonnet-5.5|18331|706117|0.1717|1|0
+review_report: reviews/T-048-27/round-1.json
+review_model: claude-sonnet-5.5
 ---
 
 # T-048-27 — Dashboard: riepilogo consumi chiudibile e persistente
@@ -67,3 +69,4 @@ Richiesta dell'utente prima della 0.7.7: con molti agenti il riepilogo occupava 
 - 2026-12-23T10:24Z — andrea/worker04827@cloud — claim (era todo)
 - 2026-12-23T10:24Z — andrea/worker04827@cloud — preflight ok: git python3
 - 2026-12-23T10:33Z — andrea/worker04827@cloud — deliver 0fb8f4f1437053ebc83e0f37ef17b398dcaf822a — owner andrea/worker04827@cloud — Test: test-board-consumption-collapse (nuovo, rosso sul codice precedente, verde ora; include run JS con node), tutti i tests/test-board-*.sh e test-impact-board.sh verdi (26 file, ~6 min totali, nessuno >60s); build-single senza diff; copie tools/scaffold identiche. Suite completa non eseguita. — persona=andrea — membro=n/d — modello=claude-sonnet-5.5 — token=18331
+- 2026-12-23T10:45Z — andrea/revisore@mac — review approve 0fb8f4f1437053ebc83e0f37ef17b398dcaf822a — giro 1 — revisore revisore-indipendente/claude-sonnet-5.5 — reviews/T-048-27/round-1.json — persona=revisore-indipendente/claude-sonnet-5.5 — membro=revisore — modello=claude-sonnet-5.5

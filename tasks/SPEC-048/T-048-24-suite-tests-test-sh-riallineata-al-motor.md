@@ -2,11 +2,11 @@
 id: T-048-24
 spec: SPEC-048
 title: Suite tests/test.sh riallineata al motore corrente
-status: in-progress
+status: in-review
 owner: andrea/worker-sonnet@mac
 claimed_at: 2026-12-23T08:52Z
 branch: task/T-048-24-suite-tests-test-sh-riallineata-al-motor
-delivered_commit: 
+delivered_commit: 7b1bbfe6f3018cd8e01e797ad2a501e062dec381
 approved_commit: 
 review_round: 1
 criteria_format: ids
@@ -21,10 +21,16 @@ walden_feature:
 walden_task:
 created_at: 2026-12-22T20:12Z
 review_mode: report
-delivery_base: e68b245acd405894e478321988132353996af574
-model: claude-opus-5-6
+delivery_base: 31007c976e06e1a01871336fef5c5600e36ccdde
+model: claude-sonnet-5.5
 review_report: reviews/T-048-24/round-1.json
 review_model: claude-opus-5-6
+tokens: 205220
+cache_tokens: 3133899
+cost_usd: 0.9592
+credits: 95.92
+credit_source: estimated
+usage_breakdown: worker|claude-sonnet-5.5|205220|3133899|0.9592|1|0
 ---
 
 # T-048-24 — Suite tests/test.sh riallineata al motore corrente
@@ -70,3 +76,4 @@ Stato al 22/12 21:57, SHA 4dc635b: 94 dei 104 fallimenti risolti (misura per sez
 - 2026-12-22T20:56Z — andrea/orchestratore@cloud — review changes 4dc635b3795e6b09bf08e3ae619c9b7fdc523043 — giro 1 — revisore revisore-indipendente/claude-opus-5-6 — reviews/T-048-24/round-1.json — persona=revisore-indipendente/claude-opus-5-6 — membro=n/d — modello=claude-opus-5-6
 - 2026-12-23T08:52Z — andrea/worker-sonnet@mac — claim (era changes-requested)
 - 2026-12-23T08:53Z — andrea/worker-sonnet@mac — preflight ok: git python3
+- 2026-12-23T10:19Z — andrea/worker-sonnet@mac — deliver 7b1bbfe6f3018cd8e01e797ad2a501e062dec381 — owner andrea/worker-sonnet@mac — Giro 2: suite intera 713 ok, 0 falliti, exit 0 (log /tmp/suite24d.log). Guida con percorso installer corretto, suite indipendente da PI_MODEL, hub con new-task --repo (T-048-26), titoli test rinominati. — persona=andrea — membro=n/d — modello=claude-sonnet-5.5 — token=205220

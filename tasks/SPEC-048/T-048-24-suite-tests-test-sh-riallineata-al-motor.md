@@ -69,3 +69,4 @@ Stato al 22/12 21:57, SHA 4dc635b: 94 dei 104 fallimenti risolti (misura per sez
 - 2026-12-22T20:50Z — andrea/orchestratore@cloud — deliver 4dc635b3795e6b09bf08e3ae619c9b7fdc523043 — owner andrea/worker04824@cloud — Solo tests/test.sh: aspettative riallineate a SPEC-030 (new-spec/new-task committano), ramo di stato, hub, postazione. Suite completa sullo SHA in corso alla consegna, esito da allegare alla revisione. — persona=andrea — membro=n/d — modello=claude-opus-5-6
 - 2026-12-22T20:56Z — andrea/orchestratore@cloud — review changes 4dc635b3795e6b09bf08e3ae619c9b7fdc523043 — giro 1 — revisore revisore-indipendente/claude-opus-5-6 — reviews/T-048-24/round-1.json — persona=revisore-indipendente/claude-opus-5-6 — membro=n/d — modello=claude-opus-5-6
 - 2026-12-23T08:52Z — andrea/worker-sonnet@mac — claim (era changes-requested)
+- 2026-12-23T08:53Z — andrea/worker-sonnet@mac — preflight ok: git python3
